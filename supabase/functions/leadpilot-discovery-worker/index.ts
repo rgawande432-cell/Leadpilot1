@@ -13,7 +13,7 @@ const parseRss=(xml:string,provider:string)=>[...xml.matchAll(/<item\b[^>]*>([\s
  const block=m[1];const field=(tag:string)=>xmlDecode((block.match(new RegExp("<"+tag+"[^>]*>([\\s\\S]*?)<\\/"+tag+">","i"))||[])[1]||"").trim();
  return {title:field("title"),url:field("link"),date:field("pubDate"),description:field("description"),domain:provider};
 }).filter(x=>x.title&&x.url);
-function classify(text:string,terms:string[],function buildQueries(category:string,area:string,terms:string[]){
+function buildQueries(category:string,area:string,terms:string[]){
  const main=terms.slice(0,4);const phrase=main.slice(0,2).map(t=>'"'+t+'"').join(" OR ");
  const queries=['"'+category+'" "'+area+'"','('+phrase+') "'+area+'" (looking for OR need OR recommend OR quote OR price OR hire)','('+phrase+') "'+area+'" (chahiye OR kahan OR kharid OR recommendation OR quotation)'];
  return [...new Set(queries.map(q=>q.replace(/\s+/g," ").trim()).filter(Boolean))].slice(0,3);
@@ -59,11 +59,11 @@ async function createDailyDraft(admin:any,biz:any,area:string,category:string,ca
  if(key&&model){
   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),8000);
   try{
-   const response=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},signal:controller.signal,body:JSON.stringify({model,instructions:"Create one helpful, non-spammy organic social post for an Indian local business. Use clear natural English only. Never invent discounts, prices, availability, testimonials, guarantees, certifications, or claims. Include a soft CTA to submit a genuine enquiry using the business's available contact/profile. Keep under 160 words. Return only post text.",input:JSON.stringify({business:{name:biz.name,type:biz.business_type,niche:biz.niche,description:biz.description,services:biz.services,area,phone:biz.phone||""},recent_public_topics:context}),max_output_tokens:400})});
+   const response=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},signal:controller.signal,body:JSON.stringify({model,instructions:"Create one helpful, non-spammy organic social post for an Indian local business. Use Hindi and simple English naturally. Never invent discounts, prices, availability, testimonials, guarantees, certifications, or claims. Include a soft CTA to submit a genuine enquiry using the business's available contact/profile. Keep under 160 words. Return only post text.",input:JSON.stringify({business:{name:biz.name,type:biz.business_type,niche:biz.niche,description:biz.description,services:biz.services,area,phone:biz.phone||""},recent_public_topics:context}),max_output_tokens:400})});
    if(response.ok){const body=await response.json();content=(Array.isArray(body.output)?body.output:[]).flatMap((o:any)=>Array.isArray(o.content)?o.content:[]).filter((c:any)=>c.type==="output_text").map((c:any)=>c.text||"").join("").trim();if(content)mode="ai";}
   }catch{}finally{clearTimeout(timer);}
  }
- if(!content){const service=(biz.services||[]).find((x:any)=>String(x||"").trim())||biz.niche||biz.business_type||"our services";content="Local information / Helpful tip\\n\\nAre you considering "+service+" in "+area+"? Clarify your needs, preferences and budget before choosing.\\n\\nContact "+(biz.name||"the business")+" with your genuine enquiry. Please confirm details and availability directly."; }
+ if(!content){const service=(biz.services||[]).find((x:any)=>String(x||"").trim())||biz.niche||biz.business_type||"हमारी सेवाएं";content="स्थानीय जानकारी / Local tip\n\n"+area+" में "+service+" के बारे में सोच रहे हैं? अपनी जरूरत, पसंद और बजट पहले स्पष्ट करें ताकि सही विकल्प चुनने में मदद मिले।\n\n"+(biz.name||"हमारा व्यवसाय")+" से अपनी genuine enquiry भेजें। कोई भी जानकारी या उपलब्धता संपर्क करके confirm करें."; }
  const saved=await admin.from("leadpilot_content_drafts").insert({business_id:biz.id,title,content,channel:"Organic social",status:"draft"}).select("id").single();
  if(saved.error)return "draft-save-error: "+saved.error.message;
  return mode==="ai"?"ai-draft-created":"template-draft-created";
@@ -132,7 +132,7 @@ Deno.serve(async(req)=>{
     const intent=heur.intent;
     const score=Math.round(Math.max(0,Math.min(100,heur.score)));
     const matched=heur.matched;
-    if((intent!=="explicit"&&intent!=="question")||score<70||matched.length===0||!heur.fresh)continue;
+    if((intent!=="explicit"&&intent!=="question")||score<70||matched.length===0||!heur.fresh||!heur.areaMatch)continue;
     const summary=String(aiItem?.summary||item.title||"Public web intent signal").slice(0,500);
     const reason=String(aiItem?.reason||("Matched terms: "+matched.join(", "))).slice(0,400);
     const dedupe=norm(item.url+"|"+item.title).slice(0,500);
