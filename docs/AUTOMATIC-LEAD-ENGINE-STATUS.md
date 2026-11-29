@@ -18,11 +18,11 @@ Updated: 29 November 2026
 
 - Automatic config trigger previously passed.
 - Cron jobs are active: discovery worker trigger every 5 minutes, enqueue every 30 minutes, retries every 10 minutes.
-- Supabase Edge Function `leadpilot-discovery-worker` is marked ACTIVE, version 26, but recent scheduled invocations repeatedly return HTTP 503 `BOOT_ERROR` (verified in live logs). Worker boot root cause is not yet confirmed; do not claim automatic background scans are working.
+- Supabase Edge Function `leadpilot-discovery-worker` is marked ACTIVE, version 26, but recent scheduled invocations repeatedly return HTTP 503 `BOOT_ERROR` (verified in live logs). Root cause was confirmed in the worker's buyer-question regex: an unmatched outer parenthesis caused a boot-time regex syntax error. The batch branch fixes this by extracting the classifier into a tested module; production remains broken until the fix is safely deployed.
 - Live database counts at check: 21 completed discovery jobs, 12 queued jobs, 21 completed runs and 5 failed runs. Latest completed run was 28 November 2026 18:20 UTC; queued jobs continued to 29 November 04:00 UTC without a successful worker completion.
 - RSS discovery scan completed previously; one false positive was identified during audit and rejected. Classifier v25/v26 qualification is conservative and public signals are not confirmed buyers.
 - Brave API key is not connected; GDELT remains disabled due repeated timeouts. Free Google/Bing RSS is the fallback.
-- Current batch branch fixes: content generation fallback/default is forced to English; worker AI calls now use configured `OPENAI_MODEL` instead of the literal placeholder; scheduled content fallback is being made English-only. These are branch-only changes and are not deployed.
+- Current batch branch fixes: (1) content-generation defaults and templates are English-only; (2) discovery worker AI calls use configured `OPENAI_MODEL` rather than a literal placeholder; (3) daily organic draft prompts/fallback are English-only; (4) discovery classifier is extracted into a reusable module with 7 Node tests; (5) discovery rejects candidates without a target-area match; (6) public Intent Search uses free Google/Bing RSS even when GDELT is disabled, with server-side relevance/area/intent eligibility checks; (7) dashboard activation text now distinguishes active configuration from verified worker health. Branch-only; not deployed.
 - End-to-end background execution, actual CRM enquiries and automatic social publishing remain unverified or unavailable.
 
 ## Pending blockers for true acquisition
