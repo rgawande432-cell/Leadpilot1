@@ -14,14 +14,16 @@ Updated: 29 November 2026
 - Source-health tracking in backend.
 - No fake leads are created.
 
-## Current verification
+## Current verification (live check: 29 November 2026)
 
-- Automatic config trigger passed.
-- RSS discovery scan completed; one false positive was identified during audit and rejected.
-- Classifier filters tightened after false-positive audit. v25 adds stronger buyer-intent gating, 21-day freshness check when feed dates exist, conservative score threshold, and AI-enrichment-only rule.
-- Worker v26 is deployed ACTIVE and synced to GitHub. v25 uses strict rules-only qualification: optional LLM can enrich summaries/reasons but cannot promote research/noise to buyer intent. LLM calls now require both OPENAI_API_KEY and OPENAI_MODEL to avoid a hard-coded invalid model.
-- v26 test scan is pending scheduler execution; end-to-end completion is not confirmed.
-- Current counts: 2 business profiles, 2 active configs, 0 CRM enquiries, 0 pending signals, 2 rejected signals, 2 content drafts.
+- Automatic config trigger previously passed.
+- Cron jobs are active: discovery worker trigger every 5 minutes, enqueue every 30 minutes, retries every 10 minutes.
+- Supabase Edge Function `leadpilot-discovery-worker` is marked ACTIVE, version 26, but recent scheduled invocations repeatedly return HTTP 503 `BOOT_ERROR` (verified in live logs). Worker boot root cause is not yet confirmed; do not claim automatic background scans are working.
+- Live database counts at check: 21 completed discovery jobs, 12 queued jobs, 21 completed runs and 5 failed runs. Latest completed run was 28 November 2026 18:20 UTC; queued jobs continued to 29 November 04:00 UTC without a successful worker completion.
+- RSS discovery scan completed previously; one false positive was identified during audit and rejected. Classifier v25/v26 qualification is conservative and public signals are not confirmed buyers.
+- Brave API key is not connected; GDELT remains disabled due repeated timeouts. Free Google/Bing RSS is the fallback.
+- Current batch branch fixes: content generation fallback/default is forced to English; worker AI calls now use configured `OPENAI_MODEL` instead of the literal placeholder; scheduled content fallback is being made English-only. These are branch-only changes and are not deployed.
+- End-to-end background execution, actual CRM enquiries and automatic social publishing remain unverified or unavailable.
 
 ## Pending blockers for true acquisition
 
