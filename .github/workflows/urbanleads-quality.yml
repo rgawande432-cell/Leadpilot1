@@ -1,0 +1,76 @@
+name: UrbanLeads Final Quality Checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "backend/**"
+      - "supabase/functions/**"
+      - ".github/workflows/urbanleads-quality.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "backend/**"
+      - "supabase/functions/**"
+      - ".github/workflows/urbanleads-quality.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run backend regression tests
+        working-directory: backend
+        run: npm test
+      - name: Run health check
+        working-directory: backend
+        run: npm run health
+
+  inline-js:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Syntax-check all inline scripts
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const html = readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)].map(m => m[1]).filter(s => s.trim());
+          if (!scripts.length) throw new Error('No inline scripts found');
+          scripts.forEach((script, index) => {
+            const path = `/tmp/urbanleads-inline-${index}.js`;
+            writeFileSync(path, script);
+            // Use the parser via vm.Script; this checks syntax without executing the site.
+            new (await import('node:vm')).Script(script, { filename: path });
+          });
+          console.log(`Syntax checked ${scripts.length} inline scripts.`);
+          NODE
+
+  edge-functions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Edge Functions
+        run: |
+          deno check \
+            supabase/functions/content-generation/index.ts \
+            supabase/functions/public-intent-search/index.ts \
+            supabase/functions/provider-status/index.ts \
+            supabase/functions/public-business-search/index.ts \
+            supabase/functions/leadpilot-discovery-worker/index.ts \
+            supabase/functions/process-discovery-scan/index.ts \
+            supabase/functions/submit-lead/index.ts
