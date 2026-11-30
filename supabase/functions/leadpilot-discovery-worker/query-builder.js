@@ -1,12 +1,13 @@
 const GENERIC = new Set(["service","services","business","businesses","shop","shops","store","stores","company","companies","local","agency","agencies","pune","india","best","top","product","products","marketing","retail","retailer","retailers"]);
 export const isGenericBusinessTerm = (value) => GENERIC.has(String(value || "").toLowerCase().trim());
-export const cleanBusinessTerms = (terms = []) => [...new Set(terms.map((value) => String(value || "").trim().toLowerCase()).filter((term) => term.length >= 3 && !isGenericBusinessTerm(term)))];
+export const cleanBusinessTerms = (terms = []) => [...new Set(terms.map((value) => String(value || "").trim().toLowerCase()).filter((term) => term.length >= 3 && !isGenericBusinessTerm(term))];
 export function chooseBusinessCategory(niche, businessType, services = []) {
   const candidates = [niche, businessType, ...services].map((value) => String(value || "").trim()).filter(Boolean);
   return candidates.find((value) => !isGenericBusinessTerm(value)) || candidates[0] || "local business";
 }
 
-// Growth Engine v2: 12 buyer-intent lanes, sampled in rotating batches to keep each scan lean.
+// Growth Engine v3: 18 search-intent lanes. Each scheduled scan rotates a small
+// batch to spread coverage while keeping provider request load bounded.
 export function buildDiscoveryQueries(category, area, terms = []) {
   const safeCategory = isGenericBusinessTerm(category) ? "local business" : String(category || "local business").trim();
   const safeArea = String(area || "India").trim();
@@ -27,8 +28,14 @@ export function buildDiscoveryQueries(category, area, terms = []) {
     if (termPhrase) queries.push('"' + termPhrase + '" "' + safeArea + '" (where to buy OR looking for OR need OR hire)');
     queries.push('"' + safeCategory + '" "' + safeArea + '" (new project OR upcoming OR planning OR renovation OR setup)');
     queries.push('"' + safeCategory + '" "' + safeArea + '" (budget OR affordable OR compare OR shortlist)');
+    queries.push('"' + safeCategory + '" "' + safeArea + '" (want to buy OR buying OR purchase requirement)');
+    queries.push('"' + safeCategory + '" "' + safeArea + '" (recommendation OR personal experience OR trusted)');
+    queries.push('"' + safeCategory + '" "' + safeArea + '" (contact OR call OR WhatsApp OR message)');
+    queries.push('"' + safeCategory + '" "' + safeArea + '" (book now OR appointment needed OR available slot)');
+    queries.push('"' + safeCategory + '" "' + safeArea + '" (dealer needed OR distributorship OR wholesale requirement)');
+    queries.push('"' + safeCategory + '" "' + safeArea + '" (near me OR nearby OR local provider OR local shop)');
   }
-  return [...new Set(queries.map((query) => query.replace(/\\s+/g, " ").trim()).filter(Boolean))].slice(0, 12);
+  return [...new Set(queries.map((query) => query.replace(/\\s+/g, " ").trim()).filter(Boolean))].slice(0, 18);
 }
 
 // Deterministically rotate query subsets so scheduled scans diversify without requiring persistent state.
