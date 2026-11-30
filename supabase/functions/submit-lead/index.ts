@@ -108,6 +108,16 @@ Deno.serve(async (req: Request) => {
     if (insertError?.code === "23505") return respond(409, { success: false, duplicate: true, error: "An enquiry from this contact already exists" });
     if (insertError) return respond(500, { success: false, error: "Could not save enquiry" });
 
+    // Create an in-app owner notification immediately; email/push remains unconfigured.
+    const preview = String(lead.message || "").replace(/\\s+/g, " ").slice(0, 140);
+    const notice = await db.from("leadpilot_notifications").insert({
+      business_id: businessId,
+      lead_id: lead.id,
+      notification_type: "new_enquiry",
+      title: "New enquiry received",
+      message: String(lead.name || "A customer") + " submitted an enquiry" + (preview ? ": " + preview : "") + ". Review it in your CRM.",
+    }).select("id").maybeSingle();
+
     // Schedule a consent-based owner reminder; this never contacts the lead automatically.
     const { data: followup, error: followupError } = await db.from("leadpilot_followups").insert({
       business_id: businessId,
@@ -117,7 +127,7 @@ Deno.serve(async (req: Request) => {
       note: qualification.note,
     }).select("id,due_at").single();
 
-    return respond(201, { success: true, lead, priority, qualification: qualification.status, followupScheduled: !followupError, followup: followup || null, followupError: followupError ? "Reminder scheduling failed; enquiry saved successfully." : null, intentLevel: scoring.intentLevel, scoreBreakdown: scoring.breakdown, scoreReasons: scoring.reasons, scoreDisclaimer: scoring.disclaimer });
+    return respond(201, { success: true, lead, priority, qualification: qualification.status, notificationCreated: !notice.error, notificationError: notice.error ? "Owner in-app notification could not be created; enquiry was saved." : null, followupScheduled: !followupError, followup: followup || null, followupError: followupError ? "Reminder scheduling failed; enquiry saved successfully." : null, intentLevel: scoring.intentLevel, scoreBreakdown: scoring.breakdown, scoreReasons: scoring.reasons, scoreDisclaimer: scoring.disclaimer });
   } catch (_error) {
     return respond(400, { success: false, error: "Invalid request body" });
   }
