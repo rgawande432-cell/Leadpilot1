@@ -8,27 +8,41 @@ This is a technical risk review, not legal advice. Source access does not imply 
 
 | Provider | Review summary | Production status |
 |---|---|---|
-| Google News RSS search | Third-party current guidance reports feed terms are personal/non-commercial and restrict redistribution; endpoint is undocumented. Google Search policies also prohibit automated queries without permission. | **Suspended** |
-| Bing News RSS search | RSS endpoint terms/use scope not confirmed for commercial automated lead-discovery. | **Suspended** |
-| DuckDuckGo HTML search | DDG Terms say services must be used as authorized and access can be suspended; terms do not grant permission for scraping the HTML search interface. | **Suspended** |
-| Reddit | Reddit terms/robots anti-scraping restrictions; direct RSS previously throttled/errored; site-restricted search would still be automated third-party indexing. | **Suspended** |
-| GDELT Project DOC 2.0 | Commercial-use open access with attribution reported in provider materials. DOC API timed out in our 20-second live test for multiple business scans; cannot verify reliability. | **Disabled until reachable** |
-| Brave Search API | Removed from code and retired in provider catalog. | **Retired** |
+| Tavily Search API | Provider's official help confirms customer-facing/commercial SaaS use is permitted, including the free Researcher plan. Search output may be stored; cross-customer cached-output sharing requires Tavily confirmation. Underlying publisher rights remain the customer's responsibility. | **Adapter deployed and catalog enabled; key not connected, so worker makes no Tavily calls yet** |
+| Google News RSS search | Endpoint undocumented; commercial automated use permissions not established. | **Suspended** |
+| Bing News RSS search | RSS endpoint terms/use scope not confirmed for commercial automated discovery. | **Suspended** |
+| DuckDuckGo HTML search | Terms do not grant scraping permission for the HTML search interface. | **Suspended** |
+| Reddit/community scraping | Automated third-party indexing permissions not established; direct RSS was throttled/errors. | **Suspended** |
+| GDELT Project DOC 2.0 | Open access with attribution reviewed; live DOC API tests timed out/429. | **Disabled/unreliable** |
+| Brave Search API | Removed from worker and retired in catalog. | **Retired** |
 
-## Changes made
-- Removed commercial discovery calls to Google/Bing RSS, DDG HTML, and Reddit.
-- Enabled a single GDELT DOC request per scan (one job at a time), with 20-second timeout and limited records, for verification.
-- GDELT live verification timed out, so its source catalog is now disabled and worker will not repeatedly call it.
-- No public search result is treated as a confirmed enquiry; no automatic contact/outreach is permitted.
+## Tavily integration implemented
+- Production worker adapter uses Tavily Search API `POST https://api.tavily.com/search`, basic depth, one query per claimed job, up to 8 results, 12-second timeout.
+- Worker checks both the catalog enablement/terms-review flags and server-side `TAVILY_API_KEY`. Without the secret, it records `not_connected` and does not make provider calls.
+- Catalog row `tavily_search` is enabled and terms-reviewed; credentials are still absent.
+- Free Researcher plan currently lists 1,000 credits/month, no card, and usage hard-stops unless owner enables pay-as-you-go. Search-credit usage should be monitored.
+- No customer key is exposed to browser code. No auto-outreach. Public search results remain research candidates—not confirmed enquiries.
+- Avoid sharing cached results across businesses unless provider confirms this use; results are stored business-specific.
 
-## Recommended next source
-Use a provider with explicit commercial API permission and documented rate limits, ideally with a free tier or owner-approved budget. Examples to evaluate before enabling: licensed search API, an owner-hosted SearXNG instance configured with provider-specific permissions, or directly opted-in social/business channels. Do not enable these until provider terms, retention, and display rights are reviewed.
+## Suspended providers
+- Google/Bing RSS, DDG HTML, and Reddit/community scraping are not called by the worker.
+- GDELT is disabled after unreliable 429/timeouts.
+- Brave implementation has been removed.
 
-## References
+## Owner action to connect Tavily
+1. Create/sign into Tavily and accept its account/platform terms.
+2. Generate an API key on the Tavily dashboard. Do not paste the key into this chat or GitHub.
+3. Add the key as Supabase Edge Function secret named `TAVILY_API_KEY` in the project's secure secrets UI.
+4. After adding the secret, trigger/allow a discovery scan and check provider health/credits. The worker adapter is deployed and catalog-enabled.
+5. Keep pay-as-you-go disabled until the owner deliberately approves spending.
+
+## References (provider official)
+- Commercial/customer-facing app permission: https://help.tavily.com/articles/5880393096-permitted-use-customer-applications
+- Tavily pricing/free Researcher plan: https://www.tavily.com/pricing
+- Storage/caching/output retention: https://help.tavily.com/articles/1612400809-storing-caching-retaining-output
+- Attribution/third-party rights: https://help.tavily.com/articles/4716869118-attribution-third-party-content-rights
+- Tavily terms: https://www.tavily.com/terms
 - Google Search machine-generated traffic policy: https://developers.google.com/search/docs/essentials/spam-policies
-- Google News RSS endpoint is undocumented and third-party guides report personal/non-commercial limitations; verify current Google feed notice: https://news.google.com/
 - DuckDuckGo Terms: https://duckduckgo.com/terms
 - GDELT Project: https://www.gdeltproject.org/
-- GDELT DOC API: https://api.gdeltproject.org/api/v2/doc/doc
-- Reddit Terms: https://www.redditinc.com/policies/user-agreement
-
+- Reddit User Agreement: https://www.redditinc.com/policies/user-agreement
