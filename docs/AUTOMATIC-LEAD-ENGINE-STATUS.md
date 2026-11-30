@@ -2,6 +2,15 @@
 
 Updated: 29 November 2026
 
+## Simplified business-owner setup (30 November 2026)
+
+- New business profile now requires only the core discovery context: business name, category, products/niche, target location, and products/services.
+- Website, business phone/email, audience, description, and public-profile display remain optional.
+- After the profile is saved, the app automatically creates/activates the discovery configuration using the business category (goal suggestion) and saved location, then starts the first scan. Owner no longer needs to manually open AI Leads and click Save/Resume Automation.
+- Automatic setup is idempotent for existing businesses with a saved discovery configuration: it does not overwrite their goal/area or restart setup on every dashboard load.
+- If configuration save fails, the dashboard surfaces a clear setup error instead of silently claiming automation is active.
+- Initial scan is attempted immediately; the UI reports scan/provider outcomes. This does not guarantee a signal, enquiry, or lead. Public search candidates remain unverified and must not be converted into confirmed CRM leads without evidence and review.
+
 ## Active automatic workflow
 
 - Retailer profile triggers active discovery config.
