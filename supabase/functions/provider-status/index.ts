@@ -11,13 +11,17 @@ Deno.serve(async(req)=>{
  const {data:{user},error}=await client.auth.getUser();
  if(error||!user)return json({error:"Sign-in required"},401);
  let body;try{body=await req.json()}catch{return json({error:"Invalid JSON"},400)}
- const businessId=String(body.business_id||"");
- if(!businessId)return json({error:"business_id required"},400);
+ const businessId=String(body.business_id||"");if(!businessId)return json({error:"business_id required"},400);
  const {data:b,error:bErr}=await client.from("businesses").select("id,owner_user_id").eq("id",businessId).single();
  if(bErr||b.owner_user_id!==user.id)return json({error:"Business access denied"},403);
  const {data:sources,error:sErr}=await client.from("ai_discovery_sources").select("source_key,display_name,enabled,requires_credentials,terms_reviewed").order("display_name");
  if(sErr)return json({error:"Source catalog unavailable"},500);
- const brave=sources.find(s=>s.source_key==="brave_public_web_search");
- const gdelt=sources.find(s=>s.source_key==="gdelt_free_news_search");
- return json({status:"checked",providers:{brave_public_search:{configured:!!Deno.env.get("BRAVE_SEARCH_API_KEY"),enabled:!!brave?.enabled,terms_reviewed:!!brave?.terms_reviewed},gdelt_news_search:{configured:true,enabled:!!gdelt?.enabled,terms_reviewed:!!gdelt?.terms_reviewed},openai_content_generation:{configured:!!Deno.env.get("OPENAI_API_KEY")},meta_facebook_instagram:{connected:false},google_business_profile:{connected:false},whatsapp_opt_in:{connected:false}},catalog:sources.map(s=>({source_key:s.source_key,display_name:s.display_name,enabled:s.enabled,credentials_required:s.requires_credentials,terms_reviewed:s.terms_reviewed})),checked_at:new Date().toISOString(),note:"Credentials are never returned. Provider state reflects configured credentials and the approved source catalog."});
+ const tavily=sources.find(s=>s.source_key==="tavily_search");
+ const keyConfigured=!!Deno.env.get("TAVILY_API_KEY");
+ const tavilyStatus=!tavily?.enabled?"disabled":!tavily?.terms_reviewed?"terms_review_required":!keyConfigured?"not_connected":"connected";
+ return json({status:"checked",providers:{
+   tavily_web_search:{configured:keyConfigured,enabled:!!tavily?.enabled,terms_reviewed:!!tavily?.terms_reviewed,status:tavilyStatus},
+   openai_content_generation:{configured:!!Deno.env.get("OPENAI_API_KEY")},
+   meta_facebook_instagram:{connected:false},google_business_profile:{connected:false},whatsapp_opt_in:{connected:false}
+ },catalog:sources.map(s=>({source_key:s.source_key,display_name:s.display_name,enabled:s.enabled,credentials_required:s.requires_credentials,terms_reviewed:s.terms_reviewed})),checked_at:new Date().toISOString(),note:tavilyStatus==="connected"?"Tavily is connected. Scheduled discovery can query approved public web results.":"Scheduled discovery scheduler is active, but Tavily search is not connected. No other search fallback is used. Add TAVILY_API_KEY securely in Supabase Edge Function secrets; never expose it to the browser."});
 });
