@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classify, norm } from "./classifier.js";
+import { buildDiscoveryQueries, chooseBusinessCategory, cleanBusinessTerms } from "./query-builder.js";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-leadpilot-worker-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -13,11 +14,7 @@ const parseRss=(xml:string,provider:string)=>[...xml.matchAll(/<item\b[^>]*>([\s
  const block=m[1];const field=(tag:string)=>xmlDecode((block.match(new RegExp("<"+tag+"[^>]*>([\\s\\S]*?)<\\/"+tag+">","i"))||[])[1]||"").trim();
  return {title:field("title"),url:field("link"),date:field("pubDate"),description:field("description"),domain:provider};
 }).filter(x=>x.title&&x.url);
-function buildQueries(category:string,area:string,terms:string[]){
- const main=terms.slice(0,4);const phrase=main.slice(0,2).map(t=>'"'+t+'"').join(" OR ");
- const queries=['"'+category+'" "'+area+'"','('+phrase+') "'+area+'" (looking for OR need OR recommend OR quote OR price OR hire)','('+phrase+') "'+area+'" (chahiye OR kahan OR kharid OR recommendation OR quotation)'];
- return [...new Set(queries.map(q=>q.replace(/\s+/g," ").trim()).filter(Boolean))].slice(0,3);
-}
+
 async function searchGdelt(query:string){
  // Compact query syntax: avoid complex OR/group operators which often time out.
  const compact=query.replace(/[()]/g," ").replace(/\\bOR\\b/gi," ").replace(/\\s+/g," ").trim().slice(0,180);
@@ -103,10 +100,10 @@ Deno.serve(async(req)=>{
    if(bErr||!biz||cErr||!cfg)throw new Error("Business or active discovery configuration missing");
    const run=await admin.from("ai_discovery_runs").insert({business_id:biz.id,config_id:cfg.id,status:"running",started_at:started,source_name:approved?"Scheduled automatic multi-source discovery":"Scheduled internal check"}).select("id").single();
    if(run.error)throw run.error;runId=run.data.id;
-   const category=biz.niche||biz.business_type||biz.name,area=cfg.area||biz.location||"India";
-   const rawTerms=[biz.niche,biz.business_type,...(biz.services||[]),...(cfg.keywords||[])].filter(Boolean).map((t:string)=>String(t).trim().toLowerCase()).filter((t:string)=>t.length>=3);
-   const terms=[...new Set(rawTerms)];
-   const queries=buildQueries(category,area,terms.length?terms:[category]);
+   const category=chooseBusinessCategory(biz.niche,biz.business_type,biz.services||[]),area=cfg.area||biz.location||"India";
+   const rawTerms=[biz.niche,biz.business_type,...(biz.services||[]),...(cfg.keywords||[])].filter(Boolean).map((t:string)=>String(t).trim().toLowerCase());
+   const terms=cleanBusinessTerms(rawTerms);
+   const queries=buildDiscoveryQueries(category,area,terms);
    let all:any[]=[],providerErrors:string[]=[],gdeltSuccess=0,gdeltFailure=0,rssSuccess=0,rssFailure=0,braveSuccess=0,braveFailure=0;
    if(approved){
     // GDELT is temporarily disabled after repeated API timeouts. Google/Bing RSS are the free primary sources.
