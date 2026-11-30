@@ -14,7 +14,7 @@ Updated: 1 December 2026 — verified after discovery-worker v45
 - `content-generation`: v8 ACTIVE
 - `process-discovery-scan`: v14 ACTIVE
 - `public-intent-search`: v13 ACTIVE
-- `submit-lead`: v9 ACTIVE
+- `submit-lead`: v10 ACTIVE (immediate in-app `new_enquiry` notification after successful lead save; notification failures do not fail the enquiry)
 - `provider-status`: v3 ACTIVE
 
 ## Scheduled jobs (verified active)
@@ -34,7 +34,7 @@ Updated: 1 December 2026 — verified after discovery-worker v45
 ## Code/database updates
 - Worker request rate reduced for community search to avoid parallel RSS throttling; then direct Reddit RSS was removed in favor of DDG site search.
 - Brave provider catalog entry set disabled and unreviewed/retired.
-- No fake leads or fabricated enquiry records were inserted.
+- New-enquiry owner in-app notification is implemented and deployed (`submit-lead` v10). A notification write failure is returned as a soft status and does not roll back a saved enquiry.\n- Public intake validation smoke test (consent missing) returned HTTP 400 with the expected consent-required message; no lead record was created.\n- Dashboard source-status text updated to match current providers and remove stale Brave configuration messaging.\n- No fake leads or fabricated enquiry records were inserted.
 - Automatic scanning remains active with the existing 4-hour config interval. Manual verification scans were queued and completed.
 
 ## Remaining owner actions (not safely automatable without owner credentials/approval)
