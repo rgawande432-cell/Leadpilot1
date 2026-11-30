@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildOpportunityRadar, buildMarketingExperiment } from "../../supabase/functions/leadpilot-discovery-worker/growth-intelligence.js";
+import { buildOpportunityRadar, buildMarketingExperiment, weeklyOpportunityFingerprint } from "../../supabase/functions/leadpilot-discovery-worker/growth-intelligence.js";
 
 test("Opportunity Radar clusters qualified buyer signals into themes",()=>{
  const signals=[
@@ -19,4 +19,12 @@ test("marketing experiments create 3 distinct non-guaranteed enquiry variants",(
  assert.equal(draft.variants.length,3);
  assert.ok(draft.variants.every(v=>v.cta&&v.hook&&v.body));
  assert.ok(draft.hypothesis.includes("compare variants"));
+});
+
+test("weekly opportunity fingerprint is stable within a UTC week and changes across themes",()=>{
+ const a=weeklyOpportunityFingerprint("biz-1","pricing-and-quotes","2026-11-30T12:00:00Z");
+ const b=weeklyOpportunityFingerprint("biz-1","pricing-and-quotes","2026-12-02T12:00:00Z");
+ const c=weeklyOpportunityFingerprint("biz-1","recommendations","2026-11-30T12:00:00Z");
+ assert.equal(a,b);
+ assert.notEqual(a,c);
 });
