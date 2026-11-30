@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classify, norm } from "./classifier.js";
 import { buildDiscoveryQueries, chooseBusinessCategory, cleanBusinessTerms, rotateDiscoveryQueries } from "./query-builder.js";
-import { buildOpportunityRadar, buildMarketingExperiment, weeklyOpportunityFingerprint } from "./growth-intelligence.js";
+import { buildOpportunityRadar, buildResearchTrendRadar, buildMarketingExperiment, weeklyOpportunityFingerprint } from "./growth-intelligence.js";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-leadpilot-worker-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -127,7 +127,8 @@ Deno.serve(async(req)=>{
    let all:any[]=[],providerErrors:string[]=[],tavilySuccess=0,tavilyFailure=0,gdeltSuccess=0,gdeltFailure=0;
    if(approved){
     // One bounded provider request per scan. GDELT is news/research only and never promoted to a confirmed enquiry.
-    const searchResult=await Promise.allSettled([provider==="tavily"?searchTavily(queries[0]):searchGdelt(queries[0])]);
+    const gdeltQuery="\""+category+"\" \""+area+"\" (looking OR need OR quote OR price OR recommend OR buy)";
+    const searchResult=await Promise.allSettled([provider==="tavily"?searchTavily(queries[0]):searchGdelt(gdeltQuery)]);
     for(const result of searchResult){if(result.status==="fulfilled"){if(provider==="tavily"){tavilySuccess++;all.push(...result.value);}else{gdeltSuccess++;all.push(...result.value);}}else{if(provider==="tavily")tavilyFailure++;else gdeltFailure++;providerErrors.push(provider+": "+String(result.reason?.message||result.reason));}}
    }
    const unique=new Map<string,any>();
@@ -137,9 +138,12 @@ Deno.serve(async(req)=>{
    // Opportunity Radar: cluster buyer-intent evidence, persist grounded research themes, and create one owner-review experiment draft/day.
    const radarInput=candidates.map(item=>{const evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000);const h=classify(evidence,terms,area,item.date,true);return {title:item.title,description:item.description||"",url:item.url,domain:item.domain,intent:h.intent,matchedTerms:h.matched,areaMatch:h.areaMatch,fresh:h.fresh};});
    const radar=buildOpportunityRadar(radarInput,category,area);
+   // GDELT news is not buyer intent. When intent radar is empty, surface low-confidence research topics separately.
+   const researchRadar=provider===\"gdelt\"&&radar.length===0?buildResearchTrendRadar(candidates,category,area):[];
+   const growthRadar=[...radar,...researchRadar].slice(0,4);
    const radarSaved:any[]=[];
 
-   for(const opp of radar){
+   for(const opp of growthRadar){
     const fingerprint=weeklyOpportunityFingerprint(biz.id,opp.theme);
     const saveOpp=await admin.rpc("upsert_leadpilot_growth_opportunity",{p_business_id:biz.id,p_run_id:runId,p_fingerprint:fingerprint,p_theme:opp.theme,p_title:opp.title,p_summary:opp.summary,p_quality_score:opp.quality_score,p_signal_count:opp.signal_count,p_evidence_urls:opp.evidence_urls,p_recommended_action:opp.recommended_action});
     if(!saveOpp.error&&saveOpp.data){radarSaved.push({...opp,id:saveOpp.data});}
@@ -179,7 +183,7 @@ Deno.serve(async(req)=>{
    }
    const now=new Date().toISOString();
    const note=provider==="tavily"?"Scheduled scan used Tavily. Public results are unverified research; no automatic contact.":provider==="gdelt"?"Scheduled scan used GDELT free news search. News articles are growth research only and are not promoted to enquiry/lead records.":"Scheduled scan completed without external search because no approved source is connected/enabled. No fake leads were created.");
-   const report={business_name:biz.name,area,niche:category,queries,provider:provider==="tavily"?"Tavily Web Search API":provider==="gdelt"?"GDELT DOC 2.0 news research":"No approved search provider",candidate_articles:candidates.length,pending_search_candidates:savedCount,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,marketing_experiment_status:experimentStatus,external_search_status:provider==="none"?"not_connected":provider+"-connected",source_health:{tavily:tavilySourceStatus,tavily_success:tavilySuccess,tavily_failure:tavilyFailure,gdelt:gdeltSourceStatus,gdelt_success:gdeltSuccess,gdelt_failure:gdeltFailure,free_news:"disabled_terms_review",community:"disabled_terms_review",duckduckgo:"disabled_terms_review"},duckduckgo_search_status:"disabled_terms_review",external_search_errors:providerErrors.slice(0,8),note};
+   const report={business_name:biz.name,area,niche:category,queries,provider:provider==="tavily"?"Tavily Web Search API":provider==="gdelt"?"GDELT DOC 2.0 news research":"No approved search provider",candidate_articles:candidates.length,pending_search_candidates:savedCount,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,news_research_themes:researchRadar.length,marketing_experiment_status:experimentStatus,external_search_status:provider==="none"?"not_connected":provider+"-connected",source_health:{tavily:tavilySourceStatus,tavily_success:tavilySuccess,tavily_failure:tavilyFailure,gdelt:gdeltSourceStatus,gdelt_success:gdeltSuccess,gdelt_failure:gdeltFailure,free_news:"disabled_terms_review",community:"disabled_terms_review",duckduckgo:"disabled_terms_review"},duckduckgo_search_status:"disabled_terms_review",external_search_errors:providerErrors.slice(0,8),note};
    await admin.from("ai_discovery_runs").update({status:"completed",completed_at:now,signals_found:newCount,leads_created:0,source_name:approved?"Tavily Web Search API":"Scheduled discovery — provider not connected",error_summary:note}).eq("id",runId);
    await admin.from("ai_discovery_jobs").update({status:"completed",completed_at:now,next_retry_at:null,error_message:null,metadata:{...(job.metadata||{}),report}}).eq("id",job.id);
    reports.push({job_id:job.id,run_id:runId,report});
