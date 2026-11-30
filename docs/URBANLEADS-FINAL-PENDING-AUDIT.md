@@ -1,6 +1,6 @@
 # UrbanLeads Infrastructure & Completion Audit
 
-Updated: 1 December 2026 — verified after provider-status/UI correction (worker v52)
+Updated: 1 December 2026 — verified after provider-status/UI correction (worker v53)
 
 ## Production architecture
 - Frontend: Vercel project `leadpilot1`; production deployment READY on main. `urbanbuying.com` and `www.urbanbuying.com` configured.
@@ -9,7 +9,7 @@ Updated: 1 December 2026 — verified after provider-status/UI correction (worke
 - No Cloudflare or Render infrastructure was deleted or migrated during this work.
 
 ## Active Edge Functions (verified 1 Dec)
-- `leadpilot-discovery-worker`: v52 ACTIVE; Tavily basic-search adapter deployed; reports provider `not_connected` when catalog is approved but key missing.
+- `leadpilot-discovery-worker`: v53 ACTIVE; Tavily basic-search adapter deployed; reports provider `not_connected` when catalog is approved but key missing.
 - `provider-status`: v4 ACTIVE; reports Tavily configured/enabled/terms status explicitly (no stale Brave/GDELT status check).
 - `public-business-profile`: v2 ACTIVE.
 - `content-generation`: v8 ACTIVE.
@@ -42,7 +42,7 @@ Updated: 1 December 2026 — verified after provider-status/UI correction (worke
 - Production deployment READY for latest provider-status and UI copy commit; READY is deployment status, not a runtime lead test.
 
 ## Recent verified issue fixes
-- Historical discovery failures included `freeSourceStatus is not defined` in worker v50; the current v52 source no longer references that variable and deploy completed ACTIVE.
+- Historical discovery failures included `freeSourceStatus is not defined` in worker v50; current v53 source no longer references that variable and deploy completed ACTIVE. A manual diagnostic job was run successfully through the worker; it completed, created no fake leads, and reported Tavily key missing.
 - Dashboard previously claimed RSS/Brave sources were active/optional. UI copy now states Tavily is required and reports `not_connected` clearly.
 - Provider-status endpoint now checks Tavily only, returns secure-key configured status, and never exposes credentials.
 - Scheduled cron jobs were rechecked active; scan schedule (5 min), enqueue due scans (30 min), retry (10 min), and follow-up reminders (15 min).
