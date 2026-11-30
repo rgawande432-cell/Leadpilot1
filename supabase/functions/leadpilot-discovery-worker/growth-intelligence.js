@@ -42,3 +42,16 @@ export function weeklyOpportunityFingerprint(businessId,theme,dateValue=new Date
  const first=new Date(Date.UTC(date.getUTCFullYear(),0,4));const week=Math.ceil(((date.getTime()-first.getTime())/86400000+1)/7);
  return String(businessId)+":"+String(theme)+":"+date.getUTCFullYear()+"-"+String(week).padStart(2,"0");
 }
+
+export function buildResearchTrendRadar(articles=[],category="local business",area="India"){
+ const lanes=[
+  {theme:"local-market-trends",re:/trend|growing|growth|demand|popular|market|consumer|customer/i,action:"Use the cited coverage as a discussion topic; publish a helpful local explainer and invite customers to share their needs."},
+  {theme:"pricing-and-cost-context",re:/price|cost|budget|afford|rate|inflation/i,action:"Create a transparent price-factor guide. Avoid copying prices from articles; ask customers for requirements before quoting."},
+  {theme:"product-and-service-innovation",re:/launch|new product|innovation|technology|upgrade|feature/i,action:"Create a comparison or educational post explaining what this development may mean for local customers."},
+  {theme:"seasonal-and-calendar-opportunities",re:/season|festival|holiday|monsoon|summer|winter|year.end/i,action:"Prepare a timely, useful checklist or seasonal guide for the local audience without inventing stock or offers."},
+  {theme:"projects-and-infrastructure",re:/project|construction|infrastructure|development|opening|expansion/i,action:"Explore whether the cited local development creates a relevant service need; share a factual explainer and invite enquiries."}
+ ];
+ const groups=new Map();
+ for(const article of articles||[]){const text=String(article.title||"")+" "+String(article.description||"");for(const lane of lanes){if(lane.re.test(text)){if(!groups.has(lane.theme))groups.set(lane.theme,{lane,items:[]});groups.get(lane.theme).items.push(article);break;}}}
+ return [...groups.values()].map(({lane,items})=>({theme:lane.theme,title:lane.theme.replace(/-/g," ")+" research for "+category+" in "+area,summary:items.length+" recent news/research article(s) suggest a topic to investigate. This is market research—not verified demand or enquiries.",quality_score:Math.min(55,25+items.length*5),signal_count:items.length,evidence_urls:[...new Set(items.map((x:any)=>x.url).filter(Boolean))].slice(0,8),recommended_action:lane.action,top_url:items[0]?.url||null})).sort((a,b)=>b.signal_count-a.signal_count).slice(0,3);
+}
