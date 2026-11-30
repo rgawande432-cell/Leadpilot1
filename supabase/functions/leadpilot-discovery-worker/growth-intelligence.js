@@ -1,4 +1,4 @@
-const normalize = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9\\s]/g," ").replace(/\\s+/g," ").trim();
+const normalize = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9\s]/g," ").replace(/\s+/g," ").trim();
 const themeOf = (candidate) => {
  const text=normalize(candidate.title+" "+candidate.description);
  if(/price|cost|quote|quotation|budget|affordable/.test(text)) return "pricing-and-quotes";
