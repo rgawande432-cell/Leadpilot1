@@ -4,9 +4,9 @@ const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,
 const safe=(s:any)=>String(s||"").trim();
 const freeTemplates=(business:any,type:string,body:any)=>{
  const name=safe(business.name),niche=safe(business.niche||business.business_type),area=safe(business.location),services=Array.isArray(business.services)?business.services.map(safe).filter(Boolean):safe(business.services).split(",").map((s:string)=>s.trim()).filter(Boolean);
- const offer=services[0]||niche||"हमारी सेवाएं",lang=safe(body.language||"Hindi and simple English");
- const contact=business.phone?("संपर्क: "+business.phone):"अपनी आवश्यकता बताने के लिए हमें संदेश भेजें";
- const hindi=/(hindi|हिंदी|हिन्दी)/i.test(lang);
+ const offer=services[0]||niche||"our services",lang="English";
+ const contact=business.phone?("Contact: "+business.phone):"Send us your requirement to enquire.";
+ const hindi=false;
  const hashtags=["#"+niche.replace(/[^a-zA-Z0-9]/g,""),"#"+area.split(",")[0].replace(/[^a-zA-Z0-9]/g,""),"#LocalBusiness"].filter(h=>h.length>1).join(" ");
  const postsHindi=[
   ["काम की सलाह",offer+" चुनने से पहले अपनी जरूरत, बजट और जरूरी सवाल लिख लें। इससे सही विकल्प समझने में मदद मिलेगी।",offer+" के बारे में सहायता चाहिए? "+contact],
@@ -49,8 +49,8 @@ Deno.serve(async(req)=>{
  if(!key){const fallback=freeTemplates(business,type,body);return json({status:"template_generated",type,model:"free-local-template-engine",content:fallback.content,language:fallback.language,disclaimer:fallback.disclaimer});}
  const model=Deno.env.get("OPENAI_MODEL")||"gpt-6-luna";
  const services=Array.isArray(business.services)?business.services.join(", "):String(business.services||"");
- const instructions="You are an organic local-business marketing assistant. Produce truthful, non-spammy content in the language requested. Do not invent prices, guarantees, certifications, offers, reviews, customer stories, availability or facts. Keep it local and useful, avoid exaggerated claims and ad-like pressure. Use the supplied business details only. If details are missing, ask questions rather than fabricate.";
- const input={business_name:business.name,niche:business.niche||business.business_type,description:business.description,area:business.location,services,phone:business.phone,website:business.website,language:body.language||"Hindi and simple English",goal:body.goal||"organic enquiries",type,topic:body.topic||""};
+ const instructions="You are an organic local-business marketing assistant. Produce all customer-facing content in clear, natural English only. Produce truthful, non-spammy content. Do not invent prices, guarantees, certifications, offers, reviews, customer stories, availability or facts. Keep it local and useful, avoid exaggerated claims and ad-like pressure. Use the supplied business details only. If details are missing, ask questions rather than fabricate.";
+ const input={business_name:business.name,niche:business.niche||business.business_type,description:business.description,area:business.location,services,phone:business.phone,website:business.website,language:"English",goal:body.goal||"organic enquiries",type,topic:body.topic||""};
  const prompt=type==="faq"?"Create 8 practical FAQs with concise answers, grounded only in business details. Return plain text with numbered Q/A.":type==="campaign"?"Create one organic campaign plan: audience, topic, 3 post variations, CTA, suggested cadence and measurement. Return concise plain text.":"Create 5 distinct organic social posts for this local business. Each includes a short title, body, useful customer tip, soft CTA and relevant hashtags. Return numbered plain-text posts.";
  const response=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model,instructions,input:prompt+"\nBusiness data (JSON): "+JSON.stringify(input),max_output_tokens:1200})});
  if(!response.ok)return json({status:"provider_error",provider_status:response.status,error:"AI provider request failed. Check API key, model access, billing and quota."},502);
