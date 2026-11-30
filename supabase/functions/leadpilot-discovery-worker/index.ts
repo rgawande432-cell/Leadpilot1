@@ -155,11 +155,11 @@ Deno.serve(async(req)=>{
    const queries=rotateDiscoveryQueries(allQueries,rotationSeed,3);
    let all:any[]=[],providerErrors:string[]=[],gdeltSuccess=0,gdeltFailure=0,rssSuccess=0,rssFailure=0,communitySuccess=0,communityFailure=0,duckSuccess=0,duckFailure=0;
    if(approved){
-    // GDELT is temporarily disabled after repeated API timeouts. Google/Bing RSS are the free primary sources.
+    // GDELT remains disabled after timeouts; keyless Google/Bing RSS, DuckDuckGo, and Reddit are used.
     const rssTasks=queries.flatMap(q=>[searchRss(q,"Google News RSS"),searchRss(q,"Bing News RSS")]);
     const communityTasks=queries.map(q=>searchCommunityRss(q));
     const duckTasks=queries.map(q=>searchDuckDuckGo(q));
-    if(braveApproved){try{all.push(...await searchBrave(queries[0],braveKey));braveSuccess++;}catch(e){braveFailure++;providerErrors.push("Brave: "+String(e instanceof Error?e.message:e));}}
+
     const [rss,community,duck]=await Promise.all([Promise.allSettled(rssTasks),Promise.allSettled(communityTasks),Promise.allSettled(duckTasks)]);
     for(const result of rss){if(result.status==="fulfilled"){rssSuccess++;all.push(...result.value);}else{rssFailure++;providerErrors.push("RSS: "+String(result.reason?.message||result.reason));}}
     for(const result of community){if(result.status==="fulfilled"){communitySuccess++;all.push(...result.value);}else{communityFailure++;providerErrors.push("Community RSS: "+String(result.reason?.message||result.reason));}}
