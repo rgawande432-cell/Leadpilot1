@@ -29,5 +29,5 @@ test("rotating batches are deterministic, distinct, and cover all query lanes", 
  assert.equal(all.length,18);
  for(const batch of batches)assert.equal(batch.length,3);
  assert.deepEqual(batches[0],rotateDiscoveryQueries(all,0,3));
- assert.equal(new Set(batches.flat()).size,12);
+ assert.equal(new Set(batches.flat()).size,18);
 });
