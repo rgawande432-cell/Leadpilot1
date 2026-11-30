@@ -40,12 +40,12 @@ Updated: 1 December 2026 — verified after discovery-worker v45
 ## Remaining owner actions (not safely automatable without owner credentials/approval)
 1. Configure custom SMTP in Supabase Auth using the owner’s mail-provider account/credentials for reliable signup, confirmation, and password-reset delivery.
 2. Complete legal/terms review for current public search-source usage and any proposed additional provider. No legal conclusion is implied by technical success.
-3. Set GitHub repository visibility to Private if the owner wants proprietary source code protected; connected GitHub tools do not offer repository visibility changes.
+3. Repository visibility is currently **Public** (verified from GitHub API). Set it to Private in GitHub Settings if proprietary source code should be protected; connected GitHub tools do not offer repository visibility changes.
 4. Perform a real owner-side end-to-end enquiry test: public profile/form, lead ingestion, owner notification, and contact/follow-up. No fake lead was created for production testing.
 5. Optional Render/Cloudflare historical audit: only if owner explicitly wants those old workspaces checked; current frontend runs on Vercel and no migration is needed for current production.
 
 ## Latest deployment verification
 - Supabase worker v45 ACTIVE.
-- Vercel production deployment READY for commit `42312ce138f1866ddaef9a21ec5e15dbc0ee85f8` (DDG community-search fallback update).
+- Vercel production deployment READY for the latest main commit `b82de2b5dff4693e6b052e3ce20bd9b2a8fea6fb` (pending-audit update), with GitHub Vercel status success. The prior source-status and enquiry-notification commits also deployed READY.
 - Vercel custom domains verified: `urbanbuying.com`, `www.urbanbuying.com` redirect to apex; `preview.urbanbuying.com` also verified.
-- Latest manual discovery test batch completed 4/4 jobs successfully with all active search sources healthy; no qualified new signals were found.
+- Latest manual discovery verification batch completed 8/8 jobs successfully with all active search sources healthy; no qualified new signals were found.\n- Intake consent validation was smoke-tested and rejected an unconsented request with HTTP 400; no production test lead was inserted.
