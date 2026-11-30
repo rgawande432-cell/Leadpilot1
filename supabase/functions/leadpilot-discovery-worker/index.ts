@@ -49,12 +49,12 @@ async function searchDuckDuckGo(query:string){
  return results;
 }
 async function searchCommunityRss(query:string){
- // Reddit public search RSS may surface community posts expressing local needs.
+ // Reddit-targeted DuckDuckGo public search may surface community posts expressing local needs.
  // Treat these only as unverified public signals; never contact posters automatically.
  const compact=query.replace(/[()]/g," ").replace(/\bOR\b/gi," ").replace(/\s+/g," ").trim().slice(0,180);
  const u=new URL("https://www.reddit.com/search.rss");u.searchParams.set("q",compact);u.searchParams.set("sort","new");u.searchParams.set("limit","10");
  const r=await timeoutFetch(u,{"Accept":"application/atom+xml, application/rss+xml, application/xml, text/xml","User-Agent":"UrbanLeads public-search/1.0"},7000);
- if(!r.ok)throw new Error("Community RSS HTTP "+r.status);
+ if(!r.ok)throw new Error("Community search HTTP "+r.status);
  const xml=await r.text();
  const entries=[...xml.matchAll(/<entry\b[^>]*>([\s\S]*?)<\/entry>/gi)].map(m=>{
   const block=m[1],field=(tag:string)=>xmlDecode((block.match(new RegExp("<"+tag+"[^>]*>([\\s\\S]*?)</"+tag+">","i"))||[])[1]||"").trim();
@@ -154,12 +154,13 @@ Deno.serve(async(req)=>{
     const rssTasks=queries.flatMap(q=>[searchRss(q,"Google News RSS"),searchRss(q,"Bing News RSS")]);
     // Reddit search RSS rate-limits parallel requests (HTTP 429). Query only one rotating lane per job to reduce pressure; coverage rotates across future scans.
     const communityQuery=queries[(Number(job.attempts||0)+new Date().getUTCDate())%queries.length];
-    const communityTasks=[searchCommunityRss(communityQuery)];
-    const duckTasks=queries.map(q=>searchDuckDuckGo(q));
+    // Reddit RSS has repeatedly returned 429/404. Use DDG's site-restricted index instead (no direct Reddit endpoint), sharing the existing DuckDuckGo request budget.
+    const communityTasks=[searchDuckDuckGo('site:reddit.com '+communityQuery)];
+    const duckTasks=queries.slice(0,2).map(q=>searchDuckDuckGo(q));
 
     const [rss,community,duck]=await Promise.all([Promise.allSettled(rssTasks),Promise.allSettled(communityTasks),Promise.allSettled(duckTasks)]);
     for(const result of rss){if(result.status==="fulfilled"){rssSuccess++;all.push(...result.value);}else{rssFailure++;providerErrors.push("RSS: "+String(result.reason?.message||result.reason));}}
-    for(const result of community){if(result.status==="fulfilled"){communitySuccess++;all.push(...result.value);}else{communityFailure++;providerErrors.push("Community RSS: "+String(result.reason?.message||result.reason));}}
+    for(const result of community){if(result.status==="fulfilled"){communitySuccess++;all.push(...result.value);}else{communityFailure++;providerErrors.push("Community search: "+String(result.reason?.message||result.reason));}}
     for(const result of duck){if(result.status==='fulfilled'){duckSuccess++;all.push(...result.value);}else{duckFailure++;providerErrors.push('DuckDuckGo: '+String(result.reason?.message||result.reason));}}
    }
    const unique=new Map<string,any>();
@@ -210,7 +211,7 @@ Deno.serve(async(req)=>{
     savedCount+=saved.data?.length||0;newCount+=batch.filter(x=>!existingByKey.has(x.dedupe)).length;explicitCount+=batch.filter(x=>x.intent==="explicit").length;questionCount+=batch.filter(x=>x.intent==="question").length;
    }
    const now=new Date().toISOString();
-   const note="Scheduled discovery completed using Google/Bing News RSS, DuckDuckGo public search, Reddit public search RSS and Growth Engine v11 with 18 rotating intent lanes and rate-limited community RSS. Community posts are public, unverified signals; no automated outreach. AI enrichment is conservative and cannot promote research/noise into buyer intent. Public signals are not confirmed buyers.";
+   const note="Scheduled discovery completed using Google/Bing News RSS, DuckDuckGo public search, Reddit public search RSS and Growth Engine v12 with 18 rotating intent lanes; Reddit RSS replaced by DDG site-restricted search. Community posts are public, unverified signals; no automated outreach. AI enrichment is conservative and cannot promote research/noise into buyer intent. Public signals are not confirmed buyers.";
    const report={business_name:biz.name,area,niche:category,queries,provider:"Google News RSS + Bing News RSS + DuckDuckGo public search + Reddit public search RSS",candidate_articles:candidates.length,pending_search_candidates:savedCount,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,marketing_experiment_status:experimentStatus,external_search_status:approved?"connected":"source_disabled",source_health:{free_news:freeSourceStatus,community:communitySourceStatus,duckduckgo:duckSourceStatus,gdelt:"disabled_timeout",rss_success:rssSuccess,rss_failure:rssFailure,community_success:communitySuccess,community_failure:communityFailure,duck_success:duckSuccess,duck_failure:duckFailure},duckduckgo_search_status:duckSourceStatus,external_search_errors:providerErrors.slice(0,8),note};
    await admin.from("ai_discovery_runs").update({status:"completed",completed_at:now,signals_found:newCount,leads_created:0,source_name:"Automatic multi-source discovery",error_summary:note}).eq("id",runId);
    await admin.from("ai_discovery_jobs").update({status:"completed",completed_at:now,next_retry_at:null,error_message:null,metadata:{...(job.metadata||{}),report}}).eq("id",job.id);
@@ -222,5 +223,5 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message});
   }
  }));
- return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v11"});
+ return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v12"});
 });
