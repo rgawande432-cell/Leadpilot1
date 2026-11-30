@@ -17,6 +17,7 @@ This is a technical risk review, not legal advice. Source access does not imply 
 | Brave Search API | Removed from worker and retired in catalog. | **Retired** |
 
 ## Tavily integration implemented
+- The owner-facing public-intent search Edge Function was also updated to use Tavily only (v14); the previous Google/Bing RSS fallback has been removed. It returns a clear provider-not-connected status when the key is absent.
 - Production worker adapter uses Tavily Search API `POST https://api.tavily.com/search`, basic depth, one query per claimed job, up to 8 results, 12-second timeout.
 - Worker checks both the catalog enablement/terms-review flags and server-side `TAVILY_API_KEY`. Without the secret, it records `not_connected` and does not make provider calls.
 - Catalog row `tavily_search` is enabled and terms-reviewed; credentials are still absent.
