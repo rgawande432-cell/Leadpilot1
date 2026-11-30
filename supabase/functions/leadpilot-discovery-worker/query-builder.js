@@ -1,0 +1,19 @@
+const GENERIC = new Set(["service","services","business","businesses","shop","shops","store","stores","company","companies","local","agency","agencies","pune","india","best","top","product","products","marketing","retail","retailer","retailers"]);
+export const isGenericBusinessTerm = (value) => GENERIC.has(String(value || "").toLowerCase().trim());
+export const cleanBusinessTerms = (terms = []) => [...new Set(terms.map((value) => String(value || "").trim().toLowerCase()).filter((term) => term.length >= 3 && !isGenericBusinessTerm(term)))];
+export function chooseBusinessCategory(niche, businessType, services = []) {
+  const candidates = [niche, businessType, ...services].map((value) => String(value || "").trim()).filter(Boolean);
+  return candidates.find((value) => !isGenericBusinessTerm(value)) || candidates[0] || "local business";
+}
+export function buildDiscoveryQueries(category, area, terms = []) {
+  const safeCategory = isGenericBusinessTerm(category) ? "local business" : String(category || "local business").trim();
+  const safeArea = String(area || "India").trim();
+  const main = cleanBusinessTerms(terms).slice(0, 4);
+  const phrase = main.slice(0, 2).map((term) => '"' + term + '"').join(" OR ");
+  const queries = ['"' + safeCategory + '" "' + safeArea + '"'];
+  if (phrase) {
+    queries.push('(' + phrase + ') "' + safeArea + '" (looking for OR need OR recommend OR quote OR price OR hire)');
+    queries.push('(' + phrase + ') "' + safeArea + '" (chahiye OR kahan OR kharid OR recommendation OR quotation)');
+  }
+  return [...new Set(queries.map((query) => query.replace(/\s+/g, " ").trim()).filter(Boolean))].slice(0, 3);
+}
