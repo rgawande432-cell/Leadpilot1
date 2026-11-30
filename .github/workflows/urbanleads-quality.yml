@@ -48,7 +48,7 @@ jobs:
           import { Script } from 'node:vm';
           const html = readFileSync('index.html', 'utf8');
           const scripts = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)
-            .filter(m => !/type\s*=\s*["']?(?:application\/ld\+json|application\/json|importmap)/i.test(m[1])
+            .filter(m => !/type\s*=\s*["']?(?:application\/ld\+json|application\/json|importmap)/i.test(m[1]))
             .map(m => m[2]).filter(s => s.trim());
           if (!scripts.length) throw new Error('No inline scripts found');
           scripts.forEach((script, index) => {
