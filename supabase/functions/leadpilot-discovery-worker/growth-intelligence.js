@@ -37,3 +37,8 @@ export function buildMarketingExperiment(category,area,opportunity) {
  {name:"Direct-intent",hook:`Looking for ${category} around ${area}?`,body:"Tell us what you are looking for so we can respond with relevant information. Details and availability will be confirmed.",cta:"Request information"}
  ]};
 }
+export function weeklyOpportunityFingerprint(businessId,theme,dateValue=new Date()){
+ const date=new Date(dateValue);const day=(date.getUTCDay()+6)%7;date.setUTCDate(date.getUTCDate()-day+3);
+ const first=new Date(Date.UTC(date.getUTCFullYear(),0,4));const week=Math.ceil(((date.getTime()-first.getTime())/86400000+1)/7);
+ return String(businessId)+":"+String(theme)+":"+date.getUTCFullYear()+"-"+String(week).padStart(2,"0");
+}
