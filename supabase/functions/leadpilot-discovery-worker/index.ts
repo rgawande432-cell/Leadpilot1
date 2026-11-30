@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classify, norm } from "./classifier.js";
-import { buildDiscoveryQueries, chooseBusinessCategory, cleanBusinessTerms, rotateDiscoveryQueries } from "./query-builder.js";
+import { buildDiscoveryQueries, chooseBusinessCategory, cleanBusinessTerms, rotateDiscoveryQueries } from "./query-builder.js";\nimport { buildOpportunityRadar, buildMarketingExperiment } from "./growth-intelligence.js";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-leadpilot-worker-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -65,6 +65,23 @@ async function createDailyDraft(admin:any,biz:any,area:string,category:string,ca
  if(saved.error)return "draft-save-error: "+saved.error.message;
  return mode==="ai"?"ai-draft-created":"template-draft-created";
 }
+async function createGrowthExperiment(admin:any,biz:any,area:string,category:string,opportunity:any){
+ const cutoff=new Date(Date.now()-24*60*60*1000).toISOString();
+ const prior=await admin.from("leadpilot_growth_experiments").select("id").eq("business_id",biz.id).gte("created_at",cutoff).limit(1);
+ if(prior.data?.length)return "already-created-today";
+ const draft=buildMarketingExperiment(category,area,opportunity);
+ const key=Deno.env.get("OPENAI_API_KEY"),model=Deno.env.get("OPENAI_MODEL");
+ if(key&&model){
+  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),6500);
+  try{
+   const res=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},signal:controller.signal,body:JSON.stringify({model,instructions:"Improve the 3 marketing message variants for a local Indian business. Do not invent discounts, prices, claims, testimonials, guarantees, stock, or availability. Keep each variant distinct and concise. Return valid JSON only: {variants:[{name,hook,body,cta}]} with exactly 3 variants. The CTA must invite an enquiry, not claim a sale.",input:JSON.stringify({business:{name:biz.name,category,area,description:biz.description,services:biz.services},opportunity:{theme:opportunity.theme,summary:opportunity.summary},draft_variants:draft.variants}),max_output_tokens:500})});
+   if(res.ok){const body=await res.json();const txt=(Array.isArray(body.output)?body.output:[]).flatMap((o:any)=>Array.isArray(o.content)?o.content:[]).filter((c:any)=>c.type==="output_text").map((c:any)=>c.text||"").join("").trim();const parsed=JSON.parse(txt);if(Array.isArray(parsed.variants)&&parsed.variants.length===3)draft.variants=parsed.variants;}
+  }catch{}finally{clearTimeout(timer);}
+ }
+ const saved=await admin.from("leadpilot_growth_experiments").insert({business_id:biz.id,opportunity_id:opportunity.id||null,hypothesis:draft.hypothesis,channel:draft.channel,variants:draft.variants,status:"draft"}).select("id").single();
+ if(saved.error)return "experiment-save-error: "+saved.error.message;
+ return "experiment-draft-created";
+}
 async function saveSourceHealth(admin:any,businessId:string,sourceKey:string,status:"healthy"|"degraded"|"failed"|"not_connected"|"disabled",notes:string){
  try{
   const old=await admin.from("ai_discovery_source_health").select("consecutive_failures,last_success_at").eq("business_id",businessId).eq("source_key",sourceKey).maybeSingle();
@@ -119,6 +136,16 @@ Deno.serve(async(req)=>{
    for(const item of all){try{const u=new URL(item.url);if(!["http:","https:"].includes(u.protocol))continue;const key=u.href;const prev=unique.get(key);if(!prev||String(item.description||"").length>String(prev.description||"").length)unique.set(key,{...item,url:key});}catch{}}
    const candidates=[...unique.values()].slice(0,60);
    const [ai,contentDraftStatus]=await Promise.all([approved?aiAnalyze(candidates,biz,area):Promise.resolve(null),createDailyDraft(admin,biz,area,category,candidates)]);
+   // Opportunity Radar: cluster buyer-intent evidence, persist grounded research themes, and create one owner-review experiment draft/day.
+   const radarInput=candidates.map(item=>{const evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000);const h=classify(evidence,terms,area,item.date,true);return {title:item.title,description:item.description||"",url:item.url,domain:item.domain,intent:h.intent,matchedTerms:h.matched,areaMatch:h.areaMatch,fresh:h.fresh};});
+   const radar=buildOpportunityRadar(radarInput,category,area);
+   const radarSaved:any[]=[];
+   for(const opp of radar){
+    const saveOpp=await admin.from("leadpilot_growth_opportunities").insert({business_id:biz.id,run_id:runId,theme:opp.theme,title:opp.title,summary:opp.summary,quality_score:opp.quality_score,signal_count:opp.signal_count,evidence_urls:opp.evidence_urls,recommended_action:opp.recommended_action,status:"new"}).select("id").single();
+    if(!saveOpp.error){radarSaved.push({...opp,id:saveOpp.data.id});}
+   }
+   const experimentStatus=radarSaved.length?await createGrowthExperiment(admin,biz,area,category,radarSaved[0]):"no-qualified-opportunity";
+
    const freeSourceStatus=rssSuccess>0?(rssFailure>0?"degraded":"healthy"):"failed";
    await saveSourceHealth(admin,biz.id,"gdelt_free_news_search","disabled","GDELT temporarily disabled after repeated timeouts; free RSS primary. RSS "+rssSuccess+"/"+(rssSuccess+rssFailure)+" successful; "+providerErrors.slice(0,5).join(" | "));
    await saveSourceHealth(admin,biz.id,"free_news_rss",freeSourceStatus,"Google/Bing RSS "+rssSuccess+"/"+(rssSuccess+rssFailure)+" successful; "+providerErrors.slice(0,5).join(" | "));
@@ -149,7 +176,7 @@ Deno.serve(async(req)=>{
    }
    const now=new Date().toISOString();
    const note="Scheduled discovery completed using free RSS search and Growth Engine v3 with 18 rotating intent lanes; target-area relevance can come from the localized search query or result text. AI enrichment is conservative: it can lower weak relevance scores but cannot promote research/noise into buyer intent. Public signals are unverified and not confirmed buyers.";
-   const report={business_name:biz.name,area,niche:category,queries,provider:(braveApproved?"Brave Search API + ":"")+"Google News RSS + Bing News RSS",candidate_articles:candidates.length,pending_search_candidates:savedCount,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,external_search_status:approved?"connected":"source_disabled",source_health:{free_news:freeSourceStatus,gdelt:"disabled_timeout",brave:braveHealth,rss_success:rssSuccess,rss_failure:rssFailure,brave_success:braveSuccess,brave_failure:braveFailure},brave_search_status:braveApproved?"connected":braveSource?.enabled?"enabled_but_key_missing_or_terms_unreviewed":"not_enabled",external_search_errors:providerErrors.slice(0,8),note};
+   const report={business_name:biz.name,area,niche:category,queries,provider:(braveApproved?"Brave Search API + ":"")+"Google News RSS + Bing News RSS",candidate_articles:candidates.length,pending_search_candidates:savedCount,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,marketing_experiment_status:experimentStatus,external_search_status:approved?"connected":"source_disabled",source_health:{free_news:freeSourceStatus,gdelt:"disabled_timeout",brave:braveHealth,rss_success:rssSuccess,rss_failure:rssFailure,brave_success:braveSuccess,brave_failure:braveFailure},brave_search_status:braveApproved?"connected":braveSource?.enabled?"enabled_but_key_missing_or_terms_unreviewed":"not_enabled",external_search_errors:providerErrors.slice(0,8),note};
    await admin.from("ai_discovery_runs").update({status:"completed",completed_at:now,signals_found:newCount,leads_created:0,source_name:"Automatic multi-source discovery",error_summary:note}).eq("id",runId);
    await admin.from("ai_discovery_jobs").update({status:"completed",completed_at:now,next_retry_at:null,error_message:null,metadata:{...(job.metadata||{}),report}}).eq("id",job.id);
    reports.push({job_id:job.id,run_id:runId,report});
@@ -160,5 +187,5 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message});
   }
  }));
- return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-discovery-v6"});
+ return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v7"});
 });
