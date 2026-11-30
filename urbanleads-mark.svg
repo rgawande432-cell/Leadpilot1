@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="UrbanLeads logo">
+<rect width="512" height="512" fill="none"/>
+<g fill="#ff6a00">
+<path d="M78 145H370C320 96 270 66 205 68C150 70 107 100 78 145Z"/>
+<path d="M145 145V432C88 386 66 320 68 254C70 202 98 166 145 145Z"/>
+<path d="M370 68C420 118 445 190 444 254C442 320 414 364 370 370V68Z"/>
+<path d="M145 370H444C391 424 328 445 256 444C205 443 166 418 145 370Z"/>
+</g></svg>
