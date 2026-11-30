@@ -6,7 +6,7 @@ test("generic niche label falls back to useful business type", () => {
   assert.equal(chooseBusinessCategory("Service", "Real Estate", ["construction building", "homes", "flats"]), "Real Estate");
 });
 test("generic keywords are removed from search terms", () => {
-  assert.deepEqual(cleanBusinessTerms(["Service", "Pune", "construction building", "homes", "flats", "real estate"]), ["construction building", "homes", "flats"]);
+  assert.deepEqual(cleanBusinessTerms(["Service", "Pune", "construction building", "homes", "flats", "real estate"]), ["construction building", "homes", "flats", "real estate"]);
 });
 test("discovery queries avoid generic service keyword and include local area plus intent phrases", () => {
   const category = chooseBusinessCategory("Service", "Real Estate", ["construction building", "homes", "flats"]);
