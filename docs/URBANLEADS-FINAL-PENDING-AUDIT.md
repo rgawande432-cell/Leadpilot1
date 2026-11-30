@@ -24,7 +24,7 @@ Updated: 1 December 2026 — verified after discovery-worker v45
 - Follow-up reminders: every 15 minutes
 - Intake rate-limit cleanup: daily 03:00
 
-## Search-source fix and verification
+## Search-source compliance review (Dec 1)\n- Commercial source audit completed. Google News RSS, Bing News RSS, DuckDuckGo HTML scraping, and Reddit-targeted scraping are suspended pending permission review.\n- GDELT DOC commercial-use permission reviewed with attribution; live API timed out in 20-second verification, so catalog disabled until reachable.\n- Source audit document: `docs/URBANLEADS-SOURCE-TERMS-AUDIT.md`.\n- Owner SMTP setup guide: `docs/SMTP-OWNER-SETUP.md`; credentials must be entered by owner in Supabase Auth UI, never committed.\n\n## Search-source fix and verification
 - Removed Brave search implementation from the worker and retired its provider catalog row (disabled, terms-review flag cleared); no Brave calls remain in the worker.
 - Reddit public RSS was producing HTTP 429/404. Replaced direct Reddit RSS with DuckDuckGo site-restricted search for Reddit, sharing the existing DDG request budget.
 - Four verification scans were run after v45: Google/Bing RSS 6/6 successes, DuckDuckGo public search 2/2 successes, community-targeted DDG 1/1 success; no external-search errors reported in these v12 runs.
