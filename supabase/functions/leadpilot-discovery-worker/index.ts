@@ -115,29 +115,31 @@ Deno.serve(async(req)=>{
    const unique=new Map<string,any>();
    for(const item of all){try{const u=new URL(item.url);if(!["http:","https:"].includes(u.protocol))continue;const key=u.href;const prev=unique.get(key);if(!prev||String(item.description||"").length>String(prev.description||"").length)unique.set(key,{...item,url:key});}catch{}}
    const candidates=[...unique.values()].slice(0,60);
-   const ai=approved?await aiAnalyze(candidates,biz,area):null;
-   const contentDraftStatus=await createDailyDraft(admin,biz,area,category,candidates);
+   const [ai,contentDraftStatus]=await Promise.all([approved?aiAnalyze(candidates,biz,area):Promise.resolve(null),createDailyDraft(admin,biz,area,category,candidates)]);
    const freeSourceStatus=rssSuccess>0?(rssFailure>0?"degraded":"healthy"):"failed";
    await saveSourceHealth(admin,biz.id,"gdelt_free_news_search","disabled","GDELT temporarily disabled after repeated timeouts; free RSS primary. RSS "+rssSuccess+"/"+(rssSuccess+rssFailure)+" successful; "+providerErrors.slice(0,5).join(" | "));
    await saveSourceHealth(admin,biz.id,"free_news_rss",freeSourceStatus,"Google/Bing RSS "+rssSuccess+"/"+(rssSuccess+rssFailure)+" successful; "+providerErrors.slice(0,5).join(" | "));
    const braveHealth=!braveSource?.enabled?"disabled":!braveSource?.terms_reviewed||!braveKey?"not_connected":braveSuccess?"healthy":braveFailure?"failed":"not_connected";
    await saveSourceHealth(admin,biz.id,"brave_public_web_search",braveHealth,braveHealth==="not_connected"?"Brave API key missing or source review incomplete":braveHealth==="disabled"?"Brave source disabled":braveFailure?providerErrors.filter(x=>x.startsWith("Brave:")).join(" | "):"Brave search succeeded");
    let savedCount=0,explicitCount=0,questionCount=0,newCount=0;
+   // Prepare eligible records, then duplicate-check and write in batches instead of serial DB round-trips.
+   const eligible:any[]=[];
    for(let i=0;i<candidates.length;i++){
     const item=candidates[i],evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000),heur=classify(evidence,terms,area,item.date),aiItem=ai?.find((x:any)=>Number(x.id)===i);
-    // AI is enrichment only: it cannot upgrade research/noise into buyer intent or override local evidence.
-    const intent=heur.intent;
-    const score=Math.round(Math.max(0,Math.min(100,heur.score)));
-    const matched=heur.matched;
+    const intent=heur.intent,score=Math.round(Math.max(0,Math.min(100,heur.score))),matched=heur.matched;
     if((intent!=="explicit"&&intent!=="question")||score<70||matched.length===0||!heur.fresh||!heur.areaMatch)continue;
-    const summary=String(aiItem?.summary||item.title||"Public web intent signal").slice(0,500);
-    const reason=String(aiItem?.reason||("Matched terms: "+matched.join(", "))).slice(0,400);
-    const dedupe=norm(item.url+"|"+item.title).slice(0,500);
-    const existing=await admin.from("ai_discovery_signals").select("id,verification_status").eq("business_id",biz.id).eq("dedupe_key",dedupe).maybeSingle();
-    const payload={business_id:biz.id,run_id:runId,source_name:(item.domain||"Public search")+" (automatic discovery)",source_url:item.url,evidence:(summary+" — "+reason+" — "+evidence).slice(0,2000),intent_type:intent,signal_date:new Date().toISOString().slice(0,10),score,verification_status:existing.data?.verification_status||"pending",dedupe_key:dedupe};
-    const saved=await admin.from("ai_discovery_signals").upsert(payload,{onConflict:"business_id,dedupe_key"}).select("id").single();
-    if(saved.error)continue;savedCount++;if(!existing.data)newCount++;
-    if(intent==="explicit")explicitCount++;else if(intent==="question")questionCount++;
+    const summary=String(aiItem?.summary||item.title||"Public web intent signal").slice(0,500),reason=String(aiItem?.reason||("Matched terms: "+matched.join(", "))).slice(0,400),dedupe=norm(item.url+"|"+item.title).slice(0,500);
+    eligible.push({item,evidence,intent,score,summary,reason,dedupe});
+   }
+   for(let start=0;start<eligible.length;start+=20){
+    const batch=eligible.slice(start,start+20),keys=batch.map(x=>x.dedupe);
+    const existingRes=await admin.from("ai_discovery_signals").select("dedupe_key,verification_status").eq("business_id",biz.id).in("dedupe_key",keys);
+    if(existingRes.error)throw existingRes.error;
+    const existingByKey=new Map((existingRes.data||[]).map((x:any)=>[x.dedupe_key,x.verification_status]));
+    const payloads=batch.map(x=>({business_id:biz.id,run_id:runId,source_name:(x.item.domain||"Public search")+" (automatic discovery)",source_url:x.item.url,evidence:(x.summary+" — "+x.reason+" — "+x.evidence).slice(0,2000),intent_type:x.intent,signal_date:new Date().toISOString().slice(0,10),score:x.score,verification_status:existingByKey.get(x.dedupe)||"pending",dedupe_key:x.dedupe}));
+    const saved=await admin.from("ai_discovery_signals").upsert(payloads,{onConflict:"business_id,dedupe_key"}).select("dedupe_key");
+    if(saved.error)throw saved.error;
+    savedCount+=saved.data?.length||0;newCount+=batch.filter(x=>!existingByKey.has(x.dedupe)).length;explicitCount+=batch.filter(x=>x.intent==="explicit").length;questionCount+=batch.filter(x=>x.intent==="question").length;
    }
    const now=new Date().toISOString();
    const note="Scheduled discovery completed using free RSS search and enhanced local intent rules v4. AI is enrichment only and cannot promote research/noise into buyer intent. Public signals are unverified and not confirmed buyers.";
