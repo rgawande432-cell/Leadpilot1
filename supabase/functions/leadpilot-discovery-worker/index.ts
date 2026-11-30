@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classify, norm } from "./classifier.js";
 import { buildDiscoveryQueries, chooseBusinessCategory, cleanBusinessTerms, rotateDiscoveryQueries } from "./query-builder.js";
-import { buildOpportunityRadar, buildMarketingExperiment } from "./growth-intelligence.js";
+import { buildOpportunityRadar, buildMarketingExperiment, weeklyOpportunityFingerprint } from "./growth-intelligence.js";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-leadpilot-worker-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -141,9 +141,9 @@ Deno.serve(async(req)=>{
    const radarInput=candidates.map(item=>{const evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000);const h=classify(evidence,terms,area,item.date,true);return {title:item.title,description:item.description||"",url:item.url,domain:item.domain,intent:h.intent,matchedTerms:h.matched,areaMatch:h.areaMatch,fresh:h.fresh};});
    const radar=buildOpportunityRadar(radarInput,category,area);
    const radarSaved:any[]=[];
-   const weekKey=(()=>{const d=new Date();const day=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-day+3);const first=new Date(Date.UTC(d.getUTCFullYear(),0,4));const week=Math.ceil(((d.getTime()-first.getTime())/86400000+1)/7);return d.getUTCFullYear()+"-"+String(week).padStart(2,"0");})();
+
    for(const opp of radar){
-    const fingerprint=biz.id+":"+opp.theme+":"+weekKey;
+    const fingerprint=weeklyOpportunityFingerprint(biz.id,opp.theme);
     const saveOpp=await admin.rpc("upsert_leadpilot_growth_opportunity",{p_business_id:biz.id,p_run_id:runId,p_fingerprint:fingerprint,p_theme:opp.theme,p_title:opp.title,p_summary:opp.summary,p_quality_score:opp.quality_score,p_signal_count:opp.signal_count,p_evidence_urls:opp.evidence_urls,p_recommended_action:opp.recommended_action});
     if(!saveOpp.error&&saveOpp.data){radarSaved.push({...opp,id:saveOpp.data});}
    }
