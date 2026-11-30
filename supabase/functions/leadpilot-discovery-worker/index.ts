@@ -139,7 +139,7 @@ Deno.serve(async(req)=>{
    const radarInput=candidates.map(item=>{const evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000);const h=classify(evidence,terms,area,item.date,true);return {title:item.title,description:item.description||"",url:item.url,domain:item.domain,intent:h.intent,matchedTerms:h.matched,areaMatch:h.areaMatch,fresh:h.fresh};});
    const radar=buildOpportunityRadar(radarInput,category,area);
    // GDELT news is not buyer intent. When intent radar is empty, surface low-confidence research topics separately.
-   const researchRadar=provider===\"gdelt\"&&radar.length===0?buildResearchTrendRadar(candidates,category,area):[];
+   const researchRadar=provider==="gdelt"&&radar.length===0?buildResearchTrendRadar(candidates,category,area):[];
    const growthRadar=[...radar,...researchRadar].slice(0,4);
    const radarSaved:any[]=[];
 
