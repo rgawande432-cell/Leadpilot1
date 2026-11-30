@@ -1,6 +1,6 @@
 # UrbanLeads Infrastructure & Production Blocker Audit
 
-Updated: 30 November 2026
+Updated: 30 November 2026 (final batch)
 
 ## Current production architecture
 - Frontend: Vercel project `leadpilot1`; production domain aliases `urbanbuying.com` and `www.urbanbuying.com`.
@@ -50,6 +50,7 @@ The existing cron jobs remain active. No schedule cadence changes were made. Thi
 ## Verification snapshots
 - Vercel production deployment: READY, aliases `urbanbuying.com` and `www.urbanbuying.com`, commit includes current main changes.
 - Worker deployed to Supabase version 28 and ACTIVE.
+- Latest Vercel production deployment is READY on commit `e797f81633d760c6aec1f223f3ccfe5289d57d77`; domain aliases verified.
 - Provider catalog and customer-location column verified after migration.
 - Existing cron jobs remain active.
-- Prior PR #8 regression and inline-JS workflows passed. A new quality workflow has been added for future main/PR commits; current commit-specific run status should be checked before declaring every test passed.
+- PR #8 backend regression and inline-JS workflows passed; query-builder tests passed in PR #11. The current onboarding branch inline-JS workflow run passed. The new main quality workflow was added and syntax corrected, but a push-run result is not exposed by the connected GitHub run query; do not claim all checks passed.
