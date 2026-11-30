@@ -23,7 +23,7 @@ The existing cron jobs remain active. No schedule cadence changes were made. Thi
 ## Safe database updates applied
 - Registered discovery provider catalog entries for Google News RSS, SearXNG and Tavily with disabled/default-unreviewed state; existing catalog rows are preserved with `ON CONFLICT DO NOTHING`.
 - Added optional `leads.customer_location` column with a 160-character check.
-- Both updates were queried after application and verified.
+- Both updates were queried after application and verified. Migration SQL is now tracked in `supabase/migrations/20261130124140_leadpilot_provider_catalog_safe_seed.sql` and `supabase/migrations/20261130124145_leadpilot_customer_location_optional.sql`.
 - No lead records were fabricated or inserted.
 
 ## Code fixes integrated
