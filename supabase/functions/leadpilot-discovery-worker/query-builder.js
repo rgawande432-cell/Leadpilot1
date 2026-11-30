@@ -15,9 +15,9 @@ export function buildDiscoveryQueries(category, area, terms = []) {
   if (phrase) {
     queries.push('(' + phrase + ') "' + safeArea + '" (looking for OR need OR recommend OR quote OR price OR hire)');
     queries.push('(' + phrase + ') "' + safeArea + '" (chahiye OR kahan OR kharid OR recommendation OR quotation)');
-    queries.push('"' + safeCategory + '" "' + safeArea + '" (" + "available OR availability OR booking OR appointment OR estimate OR quotation)');
-    queries.push('"' + safeCategory + '" "' + safeArea + '" (" + "urgent OR today OR this week OR immediately OR required)');
-    if (termPhrase) queries.push('"' + termPhrase + '" "' + safeArea + '" (" + "anyone recommend OR where to buy OR vendor OR supplier OR provider)');
+    queries.push('"' + safeCategory + '" "' + safeArea + '" (available OR availability OR booking OR appointment OR estimate OR quotation)');
+    queries.push('"' + safeCategory + '" "' + safeArea + '" (urgent OR today OR this week OR immediately OR required)');
+    if (termPhrase) queries.push('"' + termPhrase + '" "' + safeArea + '" (anyone recommend OR where to buy OR vendor OR supplier OR provider)');
   }
   return [...new Set(queries.map((query) => query.replace(/\\s+/g, " ").trim()).filter(Boolean))].slice(0, 6);
 }
