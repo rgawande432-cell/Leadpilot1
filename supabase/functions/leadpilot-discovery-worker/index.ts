@@ -150,18 +150,10 @@ Deno.serve(async(req)=>{
    const queries=rotateDiscoveryQueries(allQueries,rotationSeed,3);
    let all:any[]=[],providerErrors:string[]=[],gdeltSuccess=0,gdeltFailure=0,rssSuccess=0,rssFailure=0,communitySuccess=0,communityFailure=0,duckSuccess=0,duckFailure=0;
    if(approved){
-    // GDELT remains disabled after timeouts; keyless Google/Bing RSS, DuckDuckGo, and Reddit are used.
-    const rssTasks=queries.flatMap(q=>[searchRss(q,"Google News RSS"),searchRss(q,"Bing News RSS")]);
-    // Reddit search RSS rate-limits parallel requests (HTTP 429). Query only one rotating lane per job to reduce pressure; coverage rotates across future scans.
-    const communityQuery=queries[(Number(job.attempts||0)+new Date().getUTCDate())%queries.length];
-    // Reddit RSS has repeatedly returned 429/404. Use DDG's site-restricted index instead (no direct Reddit endpoint), sharing the existing DuckDuckGo request budget.
-    const communityTasks=[searchDuckDuckGo('site:reddit.com '+communityQuery)];
-    const duckTasks=queries.slice(0,2).map(q=>searchDuckDuckGo(q));
-
-    const [rss,community,duck]=await Promise.all([Promise.allSettled(rssTasks),Promise.allSettled(communityTasks),Promise.allSettled(duckTasks)]);
-    for(const result of rss){if(result.status==="fulfilled"){rssSuccess++;all.push(...result.value);}else{rssFailure++;providerErrors.push("RSS: "+String(result.reason?.message||result.reason));}}
-    for(const result of community){if(result.status==="fulfilled"){communitySuccess++;all.push(...result.value);}else{communityFailure++;providerErrors.push("Community search: "+String(result.reason?.message||result.reason));}}
-    for(const result of duck){if(result.status==='fulfilled'){duckSuccess++;all.push(...result.value);}else{duckFailure++;providerErrors.push('DuckDuckGo: '+String(result.reason?.message||result.reason));}}
+    // Commercial source review: suspend Google/Bing RSS and HTML search scraping pending explicit permission.
+    // Use the GDELT Project DOC API with attribution; one request per scan to respect its throttle.
+    const gdeltResult=await Promise.allSettled([searchGdelt(queries[0])]);
+    for(const result of gdeltResult){if(result.status==="fulfilled"){gdeltSuccess++;all.push(...result.value);}else{gdeltFailure++;providerErrors.push("GDELT: "+String(result.reason?.message||result.reason));}}
    }
    const unique=new Map<string,any>();
    for(const item of all){try{const u=new URL(item.url);if(!["http:","https:"].includes(u.protocol))continue;const key=u.href;const prev=unique.get(key);if(!prev||String(item.description||"").length>String(prev.description||"").length)unique.set(key,{...item,url:key});}catch{}}
@@ -179,13 +171,11 @@ Deno.serve(async(req)=>{
    }
    const experimentStatus=radarSaved.length?await createGrowthExperiment(admin,biz,area,category,radarSaved[0]):"no-qualified-opportunity";
 
-   const freeSourceStatus=rssSuccess>0?(rssFailure>0?"degraded":"healthy"):"failed";
-   const communitySourceStatus=communitySuccess>0?(communityFailure>0?"degraded":"healthy"):"failed";
-   const duckSourceStatus=duckSuccess>0?(duckFailure>0?'degraded':'healthy'):'failed';
-   await saveSourceHealth(admin,biz.id,"gdelt_free_news_search","disabled","GDELT temporarily disabled after repeated timeouts; free RSS primary. RSS "+rssSuccess+"/"+(rssSuccess+rssFailure)+" successful; "+providerErrors.slice(0,5).join(" | "));
-   await saveSourceHealth(admin,biz.id,"free_news_rss",freeSourceStatus,"Google/Bing RSS "+rssSuccess+"/"+(rssSuccess+rssFailure)+" successful; "+providerErrors.slice(0,5).join(" | "));
-   await saveSourceHealth(admin,biz.id,"public_community_rss",communitySourceStatus,"Reddit public search RSS "+communitySuccess+"/"+(communitySuccess+communityFailure)+" successful; posts are unverified; no automated outreach. "+providerErrors.filter(x=>x.startsWith("Community RSS:")).slice(0,3).join(" | "));
-   await saveSourceHealth(admin,biz.id,'duckduckgo_public_search',duckSourceStatus,'DuckDuckGo public search '+duckSuccess+'/'+(duckSuccess+duckFailure)+' successful; '+providerErrors.filter(x=>x.startsWith('DuckDuckGo:')).slice(0,3).join(' | '));
+   const gdeltSourceStatus=gdeltSuccess>0?(gdeltFailure>0?"degraded":"healthy"):"failed";
+   await saveSourceHealth(admin,biz.id,"gdelt_free_news_search",gdeltSourceStatus,"GDELT DOC API "+gdeltSuccess+"/"+(gdeltSuccess+gdeltFailure)+" successful. One query per scan, 8 results max, 3-day window; cite GDELT Project. "+providerErrors.slice(0,5).join(" | "));
+   await saveSourceHealth(admin,biz.id,"free_news_rss","disabled","Google/Bing RSS suspended pending commercial-use/terms confirmation; not queried by worker.");
+   await saveSourceHealth(admin,biz.id,"public_community_rss","disabled","Community-search scraping suspended pending permission review; not queried by worker.");
+   await saveSourceHealth(admin,biz.id,"duckduckgo_public_search","disabled","DuckDuckGo HTML scraping suspended pending authorization review; not queried by worker.");
    
    let savedCount=0,explicitCount=0,questionCount=0,newCount=0;
    // Prepare eligible records, then duplicate-check and write in batches instead of serial DB round-trips.
@@ -211,7 +201,7 @@ Deno.serve(async(req)=>{
     savedCount+=saved.data?.length||0;newCount+=batch.filter(x=>!existingByKey.has(x.dedupe)).length;explicitCount+=batch.filter(x=>x.intent==="explicit").length;questionCount+=batch.filter(x=>x.intent==="question").length;
    }
    const now=new Date().toISOString();
-   const note="Scheduled discovery completed using Google/Bing News RSS, DuckDuckGo public search, Reddit public search RSS and Growth Engine v12 with 18 rotating intent lanes; Reddit RSS replaced by DDG site-restricted search. Community posts are public, unverified signals; no automated outreach. AI enrichment is conservative and cannot promote research/noise into buyer intent. Public signals are not confirmed buyers.";
+   const note="Scheduled discovery completed using Google/Bing News RSS, DuckDuckGo public search, Reddit public search RSS and Growth Engine v13 with GDELT DOC commercial-source fallback; search scraping suspended pending terms review. Community posts are public, unverified signals; no automated outreach. AI enrichment is conservative and cannot promote research/noise into buyer intent. Public signals are not confirmed buyers.";
    const report={business_name:biz.name,area,niche:category,queries,provider:"Google News RSS + Bing News RSS + DuckDuckGo public search + Reddit public search RSS",candidate_articles:candidates.length,pending_search_candidates:savedCount,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,marketing_experiment_status:experimentStatus,external_search_status:approved?"connected":"source_disabled",source_health:{free_news:freeSourceStatus,community:communitySourceStatus,duckduckgo:duckSourceStatus,gdelt:"disabled_timeout",rss_success:rssSuccess,rss_failure:rssFailure,community_success:communitySuccess,community_failure:communityFailure,duck_success:duckSuccess,duck_failure:duckFailure},duckduckgo_search_status:duckSourceStatus,external_search_errors:providerErrors.slice(0,8),note};
    await admin.from("ai_discovery_runs").update({status:"completed",completed_at:now,signals_found:newCount,leads_created:0,source_name:"Automatic multi-source discovery",error_summary:note}).eq("id",runId);
    await admin.from("ai_discovery_jobs").update({status:"completed",completed_at:now,next_retry_at:null,error_message:null,metadata:{...(job.metadata||{}),report}}).eq("id",job.id);
@@ -223,5 +213,5 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message});
   }
  }));
- return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v12"});
+ return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v13"});
 });
