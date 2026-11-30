@@ -11,7 +11,8 @@ export function classify(text, terms, area, dateValue = "", queryAreaContext = f
   const editorial = /(top\s*\d+|best\s*\d+|list of|guide to|how to|tips for|review of|comparison|ranked|directory|agencies in|market report|industry news|case study|success story|trend(?:s)?|what is|explained|definition)/i.test(normalized);
   const areaNorm = norm(area);
   const areaTokens = areaNorm.split(/[^a-z0-9]+/).filter((token) => token.length >= 3);
-  const areaInEvidence = !!areaNorm && (normalized.includes(areaNorm) || areaTokens.some((token) => normalized.includes(token)));\n  const areaMatch = areaInEvidence || (!!areaNorm && queryAreaContext);
+  const areaInEvidence = !!areaNorm && (normalized.includes(areaNorm) || areaTokens.some((token) => normalized.includes(token)));
+  const areaMatch = areaInEvidence || (!!areaNorm && queryAreaContext);
   let fresh = true;
   if (dateValue) {
     const parsed = Date.parse(dateValue);
