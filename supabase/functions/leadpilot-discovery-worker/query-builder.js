@@ -10,10 +10,14 @@ export function buildDiscoveryQueries(category, area, terms = []) {
   const safeArea = String(area || "India").trim();
   const main = cleanBusinessTerms(terms).slice(0, 4);
   const phrase = main.slice(0, 2).map((term) => '"' + term + '"').join(" OR ");
+  const termPhrase = main.slice(0, 2).join(" ");
   const queries = ['"' + safeCategory + '" "' + safeArea + '"'];
   if (phrase) {
     queries.push('(' + phrase + ') "' + safeArea + '" (looking for OR need OR recommend OR quote OR price OR hire)');
     queries.push('(' + phrase + ') "' + safeArea + '" (chahiye OR kahan OR kharid OR recommendation OR quotation)');
+    queries.push('"' + safeCategory + '" "' + safeArea + '" (" + "available OR availability OR booking OR appointment OR estimate OR quotation)');
+    queries.push('"' + safeCategory + '" "' + safeArea + '" (" + "urgent OR today OR this week OR immediately OR required)');
+    if (termPhrase) queries.push('"' + termPhrase + '" "' + safeArea + '" (" + "anyone recommend OR where to buy OR vendor OR supplier OR provider)');
   }
-  return [...new Set(queries.map((query) => query.replace(/\s+/g, " ").trim()).filter(Boolean))].slice(0, 3);
+  return [...new Set(queries.map((query) => query.replace(/\\s+/g, " ").trim()).filter(Boolean))].slice(0, 6);
 }
