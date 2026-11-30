@@ -103,7 +103,7 @@ Deno.serve(async(req)=>{
     admin.from("ai_discovery_configs").select("*").eq("business_id",job.business_id).eq("status","active").single()
    ]);
    if(bErr||!biz||cErr||!cfg)throw new Error("Business or active discovery configuration missing");
-   const run=await admin.from("ai_discovery_runs").insert({business_id:biz.id,config_id:cfg.id,status:"running",started_at:started,source_name:approved?"Scheduled automatic multi-source discovery":"Scheduled internal check"}).select("id").single();
+   const run=await admin.from("ai_discovery_runs").insert({business_id:biz.id,config_id:cfg.id,status:"running",started_at:started,source_name:approved?"Scheduled Tavily web discovery":"Scheduled scan — provider not connected"}).select("id").single();
    if(run.error)throw run.error;runId=run.data.id;
    const category=chooseBusinessCategory(biz.niche,biz.business_type,biz.services||[]),area=cfg.area||biz.location||"India";
    const rawTerms=[biz.niche,biz.business_type,...(biz.services||[]),...(cfg.keywords||[])].filter(Boolean).map((t:string)=>String(t).trim().toLowerCase());
@@ -164,8 +164,8 @@ Deno.serve(async(req)=>{
     savedCount+=saved.data?.length||0;newCount+=batch.filter(x=>!existingByKey.has(x.dedupe)).length;explicitCount+=batch.filter(x=>x.intent==="explicit").length;questionCount+=batch.filter(x=>x.intent==="question").length;
    }
    const now=new Date().toISOString();
-   const note=approved?"Scheduled discovery completed with Tavily Web Search API (one basic query per job); public results are unverified research signals and are never auto-contacted.":"Scheduled scan ran with external search disabled because Tavily source is disabled or TAVILY_API_KEY is not configured. No fabricated signals were created.";
-   const report={business_name:biz.name,area,niche:category,queries,provider:approved?"Tavily Web Search API (basic, 1 query per scan)":"External search provider disabled",candidate_articles:candidates.length,pending_search_candidates:savedCount,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,marketing_experiment_status:experimentStatus,external_search_status:approved?"connected":"source_disabled",source_health:{tavily:tavilySourceStatus,tavily_success:tavilySuccess,tavily_failure:tavilyFailure,free_news:"disabled_terms_review",community:"disabled_terms_review",duckduckgo:"disabled_terms_review"},duckduckgo_search_status:"disabled_terms_review",external_search_errors:providerErrors.slice(0,8),note};
+   const note=approved?"Scheduled discovery completed with Tavily Web Search API (one basic query per job); public results are unverified research signals and are never auto-contacted.":(tavilySource?.enabled&&tavilySource?.terms_reviewed?"Scheduled scan completed without external search: Tavily is approved in source catalog but TAVILY_API_KEY is missing. Content draft and internal analysis can run; no search candidates or fake leads were created.":"Scheduled scan completed without external search because approved source is disabled or terms review is incomplete. No search candidates or fake leads were created.");
+   const report={business_name:biz.name,area,niche:category,queries,provider:approved?"Tavily Web Search API (basic, 1 query per scan)":(tavilySource?.enabled&&tavilySource?.terms_reviewed?"Tavily API key not connected":"Approved search provider disabled"),candidate_articles:candidates.length,pending_search_candidates:savedCount,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,marketing_experiment_status:experimentStatus,external_search_status:approved?"connected":(tavilySource?.enabled&&tavilySource?.terms_reviewed?"not_connected":"source_disabled"),source_health:{tavily:tavilySourceStatus,tavily_success:tavilySuccess,tavily_failure:tavilyFailure,free_news:"disabled_terms_review",community:"disabled_terms_review",duckduckgo:"disabled_terms_review"},duckduckgo_search_status:"disabled_terms_review",external_search_errors:providerErrors.slice(0,8),note};
    await admin.from("ai_discovery_runs").update({status:"completed",completed_at:now,signals_found:newCount,leads_created:0,source_name:"Automatic multi-source discovery",error_summary:note}).eq("id",runId);
    await admin.from("ai_discovery_jobs").update({status:"completed",completed_at:now,next_retry_at:null,error_message:null,metadata:{...(job.metadata||{}),report}}).eq("id",job.id);
    reports.push({job_id:job.id,run_id:runId,report});
@@ -176,5 +176,5 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message});
   }
  }));
- return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v16-tavily"});
+ return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v17-tavily-status"});
 });
