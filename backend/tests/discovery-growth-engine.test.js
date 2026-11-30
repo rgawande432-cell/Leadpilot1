@@ -4,10 +4,10 @@ import { buildDiscoveryQueries, chooseBusinessCategory, cleanBusinessTerms, rota
 
 test("generic niche label falls back to useful business type", () => assert.equal(chooseBusinessCategory("Service","Real Estate",["construction building","homes","flats"]), "Real Estate"));
 test("generic terms filtered", () => assert.deepEqual(cleanBusinessTerms(["Service","Pune","construction building","homes","flats","real estate"]), ["construction building","homes","flats","real estate"]));
-test("Growth Engine v2 creates up to 12 buyer-intent lanes with local context", () => {
+test("Growth Engine v3 creates up to 18 buyer-intent lanes with local context", () => {
  const category=chooseBusinessCategory("Service","Real Estate",["construction building","homes","flats"]);
  const queries=buildDiscoveryQueries(category,"Pune",["Service","Real Estate","construction building","homes","flats"]);
- assert.equal(queries.length,12); assert.ok(queries.every(q=>q.includes("Pune")));
+ assert.equal(queries.length,18); assert.ok(queries.every(q=>q.includes("Pune")));
  assert.ok(queries.some(q=>q.includes("looking for")&&q.includes("quote")));
  assert.ok(queries.some(q=>q.includes("buy OR purchase")));
  assert.ok(queries.some(q=>q.includes("anyone recommend")));
@@ -25,8 +25,8 @@ test("all-generic terms safely fall back", () => {
 });
 test("rotating batches are deterministic, distinct, and cover all query lanes", () => {
  const all=buildDiscoveryQueries("Real Estate","Pune",["homes","flats","construction"]);
- const batches=[0,3,6,9].map(seed=>rotateDiscoveryQueries(all,seed,3));
- assert.equal(all.length,12);
+ const batches=[0,3,6,9,12,15].map(seed=>rotateDiscoveryQueries(all,seed,3));
+ assert.equal(all.length,18);
  for(const batch of batches)assert.equal(batch.length,3);
  assert.deepEqual(batches[0],rotateDiscoveryQueries(all,0,3));
  assert.equal(new Set(batches.flat()).size,12);
