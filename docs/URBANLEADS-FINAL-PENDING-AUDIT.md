@@ -13,7 +13,7 @@ Updated: 1 December 2026 — verified after Tavily adapter deployment (worker v5
 - `public-business-profile`: v2 ACTIVE.
 - `content-generation`: v8 ACTIVE.
 - `process-discovery-scan`: v14 ACTIVE.
-- `public-intent-search`: v13 ACTIVE.
+- `public-intent-search`: v14 ACTIVE; approved Tavily only, no RSS fallback.
 - `submit-lead`: v10 ACTIVE.
 - `provider-status`: v3 ACTIVE.
 
@@ -38,7 +38,7 @@ Updated: 1 December 2026 — verified after Tavily adapter deployment (worker v5
 - Worker and scheduler infrastructure active.
 - Public intake consent validation smoke test rejected missing consent (HTTP 400); no production test enquiry was created.
 - No fake leads/signals inserted.
-- Production deployment READY; current deployment record should be verified at runtime after docs commits.
+- Production deployment status is being checked for latest UI/docs commits.
 
 ## Genuine owner actions still required
 1. **Tavily key:** create provider account, accept its terms, securely add `TAVILY_API_KEY` in Supabase Edge Function secrets. Do not paste into chat or commit. This connects the implemented discovery source.
