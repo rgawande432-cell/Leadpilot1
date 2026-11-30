@@ -115,7 +115,7 @@ Deno.serve(async(req)=>{
     admin.from("ai_discovery_configs").select("*").eq("business_id",job.business_id).eq("status","active").single()
    ]);
    if(bErr||!biz||cErr||!cfg)throw new Error("Business or active discovery configuration missing");
-   const run=await admin.from("ai_discovery_runs").insert({business_id:biz.id,config_id:cfg.id,status:"running",started_at:started,source_name:approved?"Scheduled Tavily web discovery":"Scheduled scan — provider not connected"}).select("id").single();
+   const run=await admin.from("ai_discovery_runs").insert({business_id:biz.id,config_id:cfg.id,status:"running",started_at:started,source_name:provider==="tavily"?"Scheduled Tavily web discovery":provider==="gdelt"?"Scheduled GDELT news research":"Scheduled scan — provider not connected"}).select("id").single();
    if(run.error)throw run.error;runId=run.data.id;
    const category=chooseBusinessCategory(biz.niche,biz.business_type,biz.services||[]),area=cfg.area||biz.location||"India";
    const rawTerms=[biz.niche,biz.business_type,...(biz.services||[]),...(cfg.keywords||[])].filter(Boolean).map((t:string)=>String(t).trim().toLowerCase());
