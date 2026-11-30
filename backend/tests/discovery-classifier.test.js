@@ -41,3 +41,15 @@ test("no business term match is rejected", () => {
   assert.equal(result.hasBusinessMatch, false);
   assert.equal(result.score, 0);
 });
+test("localized query context can qualify area even when article text omits it", () => {
+  const result = classify("Looking for residential construction and need a quote", terms, "Pune", new Date().toISOString(), true);
+  assert.equal(result.areaMatch, true);
+  assert.equal(result.areaInEvidence, false);
+  assert.equal(result.intent, "explicit");
+  assert.ok(result.score >= 70);
+});
+test("localized query context does not override editorial research", () => {
+  const result = classify("Top 10 residential construction tips and guide", terms, "Pune", new Date().toISOString(), true);
+  assert.equal(result.intent, "research");
+  assert.equal(result.score, 0);
+});
