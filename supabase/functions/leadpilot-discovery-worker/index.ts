@@ -171,7 +171,7 @@ Deno.serve(async(req)=>{
    }
    const experimentStatus=radarSaved.length?await createGrowthExperiment(admin,biz,area,category,radarSaved[0]):"no-qualified-opportunity";
 
-   const gdeltSourceStatus=gdeltSuccess>0?(gdeltFailure>0?"degraded":"healthy"):"failed";
+   const gdeltSourceStatus=!gdeltApproved?"disabled_provider_unavailable":gdeltSuccess>0?(gdeltFailure>0?"degraded":"healthy"):"failed";
    await saveSourceHealth(admin,biz.id,"gdelt_free_news_search",gdeltSourceStatus,"GDELT DOC API "+gdeltSuccess+"/"+(gdeltSuccess+gdeltFailure)+" successful. One query per scan, 8 results max, 3-day window; cite GDELT Project. "+providerErrors.slice(0,5).join(" | "));
    await saveSourceHealth(admin,biz.id,"free_news_rss","disabled","Google/Bing RSS suspended pending commercial-use/terms confirmation; not queried by worker.");
    await saveSourceHealth(admin,biz.id,"public_community_rss","disabled","Community-search scraping suspended pending permission review; not queried by worker.");
@@ -201,7 +201,7 @@ Deno.serve(async(req)=>{
     savedCount+=saved.data?.length||0;newCount+=batch.filter(x=>!existingByKey.has(x.dedupe)).length;explicitCount+=batch.filter(x=>x.intent==="explicit").length;questionCount+=batch.filter(x=>x.intent==="question").length;
    }
    const now=new Date().toISOString();
-   const note="Scheduled discovery completed using Google/Bing News RSS, DuckDuckGo public search, Reddit public search RSS and Growth Engine v14; sequential single-job GDELT DOC requests; search scraping suspended pending terms review. Community posts are public, unverified signals; no automated outreach. AI enrichment is conservative and cannot promote research/noise into buyer intent. Public signals are not confirmed buyers.";
+   const note="Scheduled discovery completed using Google/Bing News RSS, DuckDuckGo public search, Reddit public search RSS and Growth Engine v15; commercial search providers disabled pending reachable/approved source; GDELT endpoint timed out in verification. Community posts are public, unverified signals; no automated outreach. AI enrichment is conservative and cannot promote research/noise into buyer intent. Public signals are not confirmed buyers.";
    const report={business_name:biz.name,area,niche:category,queries,provider:"GDELT DOC 2.0 public news API (one query/scan; commercial use with attribution)",candidate_articles:candidates.length,pending_search_candidates:savedCount,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,marketing_experiment_status:experimentStatus,external_search_status:approved?"connected":"source_disabled",source_health:{gdelt:gdeltSourceStatus,free_news:"disabled_terms_review",community:"disabled_terms_review",duckduckgo:"disabled_terms_review",gdelt_success:gdeltSuccess,gdelt_failure:gdeltFailure},duckduckgo_search_status:"disabled_terms_review",external_search_errors:providerErrors.slice(0,8),note};
    await admin.from("ai_discovery_runs").update({status:"completed",completed_at:now,signals_found:newCount,leads_created:0,source_name:"Automatic multi-source discovery",error_summary:note}).eq("id",runId);
    await admin.from("ai_discovery_jobs").update({status:"completed",completed_at:now,next_retry_at:null,error_message:null,metadata:{...(job.metadata||{}),report}}).eq("id",job.id);
@@ -213,5 +213,5 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message});
   }
  }));
- return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v14"});
+ return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v15"});
 });
