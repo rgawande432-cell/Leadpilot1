@@ -12,7 +12,7 @@ test("discovery queries avoid generic terms and retain local buyer intent", () =
   const category = chooseBusinessCategory("Service", "Real Estate", ["construction building", "homes", "flats"]);
   const terms = cleanBusinessTerms(["Service", "Real Estate", "construction building", "homes", "flats"]);
   const queries = buildDiscoveryQueries(category, "Pune", terms);
-  assert.equal(queries.length, 6);
+  assert.equal(queries.length, 18);
   assert.ok(queries.every((q) => q.includes("Pune")));
   assert.ok(queries.some((q) => q.includes("looking for") && q.includes("quote")));
   assert.ok(queries.some((q) => q.includes("availability") && q.includes("booking")));
