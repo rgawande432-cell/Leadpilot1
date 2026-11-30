@@ -21,3 +21,11 @@ export function buildDiscoveryQueries(category, area, terms = []) {
   }
   return [...new Set(queries.map((query) => query.replace(/\\s+/g, " ").trim()).filter(Boolean))].slice(0, 6);
 }
+
+// Deterministically rotate query subsets so scheduled scans diversify without requiring persistent state.
+export function rotateDiscoveryQueries(queries, seed = 0, limit = 3) {
+ const list=[...queries]; if(!list.length)return [];
+ const start=Math.abs(Number(seed)||0)%list.length;
+ const rotated=[...list.slice(start),...list.slice(0,start)];
+ return rotated.slice(0,Math.max(1,Math.min(Number(limit)||3,list.length)));
+}
