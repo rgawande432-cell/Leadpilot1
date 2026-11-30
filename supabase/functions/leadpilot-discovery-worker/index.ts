@@ -16,52 +16,16 @@ const parseRss=(xml:string,provider:string)=>[...xml.matchAll(/<item\b[^>]*>([\s
  return {title:field("title"),url:field("link"),date:field("pubDate"),description:field("description"),domain:provider};
 }).filter(x=>x.title&&x.url);
 
-async function searchGdelt(query:string){
- // Compact query syntax: avoid complex OR/group operators which often time out.
- const compact=query.replace(/[()]/g," ").replace(/\\bOR\\b/gi," ").replace(/\\s+/g," ").trim().slice(0,180);
- const u=new URL("https://api.gdeltproject.org/api/v2/doc/doc");u.searchParams.set("query",compact);u.searchParams.set("mode","ArtList");u.searchParams.set("format","json");u.searchParams.set("maxrecords","8");u.searchParams.set("timespan","3d");u.searchParams.set("sort","DateDesc");
- const r=await timeoutFetch(u,{"Accept":"application/json"},20000);if(!r.ok)throw new Error("GDELT HTTP "+r.status);
- const raw=await r.text();let data:any;try{data=JSON.parse(raw);}catch{throw new Error("GDELT response was not JSON");}
- if(!Array.isArray(data?.articles))throw new Error("GDELT returned no article list");
- return data.articles.map((a:any)=>({title:a.title||"",url:a.url||"",date:a.seendate||"",description:a.description||"",domain:a.domain||"GDELT"})).filter((a:any)=>a.title&&a.url);
-}
-async function searchRss(query:string,provider:"Google News RSS"|"Bing News RSS"){
- const u=provider==="Google News RSS"?new URL("https://news.google.com/rss/search"):new URL("https://www.bing.com/news/search");
- if(provider==="Google News RSS"){u.searchParams.set("q",query+" when:14d");u.searchParams.set("hl","en-IN");u.searchParams.set("gl","IN");u.searchParams.set("ceid","IN:en");}
- else {u.searchParams.set("q",query);u.searchParams.set("format","rss");u.searchParams.set("setlang","en-IN");}
- const r=await timeoutFetch(u,{"Accept":"application/rss+xml, application/xml, text/xml"});if(!r.ok)throw new Error(provider+" HTTP "+r.status);
- return parseRss(await r.text(),provider);
-}
-async function searchDuckDuckGo(query:string){
- // Keyless HTML search fallback. Results remain unverified public signals.
- const compact=query.replace(/[()]/g," ").replace(/\bOR\b/gi," ").replace(/\s+/g," ").trim().slice(0,180);
- const u=new URL("https://html.duckduckgo.com/html/");u.searchParams.set("q",compact);
- const r=await timeoutFetch(u,{"Accept":"text/html","User-Agent":"Mozilla/5.0 (compatible; UrbanLeadsResearch/1.0)"},7000);
- if(!r.ok)throw new Error("DuckDuckGo HTTP "+r.status);
- const html=await r.text();
- const decode=(s:string)=>xmlDecode(s.replace(/<[^>]+>/g," ").replace(/&nbsp;/g," ").replace(/\s+/g," ").trim());
- const results=[...html.matchAll(/<a[^>]+class=["'][^"']*result__a[^"']*["'][^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)].map(m=>{
-  let href=m[1];try{const parsed=new URL(href);const redirect=parsed.searchParams.get("uddg");if(redirect)href=redirect;}catch{}
-  const block=html.slice(Math.max(0,m.index-900),m.index+m[0].length+1300);
-  const snippet=(block.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|div|span)>/i)||[])[1]||"";
-  try{const parsed=new URL(href);if(!["http:","https:"].includes(parsed.protocol))return null;return {title:decode(m[2]),url:parsed.href,date:"",description:decode(snippet),domain:parsed.hostname};}catch{return null;}
- }).filter(x=>x&&x.title&&x.url);
- return results;
-}
-async function searchCommunityRss(query:string){
- // Reddit-targeted DuckDuckGo public search may surface community posts expressing local needs.
- // Treat these only as unverified public signals; never contact posters automatically.
- const compact=query.replace(/[()]/g," ").replace(/\bOR\b/gi," ").replace(/\s+/g," ").trim().slice(0,180);
- const u=new URL("https://www.reddit.com/search.rss");u.searchParams.set("q",compact);u.searchParams.set("sort","new");u.searchParams.set("limit","10");
- const r=await timeoutFetch(u,{"Accept":"application/atom+xml, application/rss+xml, application/xml, text/xml","User-Agent":"UrbanLeads public-search/1.0"},7000);
- if(!r.ok)throw new Error("Community search HTTP "+r.status);
- const xml=await r.text();
- const entries=[...xml.matchAll(/<entry\b[^>]*>([\s\S]*?)<\/entry>/gi)].map(m=>{
-  const block=m[1],field=(tag:string)=>xmlDecode((block.match(new RegExp("<"+tag+"[^>]*>([\\s\\S]*?)</"+tag+">","i"))||[])[1]||"").trim();
-  const link=(block.match(/<link[^>]+href=["']([^"']+)["'][^>]*>/i)||[])[1]||"";
-  return {title:field("title"),url:link,date:field("published")||field("updated"),description:field("content")||field("summary"),domain:"Reddit public search"};
- }).filter(x=>x.title&&x.url);
- return entries;
+async function searchTavily(query:string){
+ const key=Deno.env.get("TAVILY_API_KEY");if(!key)throw new Error("TAVILY_API_KEY missing");
+ const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);
+ try{
+  const r=await fetch("https://api.tavily.com/search",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json","Accept":"application/json"},signal:controller.signal,body:JSON.stringify({query:query.slice(0,300),search_depth:"basic",topic:"general",max_results:8,include_answer:false,include_raw_content:false})});
+  if(!r.ok)throw new Error("Tavily HTTP "+r.status);
+  const data=await r.json();
+  if(!Array.isArray(data?.results))throw new Error("Tavily response missing results");
+  return data.results.map((a:any)=>({title:a.title||"",url:a.url||"",date:a.published_date||"",description:a.content||"",domain:(()=>{try{return new URL(a.url).hostname}catch{return "Tavily"}})()})).filter((a:any)=>a.title&&a.url);
+ }finally{clearTimeout(timer);}
 }
 async function aiAnalyze(items:any[],business:any,area:string){
  const key=Deno.env.get("OPENAI_API_KEY"),model=Deno.env.get("OPENAI_MODEL");if(!key||!model||!items.length)return null;
@@ -125,10 +89,10 @@ Deno.serve(async(req)=>{
  const token=req.headers.get("x-leadpilot-worker-token")||"";if(token.length<32)return json({error:"Unauthorized"},401);
  const admin=createClient(url,service);
  const auth=await admin.rpc("verify_leadpilot_discovery_worker_token",{p_token:token});if(auth.error||auth.data!==true)return json({error:"Unauthorized"},401);
- const {data:sources}=await admin.from("ai_discovery_sources").select("source_key,enabled,terms_reviewed").in("source_key",["gdelt_free_news_search"]);
- const gdeltSource=(sources||[]).find((x:any)=>x.source_key==="gdelt_free_news_search");
- const gdeltApproved=!!gdeltSource?.enabled&&!!gdeltSource?.terms_reviewed;
- const approved=gdeltApproved; // Commercially reviewed GDELT only; unreviewed RSS/HTML scraping providers are suspended.
+ const {data:sources}=await admin.from("ai_discovery_sources").select("source_key,enabled,terms_reviewed").in("source_key",["tavily_web_search"]);
+ const tavilySource=(sources||[]).find((x:any)=>x.source_key==="tavily_web_search");
+ const tavilyApproved=!!tavilySource?.enabled&&!!tavilySource?.terms_reviewed&&!!Deno.env.get("TAVILY_API_KEY");
+ const approved=tavilyApproved; // Approved commercial web search API, owner key required.
  const claim=await admin.rpc("claim_leadpilot_discovery_jobs",{p_limit:1});if(claim.error)return json({error:claim.error.message},500);
  const jobs=claim.data||[],reports:any[]=[];
  await Promise.all(jobs.map(async(job:any)=>{
@@ -148,12 +112,11 @@ Deno.serve(async(req)=>{
    // Rotate a small query subset per job attempt: fewer external requests, broader coverage over successive scans.
    const rotationSeed=(Number(job.attempts||0)+Number(String(job.id||"").slice(-2).replace(/\D/g,"")||0)+new Date().getUTCDate())%allQueries.length;
    const queries=rotateDiscoveryQueries(allQueries,rotationSeed,3);
-   let all:any[]=[],providerErrors:string[]=[],gdeltSuccess=0,gdeltFailure=0,rssSuccess=0,rssFailure=0,communitySuccess=0,communityFailure=0,duckSuccess=0,duckFailure=0;
+   let all:any[]=[],providerErrors:string[]=[],tavilySuccess=0,tavilyFailure=0;
    if(approved){
-    // Commercial source review: suspend Google/Bing RSS and HTML search scraping pending explicit permission.
-    // Use the GDELT Project DOC API with attribution; one request per scan to respect its throttle.
-    const gdeltResult=await Promise.allSettled([searchGdelt(queries[0])]);
-    for(const result of gdeltResult){if(result.status==="fulfilled"){gdeltSuccess++;all.push(...result.value);}else{gdeltFailure++;providerErrors.push("GDELT: "+String(result.reason?.message||result.reason));}}
+    // Use one Tavily basic-search request per claimed job. Free Researcher allowance is 1,000 credits/month; no auto-upgrade.
+    const searchResult=await Promise.allSettled([searchTavily(queries[0])]);
+    for(const result of searchResult){if(result.status==="fulfilled"){tavilySuccess++;all.push(...result.value);}else{tavilyFailure++;providerErrors.push("Tavily: "+String(result.reason?.message||result.reason));}}
    }
    const unique=new Map<string,any>();
    for(const item of all){try{const u=new URL(item.url);if(!["http:","https:"].includes(u.protocol))continue;const key=u.href;const prev=unique.get(key);if(!prev||String(item.description||"").length>String(prev.description||"").length)unique.set(key,{...item,url:key});}catch{}}
@@ -171,8 +134,8 @@ Deno.serve(async(req)=>{
    }
    const experimentStatus=radarSaved.length?await createGrowthExperiment(admin,biz,area,category,radarSaved[0]):"no-qualified-opportunity";
 
-   const gdeltSourceStatus=!gdeltApproved?"disabled_provider_unavailable":gdeltSuccess>0?(gdeltFailure>0?"degraded":"healthy"):"failed";
-   await saveSourceHealth(admin,biz.id,"gdelt_free_news_search",gdeltSourceStatus,"GDELT DOC API "+gdeltSuccess+"/"+(gdeltSuccess+gdeltFailure)+" successful. One query per scan, 8 results max, 3-day window; cite GDELT Project. "+providerErrors.slice(0,5).join(" | "));
+   const tavilySourceStatus=!tavilyApproved?(Deno.env.get("TAVILY_API_KEY")?"disabled_provider_unavailable":"not_connected"):tavilySuccess>0?(tavilyFailure>0?"degraded":"healthy"):"failed";
+   await saveSourceHealth(admin,biz.id,"tavily_web_search",tavilySourceStatus,"Tavily basic search "+tavilySuccess+"/"+(tavilySuccess+tavilyFailure)+" successful. One query per claimed job; results are public, unverified signals. "+providerErrors.slice(0,5).join(" | "));
    await saveSourceHealth(admin,biz.id,"free_news_rss","disabled","Google/Bing RSS suspended pending commercial-use/terms confirmation; not queried by worker.");
    await saveSourceHealth(admin,biz.id,"public_community_rss","disabled","Community-search scraping suspended pending permission review; not queried by worker.");
    await saveSourceHealth(admin,biz.id,"duckduckgo_public_search","disabled","DuckDuckGo HTML scraping suspended pending authorization review; not queried by worker.");
@@ -201,8 +164,8 @@ Deno.serve(async(req)=>{
     savedCount+=saved.data?.length||0;newCount+=batch.filter(x=>!existingByKey.has(x.dedupe)).length;explicitCount+=batch.filter(x=>x.intent==="explicit").length;questionCount+=batch.filter(x=>x.intent==="question").length;
    }
    const now=new Date().toISOString();
-   const note="Scheduled discovery completed using Google/Bing News RSS, DuckDuckGo public search, Reddit public search RSS and Growth Engine v15; commercial search providers disabled pending reachable/approved source; GDELT endpoint timed out in verification. Community posts are public, unverified signals; no automated outreach. AI enrichment is conservative and cannot promote research/noise into buyer intent. Public signals are not confirmed buyers.";
-   const report={business_name:biz.name,area,niche:category,queries,provider:"GDELT DOC 2.0 public news API (one query/scan; commercial use with attribution)",candidate_articles:candidates.length,pending_search_candidates:savedCount,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,marketing_experiment_status:experimentStatus,external_search_status:approved?"connected":"source_disabled",source_health:{gdelt:gdeltSourceStatus,free_news:"disabled_terms_review",community:"disabled_terms_review",duckduckgo:"disabled_terms_review",gdelt_success:gdeltSuccess,gdelt_failure:gdeltFailure},duckduckgo_search_status:"disabled_terms_review",external_search_errors:providerErrors.slice(0,8),note};
+   const note=approved?"Scheduled discovery completed with Tavily Web Search API (one basic query per job); public results are unverified research signals and are never auto-contacted.":"Scheduled scan ran with external search disabled because Tavily source is disabled or TAVILY_API_KEY is not configured. No fabricated signals were created.";
+   const report={business_name:biz.name,area,niche:category,queries,provider:approved?"Tavily Web Search API (basic, 1 query per scan)":"External search provider disabled",candidate_articles:candidates.length,pending_search_candidates:savedCount,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,marketing_experiment_status:experimentStatus,external_search_status:approved?"connected":"source_disabled",source_health:{tavily:tavilySourceStatus,tavily_success:tavilySuccess,tavily_failure:tavilyFailure,free_news:"disabled_terms_review",community:"disabled_terms_review",duckduckgo:"disabled_terms_review"},duckduckgo_search_status:"disabled_terms_review",external_search_errors:providerErrors.slice(0,8),note};
    await admin.from("ai_discovery_runs").update({status:"completed",completed_at:now,signals_found:newCount,leads_created:0,source_name:"Automatic multi-source discovery",error_summary:note}).eq("id",runId);
    await admin.from("ai_discovery_jobs").update({status:"completed",completed_at:now,next_retry_at:null,error_message:null,metadata:{...(job.metadata||{}),report}}).eq("id",job.id);
    reports.push({job_id:job.id,run_id:runId,report});
@@ -213,5 +176,5 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message});
   }
  }));
- return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v15"});
+ return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v16-tavily"});
 });
