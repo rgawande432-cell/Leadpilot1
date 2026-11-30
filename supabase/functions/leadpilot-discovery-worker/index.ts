@@ -152,7 +152,9 @@ Deno.serve(async(req)=>{
    if(approved){
     // GDELT remains disabled after timeouts; keyless Google/Bing RSS, DuckDuckGo, and Reddit are used.
     const rssTasks=queries.flatMap(q=>[searchRss(q,"Google News RSS"),searchRss(q,"Bing News RSS")]);
-    const communityTasks=queries.map(q=>searchCommunityRss(q));
+    // Reddit search RSS rate-limits parallel requests (HTTP 429). Query only one rotating lane per job to reduce pressure; coverage rotates across future scans.
+    const communityQuery=queries[(Number(job.attempts||0)+new Date().getUTCDate())%queries.length];
+    const communityTasks=[searchCommunityRss(communityQuery)];
     const duckTasks=queries.map(q=>searchDuckDuckGo(q));
 
     const [rss,community,duck]=await Promise.all([Promise.allSettled(rssTasks),Promise.allSettled(communityTasks),Promise.allSettled(duckTasks)]);
@@ -208,7 +210,7 @@ Deno.serve(async(req)=>{
     savedCount+=saved.data?.length||0;newCount+=batch.filter(x=>!existingByKey.has(x.dedupe)).length;explicitCount+=batch.filter(x=>x.intent==="explicit").length;questionCount+=batch.filter(x=>x.intent==="question").length;
    }
    const now=new Date().toISOString();
-   const note="Scheduled discovery completed using Google/Bing News RSS, DuckDuckGo public search, Reddit public search RSS and Growth Engine v10 with 18 rotating intent lanes. Community posts are public, unverified signals; no automated outreach. AI enrichment is conservative and cannot promote research/noise into buyer intent. Public signals are not confirmed buyers.";
+   const note="Scheduled discovery completed using Google/Bing News RSS, DuckDuckGo public search, Reddit public search RSS and Growth Engine v11 with 18 rotating intent lanes and rate-limited community RSS. Community posts are public, unverified signals; no automated outreach. AI enrichment is conservative and cannot promote research/noise into buyer intent. Public signals are not confirmed buyers.";
    const report={business_name:biz.name,area,niche:category,queries,provider:"Google News RSS + Bing News RSS + DuckDuckGo public search + Reddit public search RSS",candidate_articles:candidates.length,pending_search_candidates:savedCount,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,marketing_experiment_status:experimentStatus,external_search_status:approved?"connected":"source_disabled",source_health:{free_news:freeSourceStatus,community:communitySourceStatus,duckduckgo:duckSourceStatus,gdelt:"disabled_timeout",rss_success:rssSuccess,rss_failure:rssFailure,community_success:communitySuccess,community_failure:communityFailure,duck_success:duckSuccess,duck_failure:duckFailure},duckduckgo_search_status:duckSourceStatus,external_search_errors:providerErrors.slice(0,8),note};
    await admin.from("ai_discovery_runs").update({status:"completed",completed_at:now,signals_found:newCount,leads_created:0,source_name:"Automatic multi-source discovery",error_summary:note}).eq("id",runId);
    await admin.from("ai_discovery_jobs").update({status:"completed",completed_at:now,next_retry_at:null,error_message:null,metadata:{...(job.metadata||{}),report}}).eq("id",job.id);
@@ -220,5 +222,5 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message});
   }
  }));
- return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v10"});
+ return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v11"});
 });
