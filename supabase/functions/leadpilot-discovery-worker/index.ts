@@ -32,6 +32,22 @@ async function searchRss(query:string,provider:"Google News RSS"|"Bing News RSS"
  const r=await timeoutFetch(u,{"Accept":"application/rss+xml, application/xml, text/xml"});if(!r.ok)throw new Error(provider+" HTTP "+r.status);
  return parseRss(await r.text(),provider);
 }
+async function searchDuckDuckGo(query:string){
+ // Keyless HTML search fallback. Results remain unverified public signals.
+ const compact=query.replace(/[()]/g," ").replace(/\bOR\b/gi," ").replace(/\s+/g," ").trim().slice(0,180);
+ const u=new URL("https://html.duckduckgo.com/html/");u.searchParams.set("q",compact);
+ const r=await timeoutFetch(u,{"Accept":"text/html","User-Agent":"Mozilla/5.0 (compatible; UrbanLeadsResearch/1.0)"},7000);
+ if(!r.ok)throw new Error("DuckDuckGo HTTP "+r.status);
+ const html=await r.text();
+ const decode=(s:string)=>xmlDecode(s.replace(/<[^>]+>/g," ").replace(/&nbsp;/g," ").replace(/\s+/g," ").trim());
+ const results=[...html.matchAll(/<a[^>]+class=["'][^"']*result__a[^"']*["'][^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)].map(m=>{
+  let href=m[1];try{const parsed=new URL(href);const redirect=parsed.searchParams.get("uddg");if(redirect)href=redirect;}catch{}
+  const block=html.slice(Math.max(0,m.index-900),m.index+m[0].length+1300);
+  const snippet=(block.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|div|span)>/i)||[])[1]||"";
+  try{const parsed=new URL(href);if(!["http:","https:"].includes(parsed.protocol))return null;return {title:decode(m[2]),url:parsed.href,date:"",description:decode(snippet),domain:parsed.hostname};}catch{return null;}
+ }).filter(x=>x&&x.title&&x.url);
+ return results;
+}
 async function searchCommunityRss(query:string){
  // Reddit public search RSS may surface community posts expressing local needs.
  // Treat these only as unverified public signals; never contact posters automatically.
@@ -114,13 +130,10 @@ Deno.serve(async(req)=>{
  const token=req.headers.get("x-leadpilot-worker-token")||"";if(token.length<32)return json({error:"Unauthorized"},401);
  const admin=createClient(url,service);
  const auth=await admin.rpc("verify_leadpilot_discovery_worker_token",{p_token:token});if(auth.error||auth.data!==true)return json({error:"Unauthorized"},401);
- const {data:sources}=await admin.from("ai_discovery_sources").select("source_key,enabled,terms_reviewed").in("source_key",["gdelt_free_news_search","brave_public_web_search"]);
+ const {data:sources}=await admin.from("ai_discovery_sources").select("source_key,enabled,terms_reviewed").in("source_key",["gdelt_free_news_search"]);
  const gdeltSource=(sources||[]).find((x:any)=>x.source_key==="gdelt_free_news_search");
- const braveSource=(sources||[]).find((x:any)=>x.source_key==="brave_public_web_search");
  const gdeltApproved=!!gdeltSource?.enabled&&!!gdeltSource?.terms_reviewed;
- const braveKey=Deno.env.get("BRAVE_SEARCH_API_KEY")||"";
- const braveApproved=!!braveSource?.enabled&&!!braveSource?.terms_reviewed&&!!braveKey;
- const approved=true; // Free Google/Bing News RSS search is always available; Brave is optional. GDELT currently times out.
+ const approved=true; // Google/Bing RSS, DuckDuckGo HTML search and Reddit RSS are keyless sources; GDELT disabled after timeouts.
  const claim=await admin.rpc("claim_leadpilot_discovery_jobs",{p_limit:3});if(claim.error)return json({error:claim.error.message},500);
  const jobs=claim.data||[],reports:any[]=[];
  await Promise.all(jobs.map(async(job:any)=>{
@@ -140,15 +153,17 @@ Deno.serve(async(req)=>{
    // Rotate a small query subset per job attempt: fewer external requests, broader coverage over successive scans.
    const rotationSeed=(Number(job.attempts||0)+Number(String(job.id||"").slice(-2).replace(/\D/g,"")||0)+new Date().getUTCDate())%allQueries.length;
    const queries=rotateDiscoveryQueries(allQueries,rotationSeed,3);
-   let all:any[]=[],providerErrors:string[]=[],gdeltSuccess=0,gdeltFailure=0,rssSuccess=0,rssFailure=0,braveSuccess=0,braveFailure=0;
+   let all:any[]=[],providerErrors:string[]=[],gdeltSuccess=0,gdeltFailure=0,rssSuccess=0,rssFailure=0,communitySuccess=0,communityFailure=0,duckSuccess=0,duckFailure=0;
    if(approved){
     // GDELT is temporarily disabled after repeated API timeouts. Google/Bing RSS are the free primary sources.
     const rssTasks=queries.flatMap(q=>[searchRss(q,"Google News RSS"),searchRss(q,"Bing News RSS")]);
     const communityTasks=queries.map(q=>searchCommunityRss(q));
+    const duckTasks=queries.map(q=>searchDuckDuckGo(q));
     if(braveApproved){try{all.push(...await searchBrave(queries[0],braveKey));braveSuccess++;}catch(e){braveFailure++;providerErrors.push("Brave: "+String(e instanceof Error?e.message:e));}}
-    const [rss,community]=await Promise.all([Promise.allSettled(rssTasks),Promise.allSettled(communityTasks)]);
+    const [rss,community,duck]=await Promise.all([Promise.allSettled(rssTasks),Promise.allSettled(communityTasks),Promise.allSettled(duckTasks)]);
     for(const result of rss){if(result.status==="fulfilled"){rssSuccess++;all.push(...result.value);}else{rssFailure++;providerErrors.push("RSS: "+String(result.reason?.message||result.reason));}}
     for(const result of community){if(result.status==="fulfilled"){communitySuccess++;all.push(...result.value);}else{communityFailure++;providerErrors.push("Community RSS: "+String(result.reason?.message||result.reason));}}
+    for(const result of duck){if(result.status==='fulfilled'){duckSuccess++;all.push(...result.value);}else{duckFailure++;providerErrors.push('DuckDuckGo: '+String(result.reason?.message||result.reason));}}
    }
    const unique=new Map<string,any>();
    for(const item of all){try{const u=new URL(item.url);if(!["http:","https:"].includes(u.protocol))continue;const key=u.href;const prev=unique.get(key);if(!prev||String(item.description||"").length>String(prev.description||"").length)unique.set(key,{...item,url:key});}catch{}}
@@ -168,11 +183,12 @@ Deno.serve(async(req)=>{
 
    const freeSourceStatus=rssSuccess>0?(rssFailure>0?"degraded":"healthy"):"failed";
    const communitySourceStatus=communitySuccess>0?(communityFailure>0?"degraded":"healthy"):"failed";
+   const duckSourceStatus=duckSuccess>0?(duckFailure>0?'degraded':'healthy'):'failed';
    await saveSourceHealth(admin,biz.id,"gdelt_free_news_search","disabled","GDELT temporarily disabled after repeated timeouts; free RSS primary. RSS "+rssSuccess+"/"+(rssSuccess+rssFailure)+" successful; "+providerErrors.slice(0,5).join(" | "));
    await saveSourceHealth(admin,biz.id,"free_news_rss",freeSourceStatus,"Google/Bing RSS "+rssSuccess+"/"+(rssSuccess+rssFailure)+" successful; "+providerErrors.slice(0,5).join(" | "));
    await saveSourceHealth(admin,biz.id,"public_community_rss",communitySourceStatus,"Reddit public search RSS "+communitySuccess+"/"+(communitySuccess+communityFailure)+" successful; posts are unverified; no automated outreach. "+providerErrors.filter(x=>x.startsWith("Community RSS:")).slice(0,3).join(" | "));
-   const braveHealth=!braveSource?.enabled?"disabled":!braveSource?.terms_reviewed||!braveKey?"not_connected":braveSuccess?"healthy":braveFailure?"failed":"not_connected";
-   await saveSourceHealth(admin,biz.id,"brave_public_web_search",braveHealth,braveHealth==="not_connected"?"Brave API key missing or source review incomplete":braveHealth==="disabled"?"Brave source disabled":braveFailure?providerErrors.filter(x=>x.startsWith("Brave:")).join(" | "):"Brave search succeeded");
+   await saveSourceHealth(admin,biz.id,'duckduckgo_public_search',duckSourceStatus,'DuckDuckGo public search '+duckSuccess+'/'+(duckSuccess+duckFailure)+' successful; '+providerErrors.filter(x=>x.startsWith('DuckDuckGo:')).slice(0,3).join(' | '));
+   
    let savedCount=0,explicitCount=0,questionCount=0,newCount=0;
    // Prepare eligible records, then duplicate-check and write in batches instead of serial DB round-trips.
    const eligible:any[]=[];
@@ -197,8 +213,8 @@ Deno.serve(async(req)=>{
     savedCount+=saved.data?.length||0;newCount+=batch.filter(x=>!existingByKey.has(x.dedupe)).length;explicitCount+=batch.filter(x=>x.intent==="explicit").length;questionCount+=batch.filter(x=>x.intent==="question").length;
    }
    const now=new Date().toISOString();
-   const note="Scheduled discovery completed using Google/Bing News RSS plus Reddit public search RSS and Growth Engine v9 with 18 rotating intent lanes. Community posts are public, unverified signals; no automated outreach. AI enrichment is conservative and cannot promote research/noise into buyer intent. Public signals are not confirmed buyers.";
-   const report={business_name:biz.name,area,niche:category,queries,provider:(braveApproved?"Brave Search API + ":"")+"Google News RSS + Bing News RSS + Reddit public search RSS",candidate_articles:candidates.length,pending_search_candidates:savedCount,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,marketing_experiment_status:experimentStatus,external_search_status:approved?"connected":"source_disabled",source_health:{free_news:freeSourceStatus,community:communitySourceStatus,gdelt:"disabled_timeout",brave:braveHealth,rss_success:rssSuccess,rss_failure:rssFailure,community_success:communitySuccess,community_failure:communityFailure,brave_success:braveSuccess,brave_failure:braveFailure},brave_search_status:braveApproved?"connected":braveSource?.enabled?"enabled_but_key_missing_or_terms_unreviewed":"not_enabled",external_search_errors:providerErrors.slice(0,8),note};
+   const note="Scheduled discovery completed using Google/Bing News RSS, DuckDuckGo public search, Reddit public search RSS and Growth Engine v10 with 18 rotating intent lanes. Community posts are public, unverified signals; no automated outreach. AI enrichment is conservative and cannot promote research/noise into buyer intent. Public signals are not confirmed buyers.";
+   const report={business_name:biz.name,area,niche:category,queries,provider:"Google News RSS + Bing News RSS + DuckDuckGo public search + Reddit public search RSS",candidate_articles:candidates.length,pending_search_candidates:savedCount,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,marketing_experiment_status:experimentStatus,external_search_status:approved?"connected":"source_disabled",source_health:{free_news:freeSourceStatus,community:communitySourceStatus,duckduckgo:duckSourceStatus,gdelt:"disabled_timeout",rss_success:rssSuccess,rss_failure:rssFailure,community_success:communitySuccess,community_failure:communityFailure,duck_success:duckSuccess,duck_failure:duckFailure},duckduckgo_search_status:duckSourceStatus,external_search_errors:providerErrors.slice(0,8),note};
    await admin.from("ai_discovery_runs").update({status:"completed",completed_at:now,signals_found:newCount,leads_created:0,source_name:"Automatic multi-source discovery",error_summary:note}).eq("id",runId);
    await admin.from("ai_discovery_jobs").update({status:"completed",completed_at:now,next_retry_at:null,error_message:null,metadata:{...(job.metadata||{}),report}}).eq("id",job.id);
    reports.push({job_id:job.id,run_id:runId,report});
@@ -209,5 +225,5 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message});
   }
  }));
- return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v9"});
+ return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v10"});
 });
