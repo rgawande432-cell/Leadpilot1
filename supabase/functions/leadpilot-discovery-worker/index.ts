@@ -128,7 +128,7 @@ Deno.serve(async(req)=>{
  const {data:sources}=await admin.from("ai_discovery_sources").select("source_key,enabled,terms_reviewed").in("source_key",["gdelt_free_news_search"]);
  const gdeltSource=(sources||[]).find((x:any)=>x.source_key==="gdelt_free_news_search");
  const gdeltApproved=!!gdeltSource?.enabled&&!!gdeltSource?.terms_reviewed;
- const approved=true; // Google/Bing RSS, DuckDuckGo HTML search and Reddit RSS are keyless sources; GDELT disabled after timeouts.
+ const approved=gdeltApproved; // Commercially reviewed GDELT only; unreviewed RSS/HTML scraping providers are suspended.
  const claim=await admin.rpc("claim_leadpilot_discovery_jobs",{p_limit:3});if(claim.error)return json({error:claim.error.message},500);
  const jobs=claim.data||[],reports:any[]=[];
  await Promise.all(jobs.map(async(job:any)=>{
