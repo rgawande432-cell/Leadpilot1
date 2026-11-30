@@ -66,3 +66,31 @@ Signals/candidates are not confirmed enquiries. Never fabricate leads or claim l
 - No production deployment or DNS/domain change during this audit.
 - No deletion/disconnection of Cloudflare, Supabase functions, cron jobs, secrets, or tables until replacement and rollback are verified.
 - Never expose secrets in reports, logs, or commits.
+
+## Detailed discovery-engine findings (follow-up audit)
+
+### Verified source health at 2026-11-30
+- The discovery worker and queue are completing scheduled jobs, but completion is not proof of usable buyer-intent results.
+- All 3 discovery configs are active and scheduled every 4 hours. They have empty `sources` arrays; worker code selects the approved RSS sources itself.
+- Brave public web search is enabled in source catalog but reported `not_connected` for all 3 businesses: required Brave API key is missing or source review incomplete.
+- GDELT is disabled for all businesses. Historical failed runs include HTTP 429, unexpected response formats, and no RSS results.
+- Google/Bing News RSS is the free fallback. Source-health notes show 6/6 RSS calls successful on the latest run, but the feed results can be research/news rather than active buying requests.
+- 2 existing signals were both rejected: a rail disruption story matched the generic word “service” for a construction business, and a digital-marketing-agency ranking/listicle was classified as research. This is good evidence the noise rejection is working, but demonstrates the discovery feed currently has low buyer-intent yield.
+- Latest queue jobs (top 10) completed in about 5-7 seconds each, with one attempt and no recorded job errors.
+
+### Actual blocker / product gap
+The automatic engine currently relies heavily on Google/Bing News RSS, which is a news/research surface and not a dependable source for direct public “looking for a provider / quote / service” posts. No confirmed enquiries have been recorded. Do not advertise this as guaranteed lead generation yet.
+
+### Next technical work
+1. Keep the current scheduled jobs unchanged; they are functioning.
+2. Add clearer dashboard/source-health messaging: “Background scan running” versus “Buyer-intent source unavailable/not connected” versus “No verified opportunities found.”
+3. Improve search-query intent phrase targeting and remove overly generic keywords (e.g. “service”) from the generated search terms; require strong niche + area + explicit intent evidence before candidates become signals.
+4. Evaluate a legitimate, terms-reviewed public web search provider; Brave is already wired as optional but requires an API key and source review. Do not silently turn it on without credentials/terms approval.
+5. Add integration tests for noisy research/listicle rejection and exact local business relevance; preserve candidates as research, not leads.
+6. Investigate other legal, public, opt-in, or business-owned sources for genuine enquiries. Avoid scraping private groups or personal contact data.
+
+### Latest health details
+- RSS: successful fetches (6/6 in latest recorded run); results quality is the limiting factor, not queue scheduling.
+- Brave: `not_connected` (key missing or source review incomplete).
+- GDELT: disabled after repeated 429/timeout/format errors.
+- Current database snapshot still shows 0 confirmed leads.
