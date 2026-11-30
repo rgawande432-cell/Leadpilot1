@@ -167,7 +167,7 @@ Deno.serve(async(req)=>{
     // AI enrichment is conservative: it may lower a heuristic score, never promote a weak signal.
     const aiRelevance=Number(aiItem?.relevance_score);
     const score=Number.isFinite(aiRelevance)?Math.min(heuristicScore,Math.max(0,Math.min(100,Math.round(aiRelevance)))):heuristicScore;
-    if(x.item.provider==="gdelt"||(intent!=="explicit"&&intent!=="question")||score<70||matched.length===0||!heur.fresh||!heur.areaMatch)continue;
+    if(item.provider==="gdelt"||(intent!=="explicit"&&intent!=="question")||score<70||matched.length===0||!heur.fresh||!heur.areaMatch)continue;
     const summary=String(aiItem?.summary||item.title||"Public web intent signal").slice(0,500),reason=String(aiItem?.reason||("Matched terms: "+matched.join(", "))).slice(0,400),dedupe=norm(item.url+"|"+item.title).slice(0,500);
     eligible.push({item,evidence,intent,score,summary,reason,dedupe});
    }
