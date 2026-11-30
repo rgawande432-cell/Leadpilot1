@@ -5,6 +5,8 @@ export function chooseBusinessCategory(niche, businessType, services = []) {
   const candidates = [niche, businessType, ...services].map((value) => String(value || "").trim()).filter(Boolean);
   return candidates.find((value) => !isGenericBusinessTerm(value)) || candidates[0] || "local business";
 }
+
+// Growth Engine v2: 12 buyer-intent lanes, sampled in rotating batches to keep each scan lean.
 export function buildDiscoveryQueries(category, area, terms = []) {
   const safeCategory = isGenericBusinessTerm(category) ? "local business" : String(category || "local business").trim();
   const safeArea = String(area || "India").trim();
@@ -14,12 +16,19 @@ export function buildDiscoveryQueries(category, area, terms = []) {
   const queries = ['"' + safeCategory + '" "' + safeArea + '"'];
   if (phrase) {
     queries.push('(' + phrase + ') "' + safeArea + '" (looking for OR need OR recommend OR quote OR price OR hire)');
+    queries.push('(' + phrase + ') "' + safeArea + '" (buy OR purchase OR want OR interested OR enquiry OR inquiry)');
+    queries.push('(' + phrase + ') "' + safeArea + '" (anyone recommend OR recommendation OR suggest OR trusted)');
     queries.push('(' + phrase + ') "' + safeArea + '" (chahiye OR kahan OR kharid OR recommendation OR quotation)');
-    queries.push('"' + safeCategory + '" "' + safeArea + '" (available OR availability OR booking OR appointment OR estimate OR quotation)');
+    queries.push('(' + phrase + ') "' + safeArea + '" (मुझे चाहिए OR कहाँ मिलेगा OR खरीदना OR सुझाव)');
+    queries.push('"' + safeCategory + '" "' + safeArea + '" (available OR availability OR booking OR appointment)');
+    queries.push('"' + safeCategory + '" "' + safeArea + '" (estimate OR quotation OR quote OR price OR cost)');
     queries.push('"' + safeCategory + '" "' + safeArea + '" (urgent OR today OR this week OR immediately OR required)');
-    if (termPhrase) queries.push('"' + termPhrase + '" "' + safeArea + '" (anyone recommend OR where to buy OR vendor OR supplier OR provider)');
+    queries.push('"' + safeCategory + '" "' + safeArea + '" (vendor OR supplier OR provider OR dealer)');
+    if (termPhrase) queries.push('"' + termPhrase + '" "' + safeArea + '" (where to buy OR looking for OR need OR hire)');
+    queries.push('"' + safeCategory + '" "' + safeArea + '" (new project OR upcoming OR planning OR renovation OR setup)');
+    queries.push('"' + safeCategory + '" "' + safeArea + '" (budget OR affordable OR compare OR shortlist)');
   }
-  return [...new Set(queries.map((query) => query.replace(/\\s+/g, " ").trim()).filter(Boolean))].slice(0, 6);
+  return [...new Set(queries.map((query) => query.replace(/\\s+/g, " ").trim()).filter(Boolean))].slice(0, 12);
 }
 
 // Deterministically rotate query subsets so scheduled scans diversify without requiring persistent state.
