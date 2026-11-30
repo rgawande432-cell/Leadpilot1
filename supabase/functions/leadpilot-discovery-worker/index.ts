@@ -141,9 +141,11 @@ Deno.serve(async(req)=>{
    const radarInput=candidates.map(item=>{const evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000);const h=classify(evidence,terms,area,item.date,true);return {title:item.title,description:item.description||"",url:item.url,domain:item.domain,intent:h.intent,matchedTerms:h.matched,areaMatch:h.areaMatch,fresh:h.fresh};});
    const radar=buildOpportunityRadar(radarInput,category,area);
    const radarSaved:any[]=[];
+   const weekKey=(()=>{const d=new Date();const day=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-day+3);const first=new Date(Date.UTC(d.getUTCFullYear(),0,4));const week=Math.ceil(((d.getTime()-first.getTime())/86400000+1)/7);return d.getUTCFullYear()+"-"+String(week).padStart(2,"0");})();
    for(const opp of radar){
-    const saveOpp=await admin.from("leadpilot_growth_opportunities").insert({business_id:biz.id,run_id:runId,theme:opp.theme,title:opp.title,summary:opp.summary,quality_score:opp.quality_score,signal_count:opp.signal_count,evidence_urls:opp.evidence_urls,recommended_action:opp.recommended_action,status:"new"}).select("id").single();
-    if(!saveOpp.error){radarSaved.push({...opp,id:saveOpp.data.id});}
+    const fingerprint=biz.id+":"+opp.theme+":"+weekKey;
+    const saveOpp=await admin.rpc("upsert_leadpilot_growth_opportunity",{p_business_id:biz.id,p_run_id:runId,p_fingerprint:fingerprint,p_theme:opp.theme,p_title:opp.title,p_summary:opp.summary,p_quality_score:opp.quality_score,p_signal_count:opp.signal_count,p_evidence_urls:opp.evidence_urls,p_recommended_action:opp.recommended_action});
+    if(!saveOpp.error&&saveOpp.data){radarSaved.push({...opp,id:saveOpp.data});}
    }
    const experimentStatus=radarSaved.length?await createGrowthExperiment(admin,biz,area,category,radarSaved[0]):"no-qualified-opportunity";
 
@@ -188,5 +190,5 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message});
   }
  }));
- return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v7"});
+ return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v8"});
 });
