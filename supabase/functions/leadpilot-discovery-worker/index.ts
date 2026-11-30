@@ -20,7 +20,7 @@ async function searchGdelt(query:string){
  // Compact query syntax: avoid complex OR/group operators which often time out.
  const compact=query.replace(/[()]/g," ").replace(/\\bOR\\b/gi," ").replace(/\\s+/g," ").trim().slice(0,180);
  const u=new URL("https://api.gdeltproject.org/api/v2/doc/doc");u.searchParams.set("query",compact);u.searchParams.set("mode","ArtList");u.searchParams.set("format","json");u.searchParams.set("maxrecords","8");u.searchParams.set("timespan","3d");u.searchParams.set("sort","DateDesc");
- const r=await timeoutFetch(u,{"Accept":"application/json"},10000);if(!r.ok)throw new Error("GDELT HTTP "+r.status);
+ const r=await timeoutFetch(u,{"Accept":"application/json"},20000);if(!r.ok)throw new Error("GDELT HTTP "+r.status);
  const raw=await r.text();let data:any;try{data=JSON.parse(raw);}catch{throw new Error("GDELT response was not JSON");}
  if(!Array.isArray(data?.articles))throw new Error("GDELT returned no article list");
  return data.articles.map((a:any)=>({title:a.title||"",url:a.url||"",date:a.seendate||"",description:a.description||"",domain:a.domain||"GDELT"})).filter((a:any)=>a.title&&a.url);
@@ -129,7 +129,7 @@ Deno.serve(async(req)=>{
  const gdeltSource=(sources||[]).find((x:any)=>x.source_key==="gdelt_free_news_search");
  const gdeltApproved=!!gdeltSource?.enabled&&!!gdeltSource?.terms_reviewed;
  const approved=gdeltApproved; // Commercially reviewed GDELT only; unreviewed RSS/HTML scraping providers are suspended.
- const claim=await admin.rpc("claim_leadpilot_discovery_jobs",{p_limit:3});if(claim.error)return json({error:claim.error.message},500);
+ const claim=await admin.rpc("claim_leadpilot_discovery_jobs",{p_limit:1});if(claim.error)return json({error:claim.error.message},500);
  const jobs=claim.data||[],reports:any[]=[];
  await Promise.all(jobs.map(async(job:any)=>{
   const started=new Date().toISOString();let runId:string|null=null;
@@ -201,7 +201,7 @@ Deno.serve(async(req)=>{
     savedCount+=saved.data?.length||0;newCount+=batch.filter(x=>!existingByKey.has(x.dedupe)).length;explicitCount+=batch.filter(x=>x.intent==="explicit").length;questionCount+=batch.filter(x=>x.intent==="question").length;
    }
    const now=new Date().toISOString();
-   const note="Scheduled discovery completed using Google/Bing News RSS, DuckDuckGo public search, Reddit public search RSS and Growth Engine v13 with GDELT DOC commercial-source fallback; search scraping suspended pending terms review. Community posts are public, unverified signals; no automated outreach. AI enrichment is conservative and cannot promote research/noise into buyer intent. Public signals are not confirmed buyers.";
+   const note="Scheduled discovery completed using Google/Bing News RSS, DuckDuckGo public search, Reddit public search RSS and Growth Engine v14; sequential single-job GDELT DOC requests; search scraping suspended pending terms review. Community posts are public, unverified signals; no automated outreach. AI enrichment is conservative and cannot promote research/noise into buyer intent. Public signals are not confirmed buyers.";
    const report={business_name:biz.name,area,niche:category,queries,provider:"GDELT DOC 2.0 public news API (one query/scan; commercial use with attribution)",candidate_articles:candidates.length,pending_search_candidates:savedCount,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,marketing_experiment_status:experimentStatus,external_search_status:approved?"connected":"source_disabled",source_health:{gdelt:gdeltSourceStatus,free_news:"disabled_terms_review",community:"disabled_terms_review",duckduckgo:"disabled_terms_review",gdelt_success:gdeltSuccess,gdelt_failure:gdeltFailure},duckduckgo_search_status:"disabled_terms_review",external_search_errors:providerErrors.slice(0,8),note};
    await admin.from("ai_discovery_runs").update({status:"completed",completed_at:now,signals_found:newCount,leads_created:0,source_name:"Automatic multi-source discovery",error_summary:note}).eq("id",runId);
    await admin.from("ai_discovery_jobs").update({status:"completed",completed_at:now,next_retry_at:null,error_message:null,metadata:{...(job.metadata||{}),report}}).eq("id",job.id);
@@ -213,5 +213,5 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message});
   }
  }));
- return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v13"});
+ return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v14"});
 });
