@@ -1,6 +1,6 @@
 const GENERIC = new Set(["service","services","business","businesses","shop","shops","store","stores","company","companies","local","agency","agencies","pune","india","best","top","product","products","marketing","retail","retailer","retailers"]);
 export const isGenericBusinessTerm = (value) => GENERIC.has(String(value || "").toLowerCase().trim());
-export const cleanBusinessTerms = (terms = []) => [...new Set(terms.map((value) => String(value || "").trim().toLowerCase()).filter((term) => term.length >= 3 && !isGenericBusinessTerm(term))];
+export const cleanBusinessTerms = (terms = []) => [...new Set(terms.map((value) => String(value || "").trim().toLowerCase()).filter((term) => term.length >= 3 && !isGenericBusinessTerm(term)))];
 export function chooseBusinessCategory(niche, businessType, services = []) {
   const candidates = [niche, businessType, ...services].map((value) => String(value || "").trim()).filter(Boolean);
   return candidates.find((value) => !isGenericBusinessTerm(value)) || candidates[0] || "local business";
