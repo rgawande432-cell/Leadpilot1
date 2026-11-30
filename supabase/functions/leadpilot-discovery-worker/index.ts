@@ -89,8 +89,8 @@ Deno.serve(async(req)=>{
  const token=req.headers.get("x-leadpilot-worker-token")||"";if(token.length<32)return json({error:"Unauthorized"},401);
  const admin=createClient(url,service);
  const auth=await admin.rpc("verify_leadpilot_discovery_worker_token",{p_token:token});if(auth.error||auth.data!==true)return json({error:"Unauthorized"},401);
- const {data:sources}=await admin.from("ai_discovery_sources").select("source_key,enabled,terms_reviewed").in("source_key",["tavily_web_search"]);
- const tavilySource=(sources||[]).find((x:any)=>x.source_key==="tavily_web_search");
+ const {data:sources}=await admin.from("ai_discovery_sources").select("source_key,enabled,terms_reviewed").in("source_key",["tavily_search"]);
+ const tavilySource=(sources||[]).find((x:any)=>x.source_key==="tavily_search");
  const tavilyApproved=!!tavilySource?.enabled&&!!tavilySource?.terms_reviewed&&!!Deno.env.get("TAVILY_API_KEY");
  const approved=tavilyApproved; // Approved commercial web search API, owner key required.
  const claim=await admin.rpc("claim_leadpilot_discovery_jobs",{p_limit:1});if(claim.error)return json({error:claim.error.message},500);
@@ -135,7 +135,7 @@ Deno.serve(async(req)=>{
    const experimentStatus=radarSaved.length?await createGrowthExperiment(admin,biz,area,category,radarSaved[0]):"no-qualified-opportunity";
 
    const tavilySourceStatus=!tavilyApproved?(Deno.env.get("TAVILY_API_KEY")?"disabled_provider_unavailable":"not_connected"):tavilySuccess>0?(tavilyFailure>0?"degraded":"healthy"):"failed";
-   await saveSourceHealth(admin,biz.id,"tavily_web_search",tavilySourceStatus,"Tavily basic search "+tavilySuccess+"/"+(tavilySuccess+tavilyFailure)+" successful. One query per claimed job; results are public, unverified signals. "+providerErrors.slice(0,5).join(" | "));
+   await saveSourceHealth(admin,biz.id,"tavily_search",tavilySourceStatus,"Tavily basic search "+tavilySuccess+"/"+(tavilySuccess+tavilyFailure)+" successful. One query per claimed job; results are public, unverified signals. "+providerErrors.slice(0,5).join(" | "));
    await saveSourceHealth(admin,biz.id,"free_news_rss","disabled","Google/Bing RSS suspended pending commercial-use/terms confirmation; not queried by worker.");
    await saveSourceHealth(admin,biz.id,"public_community_rss","disabled","Community-search scraping suspended pending permission review; not queried by worker.");
    await saveSourceHealth(admin,biz.id,"duckduckgo_public_search","disabled","DuckDuckGo HTML scraping suspended pending authorization review; not queried by worker.");
