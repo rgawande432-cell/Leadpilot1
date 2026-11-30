@@ -44,15 +44,15 @@ jobs:
       - name: Syntax-check all inline scripts
         run: |
           node --input-type=module <<'NODE'
-          import { readFileSync, writeFileSync } from 'node:fs';
+          import { readFileSync } from 'node:fs';
+          import { Script } from 'node:vm';
           const html = readFileSync('index.html', 'utf8');
           const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m => m[1]).filter(s => s.trim());
           if (!scripts.length) throw new Error('No inline scripts found');
           scripts.forEach((script, index) => {
-            const path = `/tmp/urbanleads-inline-${index}.js`;
-            writeFileSync(path, script);
-            // Use the parser via vm.Script; this checks syntax without executing the site.
-            new (await import('node:vm')).Script(script, { filename: path });
+            const path = `/inline-${index}.js`;
+            // Parser-only syntax check; does not execute the site.
+            new Script(script, { filename: path });
           });
           console.log(`Syntax checked ${scripts.length} inline scripts.`);
           NODE
