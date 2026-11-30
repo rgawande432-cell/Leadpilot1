@@ -63,11 +63,6 @@ async function searchCommunityRss(query:string){
  }).filter(x=>x.title&&x.url);
  return entries;
 }
-async function searchBrave(query:string,key:string){
- const u=new URL("https://api.search.brave.com/res/v1/web/search");u.searchParams.set("q",query);u.searchParams.set("count","10");u.searchParams.set("country","IN");u.searchParams.set("search_lang","en");u.searchParams.set("freshness","pw");u.searchParams.set("safesearch","moderate");
- const r=await timeoutFetch(u,{"Accept":"application/json","X-Subscription-Token":key},7000);if(!r.ok)throw new Error("Brave Search HTTP "+r.status);
- const data=await r.json();return (data?.web?.results||[]).map((x:any)=>{try{const u=new URL(x.url);return {title:x.title||"",url:u.href,date:x.age||"",description:x.description||"",domain:u.hostname};}catch{return null;}}).filter((x:any)=>x&&x.title&&x.url);
-}
 async function aiAnalyze(items:any[],business:any,area:string){
  const key=Deno.env.get("OPENAI_API_KEY"),model=Deno.env.get("OPENAI_MODEL");if(!key||!model||!items.length)return null;
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),8000);
