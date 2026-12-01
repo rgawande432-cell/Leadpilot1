@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { buildDiscoveryQueries, chooseBusinessCategory, cleanBusinessTerms, rotateDiscoveryQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 
 test("generic niche label falls back to useful business type", () => assert.equal(chooseBusinessCategory("Service","Real Estate",["construction building","homes","flats"]), "Real Estate"));
-test("generic terms filtered", () => assert.deepEqual(cleanBusinessTerms(["Service","Pune","construction building","homes","flats","real estate"]), ["construction building","homes","flats","real estate"]));
+test("generic terms filtered", () => assert.deepEqual(cleanBusinessTerms(["Service","Pune","construction building","homes","flats","real estate"]), ["construction building","homes","flats"]));
 test("Growth Engine v3 creates up to 18 buyer-intent lanes with local context", () => {
  const category=chooseBusinessCategory("Service","Real Estate",["construction building","homes","flats"]);
  const queries=buildDiscoveryQueries(category,"Pune",["Service","Real Estate","construction building","homes","flats"]);
  assert.equal(queries.length,18); assert.ok(queries.every(q=>q.includes("Pune")));
- assert.ok(queries.some(q=>q.includes("looking for")&&q.includes("quote")));
+ assert.ok(queries.some(q=>q.includes("looking for")&&q.includes("request a quote")));
  assert.ok(queries.some(q=>q.includes("buy OR purchase")));
  assert.ok(queries.some(q=>q.includes("anyone recommend")));
  assert.ok(queries.some(q=>q.includes("chahiye")));
