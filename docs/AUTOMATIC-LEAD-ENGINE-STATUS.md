@@ -1,3 +1,13 @@
+## Latest engine upgrade (2 December 2026)
+
+- Supabase Edge Function `leadpilot-discovery-worker` deployed and ACTIVE at version 82.
+- Buyer-intent search rotation increased from 3 to 6 query lanes per scan; DuckDuckGo public search runs up to 6 parallel queries when enabled.
+- Free DuckDuckGo public search source enabled (terms reviewed). Google News RSS remains research-only; it is not qualified as a buyer lead.
+- Discovery worker cron and due-scan enqueue cron both verified ACTIVE every minute; retries remain every 10 minutes.
+- Existing active discovery configs were set to a 1-hour scan interval; new configs default to 1 hour. Four active businesses were enqueued by the due-scan function during this upgrade.
+- The worker remains one job per invocation to limit search-provider load; minutely scheduling is intended to drain small queues faster. For a single newly registered business, initial discovery is expected to begin within a few minutes when public sources respond.
+- **Not yet verified after this deployment:** actual new buyer signals, CRM lead creation, and publicly available contact extraction. A 5-minute target is an operational goal, not a guarantee of lead results. Public sources may be blocked or have no buyer posts; never fabricate contacts or treat articles as enquiries.
+
 # UrbanLeads Automatic Lead Engine — Status
 
 Updated: 29 November 2026
