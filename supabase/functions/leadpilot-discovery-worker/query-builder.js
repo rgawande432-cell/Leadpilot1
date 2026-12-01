@@ -1,52 +1,34 @@
-const GENERIC = new Set(["service","services","business","businesses","shop","shops","store","stores","company","companies","local","agency","agencies","pune","india","best","top","product","products","marketing","retail","retailer","retailers"]);
+const GENERIC = new Set(["service","services","business","businesses","shop","shops","store","stores","company","companies","local","agency","agencies","pune","india","best","top","product","products","marketing","retail","retailer","retailers","real estate"]);
 export const isGenericBusinessTerm = (value) => GENERIC.has(String(value || "").toLowerCase().trim());
 export const cleanBusinessTerms = (terms = []) => [...new Set(terms.map((value) => String(value || "").trim().toLowerCase()).filter((term) => term.length >= 3 && !isGenericBusinessTerm(term)))];
 export function chooseBusinessCategory(niche, businessType, services = []) {
-  const candidates = [niche, businessType, ...services].map((value) => String(value || "").trim()).filter(Boolean);
-  return candidates.find((value) => !isGenericBusinessTerm(value)) || candidates[0] || "local business";
+ const candidates=[niche,businessType,...services].map(v=>String(v||"").trim()).filter(Boolean);
+ return candidates.find(v=>/construct|renovat|building|builder|contractor|civil/i.test(v))||candidates.find(v=>!isGenericBusinessTerm(v))||candidates[0]||"local business";
 }
-
-// Growth Engine v3: 18 buyer-intent lanes (English + Hindi), rotated by the worker
-// so each scan uses only a small batch while the complete catalog is covered.
-export function buildDiscoveryQueries(category, area, terms = []) {
-  const categoryIsGeneric = isGenericBusinessTerm(category);
-  const safeCategory = categoryIsGeneric ? "local business" : String(category || "local business").trim();
-  const safeArea = String(area || "India").trim();
-  const main = cleanBusinessTerms(terms).slice(0, 4);
-  // If the business profile contains no useful niche/service terms, use one safe broad query.
-  if (categoryIsGeneric && main.length === 0) {
-    return [`"${safeArea}" local business (looking for OR recommendation OR quote OR availability) -agency -consultant`];
-  }
-  const termsPhrase = main.length ? main.map((term) => `"${term}"`).join(" OR ") : `"${safeCategory}"`;
-  const exclusion = " -agency -agencies -marketing agency -digital marketing company -advertising agency -SEO agency -social media agency -marketing freelancer -consultant -consultants";
-  const base = `"${safeCategory}" "${safeArea}"`;
-  const lanes = [
-    `${base} (looking for OR need OR hire) quote`,
-    `${base} (buy OR purchase) ${termsPhrase}`,
-    `${base} anyone recommend ${termsPhrase}`,
-    `${base} "chahiye" ${termsPhrase}`,
-    `${base} "मुझे चाहिए" ${termsPhrase}`,
-    `${base} availability booking ${termsPhrase}`,
-    `${base} urgent today ${termsPhrase}`,
-    `${base} vendor supplier ${termsPhrase}`,
-    `${base} planning renovation ${termsPhrase}`,
-    `${base} budget compare quote ${termsPhrase}`,
-    `${base} "price list" "contact" ${termsPhrase}`,
-    `${base} "where can I buy" ${termsPhrase}`,
-    `${base} "need a" "near me" ${termsPhrase}`,
-    `${base} "looking to book" "available" ${termsPhrase}`,
-    `${base} "best price" "quotation" ${termsPhrase}`,
-    `${base} "कहाँ मिलेगा" OR "कौन देगा" ${termsPhrase}`,
-    `${base} "आज चाहिए" OR "तुरंत चाहिए" ${termsPhrase}`,
-    `${base} "recommendation" "local supplier" ${termsPhrase}`
-  ];
-  return [...new Set(lanes.map((query) => (query + exclusion).replace(/\s+/g, " ").trim()))].slice(0, 18);
+export function buildDiscoveryQueries(category,area,terms=[]) {
+ const generic=isGenericBusinessTerm(category),safeCategory=generic?"local business":String(category||"local business").trim(),safeArea=String(area||"India").trim(),main=cleanBusinessTerms(terms).slice(0,4);
+ if(generic&&!main.length)return [`"${safeArea}" local business ("looking for" OR "need" OR "recommend" OR "request a quote") -news -article`];
+ const product=main[0]||safeCategory,phrases=main.length?main.map(t=>`"${t}"`).join(" OR "):`"${safeCategory}"`,base=`"${safeArea}" (${phrases})`,sites=["site:reddit.com","site:quora.com","site:facebook.com/groups","site:linkedin.com/posts"],exclude=" -news -article -press release -market report -tender -government";
+ const lanes=[
+ `${base} ("looking for" OR "need" OR "seeking") (${product})`,
+ `${base} ("want to buy" OR "where can I buy" OR "where to buy") (${product})`,
+ `${base} ("anyone recommend" OR "recommend a" OR "suggest a") (${product})`,
+ `${base} ("price for" OR "price of" OR "cost" OR "quotation" OR "quote") (${product})`,
+ `${base} ("under ₹" OR "under Rs" OR "budget" OR "within") (${product})`,
+ `${base} ("chahiye" OR "mujhe chahiye" OR "kharidna hai") (${product})`,
+ `${base} ("मुझे चाहिए" OR "खरीदना है" OR "कहाँ मिलेगा") (${product})`,
+ `${base} ("need a" OR "need an" OR "need some") (${product})`,
+ `${base} ("looking to purchase" OR "planning to buy" OR "buying") (${product})`,
+ `${sites[0]} ${base} ("looking for" OR "need" OR "recommend")`,
+ `${sites[1]} ${base} ("need" OR "price" OR "recommend" OR "buy")`,
+ `${sites[2]} ${base} ("looking for" OR "need" OR "quotation")`,
+ `${sites[3]} ${base} ("looking for" OR "need" OR "request")`,
+ `${base} ("request a quote" OR "get quotation" OR "estimate needed") (${product})`,
+ `${base} ("available near me" OR "shop near me" OR "supplier near me") (${product})`,
+ `${base} ("today" OR "urgent" OR "this week") ("need" OR "buy" OR "book") (${product})`,
+ `${base} ("budget ₹" OR "budget Rs" OR "my budget") (${product})`,
+ `${base} ("कितने का" OR "कीमत" OR "दाम" OR "बजट") (${product})`
+ ];
+ return [...new Set(lanes.map(q=>(q+exclude).replace(/\\s+/g," ").trim()))].slice(0,18);
 }
-
-// Deterministic circular rotation supports scheduled batches and reproducible tests.
-export function rotateDiscoveryQueries(queries, seed = 0, limit = 3) {
- const list=[...queries]; if(!list.length)return [];
- const start=Math.abs(Number(seed)||0)%list.length;
- const rotated=[...list.slice(start),...list.slice(0,start)];
- return rotated.slice(0,Math.max(1,Math.min(Number(limit)||3,list.length)));
-}
+export function rotateDiscoveryQueries(queries,seed=0,limit=3){const list=[...queries];if(!list.length)return[];const start=Math.abs(Number(seed)||0)%list.length;const rotated=[...list.slice(start),...list.slice(0,start)];return rotated.slice(0,Math.max(1,Math.min(Number(limit)||3,list.length)));}
