@@ -108,15 +108,24 @@ Deno.serve(async (req: Request) => {
     if (insertError?.code === "23505") return respond(409, { success: false, duplicate: true, error: "An enquiry from this contact already exists" });
     if (insertError) return respond(500, { success: false, error: "Could not save enquiry" });
 
-    // Create an in-app owner notification immediately; email/push remains unconfigured.
-    const preview = String(lead.message || "").replace(/\\s+/g, " ").slice(0, 140);
-    const notice = await db.from("leadpilot_notifications").insert({
-      business_id: businessId,
-      lead_id: lead.id,
-      notification_type: "new_enquiry",
-      title: "New enquiry received",
-      message: String(lead.name || "A customer") + " submitted an enquiry" + (preview ? ": " + preview : "") + ". Review it in your CRM.",
-    }).select("id").maybeSingle();
+    // The leads AFTER INSERT trigger already creates the owner notification.
+    // Read it instead of attempting a duplicate insert (unique lead_id/type index).
+    let notice = await db.from("leadpilot_notifications")
+      .select("id").eq("lead_id", lead.id).eq("notification_type", "new_enquiry").maybeSingle();
+    if (!notice.data && !notice.error) {
+      const preview = String(lead.message || "").replace(/\\s+/g, " ").slice(0, 140);
+      notice = await db.from("leadpilot_notifications").insert({
+        business_id: businessId,
+        lead_id: lead.id,
+        notification_type: "new_enquiry",
+        title: "New enquiry received",
+        message: String(lead.name || "A customer") + " submitted an enquiry" + (preview ? ": " + preview : "") + ". Review it in your CRM.",
+      }).select("id").maybeSingle();
+      if (notice.error?.code === "23505") {
+        notice = await db.from("leadpilot_notifications")
+          .select("id").eq("lead_id", lead.id).eq("notification_type", "new_enquiry").maybeSingle();
+      }
+    }
 
     // Schedule a consent-based owner reminder; this never contacts the lead automatically.
     const { data: followup, error: followupError } = await db.from("leadpilot_followups").insert({
