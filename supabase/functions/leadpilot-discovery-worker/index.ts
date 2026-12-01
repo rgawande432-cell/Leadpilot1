@@ -216,7 +216,7 @@ Deno.serve(async(req)=>{
     const tasks:any[]=[];
     if(rssApproved&&!rssCooldown)tasks.push(...queries.slice(0,1).map((query:string)=>({key:"google_news_rss",query,task:searchGoogleNewsRss(query)})));
     if(bingApproved&&!bingCooldown)tasks.push(...queries.slice(0,1).map((query:string)=>({key:"bing_news_rss",query,task:searchBingNewsRss(query)})));
-    if(ddgApproved&&!ddgCooldown)tasks.push(...queries.slice(0,6).map((query:string)=>({key:"duckduckgo_public_search",query,task:searchDuckDuckGo(query)})));
+    if(ddgApproved&&!ddgCooldown)tasks.push(...queries.slice(0,2).map((query:string)=>({key:"duckduckgo_public_search",query,task:searchDuckDuckGo(query)})));
     if(redditApproved&&!redditCooldown)tasks.push(...queries.slice(0,1).map((query:string)=>({key:"reddit_public_rss",query,task:searchRedditPublicRss(query)})));
     const results=await Promise.allSettled(tasks.map((x:any)=>x.task));
     for(let i=0;i<results.length;i++){const result=results[i],task=tasks[i];if(result.status==="fulfilled"){if(task.key==="google_news_rss")rssSuccess++;else if(task.key==="bing_news_rss")bingSuccess++;else if(task.key==="reddit_public_rss")redditSuccess++;else ddgSuccess++;all.push(...result.value);}else{if(task.key==="google_news_rss")rssFailure++;else if(task.key==="bing_news_rss")bingFailure++;else if(task.key==="reddit_public_rss")redditFailure++;else ddgFailure++;providerErrors.push(task.key+": "+String((result as any).reason?.message||result));}}
