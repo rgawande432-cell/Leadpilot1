@@ -223,7 +223,7 @@ Deno.serve(async(req)=>{
    const radarInput=candidates.map(item=>{const evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000);const h=classify(evidence,terms,area,item.date,true);return {title:item.title,description:item.description||"",url:item.url,domain:item.domain,intent:h.intent,matchedTerms:h.matched,areaMatch:h.areaMatch,fresh:h.fresh};});
    const radar=buildOpportunityRadar(radarInput,category,area);
    // GDELT news is not buyer intent. When intent radar is empty, surface low-confidence research topics separately.
-   const researchRadar=provider==="gdelt"&&radar.length===0?buildResearchTrendRadar(candidates,category,area):[];
+   const researchRadar=candidates.some((item:any)=>item.provider==="gdelt")&&radar.length===0?buildResearchTrendRadar(candidates,category,area):[];
    const growthRadar=[...radar,...researchRadar].slice(0,4);
    const radarSaved:any[]=[];
 
@@ -234,9 +234,9 @@ Deno.serve(async(req)=>{
    }
    const experimentStatus=radarSaved.length?await createGrowthExperiment(admin,biz,area,category,radarSaved[0]):"no-qualified-opportunity";
 
-   const tavilySourceStatus="disabled_paid_provider";
+   const tavilySourceStatus="disabled";
    const ddgSourceStatus=!ddgApproved?"disabled":ddgSuccess>0?(ddgFailure>0?"degraded":"healthy"):"failed";
-   const serperSourceStatus="disabled_paid_provider";
+   const serperSourceStatus="disabled";
    const gdeltSourceStatus=!gdeltApproved?"disabled":gdeltSuccess>0?(gdeltFailure>0?"degraded":"healthy"):"failed";
    await saveSourceHealth(admin,biz.id,"tavily_search",tavilySourceStatus,"Tavily basic search "+tavilySuccess+"/"+(tavilySuccess+tavilyFailure)+" successful. "+providerErrors.slice(0,5).join(" | "));
    await saveSourceHealth(admin,biz.id,"serper_search",serperSourceStatus,"Serper Google web search "+serperSuccess+"/"+(serperSuccess+serperFailure)+" successful. Free signup quota is limited; results are unverified signals, not confirmed enquiries. "+providerErrors.slice(0,5).join(" | "));
