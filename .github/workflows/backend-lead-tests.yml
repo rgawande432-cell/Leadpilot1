@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run lead-processing regression tests
-        run: node --test tests/lead-processing.test.js
+      - name: Run complete backend regression suite
+        run: npm test
       - name: Validate processing pipeline syntax
         run: npm run health
