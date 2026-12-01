@@ -1,4 +1,4 @@
-const GENERIC = new Set(["service","services","business","businesses","shop","shops","store","stores","company","companies","local","agency","agencies","pune","india","best","top","product","products","marketing","retail","retailer","retailers","real estate"]);
+const GENERIC = new Set(["service","services","business","businesses","shop","shops","store","stores","company","companies","local","agency","agencies","pune","india","best","top","product","products","marketing","retail","retailer","retailers",]);
 export const isGenericBusinessTerm = (value) => GENERIC.has(String(value || "").toLowerCase().trim());
 export const cleanBusinessTerms = (terms = []) => [...new Set(terms.map((value) => String(value || "").trim().toLowerCase()).filter((term) => term.length >= 3 && !isGenericBusinessTerm(term)))];
 export function chooseBusinessCategory(niche, businessType, services = []) {
@@ -10,7 +10,7 @@ export function buildDiscoveryQueries(category,area,terms=[]) {
  if(generic&&!main.length)return [`"${safeArea}" local business ("looking for" OR "need" OR "recommend" OR "request a quote") -news -article`];
  const product=main[0]||safeCategory,phrases=main.length?main.map(t=>`"${t}"`).join(" OR "):`"${safeCategory}"`,base=`"${safeArea}" (${phrases})`,sites=["site:reddit.com","site:quora.com","site:facebook.com/groups","site:linkedin.com/posts"],exclude=" -news -article -press release -market report -tender -government";
  const lanes=[
- `${base} ("looking for" OR "need" OR "seeking") (${product})`,
+ `${base} ("looking for" OR "need" OR "seeking" OR "request a quote") (${product})`,
  `${base} ("want to buy" OR "where can I buy" OR "where to buy") (${product})`,
  `${base} ("anyone recommend" OR "recommend a" OR "suggest a") (${product})`,
  `${base} ("price for" OR "price of" OR "cost" OR "quotation" OR "quote") (${product})`,
