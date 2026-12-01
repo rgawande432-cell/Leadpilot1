@@ -30,7 +30,7 @@ async function searchTavily(query:string){
 
 async function searchGdelt(query:string){
  const url=new URL("https://api.gdeltproject.org/api/v2/doc/doc");url.searchParams.set("query",query.slice(0,250));url.searchParams.set("mode","ArtList");url.searchParams.set("format","json");url.searchParams.set("maxrecords","10");url.searchParams.set("timespan","7d");url.searchParams.set("sort","HybridRel");
- const response=await timeoutFetch(url,{"Accept":"application/json","User-Agent":"UrbanLeads Growth Research/1.0"},10000);
+ const response=await timeoutFetch(url,{"Accept":"application/json","User-Agent":"UrbanLeads Growth Research/1.0"},8000);
  if(!response.ok)throw new Error("GDELT HTTP "+response.status);
  const contentType=response.headers.get("content-type")||"";if(!contentType.includes("json"))throw new Error("GDELT non-JSON response");
  const data=await response.json();if(!Array.isArray(data?.articles))throw new Error("GDELT unexpected response");
@@ -127,9 +127,26 @@ Deno.serve(async(req)=>{
    let all:any[]=[],providerErrors:string[]=[],tavilySuccess=0,tavilyFailure=0,gdeltSuccess=0,gdeltFailure=0;
    if(approved){
     // One bounded provider request per scan. GDELT is news/research only and never promoted to a confirmed enquiry.
-    const gdeltQuery="\""+category+"\" \""+area+"\" (looking OR need OR quote OR price OR recommend OR buy)";
-    const searchResult=await Promise.allSettled([provider==="tavily"?searchTavily(queries[0]):searchGdelt(gdeltQuery)]);
-    for(const result of searchResult){if(result.status==="fulfilled"){if(provider==="tavily"){tavilySuccess++;all.push(...result.value);}else{gdeltSuccess++;all.push(...result.value);}}else{if(provider==="tavily")tavilyFailure++;else gdeltFailure++;providerErrors.push(provider+": "+String(result.reason?.message||result.reason));}}
+    if(provider==="tavily"){
+     const searchResult=await Promise.allSettled([searchTavily(queries[0])]);
+     for(const result of searchResult){if(result.status==="fulfilled"){tavilySuccess++;all.push(...result.value);}else{tavilyFailure++;providerErrors.push("tavily: "+String(result.reason?.message||result.reason));}}
+    }else{
+     // Retry GDELT once with a simpler query after provider timeout/parse failure.
+     const gdeltQueries=[category+" "+area+" looking OR need OR quote OR price OR recommend OR buy",category+" "+area];
+     let gdeltSucceeded=false;
+     for(let attempt=0;attempt<gdeltQueries.length;attempt++){
+      if(attempt>0&&providerErrors.some(e=>e.includes("GDELT HTTP 429"))){
+       // GDELT explicitly limits requests to one per five seconds; honor its rate limit before retrying.
+       await new Promise(resolve=>setTimeout(resolve,5000));
+      }
+      const gdeltQuery=gdeltQueries[attempt];
+      const searchResult=await Promise.allSettled([searchGdelt(gdeltQuery)]);
+      const result=searchResult[0];
+      if(result.status==="fulfilled"){gdeltSuccess++;gdeltSucceeded=true;all.push(...result.value);break;}
+      gdeltFailure++;providerErrors.push("gdelt: "+String(result.reason?.message||result.reason));
+     }
+     if(!gdeltSucceeded)providerErrors.push("GDELT failed both query attempts");
+    }
    }
    const unique=new Map<string,any>();
    for(const item of all){try{const u=new URL(item.url);if(!["http:","https:"].includes(u.protocol))continue;const key=u.href;const prev=unique.get(key);if(!prev||String(item.description||"").length>String(prev.description||"").length)unique.set(key,{...item,url:key});}catch{}}
@@ -181,12 +198,15 @@ Deno.serve(async(req)=>{
     if(saved.error)throw saved.error;
     savedCount+=saved.data?.length||0;newCount+=batch.filter(x=>!existingByKey.has(x.dedupe)).length;explicitCount+=batch.filter(x=>x.intent==="explicit").length;questionCount+=batch.filter(x=>x.intent==="question").length;
    }
-   const now=new Date().toISOString();
-   const note=provider==="tavily"?"Scheduled scan used Tavily. Public results are unverified research; no automatic contact.":provider==="gdelt"?"Scheduled scan used GDELT free news search. News articles are growth research only and are not promoted to enquiry/lead records.":"Scheduled scan completed without external search because no approved source is connected/enabled. No fake leads were created.";
+   const note=provider==="none"?"No approved external search provider connected. No external search performed; content and research suggestions are not confirmed enquiries.":provider==="gdelt"?"GDELT public news research only; articles are not confirmed enquiries.": "Tavily public web search candidates are unverified signals, not confirmed enquiries.";
    const report={business_name:biz.name,area,niche:category,queries,provider:provider==="tavily"?"Tavily Web Search API":provider==="gdelt"?"GDELT DOC 2.0 news research":"No approved search provider",candidate_articles:candidates.length,pending_search_candidates:savedCount,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,news_research_themes:researchRadar.length,marketing_experiment_status:experimentStatus,external_search_status:provider==="none"?"not_connected":provider+"-connected",source_health:{tavily:tavilySourceStatus,tavily_success:tavilySuccess,tavily_failure:tavilyFailure,gdelt:gdeltSourceStatus,gdelt_success:gdeltSuccess,gdelt_failure:gdeltFailure,free_news:"disabled_terms_review",community:"disabled_terms_review",duckduckgo:"disabled_terms_review"},duckduckgo_search_status:"disabled_terms_review",external_search_errors:providerErrors.slice(0,8),note};
-   await admin.from("ai_discovery_runs").update({status:"completed",completed_at:now,signals_found:newCount,leads_created:0,source_name:provider==="tavily"?"Tavily Web Search API":provider==="gdelt"?"GDELT DOC 2.0 news research":"Scheduled discovery — provider not connected",error_summary:note}).eq("id",runId);
-   await admin.from("ai_discovery_jobs").update({status:"completed",completed_at:now,next_retry_at:null,error_message:null,metadata:{...(job.metadata||{}),report}}).eq("id",job.id);
-   reports.push({job_id:job.id,run_id:runId,report});
+   const now=new Date().toISOString();
+   const providerFailed=approved&&((provider==="gdelt"&&gdeltSuccess===0)||(provider==="tavily"&&tavilySuccess===0));
+   const runStatus=providerFailed?"failed":"completed";
+   const failureNote=providerFailed?"Provider search failed after retry; no results were collected. Job is marked failed for visibility and retry. "+providerErrors.join(" | "):note;
+   await admin.from("ai_discovery_runs").update({status:runStatus,completed_at:now,signals_found:newCount,leads_created:0,source_name:provider==="tavily"?"Tavily Web Search API":provider==="gdelt"?"GDELT DOC 2.0 news research":"Scheduled discovery — provider not connected",error_summary:failureNote}).eq("id",runId);
+   await admin.from("ai_discovery_jobs").update({status:runStatus,completed_at:now,next_retry_at:providerFailed?new Date(Date.now()+30*60*1000).toISOString():null,error_message:providerFailed?failureNote:null,metadata:{...(job.metadata||{}),report}}).eq("id",job.id);
+   reports.push({job_id:job.id,run_id:runId,report,status:runStatus});
   }catch(e){
    const message=e instanceof Error?e.message:String(e),now=new Date().toISOString();
    if(runId)await admin.from("ai_discovery_runs").update({status:"failed",completed_at:now,error_summary:message}).eq("id",runId);
