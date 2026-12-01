@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classify, norm } from "./classifier.js";
 import { buildDiscoveryQueries, chooseBusinessCategory, cleanBusinessTerms, rotateDiscoveryQueries } from "./query-builder.js";
-import { buildOpportunityRadar, buildResearchTrendRadar, buildMarketingExperiment, weeklyOpportunityFingerprint } from "./growth-intelligence.js";\nimport { parsePublicRss, buildRedditSearchRssUrl } from "./public-rss-adapters.js";
+import { buildOpportunityRadar, buildResearchTrendRadar, buildMarketingExperiment, weeklyOpportunityFingerprint } from "./growth-intelligence.js";\nimport { parsePublicRss, buildRedditSearchRssUrl } from "./public-rss-adapters.js";\nimport { isSourceCoolingDown, sourceRunStatus } from "./source-health-policy.js";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-leadpilot-worker-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -200,11 +200,11 @@ Deno.serve(async(req)=>{
     // Run permitted free search sources in parallel. RSS/news items remain research, while web search can surface public intent posts.
     const tasks:any[]=[];
     if(rssApproved)tasks.push(...queries.slice(0,2).map((query:string)=>({key:"google_news_rss",query,task:searchGoogleNewsRss(query)})));
-    if(bingApproved)tasks.push(...queries.slice(0,2).map((query:string)=>({key:"bing_news_rss",query,task:searchBingNewsRss(query)})));
-    if(ddgApproved)tasks.push(...queries.slice(0,6).map((query:string)=>({key:"duckduckgo_public_search",query,task:searchDuckDuckGo(query)})));\n    if(redditApproved)tasks.push(...queries.slice(0,2).map((query:string)=>({key:"reddit_public_rss",query,task:searchRedditPublicRss(query)})));
+    if(bingApproved&&!bingCooldown)tasks.push(...queries.slice(0,2).map((query:string)=>({key:"bing_news_rss",query,task:searchBingNewsRss(query)})));
+    if(ddgApproved&&!ddgCooldown)tasks.push(...queries.slice(0,6).map((query:string)=>({key:"duckduckgo_public_search",query,task:searchDuckDuckGo(query)})));\n    if(redditApproved&&!redditCooldown)tasks.push(...queries.slice(0,2).map((query:string)=>({key:"reddit_public_rss",query,task:searchRedditPublicRss(query)})));
     const results=await Promise.allSettled(tasks.map((x:any)=>x.task));
     for(let i=0;i<results.length;i++){const result=results[i],task=tasks[i];if(result.status==="fulfilled"){if(task.key==="google_news_rss")rssSuccess++;else if(task.key==="bing_news_rss")bingSuccess++;else if(task.key==="reddit_public_rss")redditSuccess++;else ddgSuccess++;all.push(...result.value);}else{if(task.key==="google_news_rss")rssFailure++;else if(task.key==="bing_news_rss")bingFailure++;else if(task.key==="reddit_public_rss")redditFailure++;else ddgFailure++;providerErrors.push(task.key+": "+String((result as any).reason?.message||result));}}
-    if(all.length===0&&gdeltApproved){
+    if(all.length===0&&gdeltApproved&&!gdeltCooldown){
      const gdeltQueries=[category+" "+area+" looking OR need OR quote OR price OR recommend OR buy",category+" "+area];
      for(const gdeltQuery of gdeltQueries){try{const results=await searchGdelt(gdeltQuery);gdeltSuccess++;all.push(...results);if(results.length)break;}catch(e){gdeltFailure++;providerErrors.push("gdelt: "+String((e as any)?.message||e));}}
     }
@@ -244,7 +244,7 @@ Deno.serve(async(req)=>{
    await saveSourceHealth(admin,biz.id,"google_news_rss",!rssApproved?"disabled":rssSuccess>0?(rssFailure>0?"degraded":"healthy"):rssFailure>0?"failed":"not_connected","Google News RSS free source "+rssSuccess+"/"+(rssSuccess+rssFailure)+" successful. RSS items are research candidates, not verified enquiries. "+providerErrors.slice(0,5).join(" | "));
    await saveSourceHealth(admin,biz.id,"bing_news_rss",!bingApproved?"disabled":bingSuccess>0?(bingFailure>0?"degraded":"healthy"):bingFailure>0?"failed":"not_connected","Bing News RSS free source "+bingSuccess+"/"+(bingSuccess+bingFailure)+" successful. News results are research candidates, not verified enquiries. "+providerErrors.slice(0,5).join(" | "));
    await saveSourceHealth(admin,biz.id,"public_community_rss","disabled","Community-search scraping suspended pending permission review; not queried by worker.");
-   await saveSourceHealth(admin,biz.id,"duckduckgo_public_search",ddgSourceStatus,"DuckDuckGo HTML web search "+ddgSuccess+"/"+(ddgSuccess+ddgFailure)+" successful. Public results are unverified signals, not confirmed enquiries. "+providerErrors.slice(0,5).join(" | "));
+   if(!ddgCooldown)await saveSourceHealth(admin,biz.id,"duckduckgo_public_search",ddgSourceStatus,"DuckDuckGo HTML web search "+ddgSuccess+"/"+(ddgSuccess+ddgFailure)+" successful. Public results are unverified signals, not confirmed enquiries. "+providerErrors.slice(0,5).join(" | "));\n   if(!gdeltCooldown)await saveSourceHealth(admin,biz.id,"gdelt_free_news_search",gdeltSourceStatus,"GDELT DOC news research "+gdeltSuccess+"/"+(gdeltSuccess+gdeltFailure)+" successful. News articles are research only. "+providerErrors.slice(0,5).join(" | "));\n   if(!redditCooldown)await saveSourceHealth(admin,biz.id,"reddit_public_rss",!redditApproved?"disabled":sourceRunStatus(redditApproved,redditSuccess,redditFailure),"Reddit public RSS "+redditSuccess+"/"+(redditSuccess+redditFailure)+" successful. Pending terms review before use.");
    
    let savedCount=0,explicitCount=0,questionCount=0,newCount=0;
    // Prepare eligible records, then duplicate-check and write in batches instead of serial DB round-trips.
