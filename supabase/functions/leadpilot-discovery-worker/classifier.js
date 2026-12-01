@@ -12,6 +12,6 @@ export function classify(text,terms,area,dateValue="",queryAreaContext=false){
  const hasBusinessMatch=matched.length>0,hasDirectIntent=explicit&&!editorial&&!competitor,explicitIntent=hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch,questionIntent=question&&hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch;
  const intent=explicitIntent?(question&&!/(looking for|need|want to buy|want to purchase|want to hire|request|quote|quotation|budget|under (?:₹|rs\\.?\\s*)?\\d)/i.test(normalized)?"question":"explicit"):"research";let score=intent==="explicit"?75:intent==="question"?68:0;
  score+=Math.min(16,matched.length*8)+(areaInEvidence?10:areaMatch?6:0)+(normalized.length>100?5:0)+(fresh?5:0);
- if(intent==="research"||competitor||editorial||!fresh||!hasBusinessMatch||!areaMatch)score=0;
+ if(intent==="research"||competitor||editorial||!fresh||!hasBusinessMatch||!areaMatch)score=0;score=Math.min(100,score);
  return{intent,score,matched,areaMatch,areaInEvidence,competitor,editorial,explicitIntent,questionIntent,fresh,hasBusinessMatch,hasDirectIntent};
 }
