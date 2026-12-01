@@ -195,6 +195,11 @@ Deno.serve(async(req)=>{
    const unique=new Map<string,any>();
    for(const item of all){try{const u=new URL(item.url);if(!["http:","https:"].includes(u.protocol))continue;const key=u.href;const prev=unique.get(key);if(!prev||String(item.description||"").length>String(prev.description||"").length)unique.set(key,{...item,url:key});}catch{}}
    const candidates=[...unique.values()].slice(0,60);
+   // Persist every collected web result separately from qualified leads. These are research candidates, not enquiries.
+   if(candidates.length){const researchRows=candidates.map((item:any)=>({business_id:biz.id,job_id:job.id,run_id:runId,provider:provider==="serper"?"Serper Google Search API":provider,query:queries[0]||null,title:String(item.title||"").slice(0,500),url:item.url,snippet:String(item.description||"").slice(0,4000),domain:String(item.domain||"").slice(0,250),published_at:String(item.date||"").slice(0,100),classification:"research_unqualified"}));
+    const storedResearch=await admin.from("ai_discovery_search_results").upsert(researchRows,{onConflict:"business_id,url,job_id"});
+    if(storedResearch.error)providerErrors.push("raw research save failed: "+storedResearch.error.message);
+   }
    const [ai,contentDraftStatus]=await Promise.all([approved?aiAnalyze(candidates,biz,area):Promise.resolve(null),createDailyDraft(admin,biz,area,category,candidates)]);
    // Opportunity Radar: cluster buyer-intent evidence, persist grounded research themes, and create one owner-review experiment draft/day.
    const radarInput=candidates.map(item=>{const evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000);const h=classify(evidence,terms,area,item.date,true);return {title:item.title,description:item.description||"",url:item.url,domain:item.domain,intent:h.intent,matchedTerms:h.matched,areaMatch:h.areaMatch,fresh:h.fresh};});
