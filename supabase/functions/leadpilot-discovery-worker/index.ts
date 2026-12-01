@@ -198,8 +198,8 @@ Deno.serve(async(req)=>{
    let all:any[]=[],providerErrors:string[]=[],tavilySuccess=0,tavilyFailure=0,serperSuccess=0,serperFailure=0,gdeltSuccess=0,gdeltFailure=0,ddgSuccess=0,ddgFailure=0,rssSuccess=0,rssFailure=0,bingSuccess=0,bingFailure=0,redditSuccess=0,redditFailure=0;
    if(approved){
     // Run permitted free search sources in parallel. RSS/news items remain research, while web search can surface public intent posts.
-    const tasks:any[]=[];
-    if(rssApproved)tasks.push(...queries.slice(0,2).map((query:string)=>({key:"google_news_rss",query,task:searchGoogleNewsRss(query)})));
+    const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).in("source_key",["google_news_rss","bing_news_rss","duckduckgo_public_search","gdelt_free_news_search","reddit_public_rss"]);\n    const healthMap=new Map((healthRes.data||[]).map((h:any)=>[h.source_key,h]));\n    const rssCooldown=isSourceCoolingDown(healthMap.get("google_news_rss"));const bingCooldown=isSourceCoolingDown(healthMap.get("bing_news_rss"));const ddgCooldown=isSourceCoolingDown(healthMap.get("duckduckgo_public_search"));const gdeltCooldown=isSourceCoolingDown(healthMap.get("gdelt_free_news_search"));const redditCooldown=isSourceCoolingDown(healthMap.get("reddit_public_rss"));\n    const tasks:any[]=[];
+    if(rssApproved&&!rssCooldown)tasks.push(...queries.slice(0,2).map((query:string)=>({key:"google_news_rss",query,task:searchGoogleNewsRss(query)})));
     if(bingApproved&&!bingCooldown)tasks.push(...queries.slice(0,2).map((query:string)=>({key:"bing_news_rss",query,task:searchBingNewsRss(query)})));
     if(ddgApproved&&!ddgCooldown)tasks.push(...queries.slice(0,6).map((query:string)=>({key:"duckduckgo_public_search",query,task:searchDuckDuckGo(query)})));\n    if(redditApproved&&!redditCooldown)tasks.push(...queries.slice(0,2).map((query:string)=>({key:"reddit_public_rss",query,task:searchRedditPublicRss(query)})));
     const results=await Promise.allSettled(tasks.map((x:any)=>x.task));
