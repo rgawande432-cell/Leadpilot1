@@ -1,50 +1,55 @@
-# UrbanLeads Existing Engine Upgrade — Buyer Acquisition + Local Growth
+# UrbanLeads Existing Engine Upgrade — Buyer Acquisition + Sales
 
 Status: **upgrade work branch; integrations not yet connected or deployed**.
 Do not reset the project or replace the existing discovery worker, CRM, business profile, queue, or scheduled automation.
 
-## Non-negotiable product outcome
-Help registered businesses acquire genuine buyers, enquiries and sales. Lead discovery is the primary goal; local SEO, Google profile, organic marketing, content, enquiry capture, CRM and follow-up are supporting conversion channels.
+## Highest priority: genuine buyer leads, enquiries and sales
+Google Maps/Business Profile is deferred. It is NOT a current focus and must not block buyer acquisition work.
 
-## One-click engine orchestration
-Business owner should press Start AI Engine once. Existing active discovery configuration and scheduled queue are reused. Engine orchestration must:
-1. Analyze business category, niche, real product/service, location, price/budget range (if provided), ideal buyer and business facts.
-2. Build category-specific buyer-intent phrases (budget, product-specific, service-specific, “near me”, need/looking for, recommendation, quote, urgent, bulk/quantity), rotate coverage, avoid generic keyword-only leads.
+The primary product outcome for any registered local business/category is to find genuine potential customers, help convert them into enquiries, and support sales. Examples include shoes, clothes, electronics, furniture, construction, real estate and services.
+
+## One-click AI growth engine
+Business owner should press Start AI Engine once. Existing active discovery configuration and scheduled queue are reused. Engine orchestrates:
+1. Analyze business category, niche, product/service, location, actual prices/budgets (if supplied), buyer needs and facts.
+2. Build category-specific buying-intent phrases: “need/looking for/buy”, price/budget bands, exact product/service, local intent, recommendations, quotes, urgent, bulk/quantity, and other relevant signals.
 3. Discover through permitted permanent-free public sources. No credit/quota/trial APIs or paid APIs. Never bypass login, CAPTCHA, robots/terms, or platform restrictions.
-4. Preserve research candidates, potential buyer signals, verified signals, and actual inbound enquiries as separate statuses.
-5. Filter by evidence of individual buyer intent, relevance, locality, recency, duplicate and spam. Never invent names, contacts, messages, budgets, or leads.
-6. Save qualifying signals to existing pipeline and actual enquiries to CRM; score with evidence/recency/location/need/budget/urgency where facts exist.
-7. Generate localized organic content and post drafts; auto-publish only to authorized, connected channels and only when platform API permissions support it.
-8. Capture form/connected-channel enquiries; notify owner; schedule compliant follow-up with consent and opt-out.
-9. Continuously monitor provider health and retries, but source failure must be reported honestly; no fake fallback results.
+4. Separate research candidates, potential buyer signals, evidence-backed qualified signals and actual inbound enquiries.
+5. Filter for genuine individual buying intent, business/product relevance, locality, recency, duplicates and spam. Do not count generic articles, keyword matches or research results as leads.
+6. Save qualified evidence to the existing pipeline and actual inbound enquiries to CRM. Score with evidence/recency/location/need/budget/urgency only where evidence exists.
+7. Generate business-specific organic posts, helpful content and promotion drafts. Publish only via authorized connected channels and supported permissions.
+8. Capture form/connected-channel enquiries, notify owner, and assist with compliant follow-up, consent and opt-out.
+9. Monitor sources, scan schedule, retries, qualification and CRM ingestion. Report failures and zero results honestly; no fake leads or metrics.
 
-## Google Business Profile / Maps / local search growth
-- Audit: profile presence/claim state (only via authorized APIs/account or user-supplied link; do not impersonate or create duplicates).
-- If a profile exists: propose/perform permitted updates to accurate categories, services, business description, hours, photos, products and posts after owner authorization.
-- If absent: provide a guided create/claim workflow using Google-supported onboarding; owner account authorization and required verification remain mandatory. Do not promise profile creation or verification is automatic.
-- Keyword plan: map local buyer phrases to actual products/services and locality. Use naturally in accurate service/product details and helpful content; never keyword-stuff business name or misrepresent services.
-- Monitoring: report profile completion, content activity, available profile insights, actual calls/clicks/enquiries only when returned by authorized APIs. Never guarantee ranking, map pack position, leads or sales.
-- Google API/OAuth, platform policy and access availability are setup dependencies. Keep disconnected state visible.
+## Business-agnostic buyer-intent discovery
+- Queries must be dynamically adapted to business/product/service and customer language, not static generic keywords.
+- Budget examples should be relevant to that product's real price range; avoid blindly adding unrelated thresholds.
+- Prioritize specific buyer requests with evidence of need, budget, location, timeframe or urgency when present.
+- Keep public buyer signals vs research candidates vs verified potential leads vs actual enquiries distinct.
+- Only use public/authorized contact details. Do not fabricate identities, phone/email, intent, messages, budgets or contactability.
+- Sources must be lawful/permitted, permanent-free and without quota/trial/paid dependencies; obey source restrictions and rate limits.
+
+## Deferred: Google Maps / Google Business Profile
+- Not part of the current priority and should not delay lead/enquiry/sales engine work.
+- Keep existing disconnected status transparent; no pretend integration.
+- Revisit profile audit/claim, optimization, posts and insights only after the main buyer-acquisition workflow is working and tested.
 
 ## Dashboard expectations
-- Main status: engine active/paused; buyer-intent scans; potential signals; verified signals; actual enquiries; CRM follow-ups.
-- Local Growth card: Google profile status (Not connected / Existing profile linked / Setup needed / Verification needed / Connected), audit tasks, accurate profile completeness, keyword/content draft queue.
-- No fabricated metrics; zero remains zero. Keep owner-facing copy plain and minimal.
-- Google profile integration UI must never imply the profile was created, edited, posted, or ranked until a real API/account action is confirmed.
+- Main: engine active/paused; scans; buyer signals (clearly labelled); qualified potential leads; actual enquiries; CRM follow-ups.
+- No fabricated metrics; zero remains zero. Plain, understandable owner-facing copy.
+- Do not call research articles or generic content “leads” or “enquiries.”
 
-## Implementation acceptance checks
-- One click resumes/creates the existing business discovery configuration without duplicate configs or businesses.
-- Business-specific buying queries include product/service/budget/local intent and are rotated.
-- Scheduler and queue continue; no need for owner to manually select keywords/sources.
+## Acceptance checks
+- One click reuses/resumes existing business discovery configuration without duplicate configs/businesses.
+- Business-specific buyer-intent query plans include product/service and sensible budget/local/need intent and are rotated.
+- Scheduler and queue continue automatically; owner does not need manual keyword/source selections.
 - Candidate research is not shown as a confirmed enquiry.
-- Google profile disconnected state is clear; link/authorization/verification path is explicit.
-- Existing CRM, content drafts, and scheduled discovery are preserved.
-- Test no-results, provider failure, duplicate, non-buyer research article, genuine buyer signal, profile-not-connected, and profile-authorization-required states.
-- Use preview deployment for UI review; production only after requested approval.
+- Test no-results, provider failure, duplicate, non-buyer article, genuine buyer signal, inbound enquiry capture, CRM ingestion, notification and follow-up paths.
+- Existing CRM, content drafts, business data and scheduled discovery are preserved.
+- Preview deployment and smoke tests before production; production only after user approval.
 
 ## Branch implementation started (2 Dec 2026)
 - Branch: `urbanleads-growth-engine-upgrade` (not main/production).
-- Dashboard: added a transparent Google Maps/local-growth status card; clearly says profile is not connected and authorization/verification is required. It is not yet an OAuth integration.
-- Query builder: strengthened budget-intent query phrases for ₹500, ₹1,000 and ₹5,000 (plus Rs variants) within existing buyer-intent lanes; existing query lane count remains unchanged.
-- Tests: added assertions for budget query variants. Tests have not yet been run in a local checkout; this branch is not deployed.
-- Next implementation milestones: authorized Google Business Profile OAuth/API connection and status/claim/verification workflow; actual end-to-end one-click discovery/marketing orchestration and test coverage; preview deployment and smoke tests.
+- Query builder: budget-intent query variants for ₹500, ₹1,000 and ₹5,000 (plus Rs variants) were added to existing lanes. Next, make intent discovery product-price-aware and evidence-driven; preserve existing lanes/config.
+- Dashboard: a Google Maps/local-growth informational card exists but is deferred; disconnected status remains transparent.
+- Tests: assertions for budget variants added, but local tests have not yet been run.
+- Next implementation focus: business-agnostic genuine buyer intent discovery, robust source adapters and health reporting, qualification (not article matching), end-to-end one-click scan → qualification → pipeline/CRM → owner notification and compliant follow-up. Maps integration stays deferred.
