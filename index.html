@@ -311,7 +311,7 @@ body.motion-override:before,body.motion-override:after{content:"";position:fixed
 <div class="card">New enquiries<h2 id="newTotal">0</h2></div>
 <div class="card">Business profile<h2 id="saved">Saved</h2></div>
 </div>
-<div class="panel" id="growthAdvisor" style="margin:12px 0"><div class="bar"><h3>🧠 AI Growth Advisor · Next actions</h3><span class="pill">Based on your actual business data</span></div><p class="small">Recommendations update from your saved business profile and CRM. They are suggestions, not guaranteed leads.</p><div id="growthActions" class="cards"><div class="stat">Loading recommendations…</div></div></div><div class="panel" id="aiGrowthEngine" style="margin:12px 0"><div class="bar"><h3>🚀 AI Growth Engine</h3><button class="btn alt" id="refreshGrowthEngine" type="button">Refresh</button></div><p class="small">Research topics and experiment drafts grounded in provider results. News research is not verified demand or a customer enquiry.</p><div id="growthEngineHealth" class="cards"><div class="stat">Checking provider status…</div></div><div class="grid" style="grid-template-columns:minmax(0,1fr)"><div><h4>Opportunity Radar</h4><div id="growthEngineOpportunities"><div class="stat">Loading research…</div></div></div><div><h4>Experiment drafts</h4><div id="growthEngineExperiments"><div class="stat">Loading drafts…</div></div></div></div></div>
+<div class="panel" id="growthAdvisor" style="margin:12px 0"><div class="bar"><h3>🧠 AI Growth Advisor · Next actions</h3><span class="pill">Based on your actual business data</span></div><p class="small">Recommendations update from your saved business profile and CRM. They are suggestions, not guaranteed leads.</p><div id="growthActions" class="cards"><div class="stat">Loading recommendations…</div></div></div><div class="panel" id="aiGrowthEngine" style="margin:12px 0"><div class="bar"><h3>🚀 AI Growth Engine</h3><button class="btn alt" id="refreshGrowthEngine" type="button">Refresh</button></div><p class="small">Research topics and experiment drafts grounded in provider results. News research is not verified demand or a customer enquiry.</p><div id="growthEngineHealth" class="cards"><div class="stat">Checking provider status…</div></div><div class="panel" style="margin:10px 0"><div class="bar"><h4>🔎 Raw Search Results</h4><span class="pill" id="growthRawSearchCount">0 results</span></div><p class="small">Public web research candidates from automated searches. These are NOT enquiries/leads until reviewed and qualified.</p><div id="growthRawSearchResults"><div class="stat">Loading raw research results…</div></div></div><div class="grid" style="grid-template-columns:minmax(0,1fr)"><div><h4>Opportunity Radar</h4><div id="growthEngineOpportunities"><div class="stat">Loading research…</div></div></div><div><h4>Experiment drafts</h4><div id="growthEngineExperiments"><div class="stat">Loading drafts…</div></div></div></div></div>
 
 
 <section class="radar-box" id="intentRadar"><span class="tag">Intent Radar · Genuine signals only</span><h2>Find and verify customer intent</h2><p>Search public or permitted sources yourself, then save the genuine signal and source URL. UrbanLeads does not fabricate leads or scrape restricted sources.</p><div class="radar-queries" id="radarQueries"></div><div class="actions"><button class="btn alt" id="copyRadarQueries" type="button">Copy search ideas</button></div><div class="radar-grid"><div class="panel"><form id="radarForm"><div class="field"><label>Source / platform *</label><input name="source" required placeholder="e.g. Public Facebook post / forum"></div><div class="field"><label>Source URL *</label><input name="url" type="url" required placeholder="https://..."></div><div class="field"><label>Actual evidence / customer request *</label><textarea name="evidence" required placeholder="Paste the real request or public signal here"></textarea></div><div class="grid" id="crm"><div class="field"><label>Intent type</label><select name="intent"><option value="explicit">Explicit buying request</option><option value="question">Question / recommendation</option><option value="research">Research / awareness</option></select></div><div class="field"><label>Signal date</label><input name="date" type="date" required value="${new Date().toISOString().slice(0,10)}"></div></div><div class="field"><label><input name="verified" type="checkbox" style="width:auto"> I checked this source and confirm it is genuine</label></div><button class="btn" type="submit">Save verified signal</button><p id="radarMsg" role="status"></p></form></div><div class="panel"><div class="bar"><h3>Saved signals</h3><span class="pill"><span id="radarCount">0</span> signals</span></div><div id="radarSaved" class="radar-results"><p>Signals will appear here after saving.</p></div></div></div></section>
@@ -652,26 +652,37 @@ async function loadGrowthEngine(){
  const healthBox=$('growthEngineHealth'),oppBox=$('growthEngineOpportunities'),expBox=$('growthEngineExperiments');
  if(!biz||!healthBox||!oppBox||!expBox)return;
  healthBox.innerHTML='<div class="stat">Refreshing provider health…</div>';
- const [catalog,health,opps,experiments,lastRun]=await Promise.all([
-  db.from('ai_discovery_sources').select('source_key,display_name,enabled,terms_reviewed').in('source_key',['gdelt_free_news_search','tavily_search']),
+ const [catalog,health,opps,experiments,lastRun,rawResearch]=await Promise.all([
+  db.from('ai_discovery_sources').select('source_key,display_name,enabled,terms_reviewed').in('source_key',['gdelt_free_news_search','tavily_search','serper_search']),
   db.from('ai_discovery_source_health').select('source_key,status,last_checked_at,last_success_at,notes').eq('business_id',biz.id).order('last_checked_at',{ascending:false}).limit(6),
   db.from('leadpilot_growth_opportunities').select('id,title,summary,theme,quality_score,signal_count,evidence_urls,recommended_action,status,created_at,last_seen_at').eq('business_id',biz.id).order('last_seen_at',{ascending:false}).limit(5),
   db.from('leadpilot_growth_experiments').select('id,hypothesis,channel,variants,status,created_at').eq('business_id',biz.id).order('created_at',{ascending:false}).limit(4),
-  db.from('ai_discovery_runs').select('status,source_name,started_at,completed_at').eq('business_id',biz.id).order('started_at',{ascending:false}).limit(1).maybeSingle()
+  db.from('ai_discovery_runs').select('status,source_name,started_at,completed_at,error_summary').eq('business_id',biz.id).order('started_at',{ascending:false}).limit(1).maybeSingle(),
+  db.from('ai_discovery_search_results').select('id,title,url,snippet,domain,published_at,provider,query,created_at').eq('business_id',biz.id).order('created_at',{ascending:false}).limit(20)
  ]);
  const healthRows=health.data||[],catalogRows=catalog.data||[];
- const labels={gdelt_free_news_search:'Free news research (GDELT)',tavily_search:'Web search (Tavily)'};
+ const labels={gdelt_free_news_search:'Free news research (GDELT)',tavily_search:'Web search (Tavily)',serper_search:'Google Search (Serper free quota)'};
  const healthMap=new Map(healthRows.map(x=>[x.source_key,x]));
  if(catalog.error){healthBox.innerHTML='<div class="stat">Provider catalog unavailable; source status cannot be confirmed.</div>';}else{
- healthBox.innerHTML=['gdelt_free_news_search','tavily_search'].map(key=>{
+ healthBox.innerHTML=['gdelt_free_news_search','tavily_search','serper_search'].map(key=>{
   const src=catalogRows.find(x=>x.source_key===key),h=healthMap.get(key);
   let status=src?.enabled?'Enabled — awaiting scan':'Disabled';
   if(h?.status&&src?.enabled){status=h.status==='disabled'?'Enabled — awaiting next scan':h.status;}
-  if(key==='tavily_search'&&src?.enabled)status='Enabled · API key required';
-  return '<div class="stat"><b>'+esc(labels[key])+'</b><strong>'+esc(status)+'</strong><small>'+esc(h?.last_checked_at?'Last checked '+new Date(h.last_checked_at).toLocaleString():'Not checked yet')+'</small></div>';
+  if(key==='tavily_search'&&src?.enabled&&(!h||h.status==='not_connected'))status='Enabled · API key required';
+  const healthNotes=h?.notes?'<small>'+esc(h.notes)+'</small>':'';
+  return '<div class="stat"><b>'+esc(labels[key])+'</b><strong>'+esc(status)+'</strong><small>'+esc(h?.last_checked_at?'Last checked '+new Date(h.last_checked_at).toLocaleString():'Not checked yet')+'</small>'+healthNotes+'</div>';
  }).join('')||'<div class="stat">Provider catalog unavailable.</div>';
  }
- const run=lastRun.data;healthBox.insertAdjacentHTML('beforeend','<div class="stat"><b>Last automatic scan</b><strong>'+esc(run?.status||'No scan recorded')+'</strong><small>'+esc(run?.source_name||'')+(run?.started_at?' · '+new Date(run.started_at).toLocaleString():'')+'</small></div>');
+ const run=lastRun.data;healthBox.insertAdjacentHTML('beforeend','<div class="stat"><b>Last automatic scan</b><strong>'+esc(run?.status||'No scan recorded')+'</strong><small>'+esc(run?.source_name||'')+(run?.started_at?' · '+new Date(run.started_at).toLocaleString():'')+'</small>'+(run?.error_summary?'<small>'+esc(run.error_summary)+'</small>':'')+'</div>');
+ const rawBox=$('growthRawSearchResults'),rawCount=$('growthRawSearchCount');
+ if(rawBox&&rawCount){
+  if(rawResearch.error){rawBox.innerHTML='<div class="stat">Raw research cannot load: '+esc(rawResearch.error.message)+'</div>';rawCount.textContent='Unavailable';}
+  else{const rawRows=rawResearch.data||[];rawCount.textContent=rawRows.length+' results';
+   rawBox.innerHTML=rawRows.length?rawRows.map((r,n)=>{let safe='';try{const u=new URL(r.url);if(['http:','https:'].includes(u.protocol))safe=u.href;}catch{}
+    return '<div class="stat" style="margin:8px 0"><b>'+(n+1)+'. '+esc(r.title||'Untitled result')+'</b><small>'+esc(r.domain||r.provider||'Public web search')+(r.published_at?' · '+esc(r.published_at):'')+'</small><p>'+esc(r.snippet||'No snippet provided.')+'</p>'+(safe?'<a href="'+esc(safe)+'" target="_blank" rel="noopener noreferrer">Open source ↗</a>':'')+'<small>Research candidate · Not a confirmed enquiry</small></div>';
+   }).join(''):'<div class="stat">No raw search results saved yet. Refresh after the next automatic scan.</div>';
+  }
+ }
  if(opps.error){oppBox.innerHTML='<div class="stat">Opportunity Radar unavailable. '+esc(opps.error.message)+'</div>';}
  else{
   const rows=opps.data||[];
