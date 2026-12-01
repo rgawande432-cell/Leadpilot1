@@ -14,7 +14,7 @@ export function buildDiscoveryQueries(category,area,terms=[]) {
  `${base} (buy OR purchase OR "want to buy" OR "where can I buy" OR "where to buy") (${product})`,
  `${base} ("anyone recommend" OR "recommend a" OR "suggest a" OR availability booking) (${product})`,
  `${base} ("price for" OR "price of" OR "cost" OR "quotation" OR "quote" OR budget compare) (${product})`,
- `${base} ("under ₹" OR "under Rs" OR "budget" OR "within" OR urgent today) (${product})`,
+ `${base} ("under ₹500" OR "under ₹1000" OR "under ₹5000" OR "under Rs 500" OR "under Rs 1000" OR "under Rs 5000" OR "budget" OR "within" OR urgent today) (${product})`,
  `${base} ("chahiye" OR "mujhe chahiye" OR "kharidna hai" OR vendor supplier) (${product})`,
  `${base} ("मुझे चाहिए" OR "खरीदना है" OR "कहाँ मिलेगा") (${product})`,
  `${base} ("need a" OR "need an" OR "need some") (${product})`,
@@ -26,7 +26,7 @@ export function buildDiscoveryQueries(category,area,terms=[]) {
  `${base} ("request a quote" OR "get quotation" OR "estimate needed") (${product})`,
  `${base} ("available near me" OR "shop near me" OR "supplier near me") (${product})`,
  `${base} ("today" OR "urgent" OR "this week") ("need" OR "buy" OR "book") (${product})`,
- `${base} ("budget ₹" OR "budget Rs" OR "my budget") (${product})`,
+ `${base} ("budget ₹500" OR "budget ₹1000" OR "budget ₹5000" OR "budget Rs 500" OR "budget Rs 1000" OR "budget Rs 5000" OR "my budget") (${product})`,
  `${base} ("कितने का" OR "कीमत" OR "दाम" OR "बजट") (${product})`
  ];
  return [...new Set(lanes.map(q=>(q+exclude).replace(/\s+/g," ").trim()))].slice(0,18);
