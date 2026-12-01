@@ -29,6 +29,6 @@ export function buildDiscoveryQueries(category,area,terms=[]) {
  `${base} ("budget ₹" OR "budget Rs" OR "my budget") (${product})`,
  `${base} ("कितने का" OR "कीमत" OR "दाम" OR "बजट") (${product})`
  ];
- return [...new Set(lanes.map(q=>(q+exclude).replace(/\\s+/g," ").trim()))].slice(0,18);
+ return [...new Set(lanes.map(q=>(q+exclude).replace(/\s+/g," ").trim()))].slice(0,18);
 }
 export function rotateDiscoveryQueries(queries,seed=0,limit=3){const list=[...queries];if(!list.length)return[];const start=Math.abs(Number(seed)||0)%list.length;const rotated=[...list.slice(start),...list.slice(0,start)];return rotated.slice(0,Math.max(1,Math.min(Number(limit)||3,list.length)));}
