@@ -14,7 +14,13 @@ export function buildDiscoveryQueries(category, area, terms = []) {
   const main = cleanBusinessTerms(terms).slice(0, 4);
   const phrase = main.slice(0, 2).map((term) => '"' + term + '"').join(" OR ");
   const termPhrase = main.slice(0, 2).join(" ");
-  const queries = ['"' + safeCategory + '" "' + safeArea + '"'];
+  // LeadPilot v21: Search for BUYERS of the configured service, not peer agencies/competitors.
+  const negativeCompetitors=' -agency -agencies -marketing agency -digital marketing company -advertising agency -SEO agency -social media agency -marketing freelancer';
+  const queries = [
+    '"' + safeCategory + '" "' + safeArea + '" (looking for OR need OR hire OR quote OR budget OR recommendation)' + negativeCompetitors,
+    '"' + safeArea + '" (clinic OR restaurant OR salon OR showroom OR retailer OR real estate OR builder OR gym OR coaching OR hotel OR ecommerce) (need marketing OR digital marketing OR social media OR advertising OR lead generation OR website promotion)' + negativeCompetitors,
+    '"' + safeArea + '" business owner (looking for marketing OR marketing services required OR social media management OR lead generation agency)' + negativeCompetitors
+  ];
   if (phrase) {
     queries.push('(' + phrase + ') "' + safeArea + '" (looking for OR need OR recommend OR quote OR price OR hire)');
     queries.push('(' + phrase + ') "' + safeArea + '" (buy OR purchase OR want OR interested OR enquiry OR inquiry)');
