@@ -657,7 +657,7 @@ async function loadGrowthEngine(){
   db.from('ai_discovery_source_health').select('source_key,status,last_checked_at,last_success_at,notes').eq('business_id',biz.id).order('last_checked_at',{ascending:false}).limit(6),
   db.from('leadpilot_growth_opportunities').select('id,title,summary,theme,quality_score,signal_count,evidence_urls,recommended_action,status,created_at,last_seen_at').eq('business_id',biz.id).order('last_seen_at',{ascending:false}).limit(5),
   db.from('leadpilot_growth_experiments').select('id,hypothesis,channel,variants,status,created_at').eq('business_id',biz.id).order('created_at',{ascending:false}).limit(4),
-  db.from('ai_discovery_runs').select('status,source_name,started_at,completed_at').eq('business_id',biz.id).order('started_at',{ascending:false}).limit(1).maybeSingle()
+  db.from('ai_discovery_runs').select('status,source_name,started_at,completed_at,error_summary').eq('business_id',biz.id).order('started_at',{ascending:false}).limit(1).maybeSingle()
  ]);
  const healthRows=health.data||[],catalogRows=catalog.data||[];
  const labels={gdelt_free_news_search:'Free news research (GDELT)',tavily_search:'Web search (Tavily)'};
@@ -667,11 +667,12 @@ async function loadGrowthEngine(){
   const src=catalogRows.find(x=>x.source_key===key),h=healthMap.get(key);
   let status=src?.enabled?'Enabled — awaiting scan':'Disabled';
   if(h?.status&&src?.enabled){status=h.status==='disabled'?'Enabled — awaiting next scan':h.status;}
-  if(key==='tavily_search'&&src?.enabled)status='Enabled · API key required';
-  return '<div class="stat"><b>'+esc(labels[key])+'</b><strong>'+esc(status)+'</strong><small>'+esc(h?.last_checked_at?'Last checked '+new Date(h.last_checked_at).toLocaleString():'Not checked yet')+'</small></div>';
+  if(key==='tavily_search'&&src?.enabled&&(!h||h.status==='not_connected'))status='Enabled · API key required';
+  const healthNotes=h?.notes?'<small>'+esc(h.notes)+'</small>':'';
+  return '<div class="stat"><b>'+esc(labels[key])+'</b><strong>'+esc(status)+'</strong><small>'+esc(h?.last_checked_at?'Last checked '+new Date(h.last_checked_at).toLocaleString():'Not checked yet')+'</small>'+healthNotes+'</div>';
  }).join('')||'<div class="stat">Provider catalog unavailable.</div>';
  }
- const run=lastRun.data;healthBox.insertAdjacentHTML('beforeend','<div class="stat"><b>Last automatic scan</b><strong>'+esc(run?.status||'No scan recorded')+'</strong><small>'+esc(run?.source_name||'')+(run?.started_at?' · '+new Date(run.started_at).toLocaleString():'')+'</small></div>');
+ const run=lastRun.data;healthBox.insertAdjacentHTML('beforeend','<div class="stat"><b>Last automatic scan</b><strong>'+esc(run?.status||'No scan recorded')+'</strong><small>'+esc(run?.source_name||'')+(run?.started_at?' · '+new Date(run.started_at).toLocaleString():'')+'</small>'+(run?.error_summary?'<small>'+esc(run.error_summary)+'</small>':'')+'</div>');
  if(opps.error){oppBox.innerHTML='<div class="stat">Opportunity Radar unavailable. '+esc(opps.error.message)+'</div>';}
  else{
   const rows=opps.data||[];
