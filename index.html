@@ -668,7 +668,9 @@ async function loadGrowthEngine(){
   if(h?.status&&src?.enabled){status=h.status==='disabled'?'Enabled — awaiting next scan':h.status;}
   if(key==='tavily_search'&&src?.enabled)status='Enabled · API key required';
   return '<div class="stat"><b>'+esc(labels[key])+'</b><strong>'+esc(status)+'</strong><small>'+esc(h?.last_checked_at?'Last checked '+new Date(h.last_checked_at).toLocaleString():'Not checked yet')+'</small></div>';
- }).join('')||'<div class="stat">Provider catalog unavailable.</div>';\n }\n const run=lastRun.data;healthBox.insertAdjacentHTML('beforeend','<div class="stat"><b>Last automatic scan</b><strong>'+esc(run?.status||'No scan recorded')+'</strong><small>'+esc(run?.source_name||'')+(run?.started_at?' · '+new Date(run.started_at).toLocaleString():'')+'</small></div>');
+ }).join('')||'<div class="stat">Provider catalog unavailable.</div>';
+ }
+ const run=lastRun.data;healthBox.insertAdjacentHTML('beforeend','<div class="stat"><b>Last automatic scan</b><strong>'+esc(run?.status||'No scan recorded')+'</strong><small>'+esc(run?.source_name||'')+(run?.started_at?' · '+new Date(run.started_at).toLocaleString():'')+'</small></div>');
  if(opps.error){oppBox.innerHTML='<div class="stat">Opportunity Radar unavailable. '+esc(opps.error.message)+'</div>';}
  else{
   const rows=opps.data||[];
