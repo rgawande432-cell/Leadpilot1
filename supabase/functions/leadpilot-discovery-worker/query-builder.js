@@ -7,7 +7,7 @@ export function chooseBusinessCategory(niche, businessType, services = []) {
 }
 function budgetIntent(category,terms,profile={}) {
  const text=[category,...terms,profile.description||"",profile.audience||""].join(" ").toLowerCase();
- const supplied=[...(profile.priceRanges||[]),profile.price||profile.budget||""].map(v=>String(v||"").trim()).filter(Boolean);
+ const rangeList=Array.isArray(profile.priceRanges)?profile.priceRanges:String(profile.priceRanges||profile.price_range||"").split(/[;,]/);const supplied=[...rangeList,profile.price||profile.budget||""].map(v=>String(v||"").trim()).filter(Boolean);
  if(supplied.length) return supplied.slice(0,5).map(v=>`"budget ${v}" OR "under ${v}" OR "price ${v}"`).join(" OR ");
  if(/construction|builder|contractor|renovat|real estate|flat|house|property/.test(text))
   return '"5 lakh" OR "10 lakh" OR "20 lakh" OR "50 lakh" OR "per sq ft" OR "construction budget" OR "estimate"';
