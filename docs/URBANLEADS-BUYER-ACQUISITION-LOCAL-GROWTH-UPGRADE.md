@@ -73,3 +73,7 @@ Owner approved autonomous improvement of the engine on the preview branch; produ
 - Added tests for category-specific budget/query intent, profile-supplied ranges, bulk intent, and rotating scan coverage.
 - Removed the informational Google Maps card from the preview branch; Maps remains deferred.
 - CI/test execution still pending. Search-source reliability is an external blocker: Google News RSS is research-only and DuckDuckGo currently fails parsing in the hosted worker. This iteration improves intent coverage but does not claim new qualified leads until the source pipeline is proven.
+
+- Classifier update: added “looking to buy/find/hire”, “in need of”, “need help finding”, “anyone selling/any seller”, “please share price/details”, “DM price/details”, and Hindi “लेना है” buyer phrasing; tests cover English/Hindi direct-intent examples.
+- Vercel preview for latest branch commit is READY: https://leadpilot1-8trg9hd2o-rgawande432-2767.vercel.app
+- Local harness validation passed for 25 query lanes, footwear and construction budget variants, owner-provided range precedence, bulk/wholesale lanes, and rotation. Full repository CI is not yet confirmed; Vercel deployment READY is not a substitute for regression tests.
