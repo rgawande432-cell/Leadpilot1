@@ -77,3 +77,12 @@ Owner approved autonomous improvement of the engine on the preview branch; produ
 - Classifier update: added “looking to buy/find/hire”, “in need of”, “need help finding”, “anyone selling/any seller”, “please share price/details”, “DM price/details”, and Hindi “लेना है” buyer phrasing; tests cover English/Hindi direct-intent examples.
 - Vercel preview for latest branch commit is READY: https://leadpilot1-8trg9hd2o-rgawande432-2767.vercel.app
 - Local harness validation passed for 25 query lanes, footwear and construction budget variants, owner-provided range precedence, bulk/wholesale lanes, and rotation. Full repository CI is not yet confirmed; Vercel deployment READY is not a substitute for regression tests.
+
+## Continuous engine/source resilience iteration (2 Dec 2026)
+- Added branch migration to support minute-level scan cadence, set active discovery configs to 5-minute cadence on migration application, and updated the enqueue scheduler to prevent duplicate queued/running jobs.
+- Dashboard activation/auto-config now requests a 5-minute scan interval while preserving the legacy hour field for compatibility.
+- Added provider cooldown policy: a source with at least two consecutive failures is skipped for 30 minutes; its health row is not overwritten during cooldown. Successful/degraded sources remain active.
+- Added a public RSS parser and Reddit search RSS adapter. Reddit source is cataloged disabled and terms-review-pending; the adapter is not queried unless the source is explicitly enabled and terms reviewed.
+- Reduced free RSS feed query calls to one per provider per scan and DuckDuckGo to two query attempts per scan, respecting source cooldown.
+- Backend CI command now includes JS and CommonJS tests; workflow expands to npm test and Deno type-check discovery functions.
+- These migration changes are preview-branch only and have not been applied to the live Supabase project. CI execution has not yet been confirmed.
