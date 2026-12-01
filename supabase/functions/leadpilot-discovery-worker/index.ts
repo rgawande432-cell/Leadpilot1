@@ -194,14 +194,14 @@ Deno.serve(async(req)=>{
    const allQueries=buildDiscoveryQueries(category,area,terms);
    // Rotate a small query subset per job attempt: fewer external requests, broader coverage over successive scans.
    const rotationSeed=(Number(job.attempts||0)+Number(String(job.id||"").slice(-2).replace(/\D/g,"")||0)+new Date().getUTCDate())%allQueries.length;
-   const queries=rotateDiscoveryQueries(allQueries,rotationSeed,3);
+   const queries=rotateDiscoveryQueries(allQueries,rotationSeed,6);
    let all:any[]=[],providerErrors:string[]=[],tavilySuccess=0,tavilyFailure=0,serperSuccess=0,serperFailure=0,gdeltSuccess=0,gdeltFailure=0,ddgSuccess=0,ddgFailure=0,rssSuccess=0,rssFailure=0,bingSuccess=0,bingFailure=0;
    if(approved){
     // Run permitted free search sources in parallel. RSS/news items remain research, while web search can surface public intent posts.
     const tasks:any[]=[];
     if(rssApproved)tasks.push(...queries.slice(0,2).map((query:string)=>({key:"google_news_rss",query,task:searchGoogleNewsRss(query)})));
     if(bingApproved)tasks.push(...queries.slice(0,2).map((query:string)=>({key:"bing_news_rss",query,task:searchBingNewsRss(query)})));
-    if(ddgApproved)tasks.push(...queries.slice(0,2).map((query:string)=>({key:"duckduckgo_public_search",query,task:searchDuckDuckGo(query)})));
+    if(ddgApproved)tasks.push(...queries.slice(0,6).map((query:string)=>({key:"duckduckgo_public_search",query,task:searchDuckDuckGo(query)})));
     const results=await Promise.allSettled(tasks.map((x:any)=>x.task));
     for(let i=0;i<results.length;i++){const result=results[i],task=tasks[i];if(result.status==="fulfilled"){if(task.key==="google_news_rss")rssSuccess++;else if(task.key==="bing_news_rss")bingSuccess++;else ddgSuccess++;all.push(...result.value);}else{if(task.key==="google_news_rss")rssFailure++;else if(task.key==="bing_news_rss")bingFailure++;else ddgFailure++;providerErrors.push(task.key+": "+String((result as any).reason?.message||result));}}
     if(all.length===0&&gdeltApproved){
