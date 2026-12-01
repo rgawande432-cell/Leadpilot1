@@ -101,6 +101,14 @@ async function searchDuckDuckGoLite(query:string){
 async function searchDuckDuckGo(query:string){
  try{return await searchDuckDuckGoLite(query);}catch(liteError){try{return await searchDuckDuckGoHtml(query);}catch(htmlError){throw new Error("DDG Lite: "+String((liteError as any)?.message||liteError)+"; HTML fallback: "+String((htmlError as any)?.message||htmlError));}}
 }
+async function searchRedditPublicRss(query:string){
+ const url=new URL(buildRedditSearchRssUrl(query));
+ const response=await timeoutFetch(url,{"Accept":"application/rss+xml, application/xml, text/xml","User-Agent":"UrbanLeadsBuyerIntentResearch/1.0"},9000);
+ if(!response.ok)throw new Error("Reddit public RSS HTTP "+response.status);
+ const xml=await response.text();if(!xml.includes("<item")&&!xml.includes("<entry"))throw new Error("Reddit RSS empty or non-feed response");
+ const rows=parsePublicRss(xml,"reddit_public_rss");if(!rows.length)throw new Error("Reddit RSS has no parseable items");
+ return rows.slice(0,8).map(x=>({...x,provider:"reddit_public_rss",query}));
+}
 async function aiAnalyze(items:any[],business:any,area:string){
  const key=Deno.env.get("OPENAI_API_KEY"),model=Deno.env.get("OPENAI_MODEL");if(!key||!model||!items.length)return null;
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),8000);
