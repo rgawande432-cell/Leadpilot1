@@ -64,3 +64,12 @@ User requirement: after one-time Start AI, the system should run continuously an
 - Dashboard: a Google Maps/local-growth informational card exists but is deferred; disconnected status remains transparent.
 - Tests: assertions for budget variants added, but local tests have not yet been run.
 - Next implementation focus: business-agnostic genuine buyer intent discovery, robust source adapters and health reporting, qualification (not article matching), end-to-end one-click scan → qualification → pipeline/CRM → owner notification and compliant follow-up. Maps integration stays deferred.
+
+## Power-engine iteration (2 Dec 2026)
+Owner approved autonomous improvement of the engine on the preview branch; production remains untouched.
+- Expanded buyer-intent plan from 18 to 25 rotating lanes: direct need/looking-to-buy, purchase, recommendation/trust, quote/estimate, product-specific price/budget, urgent/time-sensitive, bulk/wholesale, local-nearby, seller/brand comparison, booking, English/Hinglish/Hindi phrasing, and site-scoped public community queries.
+- Budget phrases are category-aware: footwear uses relevant low-to-mid retail bands; construction uses lakh-level project budget and per-square-foot estimate language; electronics uses larger retail bands; jewelry uses budget/price-range language. Owner-provided price/budget ranges take priority.
+- Worker now passes business description/audience and optional configured price/budget context into query generation.
+- Added tests for category-specific budget/query intent, profile-supplied ranges, bulk intent, and rotating scan coverage.
+- Removed the informational Google Maps card from the preview branch; Maps remains deferred.
+- CI/test execution still pending. Search-source reliability is an external blocker: Google News RSS is research-only and DuckDuckGo currently fails parsing in the hosted worker. This iteration improves intent coverage but does not claim new qualified leads until the source pipeline is proven.
