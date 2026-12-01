@@ -10,7 +10,7 @@ export function classify(text,terms,area,dateValue="",queryAreaContext=false){
  const areaNorm=norm(area),areaTokens=areaNorm.split(/[^a-z0-9]+/).filter(t=>t.length>=3),areaInEvidence=!!areaNorm&&(normalized.includes(areaNorm)||areaTokens.some(t=>normalized.includes(t))),areaMatch=areaInEvidence||!!areaNorm&&queryAreaContext;
  let fresh=true;if(dateValue){const parsed=Date.parse(dateValue);if(Number.isFinite(parsed)){const age=Date.now()-parsed;fresh=age>=0&&age<=21*86400000;}}
  const hasBusinessMatch=matched.length>0,hasDirectIntent=explicit&&!editorial&&!competitor,explicitIntent=hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch,questionIntent=question&&hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch;
- const intent=explicitIntent?(question?"question":"explicit"):"research";let score=intent==="explicit"?75:intent==="question"?68:0;
+ const intent=explicitIntent?(question&&!/(looking for|need|want to buy|want to purchase|want to hire|request|quote|quotation|budget|under (?:₹|rs\\.?\\s*)?\\d)/i.test(normalized)?"question":"explicit"):"research";let score=intent==="explicit"?75:intent==="question"?68:0;
  score+=Math.min(16,matched.length*8)+(areaInEvidence?10:areaMatch?6:0)+(normalized.length>100?5:0)+(fresh?5:0);
  if(competitor||editorial||!fresh||!hasBusinessMatch||!areaMatch)score=0;
  return{intent,score,matched,areaMatch,areaInEvidence,competitor,editorial,explicitIntent,questionIntent,fresh,hasBusinessMatch,hasDirectIntent};
