@@ -1,9 +1,9 @@
-const GENERIC = new Set(["service","services","business","businesses","shop","shops","store","stores","company","companies","local","agency","agencies","pune","india","best","top","product","products","marketing","retail","retailer","retailers","real estate",]);
+const GENERIC = new Set(["service","services","business","businesses","shop","shops","store","stores","company","companies","local","agency","agencies","pune","india","best","top","product","products","marketing","retail","retailer","retailers",]);
 export const isGenericBusinessTerm = (value) => GENERIC.has(String(value || "").toLowerCase().trim());
 export const cleanBusinessTerms = (terms = []) => [...new Set(terms.map((value) => String(value || "").trim().toLowerCase()).filter((term) => term.length >= 3 && !isGenericBusinessTerm(term)))];
 export function chooseBusinessCategory(niche, businessType, services = []) {
  const candidates=[niche,businessType,...services].map(v=>String(v||"").trim()).filter(Boolean);
- return candidates.find(v=>!isGenericBusinessTerm(v))||candidates[0]||"local business";
+ return candidates.find(v=>/construct|renovat|building|builder|contractor|civil/i.test(v))||candidates.find(v=>!isGenericBusinessTerm(v))||candidates[0]||"local business";
 }
 export function buildDiscoveryQueries(category,area,terms=[]) {
  const generic=isGenericBusinessTerm(category),safeCategory=generic?"local business":String(category||"local business").trim(),safeArea=String(area||"India").trim(),main=cleanBusinessTerms(terms).slice(0,4);
