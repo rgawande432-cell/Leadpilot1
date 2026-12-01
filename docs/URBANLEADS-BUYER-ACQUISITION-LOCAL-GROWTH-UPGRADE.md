@@ -41,3 +41,10 @@ Business owner should press Start AI Engine once. Existing active discovery conf
 - Existing CRM, content drafts, and scheduled discovery are preserved.
 - Test no-results, provider failure, duplicate, non-buyer research article, genuine buyer signal, profile-not-connected, and profile-authorization-required states.
 - Use preview deployment for UI review; production only after requested approval.
+
+## Branch implementation started (2 Dec 2026)
+- Branch: `urbanleads-growth-engine-upgrade` (not main/production).
+- Dashboard: added a transparent Google Maps/local-growth status card; clearly says profile is not connected and authorization/verification is required. It is not yet an OAuth integration.
+- Query builder: strengthened budget-intent query phrases for ₹500, ₹1,000 and ₹5,000 (plus Rs variants) within existing buyer-intent lanes; existing query lane count remains unchanged.
+- Tests: added assertions for budget query variants. Tests have not yet been run in a local checkout; this branch is not deployed.
+- Next implementation milestones: authorized Google Business Profile OAuth/API connection and status/claim/verification workflow; actual end-to-end one-click discovery/marketing orchestration and test coverage; preview deployment and smoke tests.
