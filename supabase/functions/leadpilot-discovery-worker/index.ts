@@ -235,17 +235,17 @@ Deno.serve(async(req)=>{
    const experimentStatus=radarSaved.length?await createGrowthExperiment(admin,biz,area,category,radarSaved[0]):"no-qualified-opportunity";
 
    const tavilySourceStatus="disabled";
-   const ddgSourceStatus=!ddgApproved?"disabled":ddgSuccess>0?(ddgFailure>0?"degraded":"healthy"):"failed";
+   const ddgSourceStatus=sourceRunStatus(ddgApproved,ddgSuccess,ddgFailure,ddgCooldown);
    const serperSourceStatus="disabled";
-   const gdeltSourceStatus=!gdeltApproved?"disabled":gdeltSuccess>0?(gdeltFailure>0?"degraded":"healthy"):"failed";
+   const gdeltSourceStatus=sourceRunStatus(gdeltApproved,gdeltSuccess,gdeltFailure,gdeltCooldown);
    await saveSourceHealth(admin,biz.id,"tavily_search",tavilySourceStatus,"Tavily basic search "+tavilySuccess+"/"+(tavilySuccess+tavilyFailure)+" successful. "+providerErrors.slice(0,5).join(" | "));
-   await saveSourceHealth(admin,biz.id,"serper_search",serperSourceStatus,"Serper Google web search "+serperSuccess+"/"+(serperSuccess+serperFailure)+" successful. Free signup quota is limited; results are unverified signals, not confirmed enquiries. "+providerErrors.slice(0,5).join(" | "));
-   await saveSourceHealth(admin,biz.id,"gdelt_free_news_search",gdeltSourceStatus,"GDELT DOC news research "+gdeltSuccess+"/"+(gdeltSuccess+gdeltFailure)+" successful. News articles are research only, not enquiry signals. "+providerErrors.slice(0,5).join(" | "));
-   await saveSourceHealth(admin,biz.id,"google_news_rss",!rssApproved?"disabled":rssSuccess>0?(rssFailure>0?"degraded":"healthy"):rssFailure>0?"failed":"not_connected","Google News RSS free source "+rssSuccess+"/"+(rssSuccess+rssFailure)+" successful. RSS items are research candidates, not verified enquiries. "+providerErrors.slice(0,5).join(" | "));
-   await saveSourceHealth(admin,biz.id,"bing_news_rss",!bingApproved?"disabled":bingSuccess>0?(bingFailure>0?"degraded":"healthy"):bingFailure>0?"failed":"not_connected","Bing News RSS free source "+bingSuccess+"/"+(bingSuccess+bingFailure)+" successful. News results are research candidates, not verified enquiries. "+providerErrors.slice(0,5).join(" | "));
-   await saveSourceHealth(admin,biz.id,"public_community_rss","disabled","Community-search scraping suspended pending permission review; not queried by worker.");
-   if(!ddgCooldown)await saveSourceHealth(admin,biz.id,"duckduckgo_public_search",ddgSourceStatus,"DuckDuckGo HTML web search "+ddgSuccess+"/"+(ddgSuccess+ddgFailure)+" successful. Public results are unverified signals, not confirmed enquiries. "+providerErrors.slice(0,5).join(" | "));\n   if(!gdeltCooldown)await saveSourceHealth(admin,biz.id,"gdelt_free_news_search",gdeltSourceStatus,"GDELT DOC news research "+gdeltSuccess+"/"+(gdeltSuccess+gdeltFailure)+" successful. News articles are research only. "+providerErrors.slice(0,5).join(" | "));\n   if(!redditCooldown)await saveSourceHealth(admin,biz.id,"reddit_public_rss",!redditApproved?"disabled":sourceRunStatus(redditApproved,redditSuccess,redditFailure),"Reddit public RSS "+redditSuccess+"/"+(redditSuccess+redditFailure)+" successful. Pending terms review before use.");
-   
+   await saveSourceHealth(admin,biz.id,"serper_search",serperSourceStatus,"Serper Google web search disabled under free-only policy.");
+   if(!rssCooldown)await saveSourceHealth(admin,biz.id,"google_news_rss",sourceRunStatus(rssApproved,rssSuccess,rssFailure),"Google News RSS free research source "+rssSuccess+"/"+(rssSuccess+rssFailure)+" successful. News is research, not confirmed intent. "+providerErrors.slice(0,5).join(" | "));
+   if(!bingCooldown)await saveSourceHealth(admin,biz.id,"bing_news_rss",sourceRunStatus(bingApproved,bingSuccess,bingFailure),"Bing News RSS research "+bingSuccess+"/"+(bingSuccess+bingFailure)+" successful. News is research only. "+providerErrors.slice(0,5).join(" | "));
+   await saveSourceHealth(admin,biz.id,"public_community_rss","disabled","Community-source scraping suspended pending permission review; not queried.");
+   if(!ddgCooldown)await saveSourceHealth(admin,biz.id,"duckduckgo_public_search",ddgSourceStatus,"DuckDuckGo web search "+ddgSuccess+"/"+(ddgSuccess+ddgFailure)+" successful. Public results are unverified candidates. "+providerErrors.slice(0,5).join(" | "));
+   if(!gdeltCooldown)await saveSourceHealth(admin,biz.id,"gdelt_free_news_search",gdeltSourceStatus,"GDELT news research "+gdeltSuccess+"/"+(gdeltSuccess+gdeltFailure)+" successful. News articles are research only. "+providerErrors.slice(0,5).join(" | "));
+   if(!redditCooldown)await saveSourceHealth(admin,biz.id,"reddit_public_rss",!redditApproved?"disabled":sourceRunStatus(redditApproved,redditSuccess,redditFailure),"Reddit public RSS "+redditSuccess+"/"+(redditSuccess+redditFailure)+" successful. Pending terms review before use.");
    let savedCount=0,explicitCount=0,questionCount=0,newCount=0;
    // Prepare eligible records, then duplicate-check and write in batches instead of serial DB round-trips.
    const eligible:any[]=[];
