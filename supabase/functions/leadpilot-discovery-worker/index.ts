@@ -1,7 +1,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classify, norm } from "./classifier.js";
 import { buildDiscoveryQueries, chooseBusinessCategory, cleanBusinessTerms, rotateDiscoveryQueries } from "./query-builder.js";
-import { buildOpportunityRadar, buildResearchTrendRadar, buildMarketingExperiment, weeklyOpportunityFingerprint } from "./growth-intelligence.js";\nimport { parsePublicRss, buildRedditSearchRssUrl } from "./public-rss-adapters.js";\nimport { isSourceCoolingDown, sourceRunStatus } from "./source-health-policy.js";
+import { buildOpportunityRadar, buildResearchTrendRadar, buildMarketingExperiment, weeklyOpportunityFingerprint } from "./growth-intelligence.js";
+import { parsePublicRss, buildRedditSearchRssUrl } from "./public-rss-adapters.js";
+import { isSourceCoolingDown, sourceRunStatus } from "./source-health-policy.js";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-leadpilot-worker-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -167,13 +169,15 @@ Deno.serve(async(req)=>{
  const ddgSource=(sources||[]).find((x:any)=>x.source_key==="duckduckgo_public_search");
  const serperSource=(sources||[]).find((x:any)=>x.source_key==="serper_search");
  const rssSource=(sources||[]).find((x:any)=>x.source_key==="google_news_rss");
- const bingSource=(sources||[]).find((x:any)=>x.source_key==="bing_news_rss");\n const redditSource=(sources||[]).find((x:any)=>x.source_key==="reddit_public_rss");
+ const bingSource=(sources||[]).find((x:any)=>x.source_key==="bing_news_rss");
+ const redditSource=(sources||[]).find((x:any)=>x.source_key==="reddit_public_rss");
  const tavilyApproved=!!tavilySource?.enabled&&!!tavilySource?.terms_reviewed&&!!Deno.env.get("TAVILY_API_KEY");
  const gdeltApproved=!!gdeltSource?.enabled&&!!gdeltSource?.terms_reviewed;
  const ddgApproved=!!ddgSource?.enabled&&!!ddgSource?.terms_reviewed;
  const serperApproved=!!serperSource?.enabled&&!!serperSource?.terms_reviewed&&!!Deno.env.get("SERPER_API_KEY");
  const rssApproved=!!rssSource?.enabled&&!!rssSource?.terms_reviewed;
- const bingApproved=!!bingSource?.enabled&&!!bingSource?.terms_reviewed;\n const redditApproved=!!redditSource?.enabled&&!!redditSource?.terms_reviewed;
+ const bingApproved=!!bingSource?.enabled&&!!bingSource?.terms_reviewed;
+ const redditApproved=!!redditSource?.enabled&&!!redditSource?.terms_reviewed;
  const provider=(rssApproved||bingApproved||gdeltApproved||ddgApproved)?"free_multi":"none";
  const approved=provider!=="none";
  const claim=await admin.rpc("claim_leadpilot_discovery_jobs",{p_limit:1});if(claim.error)return json({error:claim.error.message},500);
@@ -198,10 +202,14 @@ Deno.serve(async(req)=>{
    let all:any[]=[],providerErrors:string[]=[],tavilySuccess=0,tavilyFailure=0,serperSuccess=0,serperFailure=0,gdeltSuccess=0,gdeltFailure=0,ddgSuccess=0,ddgFailure=0,rssSuccess=0,rssFailure=0,bingSuccess=0,bingFailure=0,redditSuccess=0,redditFailure=0;
    if(approved){
     // Run permitted free search sources in parallel. RSS/news items remain research, while web search can surface public intent posts.
-    const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).in("source_key",["google_news_rss","bing_news_rss","duckduckgo_public_search","gdelt_free_news_search","reddit_public_rss"]);\n    const healthMap=new Map((healthRes.data||[]).map((h:any)=>[h.source_key,h]));\n    const rssCooldown=isSourceCoolingDown(healthMap.get("google_news_rss"));const bingCooldown=isSourceCoolingDown(healthMap.get("bing_news_rss"));const ddgCooldown=isSourceCoolingDown(healthMap.get("duckduckgo_public_search"));const gdeltCooldown=isSourceCoolingDown(healthMap.get("gdelt_free_news_search"));const redditCooldown=isSourceCoolingDown(healthMap.get("reddit_public_rss"));\n    const tasks:any[]=[];
+    const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).in("source_key",["google_news_rss","bing_news_rss","duckduckgo_public_search","gdelt_free_news_search","reddit_public_rss"]);
+    const healthMap=new Map((healthRes.data||[]).map((h:any)=>[h.source_key,h]));
+    const rssCooldown=isSourceCoolingDown(healthMap.get("google_news_rss"));const bingCooldown=isSourceCoolingDown(healthMap.get("bing_news_rss"));const ddgCooldown=isSourceCoolingDown(healthMap.get("duckduckgo_public_search"));const gdeltCooldown=isSourceCoolingDown(healthMap.get("gdelt_free_news_search"));const redditCooldown=isSourceCoolingDown(healthMap.get("reddit_public_rss"));
+    const tasks:any[]=[];
     if(rssApproved&&!rssCooldown)tasks.push(...queries.slice(0,2).map((query:string)=>({key:"google_news_rss",query,task:searchGoogleNewsRss(query)})));
     if(bingApproved&&!bingCooldown)tasks.push(...queries.slice(0,2).map((query:string)=>({key:"bing_news_rss",query,task:searchBingNewsRss(query)})));
-    if(ddgApproved&&!ddgCooldown)tasks.push(...queries.slice(0,6).map((query:string)=>({key:"duckduckgo_public_search",query,task:searchDuckDuckGo(query)})));\n    if(redditApproved&&!redditCooldown)tasks.push(...queries.slice(0,2).map((query:string)=>({key:"reddit_public_rss",query,task:searchRedditPublicRss(query)})));
+    if(ddgApproved&&!ddgCooldown)tasks.push(...queries.slice(0,6).map((query:string)=>({key:"duckduckgo_public_search",query,task:searchDuckDuckGo(query)})));
+    if(redditApproved&&!redditCooldown)tasks.push(...queries.slice(0,2).map((query:string)=>({key:"reddit_public_rss",query,task:searchRedditPublicRss(query)})));
     const results=await Promise.allSettled(tasks.map((x:any)=>x.task));
     for(let i=0;i<results.length;i++){const result=results[i],task=tasks[i];if(result.status==="fulfilled"){if(task.key==="google_news_rss")rssSuccess++;else if(task.key==="bing_news_rss")bingSuccess++;else if(task.key==="reddit_public_rss")redditSuccess++;else ddgSuccess++;all.push(...result.value);}else{if(task.key==="google_news_rss")rssFailure++;else if(task.key==="bing_news_rss")bingFailure++;else if(task.key==="reddit_public_rss")redditFailure++;else ddgFailure++;providerErrors.push(task.key+": "+String((result as any).reason?.message||result));}}
     if(all.length===0&&gdeltApproved&&!gdeltCooldown){
