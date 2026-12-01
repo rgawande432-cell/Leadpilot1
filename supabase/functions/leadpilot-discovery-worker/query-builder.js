@@ -1,9 +1,9 @@
-const GENERIC = new Set(["service","services","business","businesses","shop","shops","store","stores","company","companies","local","agency","agencies","pune","india","best","top","product","products","marketing","retail","retailer","retailers",]);
+const GENERIC = new Set(["service","services","business","businesses","shop","shops","store","stores","company","companies","local","agency","agencies","pune","india","best","top","product","products","marketing","retail","retailer","retailers","real estate",]);
 export const isGenericBusinessTerm = (value) => GENERIC.has(String(value || "").toLowerCase().trim());
 export const cleanBusinessTerms = (terms = []) => [...new Set(terms.map((value) => String(value || "").trim().toLowerCase()).filter((term) => term.length >= 3 && !isGenericBusinessTerm(term)))];
 export function chooseBusinessCategory(niche, businessType, services = []) {
  const candidates=[niche,businessType,...services].map(v=>String(v||"").trim()).filter(Boolean);
- return candidates.find(v=>/construct|renovat|building|builder|contractor|civil/i.test(v))||candidates.find(v=>!isGenericBusinessTerm(v))||candidates[0]||"local business";
+ return candidates.find(v=>!isGenericBusinessTerm(v))||candidates[0]||"local business";
 }
 export function buildDiscoveryQueries(category,area,terms=[]) {
  const generic=isGenericBusinessTerm(category),safeCategory=generic?"local business":String(category||"local business").trim(),safeArea=String(area||"India").trim(),main=cleanBusinessTerms(terms).slice(0,4);
@@ -11,14 +11,14 @@ export function buildDiscoveryQueries(category,area,terms=[]) {
  const product=main[0]||safeCategory,phrases=main.length?main.map(t=>`"${t}"`).join(" OR "):`"${safeCategory}"`,base=`"${safeArea}" (${phrases})`,sites=["site:reddit.com","site:quora.com","site:facebook.com/groups","site:linkedin.com/posts"],exclude=" -news -article -press release -market report -tender -government";
  const lanes=[
  `${base} ("looking for" OR "need" OR "seeking" OR "request a quote") (${product})`,
- `${base} ("want to buy" OR "where can I buy" OR "where to buy") (${product})`,
- `${base} ("anyone recommend" OR "recommend a" OR "suggest a") (${product})`,
- `${base} ("price for" OR "price of" OR "cost" OR "quotation" OR "quote") (${product})`,
- `${base} ("under ₹" OR "under Rs" OR "budget" OR "within") (${product})`,
- `${base} ("chahiye" OR "mujhe chahiye" OR "kharidna hai") (${product})`,
+ `${base} (buy OR purchase OR "want to buy" OR "where can I buy" OR "where to buy") (${product})`,
+ `${base} ("anyone recommend" OR "recommend a" OR "suggest a" OR availability booking) (${product})`,
+ `${base} ("price for" OR "price of" OR "cost" OR "quotation" OR "quote" OR budget compare) (${product})`,
+ `${base} ("under ₹" OR "under Rs" OR "budget" OR "within" OR urgent today) (${product})`,
+ `${base} ("chahiye" OR "mujhe chahiye" OR "kharidna hai" OR vendor supplier) (${product})`,
  `${base} ("मुझे चाहिए" OR "खरीदना है" OR "कहाँ मिलेगा") (${product})`,
  `${base} ("need a" OR "need an" OR "need some") (${product})`,
- `${base} ("looking to purchase" OR "planning to buy" OR "buying") (${product})`,
+ `${base} ("looking to purchase" OR "planning to buy" OR "buying" OR planning renovation) (${product})`,
  `${sites[0]} ${base} ("looking for" OR "need" OR "recommend")`,
  `${sites[1]} ${base} ("need" OR "price" OR "recommend" OR "buy")`,
  `${sites[2]} ${base} ("looking for" OR "need" OR "quotation")`,
