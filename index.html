@@ -662,7 +662,8 @@ async function loadGrowthEngine(){
  const healthRows=health.data||[],catalogRows=catalog.data||[];
  const labels={gdelt_free_news_search:'Free news research (GDELT)',tavily_search:'Web search (Tavily)'};
  const healthMap=new Map(healthRows.map(x=>[x.source_key,x]));
- if(catalog.error){healthBox.innerHTML='<div class="stat">Provider catalog unavailable; source status cannot be confirmed.</div>';}else{\n healthBox.innerHTML=['gdelt_free_news_search','tavily_search'].map(key=>{
+ if(catalog.error){healthBox.innerHTML='<div class="stat">Provider catalog unavailable; source status cannot be confirmed.</div>';}else{
+ healthBox.innerHTML=['gdelt_free_news_search','tavily_search'].map(key=>{
   const src=catalogRows.find(x=>x.source_key===key),h=healthMap.get(key);
   let status=src?.enabled?'Enabled — awaiting scan':'Disabled';
   if(h?.status&&src?.enabled){status=h.status==='disabled'?'Enabled — awaiting next scan':h.status;}
