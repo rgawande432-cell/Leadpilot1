@@ -42,7 +42,7 @@ begin
  where c.status='active'
  and not exists(select 1 from public.ai_discovery_jobs j
                 where j.business_id=c.business_id and j.job_type='discovery_scan'
-                  and j.status in ('queued','running') and j.created_at>now()-interval '15 minutes')
+                  and j.status in ('queued','running'))
  and not exists(select 1 from public.ai_discovery_runs r
                 where r.business_id=c.business_id
                   and r.created_at>now()-make_interval(mins=>c.scan_interval_minutes));
