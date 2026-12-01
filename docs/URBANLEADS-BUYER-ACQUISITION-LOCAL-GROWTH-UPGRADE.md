@@ -20,6 +20,17 @@ Business owner should press Start AI Engine once. Existing active discovery conf
 8. Capture form/connected-channel enquiries, notify owner, and assist with compliant follow-up, consent and opt-out.
 9. Monitor sources, scan schedule, retries, qualification and CRM ingestion. Report failures and zero results honestly; no fake leads or metrics.
 
+## Five-minute continuous engine requirement (high priority)
+User requirement: after one-time Start AI, the system should run continuously and refresh discovery/qualification/pipeline/dashboard/CRM every 5 minutes, aiming to surface new genuine buyer signals and enquiries as quickly as sources permit.
+
+- Configure a 5-minute orchestration/refresh cycle (subject to provider limits, source terms, server/scheduler reliability, and backoff).
+- Each cycle: check due source jobs and health; rotate business-specific buyer-intent queries; collect newly available public/authorized signals; qualify against evidence; deduplicate against existing candidates/leads/enquiries; persist only real records; update CRM pipeline/dashboard timestamps and counts; notify owner for actionable new qualified items.
+- Dashboard should show: last scan, next scheduled scan, sources healthy/unavailable, scan status, new buyer signals, qualified potential leads, actual inbound enquiries, CRM updates, and follow-up tasks. Keep the statuses separate and show zero truthfully.
+- Use a persistent queue/scheduler and idempotent processing so cycles don't create duplicate leads. Avoid overlap; retry transient errors with exponential backoff and respect provider/source rate limits.
+- Five minutes is the desired scan and dashboard refresh interval, NOT a guarantee that every five minutes a new lead, enquiry, or sale will exist. Never fabricate leads or sales; explicitly show no-new-results or source failure.
+- Sales cannot be marked generated/closed without evidence of actual conversion. Report sales only when user/business records confirm them.
+- Validate end-to-end on test cases and real permitted sources: one click start/resume, cycle runs, signal qualification, CRM ingestion, dashboard refresh, notifications, duplicate suppression, error recovery and scheduler persistence.
+
 ## Business-agnostic buyer-intent discovery
 - Queries must be dynamically adapted to business/product/service and customer language, not static generic keywords.
 - Budget examples should be relevant to that product's real price range; avoid blindly adding unrelated thresholds.
