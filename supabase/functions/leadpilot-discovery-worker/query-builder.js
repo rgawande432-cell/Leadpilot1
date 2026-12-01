@@ -51,6 +51,6 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  `${base} ("lead" OR "inquiry" OR "enquiry" OR "contact for") (${product})`,
  `${base} ("booking" OR "appointment" OR "availability" OR "schedule") (${product})`
  ];
- return [...new Set(lanes.map(q=>(q+exclude).replace(/\\s+/g," ").trim()))].slice(0,25);
+ return [...new Set(lanes.map(q=>(q+exclude).replace(/\s+/g," ").trim()))].slice(0,25);
 }
 export function rotateDiscoveryQueries(queries,seed=0,limit=6){const list=[...queries];if(!list.length)return[];const start=Math.abs(Number(seed)||0)%list.length;const rotated=[...list.slice(start),...list.slice(0,start)];return rotated.slice(0,Math.max(1,Math.min(Number(limit)||6,list.length)));}
