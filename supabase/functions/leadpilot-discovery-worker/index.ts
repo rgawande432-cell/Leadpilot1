@@ -169,7 +169,8 @@ Deno.serve(async(req)=>{
      const searchResult=await Promise.allSettled([searchTavily(queries[0])]);
      for(const result of searchResult){if(result.status==="fulfilled"){tavilySuccess++;all.push(...result.value);}else{tavilyFailure++;providerErrors.push("tavily: "+String(result.reason?.message||result.reason));}}
     }else if(provider==="serper"){
-     const serperResult=await Promise.allSettled([searchSerper(queries[0])]);
+     // Run two targeted buyer-intent searches in parallel per scan for broader coverage without long waits.
+     const serperResult=await Promise.allSettled(queries.slice(0,2).map((query:string)=>searchSerper(query)));
      for(const result of serperResult){if(result.status==="fulfilled"){serperSuccess++;all.push(...result.value);}else{serperFailure++;providerErrors.push("serper: "+String(result.reason?.message||result.reason));}}
     }else if(provider==="duckduckgo"){
      const ddgResult=await Promise.allSettled([searchDuckDuckGo(queries[0])]);
@@ -266,5 +267,5 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message});
   }
  }));
- return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v20-free-serper-search"});
+ return json({success:true,claimed:jobs.length,processed:reports,worker_version:"automatic-growth-intelligence-v21-two-buyer-searches-parallel"});
 });
