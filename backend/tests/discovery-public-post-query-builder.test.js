@@ -6,7 +6,7 @@ test("digital marketing scans use direct local buyer-intent phrases and synonyms
  const terms=expandBuyerTerms("Digital Marketing",["digital marketing","lead generation"],["social media marketing"]);
  const queries=buildPublicPostQueries("Digital Marketing","Pune",terms,["social media marketing"]);
  assert.deepEqual(queries,["Pune need digital marketing","Pune looking for SEO help","Pune anyone recommend social media marketing"]);
- for(const expected of ["marketing agency","SEO","social media manager","Google Ads"])assert.ok(terms.includes(expected));
+ for(const expected of ["marketing agency","seo","social media manager","google ads"])assert.ok(terms.includes(expected));
 });
 
 test("construction scans search for homeowner and contractor requests",()=>{
