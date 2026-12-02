@@ -664,7 +664,7 @@ const buildBuyerIntent=()=>{
   budgets.forEach(amount=>groups.Price.push(term+' under ₹'+amount));
  });
  if(category&&area)groups.Local.push(category+' near '+area,'looking for '+category+' in '+area);
- const unique=a=>[...new Set(a.map(x=>x.replace(/\\s+/g,' ').trim()).filter(Boolean))];
+ const unique=a=>[...new Set(a.map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean))];
  Object.keys(groups).forEach(k=>groups[k]=unique(groups[k]).slice(0,8));
  const allowed=new Set(['Need','Local','Price','Compare','Urgent','Hindi']);
  if(modes.includes('product'))allowed.add('Product');
