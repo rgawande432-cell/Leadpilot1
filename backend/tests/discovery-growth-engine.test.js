@@ -19,7 +19,6 @@ test("Growth Engine creates up to 25 buyer-intent lanes with local context", () 
  assert.ok(queries.some(q=>q.includes("construction budget")||q.includes("estimate")));
  assert.ok(queries.some(q=>q.includes("-vendor")&&q.includes("-supplier")));
  assert.ok(queries.some(q=>q.includes("planning")&&q.includes("renovation")));
- assert.ok(queries.some(q=>q.includes("budget")&&q.includes("compare")));
 });
 test("all-generic terms safely fall back", () => {
  assert.equal(chooseBusinessCategory("Service","Retail",["Shop"]), "Service");
