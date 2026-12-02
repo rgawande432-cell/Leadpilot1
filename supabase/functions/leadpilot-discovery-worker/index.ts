@@ -2,63 +2,21 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classify, norm } from "./classifier.js";
 import { buildDiscoveryQueries, chooseBusinessCategory, cleanBusinessTerms, rotateDiscoveryQueries } from "./query-builder.js";
 import { buildOpportunityRadar, buildMarketingExperiment, weeklyOpportunityFingerprint } from "./growth-intelligence.js";
-import { parsePublicRss, buildRedditSearchRssUrl } from "./public-rss-adapters.js";
 import { isSourceCoolingDown, sourceRunStatus } from "./source-health-policy.js";
 import { isPublicCustomerPostUrl } from "./public-customer-post-policy.js";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-leadpilot-worker-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
 
-const timeoutFetch = async (url:URL,headers:Record<string,string>,ms=6000) => {
-  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),ms);
-  try{return await fetch(url,{headers,signal:controller.signal});}finally{clearTimeout(timer);}
-};
-const xmlDecode=(s:string)=>s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;/g,"'");
-
-async function searchDuckDuckGoHtml(query:string){
- const url=new URL("https://html.duckduckgo.com/html/");url.searchParams.set("q",query.slice(0,300));
- const response=await timeoutFetch(url,{"Accept":"text/html","User-Agent":"Mozilla/5.0 (compatible; UrbanLeadsDiscovery/1.0)"},7000);
- if(!response.ok)throw new Error("DuckDuckGo HTTP "+response.status);
- const html=await response.text();
- if(!html.includes("result__a"))throw new Error("DuckDuckGo returned no parseable result blocks (may be rate-limited or blocked)");
- const decode=(s:string)=>xmlDecode(s.replace(/<[^>]+>/g,"").replace(/\s+/g," ").trim());
- const blocks=[...html.matchAll(/<div[^>]+class=["'][^"']*result[^"']*["'][^>]*>([\s\S]*?)<\/div>/gi)].map(m=>m[1]);
- const results:any[]=[];
- for(const block of blocks){
-  const a=block.match(/<a[^>]+class=["'][^"']*result__a[^"']*["'][^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i)||block.match(/<a[^>]+href=["']([^"']+)["'][^>]+class=["'][^"']*result__a[^"']*["'][^>]*>([\s\S]*?)<\/a>/i);
-  if(!a)continue;
-  let href=a[1];try{const parsed=new URL(href,"https://duckduckgo.com");const redirect=parsed.searchParams.get("uddg");href=redirect?decodeURIComponent(redirect):parsed.href;}catch{}
-  const snippet=(block.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/[^>]+>/i)||[])[1]||"";
-  const title=decode(a[2]),description=decode(snippet);
-  if(title&&href.startsWith("http"))results.push({title,url:href,date:"",description,domain:(()=>{try{return new URL(href).hostname}catch{return "DuckDuckGo"}})(),provider:"duckduckgo"});
- }
- if(!results.length)throw new Error("DuckDuckGo page had no usable results (blocked/rate-limited or parser mismatch)");
- return results.slice(0,8);
-}
-
-async function searchDuckDuckGoLite(query:string){
- const url=new URL("https://lite.duckduckgo.com/lite/");url.searchParams.set("q",query.slice(0,300));
- const response=await timeoutFetch(url,{"Accept":"text/html","User-Agent":"Mozilla/5.0 (compatible; UrbanLeadsDiscovery/1.0)"},7000);
- if(!response.ok)throw new Error("DuckDuckGo Lite HTTP "+response.status);
- const html=await response.text();
- if(!html.includes("result-link")&&!html.includes("result__a"))throw new Error("DuckDuckGo Lite returned no parseable result links");
- const clean=(s:string)=>xmlDecode(s.replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim());
- const anchors=[...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)];
- const results:any[]=[];
- for(const a of anchors){const attrs=a[1],title=clean(a[2]);if(!/result-link|result__a/i.test(attrs)||!title)continue;const href=(attrs.match(/href=["']([^"']+)["']/i)||[])[1]||"";if(!href)continue;let target=href;try{const u=new URL(href,"https://duckduckgo.com");target=u.searchParams.get("uddg")||u.href;}catch{}if(!target.startsWith("http"))continue;results.push({title,url:target,date:"",description:"",domain:(()=>{try{return new URL(target).hostname}catch{return "DuckDuckGo"}})(),provider:"duckduckgo_public_search",query});}
- if(!results.length)throw new Error("DuckDuckGo Lite had no usable search result links");
- return results.slice(0,8);
-}
-async function searchDuckDuckGo(query:string){
- try{return await searchDuckDuckGoLite(query);}catch(liteError){try{return await searchDuckDuckGoHtml(query);}catch(htmlError){throw new Error("DDG Lite: "+String((liteError as any)?.message||liteError)+"; HTML fallback: "+String((htmlError as any)?.message||htmlError));}}
-}
-async function searchRedditPublicRss(query:string){
- const url=new URL(buildRedditSearchRssUrl(query));
- const response=await timeoutFetch(url,{"Accept":"application/rss+xml, application/xml, text/xml","User-Agent":"UrbanLeadsBuyerIntentResearch/1.0"},9000);
- if(!response.ok)throw new Error("Reddit public RSS HTTP "+response.status);
- const xml=await response.text();if(!xml.includes("<item")&&!xml.includes("<entry"))throw new Error("Reddit RSS empty or non-feed response");
- const rows=parsePublicRss(xml,"reddit_public_rss");if(!rows.length)throw new Error("Reddit RSS has no parseable items");
- return rows.slice(0,8).map(x=>({...x,provider:"reddit_public_rss",query}));
+async function searchTavilyCustomerPosts(query:string){
+ const key=Deno.env.get("TAVILY_API_KEY");if(!key)throw new Error("TAVILY_API_KEY missing");
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+ try{
+  const response=await fetch("https://api.tavily.com/search",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json","Accept":"application/json"},signal:controller.signal,body:JSON.stringify({query:query.slice(0,300),search_depth:"basic",topic:"general",max_results:8,include_answer:false,include_raw_content:false})});
+  if(!response.ok)throw new Error("Tavily HTTP "+response.status);
+  const data=await response.json();if(!Array.isArray(data?.results))throw new Error("Tavily response missing results");
+  return data.results.map((x:any)=>({title:x.title||"",url:x.url||"",date:x.published_date||"",description:x.content||"",domain:(()=>{try{return new URL(x.url).hostname}catch{return "Tavily"}})(),provider:"tavily_search",query})).filter((x:any)=>x.title&&x.url);
+ }finally{clearTimeout(timer);}
 }
 async function aiAnalyze(items:any[],business:any,area:string){
  const key=Deno.env.get("OPENAI_API_KEY"),model=Deno.env.get("OPENAI_MODEL");if(!key||!model||!items.length)return null;
@@ -122,12 +80,10 @@ Deno.serve(async(req)=>{
  const token=req.headers.get("x-leadpilot-worker-token")||"";if(token.length<32)return json({error:"Unauthorized"},401);
  const admin=createClient(url,service);
  const auth=await admin.rpc("verify_leadpilot_discovery_worker_token",{p_token:token});if(auth.error||auth.data!==true)return json({error:"Unauthorized"},401);
- const {data:sources}=await admin.from("ai_discovery_sources").select("source_key,enabled,terms_reviewed").in("source_key",["duckduckgo_public_search","reddit_public_rss"]);
- const ddgSource=(sources||[]).find((x:any)=>x.source_key==="duckduckgo_public_search");
- const redditSource=(sources||[]).find((x:any)=>x.source_key==="reddit_public_rss");
- const ddgApproved=!!ddgSource?.enabled&&!!ddgSource?.terms_reviewed;
- const redditApproved=!!redditSource?.enabled&&!!redditSource?.terms_reviewed;
- const provider=(ddgApproved||redditApproved)?"customer_posts":"none";
+ const {data:sources}=await admin.from("ai_discovery_sources").select("source_key,enabled,terms_reviewed").eq("source_key","tavily_search");
+ const tavilySource=(sources||[])[0];
+ const tavilyApproved=!!tavilySource?.enabled&&!!tavilySource?.terms_reviewed&&!!Deno.env.get("TAVILY_API_KEY");
+ const provider=tavilyApproved?"tavily_customer_posts":"none";
  const approved=provider!=="none";
  const claim=await admin.rpc("claim_leadpilot_discovery_jobs",{p_limit:1});if(claim.error)return json({error:claim.error.message},500);
  const jobs=claim.data||[],reports:any[]=[];
@@ -139,7 +95,7 @@ Deno.serve(async(req)=>{
     admin.from("ai_discovery_configs").select("*").eq("business_id",job.business_id).eq("status","active").single()
    ]);
    if(bErr||!biz||cErr||!cfg)throw new Error("Business or active discovery configuration missing");
-   const run=await admin.from("ai_discovery_runs").insert({business_id:biz.id,config_id:cfg.id,status:"running",started_at:started,source_name:provider==="customer_posts"?"Public customer-authored post discovery":"Scheduled scan — no approved customer-post source connected"}).select("id").single();
+   const run=await admin.from("ai_discovery_runs").insert({business_id:biz.id,config_id:cfg.id,status:"running",started_at:started,source_name:provider==="tavily_customer_posts"?"Tavily public customer-post discovery":"Scheduled scan — approved customer-post search not connected"}).select("id").single();
    if(run.error)throw run.error;runId=run.data.id;
    const category=chooseBusinessCategory(biz.niche,biz.business_type,biz.services||[]),area=cfg.area||biz.location||"India";
    const rawTerms=[biz.niche,biz.business_type,...(biz.services||[]),...(cfg.keywords||[])].filter(Boolean).map((t:string)=>String(t).trim().toLowerCase());
@@ -148,19 +104,21 @@ Deno.serve(async(req)=>{
    // Rotate a small query subset per job attempt: fewer external requests, broader coverage over successive scans.
    const rotationSeed=(Number(job.attempts||0)+Number(String(job.id||"").slice(-2).replace(/\D/g,"")||0)+new Date().getUTCDate())%allQueries.length;
    const queries=rotateDiscoveryQueries(allQueries,rotationSeed,6);
-   let all:any[]=[],providerErrors:string[]=[],ddgSuccess=0,ddgFailure=0,redditSuccess=0,redditFailure=0;
-   let ddgCooldown=false,redditCooldown=false;
+   let all:any[]=[],providerErrors:string[]=[],tavilySuccess=0,tavilyFailure=0;
+   let tavilyCooldown=false,quotaDeferred=false;
    if(approved){
-    // Only search engines pointing to public user-authored community/social posts are queried. News/RSS/article sources are never used.
-    const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).in("source_key",["duckduckgo_public_search","reddit_public_rss"]);
-    const healthMap=new Map((healthRes.data||[]).map((h:any)=>[h.source_key,h]));
-    ddgCooldown=isSourceCoolingDown(healthMap.get("duckduckgo_public_search"));redditCooldown=isSourceCoolingDown(healthMap.get("reddit_public_rss"));
-    const tasks:any[]=[];
-    if(ddgApproved&&!ddgCooldown)tasks.push(...queries.slice(0,2).map((query:string)=>({key:"duckduckgo_public_search",query,task:searchDuckDuckGo(query)})));
-    if(redditApproved&&!redditCooldown)tasks.push(...queries.slice(0,1).map((query:string)=>({key:"reddit_public_rss",query,task:searchRedditPublicRss(query)})));
-    const results=await Promise.allSettled(tasks.map((x:any)=>x.task));
-    for(let i=0;i<results.length;i++){const result=results[i],task=tasks[i];if(result.status==="fulfilled"){if(task.key==="reddit_public_rss")redditSuccess++;else ddgSuccess++;all.push(...result.value);}else{if(task.key==="reddit_public_rss")redditFailure++;else ddgFailure++;providerErrors.push(task.key+": "+String((result as any).reason?.message||result));}}
-    if(all.length===0&&providerErrors.length===0)providerErrors.push("Customer-post search returned no results for this scan; no news fallback is used.");
+    // Tavily's free allowance is shared across businesses. Limit to one basic search/hour globally.
+    const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","tavily_search").maybeSingle();
+    tavilyCooldown=isSourceCoolingDown(healthRes.data);
+    const globalHealth=await admin.from("ai_discovery_source_health").select("last_success_at").eq("source_key","tavily_search").not("last_success_at","is",null).order("last_success_at",{ascending:false}).limit(1).maybeSingle();
+    const lastGlobalSuccess=globalHealth.data?.last_success_at?Date.parse(globalHealth.data.last_success_at):0;
+    quotaDeferred=!!lastGlobalSuccess&&Date.now()-lastGlobalSuccess<60*60*1000;
+    if(tavilyApproved&&!tavilyCooldown&&!quotaDeferred){
+     const platformQuery="(site:reddit.com/r/ OR site:facebook.com/groups/ OR site:linkedin.com/posts/ OR site:x.com/ OR site:instagram.com/p/ OR site:quora.com/) ";
+     const query=platformQuery+queries[0];
+     try{all=await searchTavilyCustomerPosts(query);tavilySuccess++;}catch(e){tavilyFailure++;providerErrors.push("tavily_search: "+String((e as any)?.message||e));}
+    }
+    if(all.length===0&&providerErrors.length===0&&!quotaDeferred)providerErrors.push("No matching customer-authored public posts returned. News and article sources are disabled.");
    }
    const unique=new Map<string,any>();
    for(const item of all){try{const u=new URL(item.url);if(!["http:","https:"].includes(u.protocol)||!isPublicCustomerPostUrl(u.href))continue;const key=u.href;const prev=unique.get(key);if(!prev||String(item.description||"").length>String(prev.description||"").length)unique.set(key,{...item,url:key});}catch{}}
@@ -185,12 +143,13 @@ Deno.serve(async(req)=>{
    }
    const experimentStatus=radarSaved.length?await createGrowthExperiment(admin,biz,area,category,radarSaved[0]):"no-qualified-opportunity";
 
-   const ddgSourceStatus=sourceRunStatus(ddgApproved,ddgSuccess,ddgFailure,ddgCooldown);
+   const tavilySourceStatus=sourceRunStatus(tavilyApproved,tavilySuccess,tavilyFailure,tavilyCooldown);
    await saveSourceHealth(admin,biz.id,"google_news_rss","disabled","Disabled by customer-only discovery policy. News articles are never searched, stored, scored, or added to CRM.");
    await saveSourceHealth(admin,biz.id,"bing_news_rss","disabled","Disabled by customer-only discovery policy. News articles are never searched, stored, scored, or added to CRM.");
    await saveSourceHealth(admin,biz.id,"gdelt_free_news_search","disabled","Disabled by customer-only discovery policy. News articles are never searched, stored, scored, or added to CRM.");
-   await saveSourceHealth(admin,biz.id,"duckduckgo_public_search",ddgSourceStatus,"DuckDuckGo is used only to locate public user-authored posts on approved community/social domains; generic web pages and articles are discarded. "+providerErrors.slice(0,5).join(" | "));
-   await saveSourceHealth(admin,biz.id,"reddit_public_rss",!redditApproved?"disabled":sourceRunStatus(redditApproved,redditSuccess,redditFailure),"Reddit public post RSS is available only after source terms review; "+redditSuccess+" successful requests.");
+   await saveSourceHealth(admin,biz.id,"duckduckgo_public_search","disabled","Disabled: automated HTML search is not used; source permissions are not approved.");
+   await saveSourceHealth(admin,biz.id,"reddit_public_rss","disabled","Disabled pending public RSS terms review; no Reddit feed is queried.");
+   if(!quotaDeferred)await saveSourceHealth(admin,biz.id,"tavily_search",tavilySourceStatus,"Tavily basic search for public customer-authored posts only. News/article URLs are discarded. "+providerErrors.slice(0,5).join(" | "));
    let savedCount=0,explicitCount=0,questionCount=0,newCount=0;
    // Prepare eligible records, then duplicate-check and write in batches instead of serial DB round-trips.
    const eligible:any[]=[];
@@ -214,13 +173,13 @@ Deno.serve(async(req)=>{
     if(saved.error)throw saved.error;
     savedCount+=saved.data?.length||0;newCount+=batch.filter(x=>!existingByKey.has(x.dedupe)).length;explicitCount+=batch.filter(x=>x.intent==="explicit").length;questionCount+=batch.filter(x=>x.intent==="question").length;
    }
-   const note=provider==="none"?"No approved public customer-post search source connected; no news or article search is used.":candidates.length>0?"Only public community/social post URLs are retained. A post becomes a potential buyer signal only after customer-intent checks; no contact is inferred and no lead is confirmed automatically.":"No matching public customer-authored posts were found. News, articles, ads, and generic pages were discarded; no leads were fabricated.";
-   const report={business_name:biz.name,area,niche:category,queries,provider:provider==="customer_posts"?(ddgApproved&&redditApproved?"DuckDuckGo public community posts + approved Reddit RSS":ddgApproved?"DuckDuckGo public community/social posts":"Approved Reddit public posts"):"No approved customer-post source",public_customer_posts:candidates.length,raw_customer_posts_saved:candidates.length,verified_leads_created:0,lead_generation_status:(explicitCount+questionCount)>0?"potential_buyer_signals_pending_human_verification":candidates.length>0?"customer_posts_found_no_qualified_buyers":"no_customer_posts_found",pending_search_candidates:savedCount,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,news_research_themes:0,marketing_experiment_status:experimentStatus,external_search_status:provider==="none"?"not_connected":"customer_authored_posts_only",source_health:{duckduckgo:ddgSourceStatus,duckduckgo_success:ddgSuccess,duckduckgo_failure:ddgFailure,reddit:redditApproved?(redditSuccess?"healthy":redditFailure?"failed":"not_tested"):"disabled_terms_review",news_sources:"disabled"},duckduckgo_search_status:ddgApproved?(ddgSuccess?"healthy":"failed"):"disabled_terms_review",external_search_errors:providerErrors.slice(0,8),note};
+   const note=provider==="none"?"Approved customer-post search is not connected. News and article sources are disabled.":quotaDeferred?"Search deferred by the shared free-tier hourly limit; no search credits were spent this run.":candidates.length>0?"Only public community/social post URLs are retained. A post becomes a potential buyer signal only after customer-intent checks; no contact is inferred and no lead is confirmed automatically.":"No matching public customer-authored posts were found. News, articles, ads, and generic pages were discarded; no leads were fabricated.";
+   const report={business_name:biz.name,area,niche:category,queries,provider:provider==="tavily_customer_posts"?"Tavily public customer-post search":"No approved customer-post source",public_customer_posts:candidates.length,raw_customer_posts_saved:candidates.length,verified_leads_created:0,lead_generation_status:quotaDeferred?"search_deferred_by_shared_free_quota":(explicitCount+questionCount)>0?"potential_buyer_signals_pending_human_verification":candidates.length>0?"customer_posts_found_no_qualified_buyers":"no_customer_posts_found",pending_search_candidates:savedCount,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,news_research_themes:0,marketing_experiment_status:experimentStatus,external_search_status:provider==="none"?"not_connected":quotaDeferred?"shared_free_tier_hourly_limit":"customer_authored_posts_only",source_health:{tavily:quotaDeferred?"deferred_by_shared_free_quota":tavilySourceStatus,tavily_success:tavilySuccess,tavily_failure:tavilyFailure,news_sources:"disabled",duckduckgo:"disabled",reddit:"disabled_terms_review"},external_search_errors:providerErrors.slice(0,8),note};
    const now=new Date().toISOString();
-   const providerFailed=!approved||(ddgSuccess+redditSuccess===0);
+   const providerFailed=!approved||(!quotaDeferred&&tavilySuccess+tavilyFailure===0);
    const runStatus=providerFailed?"failed":"completed";
    const failureNote=providerFailed?"No approved customer-post provider completed a search. No news fallback is used. "+providerErrors.join(" | "):note;
-   await admin.from("ai_discovery_runs").update({status:runStatus,completed_at:now,signals_found:newCount,leads_created:0,source_name:provider==="customer_posts"?"Public customer-authored posts only":"Scheduled discovery — no approved customer-post source connected",error_summary:failureNote}).eq("id",runId);
+   await admin.from("ai_discovery_runs").update({status:runStatus,completed_at:now,signals_found:newCount,leads_created:0,source_name:provider==="tavily_customer_posts"?(quotaDeferred?"Tavily free-tier hourly limit":"Tavily customer-authored posts only"):"Scheduled discovery — approved customer-post search not connected",error_summary:failureNote}).eq("id",runId);
    await admin.from("ai_discovery_jobs").update({status:runStatus,completed_at:now,next_retry_at:providerFailed?new Date(Date.now()+30*60*1000).toISOString():null,error_message:providerFailed?failureNote:null,metadata:{...(job.metadata||{}),report}}).eq("id",job.id);
    reports.push({job_id:job.id,run_id:runId,report,status:runStatus});
   }catch(e){
@@ -230,5 +189,5 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message});
   }
  }));
- return json({success:true,claimed:jobs.length,processed:reports,worker_version:"buyer-intent-engine-v23-customer-posts-only-no-news"});
+ return json({success:true,claimed:jobs.length,processed:reports,worker_version:"buyer-intent-engine-v24-tavily-customer-posts-only-no-news"});
 });
