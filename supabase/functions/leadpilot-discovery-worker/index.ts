@@ -172,7 +172,8 @@ Deno.serve(async(req)=>{
    await saveSourceHealth(admin,biz.id,"gdelt_free_news_search","disabled","Disabled by customer-only discovery policy. News articles are never searched, stored, scored, or added to CRM.");
    await saveSourceHealth(admin,biz.id,"duckduckgo_public_search","disabled","Disabled: automated HTML search is not used; source permissions are not approved.");
    await saveSourceHealth(admin,biz.id,"reddit_public_rss","disabled","Disabled pending public RSS terms review; no Reddit feed is queried.");
-   if(tavilyApproved&&!quotaDeferred&&!tavilyCooldown)await saveSourceHealth(admin,biz.id,"tavily_search",tavilySourceStatus,"Tavily basic search for public customer-authored posts only. News/article URLs are discarded. "+providerErrors.slice(0,5).join(" | "));\n    if(blueskyApproved&&!blueskyCooldown)await saveSourceHealth(admin,biz.id,"bluesky_public_search",blueskySourceStatus,"Official public Bluesky search API. Only public post text and post URLs are processed; no contact details are inferred. "+providerErrors.slice(0,5).join(" | "));
+   if(tavilyApproved&&!quotaDeferred&&!tavilyCooldown)await saveSourceHealth(admin,biz.id,"tavily_search",tavilySourceStatus,"Tavily basic search for public customer-authored posts only. News/article URLs are discarded. "+providerErrors.slice(0,5).join(" | "));
+    if(blueskyApproved&&!blueskyCooldown)await saveSourceHealth(admin,biz.id,"bluesky_public_search",blueskySourceStatus,"Official public Bluesky search API. Only public post text and post URLs are processed; no contact details are inferred. "+providerErrors.slice(0,5).join(" | "));
    let savedCount=0,explicitCount=0,questionCount=0,newCount=0,prospectsCreated=0;
    // Prepare eligible records, then duplicate-check and write in batches instead of serial DB round-trips.
    const eligible:any[]=[];
