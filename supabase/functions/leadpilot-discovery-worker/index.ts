@@ -16,55 +16,6 @@ const timeoutFetch = async (url:URL,headers:Record<string,string>,ms=6000) => {
 const xmlDecode=(s:string)=>s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;/g,"'");
 const parseRss=(xml:string,provider:string)=>{const blocks=[...xml.matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)];return blocks.map(m=>{const block=m[2];const field=(tag:string)=>xmlDecode((block.match(new RegExp("<"+tag+"[^>]*>([\\s\\S]*?)</"+tag+">","i"))||[])[1]||"").replace(/<[^>]*>/g," ").trim();const atomLink=(block.match(/<link[^>]+href=["']([^"']+)["'][^>]*>/i)||[])[1]||"";return {title:field("title"),url:field("link")||atomLink,date:field("pubDate")||field("published")||field("updated"),description:field("description")||field("summary")||field("content"),domain:provider};}).filter(x=>x.title&&x.url);};
  
-async function searchTavily(query:string){
- const key=Deno.env.get("TAVILY_API_KEY");if(!key)throw new Error("TAVILY_API_KEY missing");
- const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);
- try{
-  const r=await fetch("https://api.tavily.com/search",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json","Accept":"application/json"},signal:controller.signal,body:JSON.stringify({query:query.slice(0,300),search_depth:"basic",topic:"general",max_results:8,include_answer:false,include_raw_content:false})});
-  if(!r.ok)throw new Error("Tavily HTTP "+r.status);
-  const data=await r.json();
-  if(!Array.isArray(data?.results))throw new Error("Tavily response missing results");
-  return data.results.map((a:any)=>({title:a.title||"",url:a.url||"",date:a.published_date||"",description:a.content||"",domain:(()=>{try{return new URL(a.url).hostname}catch{return "Tavily"}})()})).filter((a:any)=>a.title&&a.url);
- }finally{clearTimeout(timer);}
-}
-
-async function searchGoogleNewsRss(query:string){
- const url=new URL("https://news.google.com/rss/search");url.searchParams.set("q",query.slice(0,250));url.searchParams.set("hl","en-IN");url.searchParams.set("gl","IN");url.searchParams.set("ceid","IN:en");
- const response=await timeoutFetch(url,{"Accept":"application/rss+xml, application/xml, text/xml","User-Agent":"UrbanLeadsFreeDiscovery/1.0"},9000);
- if(!response.ok)throw new Error("Google News RSS HTTP "+response.status);
- const xml=await response.text();if(!xml.includes("<item")&&!xml.includes("<entry"))throw new Error("Google News returned no RSS/Atom feed items (blocked, consent page, or provider error)");
- const rows=parseRss(xml,"google_news_rss").map((x:any)=>({...x,provider:"google_news_rss"}));
- return rows.slice(0,8).map((x:any)=>({...x,query}));
-}
-
-async function searchBingNewsRss(query:string){
- const url=new URL("https://www.bing.com/news/search");url.searchParams.set("q",query.slice(0,250));url.searchParams.set("format","rss");
- const response=await timeoutFetch(url,{"Accept":"application/rss+xml, application/xml, text/xml","User-Agent":"UrbanLeadsFreeDiscovery/1.0"},9000);
- if(!response.ok)throw new Error("Bing News RSS HTTP "+response.status);
- const xml=await response.text();if(!xml.includes("<item"))throw new Error("Bing News returned no RSS items (blocked, consent page, or provider error)");
- return parseRss(xml,"bing_news_rss").slice(0,8).map((x:any)=>({...x,provider:"bing_news_rss",query}));
-}
-async function searchGdelt(query:string){
- const url=new URL("https://api.gdeltproject.org/api/v2/doc/doc");url.searchParams.set("query",query.slice(0,250));url.searchParams.set("mode","ArtList");url.searchParams.set("format","json");url.searchParams.set("maxrecords","10");url.searchParams.set("timespan","7d");url.searchParams.set("sort","HybridRel");
- const response=await timeoutFetch(url,{"Accept":"application/json","User-Agent":"UrbanLeads Growth Research/1.0"},8000);
- if(!response.ok)throw new Error("GDELT HTTP "+response.status);
- const contentType=response.headers.get("content-type")||"";if(!contentType.includes("json"))throw new Error("GDELT non-JSON response");
- const data=await response.json();if(!Array.isArray(data?.articles))throw new Error("GDELT unexpected response");
- return data.articles.map((a:any)=>({title:a.title||"",url:a.url||"",date:a.seendate||a.date||"",description:a.description||"",domain:a.domain||(()=>{try{return new URL(a.url).hostname}catch{return "GDELT"}})(),provider:"gdelt"})).filter((a:any)=>a.title&&a.url);
-}
-
-
-async function searchSerper(query:string){
- const key=Deno.env.get("SERPER_API_KEY");if(!key)throw new Error("SERPER_API_KEY missing");
- const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),10000);
- try{
-  const response=await fetch("https://google.serper.dev/search",{method:"POST",headers:{"X-API-KEY":key,"Content-Type":"application/json","Accept":"application/json"},signal:controller.signal,body:JSON.stringify({q:query.slice(0,300),num:8,gl:"in",hl:"en"})});
-  if(!response.ok)throw new Error("Serper HTTP "+response.status);
-  const data=await response.json();if(!Array.isArray(data?.organic))throw new Error("Serper response missing organic results");
-  return data.organic.map((a:any)=>({title:a.title||"",url:a.link||"",date:a.date||"",description:a.snippet||"",domain:(()=>{try{return new URL(a.link).hostname}catch{return "Serper"}})(),provider:"serper"})).filter((a:any)=>a.title&&a.url);
- }finally{clearTimeout(timer);}
-}
-
 async function searchDuckDuckGoHtml(query:string){
  const url=new URL("https://html.duckduckgo.com/html/");url.searchParams.set("q",query.slice(0,300));
  const response=await timeoutFetch(url,{"Accept":"text/html","User-Agent":"Mozilla/5.0 (compatible; UrbanLeadsDiscovery/1.0)"},7000);
