@@ -10,7 +10,7 @@ export function classify(text,terms,area,dateValue="",queryAreaContext=false){
  const normalized=norm(text),matched=(terms||[]).filter(t=>t&&norm(t).length>=3&&!generic.has(norm(t))&&normalized.includes(norm(t))).slice(0,8);
  const competitor=competitorPattern.test(normalized),editorial=newsOrEditorial.test(normalized),explicit=intentPattern.test(normalized),question=questionPattern.test(normalized);
  const sellerPromotion=sellerPromotionPattern.test(normalized),procurement=procurementPattern.test(normalized);
- const buyerRole=sellerPromotion?"seller_or_promotion":procurement?"vendor_or_procurement":explicit||question?"customer_or_buyer":"unknown";
+ const buyerRole=procurement?"vendor_or_procurement":sellerPromotion?"seller_or_promotion":explicit||question?"customer_or_buyer":"unknown";
  const areaNorm=norm(area),areaTokens=areaNorm.split(/[^a-z0-9]+/).filter(t=>t.length>=3),areaInEvidence=!!areaNorm&&(normalized.includes(areaNorm)||areaTokens.some(t=>normalized.includes(t))),areaMatch=areaInEvidence||!!areaNorm&&queryAreaContext;
  let fresh=true;if(dateValue){const parsed=Date.parse(dateValue);if(Number.isFinite(parsed)){const age=Date.now()-parsed;fresh=age>=0&&age<=21*86400000;}}
  const hasBusinessMatch=matched.length>0,hasDirectIntent=explicit&&!editorial&&!competitor&&!sellerPromotion&&!procurement;
