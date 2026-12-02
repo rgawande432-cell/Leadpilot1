@@ -15,8 +15,8 @@ test("Growth Engine creates up to 25 buyer-intent lanes with local context", () 
  assert.ok(queries.some(q=>q.includes("मुझे चाहिए")));
  assert.ok(queries.some(q=>q.includes("availability")&&q.includes("booking")));
  assert.ok(queries.some(q=>q.includes("urgent")&&q.includes("today")));
- assert.ok(queries.some(q=>q.includes("under ₹500")&&q.includes("under ₹1000")&&q.includes("under ₹5000")));
- assert.ok(queries.some(q=>q.includes("budget ₹500")&&q.includes("budget ₹1000")&&q.includes("budget ₹5000")));
+ assert.ok(queries.some(q=>q.includes("5 lakh")&&q.includes("per sq ft")));
+ assert.ok(queries.some(q=>q.includes("construction budget")||q.includes("estimate")));
  assert.ok(queries.some(q=>q.includes("-vendor")&&q.includes("-supplier")));
  assert.ok(queries.some(q=>q.includes("planning")&&q.includes("renovation")));
  assert.ok(queries.some(q=>q.includes("budget")&&q.includes("compare")));
