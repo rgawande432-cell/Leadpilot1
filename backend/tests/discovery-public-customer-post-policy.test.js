@@ -4,7 +4,6 @@ import { isPublicCustomerPostUrl } from "../../supabase/functions/leadpilot-disc
 
 test("accepts public user-authored community and social post URLs",()=>{
  for(const url of [
-  "https://www.reddit.com/r/pune/comments/abc123/need_a_home_builder/",
   "https://www.facebook.com/groups/punecommunity/posts/123456/",
   "https://www.linkedin.com/posts/member_need-a-contractor_123/",
   "https://x.com/customer/status/123456789",
@@ -21,6 +20,7 @@ test("rejects news, articles, directories, shopping pages and business promotion
   "https://www.facebook.com/ABCConstruction/",
   "https://www.linkedin.com/company/builder-company/",
   "https://www.amazon.in/sports-shoes/dp/123",
+  "https://www.reddit.com/r/pune/comments/abc123/need_a_home_builder/",
   "https://www.reddit.com/r/pune/"
  ])assert.equal(isPublicCustomerPostUrl(url),false,url);
 });
