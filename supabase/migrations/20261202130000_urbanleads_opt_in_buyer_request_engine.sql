@@ -58,6 +58,7 @@ declare
   v_terms text[];
   v_location_terms text[];
   v_category text := trim(coalesce(p_payload->>'category',''));
+  v_recent_requests integer := 0;
   v_location text := trim(coalesce(p_payload->>'customer_location',''));
   v_requirement text := trim(coalesce(p_payload->>'requirement',''));
   v_name text := trim(coalesce(p_payload->>'customer_name',''));
@@ -71,6 +72,14 @@ begin
      or length(v_requirement) < 15 or length(v_requirement) > 2000
      or v_name = '' or length(v_name) > 100 or (v_phone is null and v_email is null) then
     raise exception 'Invalid buyer request payload';
+  end if;
+
+  select count(*) into v_recent_requests
+  from public.urbanleads_buyer_requests
+  where contact_hash = coalesce(p_payload->>'contact_hash','')
+    and created_at > now() - interval '24 hours';
+  if v_recent_requests >= 5 then
+    return jsonb_build_object('success', false, 'rate_limited', true, 'matched_business_count', 0);
   end if;
 
   insert into public.urbanleads_buyer_requests(
