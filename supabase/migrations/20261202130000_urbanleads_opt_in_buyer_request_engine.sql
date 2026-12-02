@@ -120,23 +120,23 @@ begin
     where b.public_listing_enabled = true
       and nullif(trim(coalesce(b.location,'')),'') is not null
       and exists (
-        select 1 from unnest(v_location_terms) loc_term
-        where lower(b.location) like '%' || loc_term || '%'
+        select 1 from unnest(v_location_terms) as location_terms(term)
+        where lower(b.location) like '%' || location_terms.term || '%'
       )
     order by (
-      select count(*) from unnest(v_terms) category_term
+      select count(*) from unnest(v_terms) as category_terms(term)
       where lower(coalesce(b.business_type,'') || ' ' || coalesce(b.niche,'') || ' ' ||
                   coalesce(b.description,'') || ' ' || array_to_string(coalesce(b.services,'{}'::text[]),' '))
-            like '%' || category_term || '%'
+            like '%' || category_terms.term || '%'
     ) desc, b.created_at asc
   loop
     select count(*) into v_category_hits
-    from unnest(v_terms) t
+    from unnest(v_terms) as business_terms(term)
     where lower(coalesce(v_business.business_type,'') || ' ' ||
                  coalesce(v_business.niche,'') || ' ' ||
                  coalesce(v_business.description,'') || ' ' ||
                  array_to_string(coalesce(v_business.services,'{}'::text[]),' '))
-          like '%' || t || '%';
+          like '%' || business_terms.term || '%';
 
     if v_category_hits > 0 then
       v_match_score := least(100, 55 + least(v_category_hits,5) * 8 + 5);
