@@ -56,6 +56,7 @@ declare
   v_count integer := 0;
   v_lead_id uuid;
   v_terms text[];
+  v_location_terms text[];
   v_category text := trim(coalesce(p_payload->>'category',''));
   v_location text := trim(coalesce(p_payload->>'customer_location',''));
   v_requirement text := trim(coalesce(p_payload->>'requirement',''));
@@ -93,9 +94,15 @@ begin
 
   v_terms := array(
     select distinct lower(term)
-    from regexp_split_to_table(v_category || ' ' || v_requirement, '[^[:alnum:]À-ÿ]+') as terms(term)
+    from regexp_split_to_table(v_category, '[^[:alnum:]À-ÿ]+') as terms(term)
     where length(term) >= 3
     limit 18
+  );
+
+  v_location_terms := array(
+    select distinct lower(term)
+    from regexp_split_to_table(v_location, '[^[:alnum:]À-ÿ]+') as terms(term)
+    where length(term) >= 3
   );
 
   for v_business in
@@ -103,11 +110,16 @@ begin
     from public.businesses b
     where b.public_listing_enabled = true
       and nullif(trim(coalesce(b.location,'')),'') is not null
-      and (
-        lower(b.location) like '%' || lower(v_location) || '%'
-        or lower(v_location) like '%' || lower(b.location) || '%'
+      and exists (
+        select 1 from unnest(v_location_terms) loc_term
+        where lower(b.location) like '%' || loc_term || '%'
       )
-    order by b.created_at asc
+    order by (
+      select count(*) from unnest(v_terms) category_term
+      where lower(coalesce(b.business_type,'') || ' ' || coalesce(b.niche,'') || ' ' ||
+                  coalesce(b.description,'') || ' ' || array_to_string(coalesce(b.services,'{}'::text[]),' '))
+            like '%' || category_term || '%'
+    ) desc, b.created_at asc
   loop
     select count(*) into v_category_hits
     from unnest(v_terms) t
