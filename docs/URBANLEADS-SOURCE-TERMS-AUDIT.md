@@ -51,8 +51,8 @@ This is a technical risk review, not legal advice. Source access does not imply 
 
 ## Customer-only discovery policy (2 December 2026)
 - News/RSS/article sources are excluded from both scheduled and manual buyer discovery: Google News RSS, Bing News RSS and GDELT are not queried, stored, scored, or converted to prospects.
-- DuckDuckGo HTML/Lite and Reddit RSS are also not queried because automated-use permission and source terms were not established in this audit.
-- The only search adapter retained for this customer-only path is Tavily basic search, whose customer-facing commercial use was reviewed above. Queries are restricted to public community/social post URL patterns (Reddit post URLs, public Facebook group posts, LinkedIn posts, X posts, Instagram posts and Quora Q&A pages); all other result URLs are discarded.
+- DuckDuckGo HTML/Lite and Reddit RSS/search results are also excluded because automated-use permission and source terms were not established in this audit.
+- The only search adapter retained for this customer-only path is Tavily basic search, whose customer-facing commercial use was reviewed above. Queries are restricted to public community/social post URL patterns (public Facebook group posts, LinkedIn posts, X posts, Instagram posts and Quora Q&A pages); all other result URLs are discarded.
 - A post must also pass customer-role, buying-intent, business-term, explicit target-area, freshness and seller/procurement exclusion checks before it can become a pending buyer signal. No contact details are scraped or inferred, and no automatic outreach occurs.
 - Tavily's free Researcher allowance is shared across businesses. The worker and manual search endpoint enforce a maximum of one basic query per hour globally (approximately 720 queries per 30-day month) to stay within the stated 1,000-credit allowance. If the usage check fails, search is paused rather than bypassing the limit.
 - The Tavily source remains disabled in the live catalog until the owner deliberately enables the reviewed source and adds the secure TAVILY_API_KEY. No live configuration was changed as part of this branch work.
