@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Find Local Businesses in India | UrbanLeads</title>
+<meta name="description" content="Discover local shops, retailers and service providers listed publicly on UrbanLeads. Search by product, service, category or area and send a genuine enquiry directly.">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://urbanbuying.com/business-directory.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Find Local Businesses | UrbanLeads">
+<meta property="og:description" content="Search public local business listings and send a direct customer enquiry.">
+<meta property="og:url" content="https://urbanbuying.com/business-directory.html">
+<meta name="theme-color" content="#ff6a00">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebPage","name":"Find Local Businesses in India","url":"https://urbanbuying.com/business-directory.html","description":"Search public local business listings and contact a business with a genuine enquiry."}
+</script>
+<style>
+:root{font-family:Arial,sans-serif;color:#17233e;background:#f5f7fc}*{box-sizing:border-box}body{margin:0}.top{background:#101a2c;color:#fff;padding:16px max(18px,calc((100% - 1120px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.brand{font-weight:900;font-size:22px;color:#fff}.brand span{color:#ff8a35}.top a{color:#fff;text-decoration:none;font-size:14px}.wrap{max-width:1120px;margin:auto;padding:24px 18px}.hero{padding:30px 0 18px}.tag{font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#c65a0a}.hero h1{font-size:clamp(32px,5vw,48px);line-height:1.08;margin:12px 0}.hero p{color:#65738b;max-width:720px;line-height:1.65}.filters,.card{background:#fff;border:1px solid #e1e7f0;border-radius:16px;padding:18px}.filters{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end;margin:18px 0 24px}label{display:block;font-size:12px;font-weight:800;margin-bottom:6px}input{width:100%;padding:12px;border:1px solid #d5deeb;border-radius:9px;font:inherit}.btn{display:inline-block;border:0;border-radius:10px;padding:12px 16px;background:#ff6a00;color:#fff;text-decoration:none;font-weight:800;cursor:pointer}.btn.alt{background:#fff0e4;color:#a94700}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.card h2{font-size:19px;margin:0 0 8px}.meta{color:#a94700;font-size:12px;font-weight:800}.muted{color:#65738b;font-size:13px;line-height:1.55}.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.chip{background:#fff0e4;color:#8f4308;border-radius:20px;padding:5px 9px;font-size:11px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}.status{padding:18px;border:1px dashed #d5deeb;border-radius:14px;color:#65738b;background:#fff}.bottom{margin:28px 0;padding:20px;border-radius:16px;background:#fff;border:1px solid #e1e7f0}.small{font-size:12px;color:#7b879a;line-height:1.6}@media(max-width:800px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.filters{grid-template-columns:1fr 1fr}.filters .wide{grid-column:1/-1}}@media(max-width:560px){.grid,.filters{grid-template-columns:1fr}.filters .wide{grid-column:auto}.wrap{padding:16px 12px}.card{padding:15px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand">Urban<span>Leads</span></div><div><a href="/">Business owners: grow with UrbanLeads →</a></div></header>
+<main class="wrap">
+<section class="hero">
+<div class="tag">Local business discovery</div>
+<h1>Find a local business. Send a real enquiry.</h1>
+<p>Search businesses that have chosen to display their public profile on UrbanLeads. Contact a business directly through its enquiry form, or post a requirement to find relevant businesses that have separately opted in to receive buyer requests.</p>
+<div class="actions"><a class="btn" href="/buyer-request.html">Post your buying requirement</a><a class="btn alt" href="/">List your business</a></div>
+</section>
+<form class="filters" id="filters">
+<div class="wide"><label for="q">Product, service or business name</label><input id="q" placeholder="e.g. home renovation, furniture, digital marketing"></div>
+<div><label for="area">Area / city</label><input id="area" placeholder="e.g. Pune"></div>
+<div><label for="category">Category</label><input id="category" placeholder="e.g. construction"></div>
+<button class="btn" type="submit">Search</button>
+</form>
+<div class="actions" style="justify-content:space-between;align-items:center"><strong id="count">Loading public listings…</strong><button class="btn alt" id="reset" type="button">Clear filters</button></div>
+<section class="grid" id="results" aria-live="polite" style="margin-top:14px"></section>
+<section class="bottom">
+<h2>Need a product or service instead?</h2>
+<p class="muted">Submit one requirement with your area, details and consent. UrbanLeads will match it only to businesses that have enabled public listing and explicitly opted in to receive buyer requests. If no eligible match exists, your contact details are not retained.</p>
+<a class="btn" href="/buyer-request.html">Post a buyer requirement</a>
+<p class="small">Listings appear only with the business owner's public-listing permission. Phone details are shown only when the owner separately enabled phone display. Enquiries are sent only after you submit the form and consent.</p>
+</section>
+</main>
+<script>
+const endpoint='https://hbuttmjdlzqwxlqdkgca.supabase.co/functions/v1/public-business-directory';
+const apiKey='sb_publishable_rHbGO86cBuo3tlGmtKl9DA_fRDlJl-N';
+const results=document.getElementById('results'),count=document.getElementById('count');
+const esc=value=>String(value||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function load(){
+ const params=new URLSearchParams();
+ for(const key of ['q','area','category']){const value=document.getElementById(key).value.trim();if(value)params.set(key,value);}
+ count.textContent='Searching public listings…';results.innerHTML='';
+ try{
+  const response=await fetch(endpoint+'?'+params.toString(),{headers:{apikey:apiKey}});
+  const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||'Directory unavailable');
+  count.textContent=data.count+' public business'+(data.count===1?'':'es')+' found';
+  if(!data.businesses.length){results.innerHTML='<div class="status" style="grid-column:1/-1"><b>No public listings match these filters yet.</b><p>Try a nearby area or broader category. You can also post your requirement so opted-in businesses can respond.</p><a class="btn" href="/buyer-request.html">Post a requirement</a></div>';return;}
+  results.innerHTML=data.businesses.map(b=>{
+   const services=(b.services||[]).slice(0,5).map(x=>'<span class="chip">'+esc(x)+'</span>').join('');
+   const phone=b.phone?'<a class="btn alt" href="tel:'+encodeURIComponent(b.phone)+'">Call business</a>':'';
+   const website=(()=>{try{const u=new URL(b.website);return ['http:','https:'].includes(u.protocol)?'<a class="btn alt" href="'+esc(u.href)+'" target="_blank" rel="noopener noreferrer">Website</a>':''}catch{return''}})();
+   return '<article class="card"><div class="meta">'+esc([b.niche,b.business_type].filter(Boolean).join(' · '))+'</div><h2>'+esc(b.name)+'</h2><div class="muted">📍 '+esc(b.location)+'</div><p class="muted">'+esc(b.description||'Local business profile')+'</p><div class="chips">'+services+'</div><div class="actions"><a class="btn" href="/?enquiry='+encodeURIComponent(b.id)+'">Send enquiry</a>'+phone+website+'</div></article>';
+  }).join('');
+ }catch(error){count.textContent='Could not load listings';results.innerHTML='<div class="status" style="grid-column:1/-1">'+esc(error.message||'Please try again later.')+'</div>';}
+}
+document.getElementById('filters').addEventListener('submit',event=>{event.preventDefault();load();});
+document.getElementById('reset').addEventListener('click',()=>{document.getElementById('filters').reset();load();});
+load();
+</script>
+</body>
+</html>
