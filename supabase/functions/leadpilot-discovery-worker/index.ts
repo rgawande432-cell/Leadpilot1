@@ -112,7 +112,7 @@ Deno.serve(async(req)=>{
     tavilyCooldown=isSourceCoolingDown(healthRes.data);
     const globalHealth=await admin.from("ai_discovery_source_health").select("last_success_at").eq("source_key","tavily_search").not("last_success_at","is",null).order("last_success_at",{ascending:false}).limit(1).maybeSingle();
     const lastGlobalSuccess=globalHealth.data?.last_success_at?Date.parse(globalHealth.data.last_success_at):0;
-    quotaDeferred=!!lastGlobalSuccess&&Date.now()-lastGlobalSuccess<60*60*1000;
+    quotaDeferred=!!globalHealth.error||(!!lastGlobalSuccess&&Date.now()-lastGlobalSuccess<60*60*1000);
     if(tavilyApproved&&!tavilyCooldown&&!quotaDeferred){
      const platformQuery="(site:facebook.com/groups/ OR site:linkedin.com/posts/ OR site:x.com/ OR site:instagram.com/p/ OR site:quora.com/) ";
      const query=platformQuery+queries[0];
