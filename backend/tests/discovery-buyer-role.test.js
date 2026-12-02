@@ -28,3 +28,9 @@ test("a generic article mentioning construction is not a customer request",()=>{
  assert.equal(result.intent,"research");
  assert.equal(result.score,0);
 });
+
+test("Hindi homeowner request is recognized as buying intent",()=>{
+ const result=classify("मुझे Pune में अपना घर बनवाना है, कोई अच्छा contractor बताइए।",["construction","contractor"],"Pune");
+ assert.equal(result.buyerRole,"customer_or_buyer");
+ assert.ok(result.intent==="explicit"||result.intent==="question");
+});
