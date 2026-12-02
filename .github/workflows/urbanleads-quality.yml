@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - "index.html"
+      - "buyer-request.html"
+      - "supabase/migrations/**"
+      - "supabase/config.toml"
       - "backend/**"
       - "supabase/functions/**"
       - ".github/workflows/urbanleads-quality.yml"
@@ -47,10 +50,15 @@ jobs:
           import { readFileSync } from 'node:fs';
           import { Script } from 'node:vm';
           const html = readFileSync('index.html', 'utf8');
+          const buyerHtml = readFileSync('buyer-request.html', 'utf8');
           const scripts = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)]
             .filter(m => !/type\s*=\s*["']?(?:application\/ld\+json|application\/json|importmap)/i.test(m[1]))
             .map(m => m[2]).filter(s => s.trim());
           if (!scripts.length) throw new Error('No inline scripts found');
+          const buyerScripts = [...buyerHtml.matchAll(/<script([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
+            .filter(m => !/type\\s*=\\s*[\"']?(?:application\\/ld\\+json|application\\/json|importmap)/i.test(m[1]))
+            .map(m => m[2]).filter(s => s.trim());
+          scripts.push(...buyerScripts);
           scripts.forEach((script, index) => {
             const path = `/inline-${index}.js`;
             // Parser-only syntax check; does not execute the site.
@@ -67,7 +75,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Run buyer-intent scoring regression tests
-        run: deno test supabase/functions/submit-lead/buyer-intent-scoring.test.ts
+        run: deno test supabase/functions/submit-lead/buyer-intent-scoring.test.ts supabase/functions/buyer-request/scoring.test.ts
       - name: Type-check Edge Functions
         run: |
           deno check \
@@ -76,4 +84,5 @@ jobs:
             supabase/functions/provider-status/index.ts \
             supabase/functions/leadpilot-discovery-worker/index.ts \
             supabase/functions/process-discovery-scan/index.ts \
-            supabase/functions/submit-lead/index.ts
+            supabase/functions/submit-lead/index.ts \\
+            supabase/functions/buyer-request/index.ts
