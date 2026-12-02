@@ -52,6 +52,9 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  `${base} ("booking" OR "appointment" OR "availability" OR "schedule") (${product})`
  ];
  if(/construction|builder|contractor|house|home building|renovat/i.test(safeCategory+" "+main.join(" "))){
+  const bookingLane=lanes.find(q=>q.includes("\\"booking\\""));
+  lanes.splice(20);
+  if(bookingLane&&!lanes.includes(bookingLane))lanes.push(bookingLane);
   lanes.unshift(
    `"${safeArea}" ("looking for a builder" OR "need a contractor" OR "recommend a home builder") "house construction"`,
    `"${safeArea}" ("house construction quote" OR "construction quotation" OR "per sq ft rate") "my house"`,
