@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classify, norm } from "./classifier.js";
-import { buildDiscoveryQueries, chooseBusinessCategory, cleanBusinessTerms, rotateDiscoveryQueries } from "./query-builder.js";
+import { buildDiscoveryQueries, buildPublicPostQueries, chooseBusinessCategory, cleanBusinessTerms, expandBuyerTerms, rotateDiscoveryQueries } from "./query-builder.js";
 import { buildOpportunityRadar, buildMarketingExperiment, weeklyOpportunityFingerprint } from "./growth-intelligence.js";
 import { isSourceCoolingDown, sourceRunStatus } from "./source-health-policy.js";
 import { isPublicCustomerPostUrl } from "./public-customer-post-policy.js";
@@ -123,7 +123,7 @@ Deno.serve(async(req)=>{
    if(run.error)throw run.error;runId=run.data.id;
    const category=chooseBusinessCategory(biz.niche,biz.business_type,biz.services||[]),area=cfg.area||biz.location||"India";
    const rawTerms=[biz.niche,biz.business_type,...(biz.services||[]),...(cfg.keywords||[])].filter(Boolean).map((t:string)=>String(t).trim().toLowerCase());
-   const terms=cleanBusinessTerms(rawTerms);
+   const terms=expandBuyerTerms(category,cleanBusinessTerms(rawTerms),biz.services||[]);
    const allQueries=buildDiscoveryQueries(category,area,terms,{description:biz.description||"",audience:biz.audience||"",priceRanges:cfg.price_ranges||[],budget:cfg.budget||"",price:cfg.price||""});
    // Rotate a small query subset per job attempt: fewer external requests, broader coverage over successive scans.
    const rotationSeed=(Number(job.attempts||0)+Number(String(job.id||"").slice(-2).replace(/\D/g,"")||0)+new Date().getUTCDate())%allQueries.length;
@@ -142,7 +142,7 @@ Deno.serve(async(req)=>{
      const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","bluesky_public_search").maybeSingle();
      blueskyCooldown=isSourceCoolingDown(healthRes.data);
      if(!blueskyCooldown){
-      const bskyQueries=[...new Set([area+" "+category,area+" looking for "+category,area+" need "+category,...terms.slice(0,2).map((term:string)=>area+" "+term)])].slice(0,3);
+      const bskyQueries=buildPublicPostQueries(category,area,terms,biz.services||[]);
       for(const query of bskyQueries){try{all.push(...await searchBlueskyCustomerPosts(query));blueskySuccess++;}catch(e){blueskyFailure++;providerErrors.push("bluesky_public_search: "+String((e as any)?.message||e));}}
      }
     }
