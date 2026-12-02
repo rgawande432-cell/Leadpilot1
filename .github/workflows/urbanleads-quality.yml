@@ -54,8 +54,8 @@ jobs:
           import { Script } from 'node:vm';
           for (const file of ['index.html', 'buyer-request.html']) {
             const html = readFileSync(file, 'utf8');
-            const scripts = [...html.matchAll(/<script([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
-              .filter(m => !/type\\s*=\\s*[\"']?(?:application\\/ld\\+json|application\\/json|importmap)/i.test(m[1]))
+            const scripts = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)]
+              .filter(m => !/type\s*=\s*[\"']?(?:application\/ld\+json|application\/json|importmap)/i.test(m[1]))
               .map(m => m[2]).filter(s => s.trim());
             scripts.forEach((script, index) => new Script(script, { filename: file + '-' + index }));
           }
