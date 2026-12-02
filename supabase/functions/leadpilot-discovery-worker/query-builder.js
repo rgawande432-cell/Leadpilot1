@@ -59,7 +59,7 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
    `"${safeArea}" ("looking for a builder" OR "need a contractor" OR "recommend a home builder") "house construction"`,
    `"${safeArea}" ("house construction quote" OR "construction quotation" OR "per sq ft rate") "my house"`,
    `"${safeArea}" ("ghar banwana hai" OR "ghar banane ke liye" OR "घर बनवाना है" OR "मकान बनवाना है") (contractor OR builder)`,
-   `"${safeArea}" ("planning to build my house" OR "want to construct my home" OR "need home construction")`
+   `"${safeArea}" ("planning to build my house" OR "want to construct my home" OR "need home construction" OR "planning a renovation" OR "want to renovate my home")`
   );
  }
  return [...new Set(lanes.map(q=>(q+exclude+" -subcontractor -supplier -vendor -labour -tender").replace(/\s+/g," ").trim()))].slice(0,25);
