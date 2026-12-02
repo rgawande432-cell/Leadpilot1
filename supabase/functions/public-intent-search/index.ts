@@ -24,7 +24,7 @@ Deno.serve(async(req)=>{
  const niche=business.niche||business.business_type||business.name,area=String(body.area||business.location||"India");
  const terms=[...new Set([business.niche,business.business_type,...(business.services||[]),...(Array.isArray(body.keywords)?body.keywords:[])].filter(Boolean).map((t:string)=>String(t).trim()).filter((t:string)=>t.length>=3&&!generic.has(norm(t))))].slice(0,6);
  const termChecks=[...new Set(terms.flatMap((term:string)=>[norm(term),...norm(term).split(/[^a-z0-9]+/).filter((token:string)=>token.length>=4)]))].filter((term:string)=>term.length>=4&&!generic.has(term));
- const intentQueries=Array.isArray(body.intent_queries)?body.intent_queries.map((v:string)=>String(v).trim()).filter(Boolean).slice(0,8):[];
+ const intentQueries=Array.isArray(body.intent_queries)?body.intent_queries.map((v:string)=>String(v).trim()).filter(Boolean).slice(0,3).map((q:string)=>q.slice(0,55)):[];
  const requested=String(body.query||"").trim().slice(0,220),intentQuery='"'+niche+'" "'+area+'" ("looking for" OR "need" OR "recommend" OR "request a quote" OR "quotation" OR "chahiye" OR "मुझे चाहिए")';
  const platformQuery="(site:facebook.com/groups/ OR site:linkedin.com/posts/ OR site:x.com/ OR site:instagram.com/p/ OR site:quora.com/) ";
  const expandedQuery=requested||(intentQueries.length?intentQueries.map((q:string)=>'"'+q.replace(/"/g,"")+'"').join(" OR "):intentQuery);
