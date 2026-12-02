@@ -34,3 +34,17 @@ test("Hindi homeowner request is recognized as buying intent",()=>{
  assert.equal(result.buyerRole,"customer_or_buyer");
  assert.ok(result.intent==="explicit"||result.intent==="question");
 });
+
+test("a local business seeking a digital marketing agency is a buyer, not a competitor directory",()=>{
+ const result=classify("Pune businesses: I need a digital marketing agency for local SEO and social media. Any recommendations?",["digital marketing","marketing agency","SEO","social media marketing"],"Pune");
+ assert.equal(result.buyerRole,"customer_or_buyer");
+ assert.ok(result.intent==="explicit"||result.intent==="question");
+ assert.ok(result.score>=70);
+});
+
+test("a digital marketing agency promotion remains excluded",()=>{
+ const result=classify("Best digital marketing agency in Pune. We offer SEO, social media and Google Ads. Call now for a free consultation.",["digital marketing","marketing agency","SEO"],"Pune");
+ assert.equal(result.buyerRole,"seller_or_promotion");
+ assert.equal(result.intent,"research");
+ assert.equal(result.score,0);
+});
