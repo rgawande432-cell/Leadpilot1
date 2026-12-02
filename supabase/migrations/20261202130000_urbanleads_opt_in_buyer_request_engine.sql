@@ -1,4 +1,10 @@
 -- Free opt-in buyer requirement engine. This migration is branch-only until explicitly deployed.
+alter table public.businesses
+  add column if not exists buyer_requests_enabled boolean not null default false;
+
+comment on column public.businesses.buyer_requests_enabled is
+  'Explicit owner opt-in to receive customer-submitted UrbanLeads buyer requests. Separate from public profile visibility.';
+
 create table if not exists public.urbanleads_buyer_requests (
   id uuid primary key default gen_random_uuid(),
   category text not null check (length(category) between 2 and 120),
@@ -118,6 +124,7 @@ begin
     select b.id, b.name, b.business_type, b.niche, b.description, b.location, b.services
     from public.businesses b
     where b.public_listing_enabled = true
+      and b.buyer_requests_enabled = true
       and nullif(trim(coalesce(b.location,'')),'') is not null
       and exists (
         select 1 from unnest(v_location_terms) as location_terms(term)
