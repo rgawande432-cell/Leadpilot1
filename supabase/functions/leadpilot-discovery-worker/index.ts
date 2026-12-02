@@ -207,7 +207,8 @@ Deno.serve(async(req)=>{
    // Rotate a small query subset per job attempt: fewer external requests, broader coverage over successive scans.
    const rotationSeed=(Number(job.attempts||0)+Number(String(job.id||"").slice(-2).replace(/\D/g,"")||0)+new Date().getUTCDate())%allQueries.length;
    const queries=rotateDiscoveryQueries(allQueries,rotationSeed,6);
-   let all:any[]=[],providerErrors:string[]=[],tavilySuccess=0,tavilyFailure=0,serperSuccess=0,serperFailure=0,gdeltSuccess=0,gdeltFailure=0,ddgSuccess=0,ddgFailure=0,rssSuccess=0,rssFailure=0,bingSuccess=0,bingFailure=0,redditSuccess=0,redditFailure=0;\n   let rssCooldown=false,bingCooldown=false,ddgCooldown=false,gdeltCooldown=false,redditCooldown=false;
+   let all:any[]=[],providerErrors:string[]=[],tavilySuccess=0,tavilyFailure=0,serperSuccess=0,serperFailure=0,gdeltSuccess=0,gdeltFailure=0,ddgSuccess=0,ddgFailure=0,rssSuccess=0,rssFailure=0,bingSuccess=0,bingFailure=0,redditSuccess=0,redditFailure=0;
+   let rssCooldown=false,bingCooldown=false,ddgCooldown=false,gdeltCooldown=false,redditCooldown=false;
    if(approved){
     // Run permitted free search sources in parallel. RSS/news items remain research, while web search can surface public intent posts.
     const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).in("source_key",["google_news_rss","bing_news_rss","duckduckgo_public_search","gdelt_free_news_search","reddit_public_rss"]);
