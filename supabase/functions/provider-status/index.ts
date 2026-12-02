@@ -12,11 +12,11 @@ Deno.serve(async(req)=>{
  const {data:sources,error:sErr}=await client.from("ai_discovery_sources").select("source_key,display_name,enabled,requires_credentials,terms_reviewed").order("display_name");if(sErr)return json({error:"Source catalog unavailable"},500);
  const get=(key:string)=>sources.find((s:any)=>s.source_key===key),tavily=get("tavily_search"),bluesky=get("bluesky_public_search"),gdelt=get("gdelt_free_news_search");
  const tavilyConfigured=!!Deno.env.get("TAVILY_API_KEY"),tavilyStatus=!tavily?.enabled?"disabled":!tavily?.terms_reviewed?"terms_review_required":!tavilyConfigured?"not_connected":"connected";
- let blueskyReachable=false;
+ let blueskyReachable=false,blueskyHttpStatus:number|null=null;
  if(bluesky?.enabled&&bluesky?.terms_reviewed){
   for(const host of ["https://public.api.bsky.app","https://api.bsky.app"]){
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);
-   try{const ping=await fetch(host+"/xrpc/app.bsky.feed.searchPosts?q=India&limit=1",{headers:{"Accept":"application/json","User-Agent":"UrbanLeadsAI/1.0 (+https://urbanbuying.com)","Origin":"https://bsky.app","Referer":"https://bsky.app/"},signal:controller.signal});if(ping.ok){const payload=await ping.json();blueskyReachable=Array.isArray(payload?.posts);if(blueskyReachable)break;}}catch{}finally{clearTimeout(timer);}
+   try{const ping=await fetch(host+"/xrpc/app.bsky.feed.searchPosts?q=India&limit=1",{headers:{"Accept":"application/json","User-Agent":"UrbanLeadsAI/1.0 (+https://urbanbuying.com)","Origin":"https://bsky.app","Referer":"https://bsky.app/"},signal:controller.signal});if(ping.ok){const payload=await ping.json();blueskyReachable=Array.isArray(payload?.posts);if(blueskyReachable)break;}else{blueskyHttpStatus=ping.status;}}catch{}finally{clearTimeout(timer);}
   }
  }
  const blueskyStatus=!bluesky?.enabled?"disabled":!bluesky?.terms_reviewed?"terms_review_required":blueskyReachable?"connected_public_api":"temporarily_unavailable";
@@ -24,10 +24,11 @@ Deno.serve(async(req)=>{
  const searchReady=blueskyStatus==="connected_public_api"||tavilyStatus==="connected",openaiConfigured=!!Deno.env.get("OPENAI_API_KEY");
  return json({status:"checked",providers:{
   tavily_web_search:{configured:tavilyConfigured,enabled:!!tavily?.enabled,terms_reviewed:!!tavily?.terms_reviewed,status:tavilyStatus},
-  bluesky_public_search:{configured:true,enabled:!!bluesky?.enabled,terms_reviewed:!!bluesky?.terms_reviewed,status:blueskyStatus,role:"public_customer_post_discovery",credentials_required:false},
+  bluesky_public_search:{configured:true,enabled:!!bluesky?.enabled,terms_reviewed:!!bluesky?.terms_reviewed,status:blueskyStatus,http_status:blueskyHttpStatus,role:"public_customer_post_discovery",credentials_required:false},
   customer_intent_discovery:{connected:searchReady,status:searchReady?"active":"not_connected",primary:blueskyStatus==="connected_public_api"&&!tavilyConfigured?"Bluesky public API":tavilyStatus==="connected"?"Tavily":"none"},
+  inbound_enquiry_capture:{configured:true,status:"active",channels:["public_business_directory","direct_business_enquiry_form","consent_based_buyer_request_portal"],business_opt_in_required:true},
   gdelt_free_news_search:{configured:true,enabled:!!gdelt?.enabled,terms_reviewed:!!gdelt?.terms_reviewed,status:gdeltStatus,role:"news_only_not_leads"},
   openai_content_generation:{configured:openaiConfigured,status:openaiConfigured?"connected":"free_business_templates"},
   meta_facebook_instagram:{connected:false},google_business_profile:{connected:false},whatsapp_opt_in:{connected:false}
- },catalog:sources.map(s=>({source_key:s.source_key,display_name:s.display_name,enabled:s.enabled,credentials_required:s.requires_credentials,terms_reviewed:s.terms_reviewed})),checked_at:new Date().toISOString(),note:searchReady?"Customer-intent discovery has an approved public-post search provider. Results are potential buyer signals only; owners must verify them before CRM conversion. The public buyer-request portal separately captures consented inbound enquiries.":"No approved customer-post provider is connected. No fake leads are created."});
+ },catalog:sources.map(s=>({source_key:s.source_key,display_name:s.display_name,enabled:s.enabled,credentials_required:s.requires_credentials,terms_reviewed:s.terms_reviewed})),checked_at:new Date().toISOString(),note:searchReady?"Public customer-post discovery is reachable. Public signals remain prospects until owner verification; only consented customer submissions become CRM enquiries.":"External public-post search is currently unavailable. The direct enquiry form, public directory and consent-based buyer-request portal remain active. Business owners must explicitly opt in before receiving shared buyer requests; no fake leads are created."});
 });
