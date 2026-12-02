@@ -645,7 +645,7 @@ const buildBuyerIntent=()=>{
   budgets.forEach(amount=>groups.Price.push(term+' under ₹'+amount));
  });
  if(category&&area){groups.Local.push(category+' near '+area,'looking for '+category+' in '+area);}
- const unique=a=>[...new Set(a.map(x=>x.replace(/\\s+/g,' ').trim()))];
+ const unique=a=>[...new Set(a.map(x=>x.replace(/\s+/g,' ').trim()))];
  Object.keys(groups).forEach(k=>groups[k]=unique(groups[k]).slice(0,8));
  const all=unique(Object.values(groups).flat()).slice(0,36);
  return {area,keywords,budgets,category,audience,description,context,modes,groups,queries:all};
@@ -665,7 +665,7 @@ renderBuyerIntent();
 $('buyerKeywords').addEventListener('input',renderBuyerIntent);
 $('buyerBudgets').addEventListener('input',renderBuyerIntent);
 $('aiArea').addEventListener('input',renderBuyerIntent);
-$('copyBuyerIntent').onclick=()=>{const p=renderBuyerIntent();copyText(p.queries.join('\\n'),'Buyer search ideas copied');};
+$('copyBuyerIntent').onclick=()=>{const p=renderBuyerIntent();copyText(p.queries.join('\n'),'Buyer search ideas copied');};
 const strategy=(biz.name||'Business')+'\\nGoal: '+$('aiGoal').value+'\\nArea: '+$('aiArea').value+'\\nCategory: '+(biz.business_type||'')+'\\nProducts/services: '+((biz.niche||'')+', '+((biz.services||[]).join(', ')))+'\\nAudience: '+(biz.audience||'')+'\\nIntent model: '+buildBuyerIntent().modes.join(' + ')+'; demand patterns include product purchase, service hire/booking, local need, price/quotation and Hindi/Hinglish requests. Budgets are optional.\\nSource rule: public customer-authored posts only. A public buyer signal is not a confirmed enquiry; no private contact scraping or unsolicited auto-contact.';
 $('strategyRows').textContent=strategy;
 $('copyDiscoveryStrategy').onclick=()=>copyText(strategy,'Strategy copied');
