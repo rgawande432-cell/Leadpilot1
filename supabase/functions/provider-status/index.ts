@@ -12,7 +12,12 @@ Deno.serve(async(req)=>{
  const {data:sources,error:sErr}=await client.from("ai_discovery_sources").select("source_key,display_name,enabled,requires_credentials,terms_reviewed").order("display_name");if(sErr)return json({error:"Source catalog unavailable"},500);
  const get=(key:string)=>sources.find((s:any)=>s.source_key===key),tavily=get("tavily_search"),bluesky=get("bluesky_public_search"),gdelt=get("gdelt_free_news_search");
  const tavilyConfigured=!!Deno.env.get("TAVILY_API_KEY"),tavilyStatus=!tavily?.enabled?"disabled":!tavily?.terms_reviewed?"terms_review_required":!tavilyConfigured?"not_connected":"connected";
- const blueskyStatus=!bluesky?.enabled?"disabled":!bluesky?.terms_reviewed?"terms_review_required":"connected_public_api";
+ let blueskyReachable=false;
+ if(bluesky?.enabled&&bluesky?.terms_reviewed){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
+  try{const ping=await fetch("https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=India&limit=1",{headers:{"Accept":"application/json"},signal:controller.signal});if(ping.ok){const payload=await ping.json();blueskyReachable=Array.isArray(payload?.posts);}}catch{}finally{clearTimeout(timer);}
+ }
+ const blueskyStatus=!bluesky?.enabled?"disabled":!bluesky?.terms_reviewed?"terms_review_required":blueskyReachable?"connected_public_api":"temporarily_unavailable";
  const gdeltStatus=!gdelt?.enabled?"disabled":!gdelt?.terms_reviewed?"terms_review_required":"disabled_news_only";
  const searchReady=blueskyStatus==="connected_public_api"||tavilyStatus==="connected",openaiConfigured=!!Deno.env.get("OPENAI_API_KEY");
  return json({status:"checked",providers:{
