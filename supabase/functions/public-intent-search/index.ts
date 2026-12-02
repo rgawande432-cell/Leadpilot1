@@ -32,7 +32,7 @@ Deno.serve(async(req)=>{
  const intentQueries=Array.isArray(body.intent_queries)?body.intent_queries.map((v:string)=>String(v).trim()).filter(Boolean).slice(0,3).map((q:string)=>q.slice(0,55)):[];
  const requested=String(body.query||"").trim().slice(0,220),intentQuery='"'+niche+'" "'+area+'" ("looking for" OR "need" OR "recommend" OR "request a quote" OR "quotation" OR "chahiye" OR "मुझे चाहिए")';
  const expandedQuery=requested||(intentQueries.length?intentQueries.map((q:string)=>'"'+q.replace(/"/g,"")+'"').join(" OR "):intentQuery);
- const query=provider==="tavily"?("(site:facebook.com/groups/ OR site:linkedin.com/posts/ OR site:x.com/ OR site:instagram.com/p/ OR site:quora.com/) "+expandedQuery).slice(0,300):[area,niche].filter(Boolean).join(" ");
+ const query=provider==="tavily"?("(site:facebook.com/groups/ OR site:linkedin.com/posts/ OR site:x.com/ OR site:instagram.com/p/ OR site:quora.com/) "+expandedQuery).slice(0,300):[area,niche,requested,...intentQueries].filter(Boolean).join(" ").slice(0,250);
  let posts:any[]=[];
  if(provider==="tavily"){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
