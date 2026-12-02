@@ -6,3 +6,9 @@ test("construction query contains quote and construction-specific budget intent"
 test("profile price ranges override category defaults",()=>{const q=buildDiscoveryQueries("Shoes","Pune",["shoes"],{priceRanges:["₹3000-₹6000"]});assert.ok(q.some(x=>x.includes("₹3000-₹6000")));const stringRange=buildDiscoveryQueries("Shoes","Pune",["shoes"],{priceRanges:"₹2500-₹4500"});assert.ok(stringRange.some(x=>x.includes("₹2500-₹4500")));});
 test("generic fallback retains buying-intent phrases",()=>{const q=buildDiscoveryQueries("Service","Pune",["Service","Shop"]);assert.ok(q[0].includes("looking for")&&q[0].includes("-news -article"));});
 test("query rotation changes query coverage across scans",()=>{const q=buildDiscoveryQueries("Shoes","Pune",["shoes"]);const first=rotateDiscoveryQueries(q,0,6),next=rotateDiscoveryQueries(q,6,6);assert.equal(first.length,6);assert.equal(next.length,6);assert.notDeepEqual(first,next);});
+test("construction searches prioritize homeowner requirements and exclude procurement noise",()=>{
+ const q=buildDiscoveryQueries("Construction services","Pune",["house construction","home builder"]);
+ assert.ok(q.some(x=>x.includes("looking for a builder")&&x.includes("house construction")));
+ assert.ok(q.some(x=>x.includes("ghar banwana hai")&&x.includes("contractor")));
+ assert.ok(q.every(x=>x.includes("-subcontractor -supplier -vendor -labour -tender")));
+});
