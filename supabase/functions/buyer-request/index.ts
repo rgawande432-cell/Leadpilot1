@@ -71,6 +71,7 @@ Deno.serve(async (req: Request) => {
       console.error("buyer request RPC failed", error.message);
       return respond(500, { success: false, error: "We could not process this request right now. Please try again later." });
     }
+    if (data?.rate_limited) return respond(429, { success: false, error: "Daily request limit reached. Please try again tomorrow." });
     if (data?.duplicate) return respond(200, { success: true, duplicate: true, matched_business_count: 0, message: "A similar request from this contact was already submitted today." });
     return respond(201, {
       success: true,
