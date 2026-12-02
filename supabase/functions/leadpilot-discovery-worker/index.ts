@@ -105,7 +105,7 @@ Deno.serve(async(req)=>{
    const rotationSeed=(Number(job.attempts||0)+Number(String(job.id||"").slice(-2).replace(/\D/g,"")||0)+new Date().getUTCDate())%allQueries.length;
    const queries=rotateDiscoveryQueries(allQueries,rotationSeed,6);
    let all:any[]=[],providerErrors:string[]=[],tavilySuccess=0,tavilyFailure=0;
-   let tavilyCooldown=false,quotaDeferred=false;
+   let tavilyCooldown=false,quotaDeferred=false,quotaDeferredReason="";
    if(approved){
     // Tavily's free allowance is shared across businesses. Limit to one basic search/hour globally.
     const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","tavily_search").maybeSingle();
@@ -113,6 +113,7 @@ Deno.serve(async(req)=>{
     const globalHealth=await admin.from("ai_discovery_source_health").select("last_success_at").eq("source_key","tavily_search").not("last_success_at","is",null).order("last_success_at",{ascending:false}).limit(1).maybeSingle();
     const lastGlobalSuccess=globalHealth.data?.last_success_at?Date.parse(globalHealth.data.last_success_at):0;
     quotaDeferred=!!globalHealth.error||(!!lastGlobalSuccess&&Date.now()-lastGlobalSuccess<60*60*1000);
+    if(globalHealth.error)quotaDeferredReason="Shared free-tier usage check unavailable; search paused to protect quota.";else if(quotaDeferred)quotaDeferredReason="Shared free-tier hourly limit reached; no search credits spent this run.";
     if(tavilyApproved&&!tavilyCooldown&&!quotaDeferred){
      const platformQuery="(site:facebook.com/groups/ OR site:linkedin.com/posts/ OR site:x.com/ OR site:instagram.com/p/ OR site:quora.com/) ";
      const query=platformQuery+queries[0];
@@ -173,13 +174,13 @@ Deno.serve(async(req)=>{
     if(saved.error)throw saved.error;
     savedCount+=saved.data?.length||0;newCount+=batch.filter(x=>!existingByKey.has(x.dedupe)).length;explicitCount+=batch.filter(x=>x.intent==="explicit").length;questionCount+=batch.filter(x=>x.intent==="question").length;
    }
-   const note=provider==="none"?"Approved customer-post search is not connected. News and article sources are disabled.":quotaDeferred?"Search deferred by the shared free-tier hourly limit; no search credits were spent this run.":candidates.length>0?"Only public community/social post URLs are retained. A post becomes a potential buyer signal only after customer-intent checks; no contact is inferred and no lead is confirmed automatically.":"No matching public customer-authored posts were found. News, articles, ads, and generic pages were discarded; no leads were fabricated.";
+   const note=provider==="none"?"Approved customer-post search is not connected. News and article sources are disabled.":quotaDeferred?quotaDeferredReason:candidates.length>0?"Only public community/social post URLs are retained. A post becomes a potential buyer signal only after customer-intent checks; no contact is inferred and no lead is confirmed automatically.":"No matching public customer-authored posts were found. News, articles, ads, and generic pages were discarded; no leads were fabricated.";
    const report={business_name:biz.name,area,niche:category,queries,provider:provider==="tavily_customer_posts"?"Tavily public customer-post search":"No approved customer-post source",public_customer_posts:candidates.length,raw_customer_posts_saved:candidates.length,verified_leads_created:0,lead_generation_status:quotaDeferred?"search_deferred_by_shared_free_quota":(explicitCount+questionCount)>0?"potential_buyer_signals_pending_human_verification":candidates.length>0?"customer_posts_found_no_qualified_buyers":"no_customer_posts_found",pending_search_candidates:savedCount,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,news_research_themes:0,marketing_experiment_status:experimentStatus,external_search_status:provider==="none"?"not_connected":quotaDeferred?"shared_free_tier_hourly_limit":"customer_authored_posts_only",source_health:{tavily:quotaDeferred?"deferred_by_shared_free_quota":tavilySourceStatus,tavily_success:tavilySuccess,tavily_failure:tavilyFailure,news_sources:"disabled",duckduckgo:"disabled",reddit:"disabled_terms_review"},external_search_errors:providerErrors.slice(0,8),note};
    const now=new Date().toISOString();
    const providerFailed=!approved||(!quotaDeferred&&tavilySuccess+tavilyFailure===0);
    const runStatus=providerFailed?"failed":"completed";
    const failureNote=providerFailed?"No approved customer-post provider completed a search. No news fallback is used. "+providerErrors.join(" | "):note;
-   await admin.from("ai_discovery_runs").update({status:runStatus,completed_at:now,signals_found:newCount,leads_created:0,source_name:provider==="tavily_customer_posts"?(quotaDeferred?"Tavily free-tier hourly limit":"Tavily customer-authored posts only"):"Scheduled discovery — approved customer-post search not connected",error_summary:failureNote}).eq("id",runId);
+   await admin.from("ai_discovery_runs").update({status:runStatus,completed_at:now,signals_found:newCount,leads_created:0,source_name:provider==="tavily_customer_posts"?(quotaDeferred?"Tavily free-tier search deferred":"Tavily customer-authored posts only"):"Scheduled discovery — approved customer-post search not connected",error_summary:failureNote}).eq("id",runId);
    await admin.from("ai_discovery_jobs").update({status:runStatus,completed_at:now,next_retry_at:providerFailed?new Date(Date.now()+30*60*1000).toISOString():null,error_message:providerFailed?failureNote:null,metadata:{...(job.metadata||{}),report}}).eq("id",job.id);
    reports.push({job_id:job.id,run_id:runId,report,status:runStatus});
   }catch(e){
