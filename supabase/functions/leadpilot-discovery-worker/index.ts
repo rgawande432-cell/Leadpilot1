@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classify, norm } from "./classifier.js";
 import { buildDiscoveryQueries, chooseBusinessCategory, cleanBusinessTerms, rotateDiscoveryQueries } from "./query-builder.js";
-import { buildOpportunityRadar, buildResearchTrendRadar, buildMarketingExperiment, weeklyOpportunityFingerprint } from "./growth-intelligence.js";
+import { buildOpportunityRadar, buildMarketingExperiment, weeklyOpportunityFingerprint } from "./growth-intelligence.js";
 import { parsePublicRss, buildRedditSearchRssUrl } from "./public-rss-adapters.js";
 import { isSourceCoolingDown, sourceRunStatus } from "./source-health-policy.js";
 import { isPublicCustomerPostUrl } from "./public-customer-post-policy.js";
@@ -14,8 +14,7 @@ const timeoutFetch = async (url:URL,headers:Record<string,string>,ms=6000) => {
   try{return await fetch(url,{headers,signal:controller.signal});}finally{clearTimeout(timer);}
 };
 const xmlDecode=(s:string)=>s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;/g,"'");
-const parseRss=(xml:string,provider:string)=>{const blocks=[...xml.matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)];return blocks.map(m=>{const block=m[2];const field=(tag:string)=>xmlDecode((block.match(new RegExp("<"+tag+"[^>]*>([\\s\\S]*?)</"+tag+">","i"))||[])[1]||"").replace(/<[^>]*>/g," ").trim();const atomLink=(block.match(/<link[^>]+href=["']([^"']+)["'][^>]*>/i)||[])[1]||"";return {title:field("title"),url:field("link")||atomLink,date:field("pubDate")||field("published")||field("updated"),description:field("description")||field("summary")||field("content"),domain:provider};}).filter(x=>x.title&&x.url);};
- 
+
 async function searchDuckDuckGoHtml(query:string){
  const url=new URL("https://html.duckduckgo.com/html/");url.searchParams.set("q",query.slice(0,300));
  const response=await timeoutFetch(url,{"Accept":"text/html","User-Agent":"Mozilla/5.0 (compatible; UrbanLeadsDiscovery/1.0)"},7000);
@@ -149,7 +148,7 @@ Deno.serve(async(req)=>{
    // Rotate a small query subset per job attempt: fewer external requests, broader coverage over successive scans.
    const rotationSeed=(Number(job.attempts||0)+Number(String(job.id||"").slice(-2).replace(/\D/g,"")||0)+new Date().getUTCDate())%allQueries.length;
    const queries=rotateDiscoveryQueries(allQueries,rotationSeed,6);
-   let all:any[]=[],providerErrors:string[]=[],tavilySuccess=0,tavilyFailure=0,serperSuccess=0,serperFailure=0,gdeltSuccess=0,gdeltFailure=0,ddgSuccess=0,ddgFailure=0,rssSuccess=0,rssFailure=0,bingSuccess=0,bingFailure=0,redditSuccess=0,redditFailure=0;
+   let all:any[]=[],providerErrors:string[]=[],ddgSuccess=0,ddgFailure=0,redditSuccess=0,redditFailure=0;
    let ddgCooldown=false,redditCooldown=false;
    if(approved){
     // Only search engines pointing to public user-authored community/social posts are queried. News/RSS/article sources are never used.
@@ -176,8 +175,7 @@ Deno.serve(async(req)=>{
    const radarInput=candidates.map(item=>{const evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000);const h=classify(evidence,terms,area,item.date,true);return {title:item.title,description:item.description||"",url:item.url,domain:item.domain,intent:h.intent,matchedTerms:h.matched,areaMatch:h.areaMatch,fresh:h.fresh};});
    const radar=buildOpportunityRadar(radarInput,category,area);
    // GDELT news is not buyer intent. When intent radar is empty, surface low-confidence research topics separately.
-   const researchRadar=candidates.some((item:any)=>item.provider==="gdelt")&&radar.length===0?buildResearchTrendRadar(candidates,category,area):[];
-   const growthRadar=[...radar,...researchRadar].slice(0,4);
+   const growthRadar=radar.slice(0,4);
    const radarSaved:any[]=[];
 
    for(const opp of growthRadar){
