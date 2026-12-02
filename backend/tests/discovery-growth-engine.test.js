@@ -4,7 +4,7 @@ import { buildDiscoveryQueries, chooseBusinessCategory, cleanBusinessTerms, rota
 
 test("generic niche label falls back to useful business type", () => assert.equal(chooseBusinessCategory("Service","Real Estate",["construction building","homes","flats","real estate"]), "construction building"));
 test("generic terms filtered", () => assert.deepEqual(cleanBusinessTerms(["Service","Pune","construction building","homes","flats","real estate"]), ["construction building","homes","flats","real estate"]));
-test("Growth Engine v3 creates up to 18 buyer-intent lanes with local context", () => {
+test("Growth Engine creates up to 25 buyer-intent lanes with local context", () => {
  const category=chooseBusinessCategory("Service","Real Estate",["construction building","homes","flats"]);
  const queries=buildDiscoveryQueries(category,"Pune",["Service","Real Estate","construction building","homes","flats"]);
  assert.equal(queries.length,25); assert.ok(queries.every(q=>q.includes("Pune")));
@@ -14,8 +14,10 @@ test("Growth Engine v3 creates up to 18 buyer-intent lanes with local context", 
  assert.ok(queries.some(q=>q.includes("chahiye")));
  assert.ok(queries.some(q=>q.includes("मुझे चाहिए")));
  assert.ok(queries.some(q=>q.includes("availability")&&q.includes("booking")));
- assert.ok(queries.some(q=>q.includes("urgent")&&q.includes("today")));\n assert.ok(queries.some(q=>q.includes("under ₹500")&&q.includes("under ₹1000")&&q.includes("under ₹5000")));\n assert.ok(queries.some(q=>q.includes("budget ₹500")&&q.includes("budget ₹1000")&&q.includes("budget ₹5000")));
- assert.ok(queries.some(q=>q.includes("vendor")&&q.includes("supplier")));
+ assert.ok(queries.some(q=>q.includes("urgent")&&q.includes("today")));
+ assert.ok(queries.some(q=>q.includes("under ₹500")&&q.includes("under ₹1000")&&q.includes("under ₹5000")));
+ assert.ok(queries.some(q=>q.includes("budget ₹500")&&q.includes("budget ₹1000")&&q.includes("budget ₹5000")));
+ assert.ok(queries.some(q=>q.includes("-vendor")&&q.includes("-supplier")));
  assert.ok(queries.some(q=>q.includes("planning")&&q.includes("renovation")));
  assert.ok(queries.some(q=>q.includes("budget")&&q.includes("compare")));
 });
