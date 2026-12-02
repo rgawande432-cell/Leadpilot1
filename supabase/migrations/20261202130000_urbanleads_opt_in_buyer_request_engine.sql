@@ -173,6 +173,11 @@ begin
     end if;
   end loop;
 
+  if v_count = 0 then
+    delete from public.urbanleads_buyer_requests where id = v_request_id;
+    return jsonb_build_object('success', true, 'duplicate', false, 'request_id', null, 'matched_business_count', 0);
+  end if;
+
   update public.urbanleads_buyer_requests
     set matched_business_count = v_count
     where id = v_request_id;
