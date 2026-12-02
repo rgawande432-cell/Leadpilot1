@@ -162,7 +162,8 @@ Deno.serve(async(req)=>{
    }
    const experimentStatus=radarSaved.length?await createGrowthExperiment(admin,biz,area,category,radarSaved[0]):"no-qualified-opportunity";
 
-   const tavilySourceStatus=sourceRunStatus(tavilyApproved,tavilySuccess,tavilyFailure,tavilyCooldown);\n    const blueskySourceStatus=sourceRunStatus(blueskyApproved,blueskySuccess,blueskyFailure,blueskyCooldown);
+   const tavilySourceStatus=sourceRunStatus(tavilyApproved,tavilySuccess,tavilyFailure,tavilyCooldown);
+    const blueskySourceStatus=sourceRunStatus(blueskyApproved,blueskySuccess,blueskyFailure,blueskyCooldown);
    await saveSourceHealth(admin,biz.id,"google_news_rss","disabled","Disabled by customer-only discovery policy. News articles are never searched, stored, scored, or added to CRM.");
    await saveSourceHealth(admin,biz.id,"bing_news_rss","disabled","Disabled by customer-only discovery policy. News articles are never searched, stored, scored, or added to CRM.");
    await saveSourceHealth(admin,biz.id,"gdelt_free_news_search","disabled","Disabled by customer-only discovery policy. News articles are never searched, stored, scored, or added to CRM.");
