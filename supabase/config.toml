@@ -1,0 +1,2 @@
+[functions.buyer-request]
+verify_jwt = false
