@@ -52,7 +52,7 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  `${base} ("booking" OR "appointment" OR "availability" OR "schedule") (${product})`
  ];
  if(/construction|builder|contractor|house|home building|renovat/i.test(safeCategory+" "+main.join(" "))){
-  const bookingLane=lanes.find(q=>q.includes("\\"booking\\""));
+  const bookingLane=lanes.find(q=>q.includes('"booking"'));
   lanes.splice(20);
   if(bookingLane&&!lanes.includes(bookingLane))lanes.push(bookingLane);
   lanes.unshift(
