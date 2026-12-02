@@ -14,8 +14,10 @@ Deno.serve(async(req)=>{
  const tavilyConfigured=!!Deno.env.get("TAVILY_API_KEY"),tavilyStatus=!tavily?.enabled?"disabled":!tavily?.terms_reviewed?"terms_review_required":!tavilyConfigured?"not_connected":"connected";
  let blueskyReachable=false;
  if(bluesky?.enabled&&bluesky?.terms_reviewed){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
-  try{const ping=await fetch("https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=India&limit=1",{headers:{"Accept":"application/json"},signal:controller.signal});if(ping.ok){const payload=await ping.json();blueskyReachable=Array.isArray(payload?.posts);}}catch{}finally{clearTimeout(timer);}
+  for(const host of ["https://public.api.bsky.app","https://api.bsky.app"]){
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);
+   try{const ping=await fetch(host+"/xrpc/app.bsky.feed.searchPosts?q=India&limit=1",{headers:{"Accept":"application/json","User-Agent":"UrbanLeadsAI/1.0 (+https://urbanbuying.com)","Origin":"https://bsky.app","Referer":"https://bsky.app/"},signal:controller.signal});if(ping.ok){const payload=await ping.json();blueskyReachable=Array.isArray(payload?.posts);if(blueskyReachable)break;}}catch{}finally{clearTimeout(timer);}
+  }
  }
  const blueskyStatus=!bluesky?.enabled?"disabled":!bluesky?.terms_reviewed?"terms_review_required":blueskyReachable?"connected_public_api":"temporarily_unavailable";
  const gdeltStatus=!gdelt?.enabled?"disabled":!gdelt?.terms_reviewed?"terms_review_required":"disabled_news_only";
