@@ -114,7 +114,7 @@ Deno.serve(async(req)=>{
     const lastGlobalSuccess=globalHealth.data?.last_success_at?Date.parse(globalHealth.data.last_success_at):0;
     quotaDeferred=!!lastGlobalSuccess&&Date.now()-lastGlobalSuccess<60*60*1000;
     if(tavilyApproved&&!tavilyCooldown&&!quotaDeferred){
-     const platformQuery="(site:reddit.com/r/ OR site:facebook.com/groups/ OR site:linkedin.com/posts/ OR site:x.com/ OR site:instagram.com/p/ OR site:quora.com/) ";
+     const platformQuery="(site:facebook.com/groups/ OR site:linkedin.com/posts/ OR site:x.com/ OR site:instagram.com/p/ OR site:quora.com/) ";
      const query=platformQuery+queries[0];
      try{all=await searchTavilyCustomerPosts(query);tavilySuccess++;}catch(e){tavilyFailure++;providerErrors.push("tavily_search: "+String((e as any)?.message||e));}
     }
