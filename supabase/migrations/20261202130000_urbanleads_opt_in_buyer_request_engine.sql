@@ -93,7 +93,7 @@ begin
 
   v_terms := array(
     select distinct lower(term)
-    from regexp_split_to_table(v_category || ' ' || v_requirement, '[^[:alnum:]À-ÿ]+') as term
+    from regexp_split_to_table(v_category || ' ' || v_requirement, '[^[:alnum:]À-ÿ]+') as terms(term)
     where length(term) >= 3
     limit 18
   );
