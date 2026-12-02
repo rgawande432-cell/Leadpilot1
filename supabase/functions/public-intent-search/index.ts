@@ -20,7 +20,7 @@ Deno.serve(async(req)=>{
  const globalHealth=await admin.from("ai_discovery_source_health").select("last_success_at").eq("source_key","tavily_search").not("last_success_at","is",null).order("last_success_at",{ascending:false}).limit(1).maybeSingle();
  if(globalHealth.error)return json({status:"provider_error",error:"Could not verify the shared free-search usage limit."},503);
  const lastSuccess=globalHealth.data?.last_success_at?Date.parse(globalHealth.data.last_success_at):0;
- if(lastSuccess&&Date.now()-lastSuccess<60*60*1000)return json({status:"search_deferred_by_shared_free_quota",message:"The shared free search limit allows one search per hour across all businesses. Try again after the hourly window."},429);
+ if(lastSuccess&&Date.now()-lastSuccess<60*60*1000)return json({status:"search_deferred_by_shared_free_quota",message:"The shared free search limit allows one search per hour across all businesses. Try again after the hourly window."});
  const niche=business.niche||business.business_type||business.name,area=String(body.area||business.location||"India");
  const terms=[...new Set([business.niche,business.business_type,...(business.services||[]),...(Array.isArray(body.keywords)?body.keywords:[])].filter(Boolean).map((t:string)=>String(t).trim()).filter((t:string)=>t.length>=3&&!generic.has(norm(t))))].slice(0,6);
  const termChecks=[...new Set(terms.flatMap((term:string)=>[norm(term),...norm(term).split(/[^a-z0-9]+/).filter((token:string)=>token.length>=4)]))].filter((term:string)=>term.length>=4&&!generic.has(term));
