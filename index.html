@@ -628,15 +628,14 @@ const defaultBudgets=isRetail?'500, 1000, 5000':'';
 const buildBuyerIntent=()=>{
  const area=$('aiArea').value.trim()||biz.location||'';
  const keywordText=$('buyerKeywords')?.value||[biz.niche,biz.business_type,...(biz.services||[])].filter(Boolean).join(', ');
- const keywords=[...new Set(keywordText.split(/[,\\n]/).map(x=>x.trim()).filter(x=>x.length>=2))].slice(0,8);
- const budgets=($('buyerBudgets')?.value||'').split(/[,\\n]/).map(x=>x.replace(/[^0-9]/g,'')).filter(x=>x&&Number(x)>0).slice(0,5);
+ const keywords=[...new Set(keywordText.split(',').map(x=>x.trim()).filter(x=>x.length>=2))].slice(0,8);
+ const budgets=($('buyerBudgets')?.value||'').split(',').map(x=>x.replace(/[^0-9]/g,'')).filter(x=>x&&Number(x)>0).slice(0,5);
  const queries=[];
  keywords.forEach(term=>{
   queries.push(term);
-  if(area){queries.push(term+' in '+area,'looking for '+term+' in '+area,'need '+term+' near '+area,'area mein '+term+' chahiye'.replace('area',area));}
-  queries.push('price of '+term,'recommend '+term);
   budgets.forEach(amount=>queries.push(term+' under ₹'+amount));
-  queries.push(term+' ka price','mujhe '+term+' chahiye');
+  if(area){queries.push('looking for '+term+' in '+area,'need '+term+' near '+area,area+' mein '+term+' chahiye');}
+  queries.push('price of '+term,'recommend '+term, 'mujhe '+term+' chahiye');
  });
  return {area,keywords,budgets,queries:[...new Set(queries)].slice(0,8)};
 };
@@ -653,7 +652,7 @@ renderBuyerIntent();
 $('buyerKeywords').addEventListener('input',renderBuyerIntent);
 $('buyerBudgets').addEventListener('input',renderBuyerIntent);
 $('aiArea').addEventListener('input',renderBuyerIntent);
-$('copyBuyerIntent').onclick=()=>{const p=renderBuyerIntent();copyText(p.queries.join('\\n'),'Buyer search ideas copied');};
+$('copyBuyerIntent').onclick=()=>{const p=renderBuyerIntent();copyText(p.queries.join('\n'),'Buyer search ideas copied');};
 const strategy=(biz.name||'Business')+'\\nGoal: '+$('aiGoal').value+'\\nArea: '+$('aiArea').value+'\\nKeywords: '+((biz.niche||biz.business_type||'business')+', '+((biz.services||[]).join(', ')))+'\\nBuyer-intent patterns: product + area, looking for, need, price, budget, recommend, chahiye, mujhe chahiye.\\nSource rule: public customer-authored posts only. No news, articles, directories or seller promotions; a public signal is not a confirmed enquiry.';
 $('strategyRows').textContent=strategy;
 $('copyDiscoveryStrategy').onclick=()=>copyText(strategy,'Strategy copied');
