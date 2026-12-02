@@ -20,19 +20,24 @@ async function searchTavilyCustomerPosts(query:string){
 }
 
 async function searchBlueskyCustomerPosts(query:string){
- const endpoint=new URL("https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts");
- endpoint.searchParams.set("q",query.slice(0,300));endpoint.searchParams.set("limit","25");endpoint.searchParams.set("sort","latest");
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
- try{
-  const response=await fetch(endpoint.toString(),{method:"GET",headers:{"Accept":"application/json"},signal:controller.signal});
-  if(!response.ok)throw new Error("Bluesky HTTP "+response.status);
-  const data=await response.json();if(!Array.isArray(data?.posts))throw new Error("Bluesky response missing posts");
-  return data.posts.map((post:any)=>{
-   const text=String(post?.record?.text||"").trim(),handle=String(post?.author?.handle||"").trim(),uri=String(post?.uri||""),rkey=uri.split("/").pop();
-   if(!text||!handle||!rkey)return null;
-   return {title:text.slice(0,300),url:"https://bsky.app/profile/"+encodeURIComponent(handle)+"/post/"+encodeURIComponent(rkey),date:post.indexedAt||post.record?.createdAt||"",description:text,domain:"bsky.app",provider:"bluesky_public_search",query};
-  }).filter((x:any)=>!!x);
- }finally{clearTimeout(timer);}
+ const hosts=["https://public.api.bsky.app","https://api.bsky.app"],errors:string[]=[];
+ for(const host of hosts){
+  const endpoint=new URL(host+"/xrpc/app.bsky.feed.searchPosts");
+  endpoint.searchParams.set("q",query.slice(0,300));endpoint.searchParams.set("limit","25");endpoint.searchParams.set("sort","latest");
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+  try{
+   const response=await fetch(endpoint.toString(),{method:"GET",headers:{"Accept":"application/json","User-Agent":"UrbanLeadsAI/1.0 (+https://urbanbuying.com)","Origin":"https://bsky.app","Referer":"https://bsky.app/"},signal:controller.signal});
+   if(!response.ok){const detail=(await response.text()).slice(0,160);errors.push(host+" HTTP "+response.status+" "+detail);continue;}
+   const data=await response.json();if(!Array.isArray(data?.posts)){errors.push(host+" invalid search response");continue;}
+   return data.posts.map((post:any)=>{
+    const text=String(post?.record?.text||"").trim(),handle=String(post?.author?.handle||"").trim(),uri=String(post?.uri||""),rkey=uri.split("/").pop();
+    if(!text||!handle||!rkey)return null;
+    return {title:text.slice(0,300),url:"https://bsky.app/profile/"+encodeURIComponent(handle)+"/post/"+encodeURIComponent(rkey),date:post.indexedAt||post.record?.createdAt||"",description:text,domain:"bsky.app",provider:"bluesky_public_search",query};
+   }).filter((x:any)=>!!x);
+  }catch(e){errors.push(host+" "+String((e as any)?.message||e));}
+  finally{clearTimeout(timer);}
+ }
+ throw new Error(errors.join(" | ").slice(0,700));
 }
 
 async function aiAnalyze(items:any[],business:any,area:string){
