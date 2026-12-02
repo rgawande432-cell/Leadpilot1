@@ -18,6 +18,23 @@ async function searchTavilyCustomerPosts(query:string){
   return data.results.map((x:any)=>({title:x.title||"",url:x.url||"",date:x.published_date||"",description:x.content||"",domain:(()=>{try{return new URL(x.url).hostname}catch{return "Tavily"}})(),provider:"tavily_search",query})).filter((x:any)=>x.title&&x.url);
  }finally{clearTimeout(timer);}
 }
+
+async function searchBlueskyCustomerPosts(query:string){
+ const endpoint=new URL("https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts");
+ endpoint.searchParams.set("q",query.slice(0,300));endpoint.searchParams.set("limit","25");endpoint.searchParams.set("sort","latest");
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+ try{
+  const response=await fetch(endpoint.toString(),{method:"GET",headers:{"Accept":"application/json"},signal:controller.signal});
+  if(!response.ok)throw new Error("Bluesky HTTP "+response.status);
+  const data=await response.json();if(!Array.isArray(data?.posts))throw new Error("Bluesky response missing posts");
+  return data.posts.map((post:any)=>{
+   const text=String(post?.record?.text||"").trim(),handle=String(post?.author?.handle||"").trim(),uri=String(post?.uri||""),rkey=uri.split("/").pop();
+   if(!text||!handle||!rkey)return null;
+   return {title:text.slice(0,300),url:"https://bsky.app/profile/"+encodeURIComponent(handle)+"/post/"+encodeURIComponent(rkey),date:post.indexedAt||post.record?.createdAt||"",description:text,domain:"bsky.app",provider:"bluesky_public_search",query};
+  }).filter((x:any)=>!!x);
+ }finally{clearTimeout(timer);}
+}
+
 async function aiAnalyze(items:any[],business:any,area:string){
  const key=Deno.env.get("OPENAI_API_KEY"),model=Deno.env.get("OPENAI_MODEL");if(!key||!model||!items.length)return null;
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),8000);
@@ -80,10 +97,12 @@ Deno.serve(async(req)=>{
  const token=req.headers.get("x-leadpilot-worker-token")||"";if(token.length<32)return json({error:"Unauthorized"},401);
  const admin=createClient(url,service);
  const auth=await admin.rpc("verify_leadpilot_discovery_worker_token",{p_token:token});if(auth.error||auth.data!==true)return json({error:"Unauthorized"},401);
- const {data:sources}=await admin.from("ai_discovery_sources").select("source_key,enabled,terms_reviewed").eq("source_key","tavily_search");
- const tavilySource=(sources||[])[0];
+ const {data:sources}=await admin.from("ai_discovery_sources").select("source_key,enabled,terms_reviewed").in("source_key",["tavily_search","bluesky_public_search"]);
+ const tavilySource=(sources||[]).find((x:any)=>x.source_key==="tavily_search");
+ const blueskySource=(sources||[]).find((x:any)=>x.source_key==="bluesky_public_search");
  const tavilyApproved=!!tavilySource?.enabled&&!!tavilySource?.terms_reviewed&&!!Deno.env.get("TAVILY_API_KEY");
- const provider=tavilyApproved?"tavily_customer_posts":"none";
+ const blueskyApproved=!!blueskySource?.enabled&&!!blueskySource?.terms_reviewed;
+ const provider=tavilyApproved?"tavily_customer_posts":blueskyApproved?"bluesky_customer_posts":"none";
  const approved=provider!=="none";
  const claim=await admin.rpc("claim_leadpilot_discovery_jobs",{p_limit:1});if(claim.error)return json({error:claim.error.message},500);
  const jobs=claim.data||[],reports:any[]=[];
@@ -95,7 +114,7 @@ Deno.serve(async(req)=>{
     admin.from("ai_discovery_configs").select("*").eq("business_id",job.business_id).eq("status","active").single()
    ]);
    if(bErr||!biz||cErr||!cfg)throw new Error("Business or active discovery configuration missing");
-   const run=await admin.from("ai_discovery_runs").insert({business_id:biz.id,config_id:cfg.id,status:"running",started_at:started,source_name:provider==="tavily_customer_posts"?"Tavily public customer-post discovery":"Scheduled scan — approved customer-post search not connected"}).select("id").single();
+   const run=await admin.from("ai_discovery_runs").insert({business_id:biz.id,config_id:cfg.id,status:"running",started_at:started,source_name:provider==="tavily_customer_posts"?"Tavily public customer-post discovery":provider==="bluesky_customer_posts"?"Bluesky public customer-post discovery":"Scheduled scan — approved customer-post search not connected"}).select("id").single();
    if(run.error)throw run.error;runId=run.data.id;
    const category=chooseBusinessCategory(biz.niche,biz.business_type,biz.services||[]),area=cfg.area||biz.location||"India";
    const rawTerms=[biz.niche,biz.business_type,...(biz.services||[]),...(cfg.keywords||[])].filter(Boolean).map((t:string)=>String(t).trim().toLowerCase());
@@ -104,24 +123,26 @@ Deno.serve(async(req)=>{
    // Rotate a small query subset per job attempt: fewer external requests, broader coverage over successive scans.
    const rotationSeed=(Number(job.attempts||0)+Number(String(job.id||"").slice(-2).replace(/\D/g,"")||0)+new Date().getUTCDate())%allQueries.length;
    const queries=rotateDiscoveryQueries(allQueries,rotationSeed,6);
-   let all:any[]=[],providerErrors:string[]=[],tavilySuccess=0,tavilyFailure=0;
-   let tavilyCooldown=false,quotaDeferred=false,quotaDeferredReason="";
-   if(approved){
-    // Tavily's free allowance is shared across businesses. Limit to one basic search/hour globally.
-    const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","tavily_search").maybeSingle();
-    tavilyCooldown=isSourceCoolingDown(healthRes.data);
-    const globalHealth=await admin.from("ai_discovery_source_health").select("last_success_at").eq("source_key","tavily_search").not("last_success_at","is",null).order("last_success_at",{ascending:false}).limit(1).maybeSingle();
-    const lastGlobalSuccess=globalHealth.data?.last_success_at?Date.parse(globalHealth.data.last_success_at):0;
-    quotaDeferred=!!globalHealth.error||(!!lastGlobalSuccess&&Date.now()-lastGlobalSuccess<60*60*1000);
-    if(globalHealth.error)quotaDeferredReason="Shared free-tier usage check unavailable; search paused to protect quota.";else if(quotaDeferred)quotaDeferredReason="Shared free-tier hourly limit reached; no search credits spent this run.";
-    if(tavilyApproved&&!tavilyCooldown&&!quotaDeferred){
-     const platformQuery="(site:facebook.com/groups/ OR site:linkedin.com/posts/ OR site:x.com/ OR site:instagram.com/p/ OR site:quora.com/) ";
-     const query=platformQuery+queries[0];
-     try{all=await searchTavilyCustomerPosts(query);tavilySuccess++;}catch(e){tavilyFailure++;providerErrors.push("tavily_search: "+String((e as any)?.message||e));}
+   let all:any[]=[],providerErrors:string[]=[],tavilySuccess=0,tavilyFailure=0,blueskySuccess=0,blueskyFailure=0;
+    let tavilyCooldown=false,blueskyCooldown=false,quotaDeferred=false,quotaDeferredReason="";
+    if(provider==="tavily_customer_posts"){
+     const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","tavily_search").maybeSingle();
+     tavilyCooldown=isSourceCoolingDown(healthRes.data);
+     const globalHealth=await admin.from("ai_discovery_source_health").select("last_success_at").eq("source_key","tavily_search").not("last_success_at","is",null).order("last_success_at",{ascending:false}).limit(1).maybeSingle();
+     const lastGlobalSuccess=globalHealth.data?.last_success_at?Date.parse(globalHealth.data.last_success_at):0;
+     quotaDeferred=!!globalHealth.error||(!!lastGlobalSuccess&&Date.now()-lastGlobalSuccess<60*60*1000);
+     if(globalHealth.error)quotaDeferredReason="Shared free-tier usage check unavailable; search paused to protect quota.";else if(quotaDeferred)quotaDeferredReason="Shared free-tier hourly limit reached; no search credits spent this run.";
+     if(tavilyApproved&&!tavilyCooldown&&!quotaDeferred){const platformQuery="(site:facebook.com/groups/ OR site:linkedin.com/posts/ OR site:x.com/ OR site:instagram.com/p/ OR site:quora.com/) ";try{all=await searchTavilyCustomerPosts(platformQuery+queries[0]);tavilySuccess++;}catch(e){tavilyFailure++;providerErrors.push("tavily_search: "+String((e as any)?.message||e));}}
+    }else if(provider==="bluesky_customer_posts"){
+     const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","bluesky_public_search").maybeSingle();
+     blueskyCooldown=isSourceCoolingDown(healthRes.data);
+     if(!blueskyCooldown){
+      const bskyQueries=[...new Set([area+" "+category,area+" looking for "+category,area+" need "+category,...terms.slice(0,2).map((term:string)=>area+" "+term)])].slice(0,3);
+      for(const query of bskyQueries){try{all.push(...await searchBlueskyCustomerPosts(query));blueskySuccess++;}catch(e){blueskyFailure++;providerErrors.push("bluesky_public_search: "+String((e as any)?.message||e));}}
+     }
     }
-    if(all.length===0&&providerErrors.length===0&&!quotaDeferred&&!tavilyCooldown)providerErrors.push("No matching customer-authored public posts returned. News and article sources are disabled.");
-   }
-   const unique=new Map<string,any>();
+    if(all.length===0&&providerErrors.length===0&&!quotaDeferred&&!tavilyCooldown&&!blueskyCooldown)providerErrors.push("No matching customer-authored public posts returned. News and article sources are disabled.");
+    const unique=new Map<string,any>();
    for(const item of all){try{const u=new URL(item.url);if(!["http:","https:"].includes(u.protocol)||!isPublicCustomerPostUrl(u.href))continue;const key=u.href;const prev=unique.get(key);if(!prev||String(item.description||"").length>String(prev.description||"").length)unique.set(key,{...item,url:key});}catch{}}
    const candidates=[...unique.values()].slice(0,60);
    // Persist only public social/community post candidates separately from qualified buyer signals.
@@ -145,12 +166,14 @@ Deno.serve(async(req)=>{
    const experimentStatus=radarSaved.length?await createGrowthExperiment(admin,biz,area,category,radarSaved[0]):"no-qualified-opportunity";
 
    const tavilySourceStatus=sourceRunStatus(tavilyApproved,tavilySuccess,tavilyFailure,tavilyCooldown);
+    const blueskySourceStatus=sourceRunStatus(blueskyApproved,blueskySuccess,blueskyFailure,blueskyCooldown);
    await saveSourceHealth(admin,biz.id,"google_news_rss","disabled","Disabled by customer-only discovery policy. News articles are never searched, stored, scored, or added to CRM.");
    await saveSourceHealth(admin,biz.id,"bing_news_rss","disabled","Disabled by customer-only discovery policy. News articles are never searched, stored, scored, or added to CRM.");
    await saveSourceHealth(admin,biz.id,"gdelt_free_news_search","disabled","Disabled by customer-only discovery policy. News articles are never searched, stored, scored, or added to CRM.");
    await saveSourceHealth(admin,biz.id,"duckduckgo_public_search","disabled","Disabled: automated HTML search is not used; source permissions are not approved.");
    await saveSourceHealth(admin,biz.id,"reddit_public_rss","disabled","Disabled pending public RSS terms review; no Reddit feed is queried.");
-   if(!quotaDeferred&&!tavilyCooldown)await saveSourceHealth(admin,biz.id,"tavily_search",tavilySourceStatus,"Tavily basic search for public customer-authored posts only. News/article URLs are discarded. "+providerErrors.slice(0,5).join(" | "));
+   if(tavilyApproved&&!quotaDeferred&&!tavilyCooldown)await saveSourceHealth(admin,biz.id,"tavily_search",tavilySourceStatus,"Tavily basic search for public customer-authored posts only. News/article URLs are discarded. "+providerErrors.slice(0,5).join(" | "));
+    if(blueskyApproved&&!blueskyCooldown)await saveSourceHealth(admin,biz.id,"bluesky_public_search",blueskySourceStatus,"Official public Bluesky search API. Only public post text and post URLs are processed; no contact details are inferred. "+providerErrors.slice(0,5).join(" | "));
    let savedCount=0,explicitCount=0,questionCount=0,newCount=0,prospectsCreated=0;
    // Prepare eligible records, then duplicate-check and write in batches instead of serial DB round-trips.
    const eligible:any[]=[];
@@ -183,13 +206,13 @@ Deno.serve(async(req)=>{
      prospectsCreated+=prospectSave.data?.length||0;
     }
    }
-   const note=provider==="none"?"Approved customer-post search is not connected. News and article sources are disabled.":quotaDeferred?quotaDeferredReason:tavilyCooldown?"Tavily source is cooling down after repeated provider failures; no search request was made.":candidates.length>0?"Only public community/social post URLs are retained. A post becomes a potential buyer signal only after customer-intent checks; no contact is inferred and no lead is confirmed automatically.":"No matching public customer-authored posts were found. News, articles, ads, and generic pages were discarded; no leads were fabricated.";
-   const report={business_name:biz.name,area,niche:category,queries,provider:provider==="tavily_customer_posts"?"Tavily public customer-post search":"No approved customer-post source",public_customer_posts:candidates.length,raw_customer_posts_saved:candidates.length,verified_leads_created:0,lead_generation_status:quotaDeferred?"search_deferred_by_shared_free_quota":tavilyCooldown?"source_cooldown":(explicitCount+questionCount)>0?"potential_buyer_prospects_pending_contact_verification":candidates.length>0?"customer_posts_found_no_qualified_buyers":"no_customer_posts_found",pending_search_candidates:savedCount,prospects_created:prospectsCreated,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,news_research_themes:0,marketing_experiment_status:experimentStatus,external_search_status:provider==="none"?"not_connected":quotaDeferred?"shared_free_tier_hourly_limit":"customer_authored_posts_only",source_health:{tavily:quotaDeferred?"deferred_by_shared_free_quota":tavilyCooldown?"cooldown":tavilySourceStatus,tavily_success:tavilySuccess,tavily_failure:tavilyFailure,news_sources:"disabled",duckduckgo:"disabled",reddit:"disabled_terms_review"},external_search_errors:providerErrors.slice(0,8),note};
+   const note=provider==="none"?"Approved customer-post search is not connected. News and article sources are disabled.":quotaDeferred?quotaDeferredReason:tavilyCooldown?"Tavily source is cooling down after repeated provider failures; no search request was made.":blueskyCooldown?"Bluesky source is cooling down after repeated provider failures; no search request was made.":candidates.length>0?"Only public community/social post URLs are retained. A post becomes a potential buyer signal only after customer-intent checks; no contact is inferred and no lead is confirmed automatically.":"No matching public customer-authored posts were found. News, articles, ads, and generic pages were discarded; no leads were fabricated.";
+   const report={business_name:biz.name,area,niche:category,queries,provider:provider==="tavily_customer_posts"?"Tavily public customer-post search":provider==="bluesky_customer_posts"?"Bluesky public customer-post search":"No approved customer-post source",public_customer_posts:candidates.length,raw_customer_posts_saved:candidates.length,verified_leads_created:0,lead_generation_status:quotaDeferred?"search_deferred_by_shared_free_quota":(tavilyCooldown||blueskyCooldown)?"source_cooldown":(explicitCount+questionCount)>0?"potential_buyer_prospects_pending_contact_verification":candidates.length>0?"customer_posts_found_no_qualified_buyers":"no_customer_posts_found",pending_search_candidates:savedCount,prospects_created:prospectsCreated,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v6",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,news_research_themes:0,marketing_experiment_status:experimentStatus,external_search_status:provider==="none"?"not_connected":quotaDeferred?"shared_free_tier_hourly_limit":"customer_authored_posts_only",source_health:{tavily:quotaDeferred?"deferred_by_shared_free_quota":tavilyCooldown?"cooldown":tavilySourceStatus,tavily_success:tavilySuccess,tavily_failure:tavilyFailure,bluesky:blueskyCooldown?"cooldown":blueskySourceStatus,bluesky_success:blueskySuccess,bluesky_failure:blueskyFailure,news_sources:"disabled",duckduckgo:"disabled",reddit:"disabled_terms_review"},external_search_errors:providerErrors.slice(0,8),note};
    const now=new Date().toISOString();
-   const providerFailed=!approved||(!quotaDeferred&&!tavilyCooldown&&tavilySuccess+tavilyFailure===0);
+   const providerFailed=!approved||(provider==="tavily_customer_posts"?(!quotaDeferred&&!tavilyCooldown&&tavilySuccess===0):(!blueskyCooldown&&blueskySuccess===0));
    const runStatus=providerFailed?"failed":"completed";
    const failureNote=providerFailed?"No approved customer-post provider completed a search. No news fallback is used. "+providerErrors.join(" | "):note;
-   await admin.from("ai_discovery_runs").update({status:runStatus,completed_at:now,signals_found:newCount,leads_created:0,source_name:provider==="tavily_customer_posts"?(quotaDeferred?"Tavily free-tier search deferred":tavilyCooldown?"Tavily source cooldown":"Tavily customer-authored posts only"):"Scheduled discovery — approved customer-post search not connected",error_summary:failureNote}).eq("id",runId);
+   await admin.from("ai_discovery_runs").update({status:runStatus,completed_at:now,signals_found:newCount,leads_created:0,source_name:provider==="tavily_customer_posts"?(quotaDeferred?"Tavily free-tier search deferred":tavilyCooldown?"Tavily source cooldown":"Tavily customer-authored posts only"):provider==="bluesky_customer_posts"?(blueskyCooldown?"Bluesky source cooldown":"Bluesky customer-authored posts only"):"Scheduled discovery — approved customer-post search not connected",error_summary:failureNote}).eq("id",runId);
    await admin.from("ai_discovery_jobs").update({status:runStatus,completed_at:now,next_retry_at:providerFailed?new Date(Date.now()+30*60*1000).toISOString():null,error_message:providerFailed?failureNote:null,metadata:{...(job.metadata||{}),report}}).eq("id",job.id);
    reports.push({job_id:job.id,run_id:runId,report,status:runStatus});
   }catch(e){
@@ -199,5 +222,5 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message});
   }
  }));
- return json({success:true,claimed:jobs.length,processed:reports,worker_version:"buyer-intent-engine-v24-tavily-customer-posts-only-no-news"});
+ return json({success:true,claimed:jobs.length,processed:reports,worker_version:"buyer-intent-engine-v25-bluesky-public-api-plus-tavily-no-news"});
 });
