@@ -233,6 +233,20 @@ a{color:var(--brand-dark)}
 @keyframes visual-breathe{from{filter:brightness(1)}to{filter:brightness(1.18)}}
 @media(prefers-reduced-motion:reduce){body:before,body:after,.engine-module,.engine-halo,.engine-orbit,.engine-scan,.engine-system-card,.visual-radar:after,.visual-content .creative-stack,.visual-leads .lead-cubes,.visual-growth .growth-bars i{animation:none!important}}
 body.motion-override:before,body.motion-override:after{content:"";position:fixed;top:10vh;bottom:10vh;width:12px;pointer-events:none;z-index:10;border-radius:9px;background:linear-gradient(180,transparent,rgba(255,106,0,.28),rgba(255,179,107,.65),rgba(255,106,0,.28),transparent);opacity:.88;filter:blur(3px);animation:side-glow 4.5s ease-in-out infinite!important}body.motion-override:before{left:0}body.motion-override:after{right:0;animation-delay:-2.25s!important}body.motion-override .engine-core{animation:core-float 4.6s ease-in-out infinite!important}body.motion-override .engine-orbit{animation:orbit-turn 15s linear infinite!important}body.motion-override .engine-halo{animation:halo-pulse 4.5s ease-in-out infinite alternate!important}body.motion-override .engine-scan{animation:scan-move 5.2s ease-in-out infinite!important;opacity:.78!important}body.motion-override .engine-module{animation:module-float 4.6s ease-in-out infinite!important}body.motion-override .engine-system-card.motion-active{animation:card-active-breathe 1.8s ease-in-out infinite alternate!important}body.motion-override .engine-system-card.motion-active .system-visual{animation:visual-breathe 1.5s ease-in-out infinite alternate!important}body.motion-override .visual-radar:after,body.motion-override .visual-content .creative-stack,body.motion-override .visual-leads .lead-cubes,body.motion-override .visual-growth .growth-bars i{animation-duration:3.8s!important}@keyframes card-active-breathe{from{transform:translateY(-4px) scale(1)}to{transform:translateY(-9px) scale(1.025)}}
+
+/* Subscription value proposition and plan comparison */
+.growth-value{margin:28px 0;padding:26px;background:linear-gradient(135deg,#fff7f0,#f3f6ff);border:1px solid #f2d5c2;border-radius:20px}
+.growth-value-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
+.growth-value-card{background:#fff;border:1px solid #e2e8f2;border-radius:14px;padding:18px}
+.growth-value-card h3{margin:7px 0}
+.plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:20px 0}
+.plan-card{background:#fff;border:1px solid #dfe6f1;border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:10px}
+.plan-card.featured{border:2px solid #ff6a00;box-shadow:0 12px 32px #ff6a0018}
+.plan-price{font-size:32px;font-weight:800;color:#17233e}
+.plan-price small{font-size:13px;font-weight:500;color:#718096}
+.plan-card ul{padding-left:19px;color:#52617a;line-height:1.9;flex:1}
+.plan-note{font-size:12px;color:#77849a}
+@media(max-width:720px){.growth-value-grid,.plan-grid{grid-template-columns:1fr}.growth-value{padding:18px}}
 </style>
 </head>
 <body>
@@ -240,6 +254,7 @@ body.motion-override:before,body.motion-override:after{content:"";position:fixed
 <nav>
 <div class="logo"><img class="logo-mark" src="/urbanleads-logo.svg" alt="UrbanLeads logo"><span class="logo-text"><span>UrbanLeads<sup class="brand-mark" aria-label="trademark">™</sup></span><span class="logo-sub">BY URBANBUYING</span></span></div>
 <div class="actions">
+<a class="btn alt" href="#growth-plans">Plans</a>
 <button class="btn alt" id="loginBtn">Login</button>
 <button class="btn" id="startBtn">Get Started</button><button class="btn alt layout-option" id="layoutToggle" type="button" aria-label="Change page layout">Full width ✓</button>
 </div>
@@ -296,6 +311,51 @@ body.motion-override:before,body.motion-override:after{content:"";position:fixed
 <article class="card"><h3>⏰ Follow-up Planner</h3><p>Organise follow-up actions for enquiries already recorded in your CRM.</p><span class="pill">Dashboard module</span><div class="actions"><button class="btn" type="button" data-public-feature="followups">Open Follow-up Planner →</button></div></article>
 </div>
 <p class="small">Feature availability depends on account setup and connected services. UrbanLeads never invents customer enquiries or guarantees lead volume.</p>
+
+</section>
+
+<section class="growth-value" id="demand-intelligence">
+  <span class="tag">Your AI growth partner</span>
+  <h2>More than lead generation. A daily business growth assistant.</h2>
+  <p>UrbanLeads is designed to help you understand customer demand, organise real enquiries and decide what to do next. Results depend on available sources and your business activity; leads and sales are never guaranteed.</p>
+  <div class="growth-value-grid">
+    <article class="growth-value-card"><div class="tag">01 · Demand Radar</div><h3>Know what buyers are looking for</h3><p>Explore product and service demand by budget, category, buying need and target area. Separate research signals from verified enquiries.</p></article>
+    <article class="growth-value-card"><div class="tag">02 · Buyer Intent AI</div><h3>Find higher-intent opportunities</h3><p>Classify genuine customer requests, filter spam and duplicates, and show the evidence behind each potential opportunity.</p></article>
+    <article class="growth-value-card"><div class="tag">03 · Opportunity Creator</div><h3>Turn demand into marketing ideas</h3><p>Get relevant offer, post, FAQ and campaign drafts based on your products, customer questions and local demand.</p></article>
+    <article class="growth-value-card"><div class="tag">04 · Sales Assistant</div><h3>Respond and follow up on time</h3><p>Organise enquiries, draft replies, track follow-up reminders and update each opportunity's sales status.</p></article>
+    <article class="growth-value-card"><div class="tag">05 · Competitor Gap</div><h3>Spot underserved customer needs</h3><p>Review permitted public market information and customer feedback to identify service gaps and ways to stand out.</p></article>
+    <article class="growth-value-card"><div class="tag">06 · Growth Score</div><h3>See what is improving</h3><p>Track real buyer signals, actual enquiries, response activity and conversions recorded by your business.</p></article>
+  </div>
+</section>
+
+<section id="growth-plans">
+  <span class="tag">Simple plans for growing businesses</span>
+  <h2>Choose the support your business needs</h2>
+  <p>Proposed launch pricing for Indian small businesses. Plan limits, included integrations and payment checkout will be confirmed before subscriptions are activated.</p>
+  <div class="plan-grid">
+    <article class="plan-card">
+      <span class="pill">Start simple</span><h3>Starter</h3>
+      <div class="plan-price">₹499 <small>/ month · proposed</small></div>
+      <p>For shops starting to organise customer opportunities.</p>
+      <ul><li>Business profile</li><li>Basic buyer-intent workspace</li><li>Enquiry CRM</li><li>Content and FAQ ideas</li><li>Basic activity insights</li></ul>
+      <a class="btn alt" href="#features">Explore features</a>
+    </article>
+    <article class="plan-card featured">
+      <span class="pill">Recommended concept</span><h3>Growth</h3>
+      <div class="plan-price">₹999 <small>/ month · proposed</small></div>
+      <p>For businesses that want a regular AI-assisted growth workflow.</p>
+      <ul><li>Everything in Starter</li><li>Buyer-intent classification</li><li>Demand Radar and opportunity ideas</li><li>AI reply and follow-up assistant</li><li>Campaign and content planner</li><li>Weekly growth report</li></ul>
+      <a class="btn" href="#features">Explore features</a>
+    </article>
+    <article class="plan-card">
+      <span class="pill">For active teams</span><h3>Business Pro</h3>
+      <div class="plan-price">₹1,999 <small>/ month · proposed</small></div>
+      <p>For businesses managing more enquiries and marketing activity.</p>
+      <ul><li>Everything in Growth</li><li>Advanced demand and competitor insights</li><li>Team workflow concept</li><li>Advanced enquiry analytics</li><li>Priority integration setup (when available)</li><li>Conversion and growth review</li></ul>
+      <a class="btn alt" href="#features">Explore features</a>
+    </article>
+  </div>
+  <p class="plan-note">Pricing shown is a proposal for product planning only. Subscription checkout, paid entitlements and plan-based usage controls are not enabled yet. No plan promises a fixed number of leads, enquiries or sales.</p>
 </section>
 
 <section id="dashboard" class="hidden"><div id="dashboardNav" class="actions" style="position:sticky;top:0;background:#f5f7fc;z-index:2;padding:10px;border:1px solid #dbe5f5;border-radius:12px;overflow:auto;flex-wrap:nowrap"><button class="btn alt" data-nav="overview">Overview</button><button class="btn alt" data-nav="profile">Profile</button><button class="btn alt" data-nav="aiActivation">AI Leads</button><button class="btn alt" data-nav="intentRadar">Intent Radar</button><button class="btn alt" data-nav="crm">CRM</button><button class="btn alt" data-nav="contentStudio">Content</button><button class="btn alt" data-nav="analytics">Analytics</button><button class="btn alt" data-nav="notifications">Notifications</button><button class="btn alt" data-nav="campaignPlanner">Campaigns</button><button class="btn alt" data-nav="sourceConnections">Sources</button><button class="btn alt" data-nav="followupPlanner">Follow-ups</button></div>
