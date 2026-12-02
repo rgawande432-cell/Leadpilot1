@@ -78,7 +78,7 @@ form.addEventListener('submit',async event=>{
   if(!response.ok||!result.success)throw new Error(result.error||'Request could not be submitted.');
   if(result.duplicate){show(result.message,'ok');}
   else if(result.matched_business_count>0){show('Success! Your request was shared with '+result.matched_business_count+' relevant opted-in local business(es). They can now respond to your requirement.','ok');form.reset();}
-  else{show('Your requirement is safely saved, but no opted-in matching business was found in this area yet. We have not sent your contact details to unrelated businesses.','ok');form.reset();}
+  else{show('No opted-in matching business was found in this area, so your request was not sent and your contact details were not retained. Try a nearby area or check again later.','ok');form.reset();}
  }catch(error){show(error.message||'Something went wrong. Please try again.','err');}
  finally{btn.disabled=false;btn.textContent='Find matching businesses';}
 });
