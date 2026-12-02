@@ -110,7 +110,7 @@ begin
   v_terms := array(
     select distinct lower(term)
     from regexp_split_to_table(v_category, '[^[:alnum:]À-ÿ]+') as terms(term)
-    where length(term) >= 3
+    where length(term) >= 2
     limit 18
   );
 
