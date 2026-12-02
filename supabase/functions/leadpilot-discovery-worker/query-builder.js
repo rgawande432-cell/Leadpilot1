@@ -1,6 +1,24 @@
 const GENERIC = new Set(["service","services","business","businesses","shop","shops","store","stores","company","companies","local","agency","agencies","pune","india","best","top","product","products","marketing","retail","retailer","retailers"]);
 export const isGenericBusinessTerm = (value) => GENERIC.has(String(value || "").toLowerCase().trim());
 export const cleanBusinessTerms = (terms = []) => [...new Set(terms.map((value) => String(value || "").trim().toLowerCase()).filter((term) => term.length >= 3 && !isGenericBusinessTerm(term)))];
+export function expandBuyerTerms(category,terms=[],services=[]){
+ const text=[category,...terms,...services].map(v=>String(v||"").toLowerCase()).join(" ");
+ const extras=[];
+ if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
+  extras.push("digital marketing","marketing agency","SEO","search engine optimization","social media marketing","social media manager","Google Ads","PPC","lead generation","branding","online marketing");
+ if(/construct|builder|contractor|civil|house|home building|renovat|flat development/.test(text))
+  extras.push("builder","contractor","civil contractor","house construction","home construction","home builder","renovation","ghar banwana","ghar banane ke liye","मकान बनवाना","घर बनवाना");
+ return cleanBusinessTerms([...(terms||[]),...(services||[]),...extras]);
+}
+export function buildPublicPostQueries(category,area,terms=[],services=[]){
+ const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
+ const a=String(area||"India").trim();
+ if(/construct|builder|contractor|civil|house|home building|renovat|flat development/.test(text))
+  return [a+" need a contractor",a+" looking for a builder",a+" ghar banwana hai"];
+ if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
+  return [a+" need digital marketing",a+" looking for SEO help",a+" anyone recommend social media marketing"];
+ return [a+" need "+category,a+" looking for "+category,a+" anyone recommend "+category];
+}
 export function chooseBusinessCategory(niche, businessType, services = []) {
  const candidates=[niche,businessType,...services].map(v=>String(v||"").trim()).filter(Boolean);
  return candidates.find(v=>/construct|renovat|building|builder|contractor|civil/i.test(v))||candidates.find(v=>!isGenericBusinessTerm(v))||candidates[0]||"local business";
