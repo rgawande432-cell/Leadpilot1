@@ -24,9 +24,11 @@ Deno.serve(async(req)=>{
  const niche=business.niche||business.business_type||business.name,area=String(body.area||business.location||"India");
  const terms=[...new Set([business.niche,business.business_type,...(business.services||[]),...(Array.isArray(body.keywords)?body.keywords:[])].filter(Boolean).map((t:string)=>String(t).trim()).filter((t:string)=>t.length>=3&&!generic.has(norm(t))))].slice(0,6);
  const termChecks=[...new Set(terms.flatMap((term:string)=>[norm(term),...norm(term).split(/[^a-z0-9]+/).filter((token:string)=>token.length>=4)]))].filter((term:string)=>term.length>=4&&!generic.has(term));
- const requested=String(body.query||"").trim().slice(0,160),intentQuery='"'+niche+'" "'+area+'" ("looking for" OR "need" OR "recommend" OR "request a quote" OR "quotation" OR "chahiye" OR "मुझे चाहिए")';
+ const intentQueries=Array.isArray(body.intent_queries)?body.intent_queries.map((v:string)=>String(v).trim()).filter(Boolean).slice(0,8):[];
+ const requested=String(body.query||"").trim().slice(0,220),intentQuery='"'+niche+'" "'+area+'" ("looking for" OR "need" OR "recommend" OR "request a quote" OR "quotation" OR "chahiye" OR "मुझे चाहिए")';
  const platformQuery="(site:facebook.com/groups/ OR site:linkedin.com/posts/ OR site:x.com/ OR site:instagram.com/p/ OR site:quora.com/) ";
- const query=(platformQuery+(requested||intentQuery)).slice(0,300);
+ const expandedQuery=requested||(intentQueries.length?intentQueries.map((q:string)=>'"'+q.replace(/"/g,"")+'"').join(" OR "):intentQuery);
+ const query=(platformQuery+expandedQuery).slice(0,300);
  let posts:any[]=[];const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  try{
   const response=await fetch("https://api.tavily.com/search",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json","Accept":"application/json"},signal:controller.signal,body:JSON.stringify({query,search_depth:"basic",topic:"general",max_results:12,include_answer:false,include_raw_content:false})});
