@@ -28,7 +28,8 @@ test("normalizes SearXNG results and keeps only supported public customer-post U
   assert.equal(results[0].domain, "x.com");
 });
 
-test("requires a valid HTTPS endpoint, access token, and a non-empty query", async () => {\n  await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://search.example.org", ""), /ACCESS_TOKEN missing/);
+test("requires a valid HTTPS endpoint, access token, and a non-empty query", async () => {
+  await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://search.example.org", ""), /ACCESS_TOKEN missing/);
   await assert.rejects(() => searchSearxngCustomerPosts("", "https://search.example.org", "test-token"), /query is required/);
   await assert.rejects(() => searchSearxngCustomerPosts("builder", "http://search.example.org", "test-token"), /HTTPS/);
   await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://user:pass@search.example.org", "test-token"), /HTTPS/);
