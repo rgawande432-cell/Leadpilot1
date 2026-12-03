@@ -41,7 +41,12 @@ export async function searchSearxngCustomerPosts(query, baseUrl, fetchImpl = fet
     return data.results
       .map((item) => {
         const url = String(item?.url || "").trim();
-        if (!url || !isPublicCustomerPostUrl(url)) return null;
+        if (!url) return null;
+        let host;
+        try { host = new URL(url).hostname.toLowerCase().replace(/^www\\./, ""); } catch { return null; }
+        // Facebook, Instagram, Google Business and WhatsApp are explicitly out of this project scope.
+        if (host === "facebook.com" || host.endsWith(".facebook.com") || host === "instagram.com" || host.endsWith(".instagram.com")) return null;
+        if (!isPublicCustomerPostUrl(url)) return null;
         let parsed;
         try { parsed = new URL(url); } catch { return null; }
         return {
