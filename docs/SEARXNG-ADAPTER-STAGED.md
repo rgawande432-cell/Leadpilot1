@@ -5,7 +5,8 @@ This change adds a SearXNG JSON adapter, wires it into the discovery worker as t
 ## Runtime requirements
 - Set the Supabase Edge Function secret `SEARXNG_BASE_URL` to the HTTPS URL of an owner-controlled SearXNG instance.
 - Enable the `searxng_self_hosted` source only after the instance's JSON output has been enabled and tested.
-- The worker uses SearXNG as its primary search provider only when the source row is enabled, `terms_reviewed=true`, and `SEARXNG_BASE_URL` exists; otherwise existing Tavily/Bluesky fallback selection remains unchanged.\n- The worker currently makes at most two SearXNG queries per business job and retains the existing public-customer-post URL policy, buyer-intent classifier, freshness/location checks, and CRM consent boundaries.\n- Facebook and Instagram URLs are explicitly discarded by the SearXNG adapter. Google Business Profile and WhatsApp are not integrated.
+- The worker uses SearXNG as its primary search provider only when the source row is enabled, `terms_reviewed=true`, and `SEARXNG_BASE_URL` exists; otherwise existing Tavily/Bluesky fallback selection remains unchanged. 
+- The worker currently makes at most two SearXNG queries per business job and retains the existing public-customer-post URL policy, buyer-intent classifier, freshness/location checks, and CRM consent boundaries.\n- Facebook and Instagram URLs are explicitly discarded by the SearXNG adapter. Google Business Profile and WhatsApp are not integrated.
 - Search-engine results are not automatically buyer leads. Generic pages and unsupported URLs are discarded; accepted post URLs remain research candidates until classified.
 
 ## Operational limits
