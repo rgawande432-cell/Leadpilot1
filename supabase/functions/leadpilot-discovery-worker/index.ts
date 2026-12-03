@@ -131,8 +131,8 @@ Deno.serve(async(req)=>{
    // Rotate a small query subset per job attempt: fewer external requests, broader coverage over successive scans.
    const rotationSeed=(Number(job.attempts||0)+Number(String(job.id||"").slice(-2).replace(/\D/g,"")||0)+new Date().getUTCDate())%allQueries.length;
    const queries=rotateDiscoveryQueries(allQueries,rotationSeed,6);
-   let all:any[]=[],providerErrors:string[]=[],tavilySuccess=0,tavilyFailure=0,blueskySuccess=0,blueskyFailure=0;
-    let tavilyCooldown=false,blueskyCooldown=false,quotaDeferred=false,quotaDeferredReason="";
+   let all:any[]=[],providerErrors:string[]=[],searxngSuccess=0,searxngFailure=0,tavilySuccess=0,tavilyFailure=0,blueskySuccess=0,blueskyFailure=0;
+    let searxngCooldown=false,tavilyCooldown=false,blueskyCooldown=false,quotaDeferred=false,quotaDeferredReason="";
     if(provider==="searxng_customer_posts"){
      const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","searxng_self_hosted").maybeSingle();
      searxngCooldown=isSourceCoolingDown(healthRes.data);
