@@ -14,7 +14,9 @@ test("normalizes SearXNG results and keeps only supported public customer-post U
       { title: "Need a home builder", url: "https://x.com/person/status/12345", content: "Looking for a trusted builder in Pune" },
       { title: "SEO guide", url: "https://example.org/blog/seo", content: "Guide" },
       { title: "Quora question", url: "https://www.quora.com/Where-can-I-find-a-builder-in-Pune/answer/Person", content: "Any recommendations?" },
-      { title: "Google search", url: "https://google.com/search?q=builder" }
+      { title: "Google search", url: "https://google.com/search?q=builder" },
+      { title: "Facebook post", url: "https://www.facebook.com/groups/builders/posts/12345" },
+      { title: "Instagram reel", url: "https://www.instagram.com/reel/ABC123/" }
     ]);
   });
   assert.equal(requested.url.pathname, "/search");
