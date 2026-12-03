@@ -237,5 +237,5 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message});
   }
  }));
- return json({success:true,claimed:jobs.length,processed:reports,worker_version:"buyer-intent-engine-v28-inbound-first-no-provider-retry-loop"});
+ return json({success:true,claimed:jobs.length,processed:reports,worker_version:"buyer-intent-engine-v29-searxng-primary-customer-post-search"});
 });
