@@ -37,7 +37,7 @@ test("gateway forwards only constrained JSON search parameters", async () => {
       });
     },
   }, async (base) => {
-    const response = await fetch(base + "/search?q=" + encodeURIComponent("need a plumber Pune") + "&format=html");
+    const response = await fetch(base + "/search?q=" + encodeURIComponent("need a plumber Pune") + "&format=html", { headers: { authorization: "Bearer " + env.ACCESS_TOKEN } });
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { results: [{ title: "public post" }] });
     const target = new URL(called.url);
