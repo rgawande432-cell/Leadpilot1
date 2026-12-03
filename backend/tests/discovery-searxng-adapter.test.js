@@ -8,7 +8,7 @@ function response(results, status = 200) {
 
 test("normalizes SearXNG results and keeps only supported public customer-post URLs", async () => {
   let requested;
-  const results = await searchSearxngCustomerPosts("need a builder Pune", "https://search.example.org", async (url, options) => {
+  const results = await searchSearxngCustomerPosts("need a builder Pune", "https://search.example.org", "test-token", async (url, options) => {
     requested = { url: new URL(url), options };
     return response([
       { title: "Need a home builder", url: "https://x.com/person/status/12345", content: "Looking for a trusted builder in Pune" },
@@ -20,6 +20,7 @@ test("normalizes SearXNG results and keeps only supported public customer-post U
     ]);
   });
   assert.equal(requested.url.pathname, "/search");
+  assert.equal(requested.options.headers.Authorization, "Bearer test-token");
   assert.equal(requested.url.searchParams.get("format"), "json");
   assert.equal(requested.url.searchParams.get("q"), "need a builder Pune");
   assert.equal(results.length, 2);
@@ -27,13 +28,13 @@ test("normalizes SearXNG results and keeps only supported public customer-post U
   assert.equal(results[0].domain, "x.com");
 });
 
-test("requires a valid HTTPS endpoint and a non-empty query", async () => {
-  await assert.rejects(() => searchSearxngCustomerPosts("", "https://search.example.org"), /query is required/);
-  await assert.rejects(() => searchSearxngCustomerPosts("builder", "http://search.example.org"), /HTTPS/);
-  await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://user:pass@search.example.org"), /HTTPS/);
+test("requires a valid HTTPS endpoint, access token, and a non-empty query", async () => {\n  await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://search.example.org", ""), /ACCESS_TOKEN missing/);
+  await assert.rejects(() => searchSearxngCustomerPosts("", "https://search.example.org", "test-token"), /query is required/);
+  await assert.rejects(() => searchSearxngCustomerPosts("builder", "http://search.example.org", "test-token"), /HTTPS/);
+  await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://user:pass@search.example.org", "test-token"), /HTTPS/);
 });
 
 test("reports HTTP and malformed SearXNG responses", async () => {
-  await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://search.example.org", async () => response([], 503)), /HTTP 503/);
-  await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://search.example.org", async () => ({ ok: true, json: async () => ({}) })), /missing results/);
+  await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://search.example.org", "test-token", async () => response([], 503)), /HTTP 503/);
+  await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://search.example.org", "test-token", async () => ({ ok: true, json: async () => ({}) })), /missing results/);
 });
