@@ -5,9 +5,10 @@ import { isPublicCustomerPostUrl } from "./public-customer-post-policy.js";
  * SearXNG is only a discovery transport: URLs must still pass the strict post policy,
  * and returned items remain unqualified research until the worker's buyer classifier runs.
  */
-export async function searchSearxngCustomerPosts(query, baseUrl, fetchImpl = fetch) {
+export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fetchImpl = fetch) {
   if (!String(query || "").trim()) throw new Error("Search query is required");
   if (!baseUrl) throw new Error("SEARXNG_BASE_URL missing");
+  if (!String(accessToken || "").trim()) throw new Error("SEARXNG_ACCESS_TOKEN missing");
 
   let base;
   try {
@@ -31,7 +32,7 @@ export async function searchSearxngCustomerPosts(query, baseUrl, fetchImpl = fet
   try {
     const response = await fetchImpl(endpoint.toString(), {
       method: "GET",
-      headers: { Accept: "application/json", "User-Agent": "UrbanLeadsAI/1.0 (+https://urbanbuying.com)" },
+      headers: { Accept: "application/json", Authorization: "Bearer " + String(accessToken).trim(), "User-Agent": "UrbanLeadsAI/1.0 (+https://urbanbuying.com)" },
       signal: controller.signal,
     });
     if (!response.ok) throw new Error("SearXNG HTTP " + response.status);
@@ -43,7 +44,7 @@ export async function searchSearxngCustomerPosts(query, baseUrl, fetchImpl = fet
         const url = String(item?.url || "").trim();
         if (!url) return null;
         let host;
-        try { host = new URL(url).hostname.toLowerCase().replace(/^www\\./, ""); } catch { return null; }
+        try { host = new URL(url).hostname.toLowerCase().replace(/^www\./, ""); } catch { return null; }
         // Facebook, Instagram, Google Business and WhatsApp are explicitly out of this project scope.
         if (host === "facebook.com" || host.endsWith(".facebook.com") || host === "instagram.com" || host.endsWith(".instagram.com")) return null;
         if (!isPublicCustomerPostUrl(url)) return null;
