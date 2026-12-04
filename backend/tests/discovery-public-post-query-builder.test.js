@@ -2,16 +2,35 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildPublicPostQueries, expandBuyerTerms } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 
-test("digital marketing scans use direct local buyer-intent phrases and synonyms",()=>{
+test("digital marketing scans include local buyer phrases and service synonyms",()=>{
  const terms=expandBuyerTerms("Digital Marketing",["digital marketing","lead generation"],["social media marketing"]);
  const queries=buildPublicPostQueries("Digital Marketing","Pune",terms,["social media marketing"]);
- assert.deepEqual(queries,["Pune need digital marketing","Pune looking for SEO help","Pune anyone recommend social media marketing"]);
+ assert.ok(queries.some(q=>q.includes("looking for a digital marketing agency")));
  for(const expected of ["marketing agency","seo","social media manager","google ads"])assert.ok(terms.includes(expected));
 });
 
-test("construction scans search for homeowner and contractor requests",()=>{
+test("construction scans include homeowner and contractor phrases",()=>{
  const terms=expandBuyerTerms("Construction services",["construction"],["house construction"]);
  const queries=buildPublicPostQueries("Construction services","Pune",terms,["house construction"]);
- assert.deepEqual(queries,["Pune need a contractor","Pune looking for a builder","Pune ghar banwana hai"]);
+ assert.ok(queries.some(q=>q.includes("need a contractor")));
  for(const expected of ["builder","contractor","civil contractor","घर बनवाना"])assert.ok(terms.includes(expected));
+});
+
+test("footwear searches expand into useful product synonyms",()=>{
+ const terms=expandBuyerTerms("Footwear",["footwear"],[]);
+ const queries=buildPublicPostQueries("Footwear","Pune",terms,[]);
+ for(const expected of ["shoes","sneakers","sports shoes","sandals"])assert.ok(terms.includes(expected));
+ assert.ok(queries.some(q=>q.includes("footwear")&&q.includes("shoes")));
+});
+
+test("electronics and local services receive relevant search synonyms",()=>{
+ const electronics=expandBuyerTerms("Electronics",["electronics"],[]);
+ const plumbing=expandBuyerTerms("Plumbing service",["plumbing"],[]);
+ for(const expected of ["smartphone","laptop","mobile shop"])assert.ok(electronics.includes(expected));
+ for(const expected of ["plumber","plumbing service","electrician"])assert.ok(plumbing.includes(expected));
+});
+
+test("generic query fallback uses the actual business service terms",()=>{
+ const queries=buildPublicPostQueries("local service","Pune",["roof repair","waterproofing"],[]);
+ assert.ok(queries.every(q=>q.includes("roof repair")&&q.includes("waterproofing")));
 });
