@@ -78,7 +78,7 @@ Deno.serve(async (req: Request) => {
       matched_business_count: Number(data?.matched_business_count || 0),
       message: Number(data?.matched_business_count || 0) > 0
         ? "Your requirement was shared with relevant opted-in local businesses."
-        : "Your requirement was saved. No opted-in matching business was found in this area yet.",
+        : "No opted-in matching business was found in this area. Your contact details were not stored or shared. You can try again later.",
       privacy: "Your contact details are shared only with the businesses matched to this request, up to five.",
     });
   } catch {
