@@ -47,6 +47,7 @@ test("gateway forwards only constrained JSON search parameters", async () => {
     assert.equal(target.searchParams.get("safesearch"), "2");
     assert.equal(target.searchParams.get("q"), "need a plumber Pune");
     assert.equal(called.options.headers.authorization, undefined);
+    assert.ok(called.options.headers["x-real-ip"], "gateway must forward its peer IP to SearXNG");
   });
 });
 
