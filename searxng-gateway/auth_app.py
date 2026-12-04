@@ -58,6 +58,14 @@ def urbanleads_gateway_guard():
     if not hmac.compare_digest(supplied, "Bearer " + expected):
         return ("Unauthorized", 401)
 
+    # Apply the same per-process request cap to search and diagnostics.
+    now = time.monotonic()
+    while recent_requests and recent_requests[0] <= now - WINDOW_SECONDS:
+        recent_requests.popleft()
+    if len(recent_requests) >= MAX_REQUESTS_PER_WINDOW:
+        return ("Rate limit exceeded", 429)
+    recent_requests.append(now)
+
     if request.path == "/diagnostics/headers":
         return jsonify({
             "status": "ok",
@@ -73,12 +81,5 @@ def urbanleads_gateway_guard():
     query = request.args.get("q", "")
     if not query or len(query) > 450:
         return ("Invalid query", 400)
-
-    now = time.monotonic()
-    while recent_requests and recent_requests[0] <= now - WINDOW_SECONDS:
-        recent_requests.popleft()
-    if len(recent_requests) >= MAX_REQUESTS_PER_WINDOW:
-        return ("Rate limit exceeded", 429)
-    recent_requests.append(now)
 
     return None
