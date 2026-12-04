@@ -8,11 +8,6 @@ services:
     dockerContext: ./searxng-gateway
     healthCheckPath: /healthz
     autoDeployTrigger: off
-    envVars:
-      - key: SEARXNG_API_KEY
-        sync: false
-      - key: SEARXNG_SECRET
-        sync: false
 
 previews:
   generation: off
