@@ -25,3 +25,11 @@ test("trusted peer IP is injected by WSGI middleware before Flask hooks", () => 
     "caller-supplied forwarding headers must not be trusted",
   );
 });
+
+test("proxy diagnostics expose only header-presence booleans behind bearer auth", () => {
+  assert.match(gatewaySource, /request\.path not in \("\/search", "\/diagnostics\/headers"\)/);
+  assert.match(gatewaySource, /if request\.path == "\/diagnostics\/headers":/);
+  assert.match(gatewaySource, /"incoming_x_forwarded_for_present": bool\(request\.environ\.get\("urbanleads\.incoming_x_forwarded_for"\)\)/);
+  assert.match(gatewaySource, /"incoming_x_real_ip_present": bool\(request\.environ\.get\("urbanleads\.incoming_x_real_ip"\)\)/);
+  assert.doesNotMatch(gatewaySource, /"(?:remote_addr|x_forwarded_for|x_real_ip)"\s*:\s*str\(/i);
+});
