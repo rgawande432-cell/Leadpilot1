@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: urbanleads-searxng-gateway
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./searxng-gateway/Dockerfile
+    dockerContext: ./searxng-gateway
+    healthCheckPath: /healthz
+    autoDeployTrigger: off
+    envVars:
+      - key: SEARXNG_API_KEY
+        sync: false
+      - key: SEARXNG_SECRET
+        sync: false
+
+previews:
+  generation: off
