@@ -102,10 +102,12 @@ Deno.serve(async(req)=>{
  if(!url||!service)return json({error:"Worker environment missing"},500);
  const token=req.headers.get("x-leadpilot-worker-token")||"";if(token.length<32)return json({error:"Unauthorized"},401);
  const admin=createClient(url,service);
+ const {data:searxngApiKey,error:searxngKeyError}=await admin.rpc("get_urbanleads_searxng_api_key");
  const auth=await admin.rpc("verify_leadpilot_discovery_worker_token",{p_token:token});if(auth.error||auth.data!==true)return json({error:"Unauthorized"},401);
  const {data:sources}=await admin.from("ai_discovery_sources").select("source_key,enabled,terms_reviewed").in("source_key",["searxng_self_hosted","tavily_search","bluesky_public_search"]);
  const searxngSource=(sources||[]).find((x:any)=>x.source_key==="searxng_self_hosted");
- const searxngApproved=!!searxngSource?.enabled&&!!searxngSource?.terms_reviewed&&!!Deno.env.get("SEARXNG_BASE_URL")&&!!Deno.env.get("SEARXNG_ACCESS_TOKEN");
+ const searxngEndpoint=Deno.env.get("SEARXNG_SEARCH_URL")||"https://urbanleads-searxng-gateway-ww4n.onrender.com/search";
+ const searxngApproved=!!searxngSource?.enabled&&!!searxngSource?.terms_reviewed&&!searxngKeyError&&typeof searxngApiKey==="string"&&searxngApiKey.length>=32;
  const tavilySource=(sources||[]).find((x:any)=>x.source_key==="tavily_search");
  const blueskySource=(sources||[]).find((x:any)=>x.source_key==="bluesky_public_search");
  const tavilyApproved=!!tavilySource?.enabled&&!!tavilySource?.terms_reviewed&&!!Deno.env.get("TAVILY_API_KEY");
@@ -137,8 +139,7 @@ Deno.serve(async(req)=>{
      const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","searxng_self_hosted").maybeSingle();
      searxngCooldown=isSourceCoolingDown(healthRes.data);
      if(!searxngCooldown){
-      const endpoint=Deno.env.get("SEARXNG_BASE_URL")||"";
-      for(const query of queries.slice(0,2)){try{all.push(...await searchSearxngCustomerPosts(query,endpoint,Deno.env.get("SEARXNG_ACCESS_TOKEN")||""));searxngSuccess++;}catch(e){searxngFailure++;providerErrors.push("searxng_self_hosted: "+String((e as any)?.message||e));}}
+      for(const query of queries.slice(0,2)){try{all.push(...await searchSearxngCustomerPosts(query,searxngEndpoint,searxngApiKey));searxngSuccess++;}catch(e){searxngFailure++;providerErrors.push("searxng_self_hosted: "+String((e as any)?.message||e));}}
      }
     }else if(provider==="tavily_customer_posts"){
      const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","tavily_search").maybeSingle();
