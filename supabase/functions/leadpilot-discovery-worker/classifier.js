@@ -12,7 +12,7 @@ export function classify(text,terms,area,dateValue="",queryAreaContext=false){
  const sellerPromotion=sellerPromotionPattern.test(normalized),procurement=procurementPattern.test(normalized);
  const buyerRole=procurement?"vendor_or_procurement":sellerPromotion?"seller_or_promotion":explicit||question?"customer_or_buyer":"unknown";
  const areaNorm=norm(area),areaTokens=areaNorm.split(/[^a-z0-9]+/).filter(t=>t.length>=3),areaInEvidence=!!areaNorm&&(normalized.includes(areaNorm)||areaTokens.some(t=>normalized.includes(t))),areaMatch=areaInEvidence||!!areaNorm&&queryAreaContext;
- let fresh=true;if(dateValue){const parsed=Date.parse(dateValue);if(Number.isFinite(parsed)){const age=Date.now()-parsed;fresh=age>=0&&age<=21*86400000;}}
+ const parsedSourceDate=dateValue?Date.parse(dateValue):NaN;const sourceAgeMs=Date.now()-parsedSourceDate;const fresh=Number.isFinite(parsedSourceDate)&&sourceAgeMs>=0&&sourceAgeMs<=21*86400000;
  const hasBusinessMatch=matched.length>0,hasDirectIntent=explicit&&!editorial&&!competitor&&!sellerPromotion&&!procurement;
  const explicitIntent=hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch,questionIntent=question&&hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch;
  const intent=explicitIntent?(question&&!/(looking for|need|want to buy|want to purchase|want to hire|request|quote|quotation|budget|under (?:₹|rs\.?\s*)?\d)/i.test(normalized)?"question":"explicit"):"research";
