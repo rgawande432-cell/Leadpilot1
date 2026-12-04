@@ -12,6 +12,25 @@ MAX_REQUESTS_PER_WINDOW = 30
 recent_requests = deque()
 
 
+class TrustedPeerIPMiddleware:
+    """Set SearXNG's peer IP before any Flask/SearXNG hooks execute."""
+
+    def __init__(self, application):
+        self.application = application
+
+    def __call__(self, environ, start_response):
+        peer_ip = environ.get("REMOTE_ADDR")
+        if peer_ip:
+            # Always overwrite forwarded headers supplied by the caller.
+            environ["HTTP_X_REAL_IP"] = str(peer_ip)[:64]
+        return self.application(environ, start_response)
+
+
+# WSGI middleware runs before Flask's before_request callbacks, including
+# SearXNG bot-detection hooks.
+app.wsgi_app = TrustedPeerIPMiddleware(app.wsgi_app)
+
+
 @app.before_request
 def urbanleads_gateway_guard():
     if request.path == "/healthz":
@@ -26,13 +45,6 @@ def urbanleads_gateway_guard():
 
     if request.method != "GET":
         return ("Method Not Allowed", 405)
-
-    # SearXNG's bot-detection middleware expects a client IP header.
-    # Do not trust caller-supplied X-Real-IP / X-Forwarded-For values:
-    # derive the peer address from the Render-facing socket instead.
-    peer_ip = request.remote_addr
-    if peer_ip:
-        request.environ["HTTP_X_REAL_IP"] = str(peer_ip)[:64]
 
     expected = os.environ.get("SEARXNG_API_KEY", "")
     if len(expected) < 32:
