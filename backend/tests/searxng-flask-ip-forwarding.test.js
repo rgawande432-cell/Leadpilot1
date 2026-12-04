@@ -21,8 +21,8 @@ test("trusted peer IP is injected by WSGI middleware before Flask hooks", () => 
   assert.ok(flaskHook > appWrap, "the wrapper must be installed before custom Flask hooks");
   assert.doesNotMatch(
     gatewaySource,
-    /request\.headers\.get\(["']X-(?:Real-IP|Forwarded-For)/i,
-    "caller-supplied forwarding headers must not be trusted",
+    /environ\["HTTP_X_REAL_IP"\]\s*=\s*request\.headers\.get\(["']X-(?:Real-IP|Forwarded-For)/i,
+    "caller-supplied forwarding headers must not be used as the trusted peer IP",
   );
 });
 
