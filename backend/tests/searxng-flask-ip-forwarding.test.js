@@ -7,15 +7,18 @@ const gatewaySource = readFileSync(
   "utf8",
 );
 
-test("SearXNG Flask gateway forwards the trusted socket peer IP", () => {
-  const peerIpRead = gatewaySource.indexOf("peer_ip = request.remote_addr");
-  const peerIpWrite = gatewaySource.indexOf(
-    'request.environ["HTTP_X_REAL_IP"] = str(peer_ip)[:64]',
-  );
+test("trusted peer IP is injected by WSGI middleware before Flask hooks", () => {
+  const middleware = gatewaySource.indexOf("class TrustedPeerIPMiddleware:");
+  const peerRead = gatewaySource.indexOf('peer_ip = environ.get("REMOTE_ADDR")');
+  const peerWrite = gatewaySource.indexOf('environ["HTTP_X_REAL_IP"] = str(peer_ip)[:64]');
+  const appWrap = gatewaySource.indexOf("app.wsgi_app = TrustedPeerIPMiddleware(app.wsgi_app)");
+  const flaskHook = gatewaySource.indexOf("@app.before_request");
 
-  assert.notEqual(peerIpRead, -1, "peer address must come from the request socket");
-  assert.notEqual(peerIpWrite, -1, "SearXNG must receive HTTP_X_REAL_IP");
-  assert.ok(peerIpWrite > peerIpRead, "the trusted peer address must be written after it is read");
+  assert.notEqual(middleware, -1, "WSGI middleware must be defined");
+  assert.ok(peerRead > middleware, "peer IP must be read inside the middleware");
+  assert.ok(peerWrite > peerRead, "trusted peer IP must be injected after reading REMOTE_ADDR");
+  assert.ok(appWrap > peerWrite, "middleware must wrap the WSGI app");
+  assert.ok(flaskHook > appWrap, "the wrapper must be installed before custom Flask hooks");
   assert.doesNotMatch(
     gatewaySource,
     /request\.headers\.get\(["']X-(?:Real-IP|Forwarded-For)/i,
