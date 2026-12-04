@@ -1,4 +1,4 @@
-"""Private-by-token WSGI wrapper for the SearXNG application."""
+"""Token-protected WSGI wrapper for the SearXNG application."""
 from collections import deque
 import hmac
 import os
@@ -15,7 +15,11 @@ recent_requests = deque()
 @app.before_request
 def urbanleads_gateway_guard():
     if request.path == "/healthz":
-        return jsonify({"status": "ok", "service": "urbanleads-search-gateway"})
+        return jsonify({
+            "status": "ok",
+            "service": "urbanleads-search-gateway",
+            "search_configured": len(os.environ.get("SEARXNG_API_KEY", "")) >= 32,
+        })
 
     if request.path != "/search":
         return ("Not Found", 404)
@@ -24,8 +28,11 @@ def urbanleads_gateway_guard():
         return ("Method Not Allowed", 405)
 
     expected = os.environ.get("SEARXNG_API_KEY", "")
+    if len(expected) < 32:
+        return ("Search gateway not configured", 503)
+
     supplied = request.headers.get("Authorization", "")
-    if len(expected) < 32 or not hmac.compare_digest(supplied, "Bearer " + expected):
+    if not hmac.compare_digest(supplied, "Bearer " + expected):
         return ("Unauthorized", 401)
 
     if request.args.get("format") != "json":
