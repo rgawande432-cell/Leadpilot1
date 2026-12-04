@@ -48,3 +48,24 @@ test("a digital marketing agency promotion remains excluded",()=>{
  assert.equal(result.intent,"research");
  assert.equal(result.score,0);
 });
+
+test("an agency directory is classified as competitor research, not a buyer",()=>{
+ const result=classify("Top 10 digital marketing agencies and SEO companies in Pune: directory and comparison.",["digital marketing","marketing agency","SEO"],"Pune",new Date().toISOString());
+ assert.equal(result.buyerRole,"competitor_or_directory");
+ assert.equal(result.intent,"research");
+ assert.equal(result.score,0);
+});
+
+test("a direct request for an agency recommendation remains buyer intent",()=>{
+ const result=classify("I need a digital marketing agency in Pune. Can anyone recommend a provider for my shop?",["digital marketing","marketing agency"],"Pune",new Date().toISOString());
+ assert.equal(result.buyerRole,"customer_or_buyer");
+ assert.ok(result.intent==="explicit"||result.intent==="question");
+ assert.ok(result.score>=70);
+});
+
+test("a business advertising its own agency services is excluded as a seller",()=>{
+ const result=classify("We are a digital marketing agency in Pune. We provide SEO and social media services. Contact us for a free consultation.",["digital marketing","SEO","social media"],"Pune",new Date().toISOString());
+ assert.equal(result.buyerRole,"seller_or_promotion");
+ assert.equal(result.intent,"research");
+ assert.equal(result.score,0);
+});
