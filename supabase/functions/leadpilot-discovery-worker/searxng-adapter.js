@@ -1,0 +1,68 @@
+import { isPublicCustomerPostUrl } from "./public-customer-post-policy.js";
+
+/**
+ * Query a self-hosted SearXNG instance for publicly indexed customer-authored posts.
+ * SearXNG is only a discovery transport: URLs must still pass the strict post policy,
+ * and returned items remain unqualified research until the worker's buyer classifier runs.
+ */
+export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fetchImpl = fetch) {
+  if (!String(query || "").trim()) throw new Error("Search query is required");
+  if (!baseUrl) throw new Error("SEARXNG_BASE_URL missing");
+  if (!String(accessToken || "").trim()) throw new Error("SEARXNG_ACCESS_TOKEN missing");
+
+  let base;
+  try {
+    base = new URL(String(baseUrl));
+  } catch {
+    throw new Error("SEARXNG_BASE_URL must be a valid URL");
+  }
+  if (base.protocol !== "https:" || base.username || base.password) {
+    throw new Error("SEARXNG_BASE_URL must use HTTPS and contain no credentials");
+  }
+
+  const endpoint = new URL("/search", base.origin);
+  endpoint.searchParams.set("q", String(query).trim().slice(0, 500));
+  endpoint.searchParams.set("format", "json");
+  endpoint.searchParams.set("categories", "general");
+  endpoint.searchParams.set("safesearch", "1");
+  endpoint.searchParams.set("language", "all");
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetchImpl(endpoint.toString(), {
+      method: "GET",
+      headers: { Accept: "application/json", Authorization: "Bearer " + String(accessToken).trim(), "User-Agent": "UrbanLeadsAI/1.0 (+https://urbanbuying.com)" },
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error("SearXNG HTTP " + response.status);
+    const data = await response.json();
+    if (!Array.isArray(data?.results)) throw new Error("SearXNG response missing results");
+
+    return data.results
+      .map((item) => {
+        const url = String(item?.url || "").trim();
+        if (!url) return null;
+        let host;
+        try { host = new URL(url).hostname.toLowerCase().replace(/^www\./, ""); } catch { return null; }
+        // Facebook, Instagram, Google Business and WhatsApp are explicitly out of this project scope.
+        if (host === "facebook.com" || host.endsWith(".facebook.com") || host === "instagram.com" || host.endsWith(".instagram.com")) return null;
+        if (!isPublicCustomerPostUrl(url)) return null;
+        let parsed;
+        try { parsed = new URL(url); } catch { return null; }
+        return {
+          title: String(item.title || "").trim().slice(0, 500),
+          url: parsed.href,
+          date: String(item.publishedDate || item.published_date || "").slice(0, 100),
+          description: String(item.content || item.description || "").trim().slice(0, 4000),
+          domain: parsed.hostname.toLowerCase().replace(/^www\./, ""),
+          provider: "searxng_self_hosted",
+          query: String(query).slice(0, 500),
+        };
+      })
+      .filter((item) => item && item.title)
+      .slice(0, 20);
+  } finally {
+    clearTimeout(timer);
+  }
+}
