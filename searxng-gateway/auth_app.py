@@ -27,6 +27,13 @@ def urbanleads_gateway_guard():
     if request.method != "GET":
         return ("Method Not Allowed", 405)
 
+    # SearXNG's bot-detection middleware expects a client IP header.
+    # Do not trust caller-supplied X-Real-IP / X-Forwarded-For values:
+    # derive the peer address from the Render-facing socket instead.
+    peer_ip = request.remote_addr
+    if peer_ip:
+        request.environ["HTTP_X_REAL_IP"] = str(peer_ip)[:64]
+
     expected = os.environ.get("SEARXNG_API_KEY", "")
     if len(expected) < 32:
         return ("Search gateway not configured", 503)
