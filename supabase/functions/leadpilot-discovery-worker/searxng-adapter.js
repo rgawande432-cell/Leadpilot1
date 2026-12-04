@@ -28,7 +28,7 @@ export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fe
   endpoint.searchParams.set("language", "all");
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
+  const timer = setTimeout(() => controller.abort(), 70000);
   try {
     const response = await fetchImpl(endpoint.toString(), {
       method: "GET",
