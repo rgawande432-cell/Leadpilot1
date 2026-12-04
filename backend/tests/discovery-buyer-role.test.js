@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { classify } from "../../supabase/functions/leadpilot-discovery-worker/classifier.js";
 
 test("a homeowner asking for a construction quote is a customer buying-intent signal",()=>{
- const result=classify("Looking for a contractor for my 2BHK house construction in Pune. Please share quotation and per sq ft cost.",["house construction","construction","contractor"],"Pune");
+ const result=classify("Looking for a contractor for my 2BHK house construction in Pune. Please share quotation and per sq ft cost.",["house construction","construction","contractor"],"Pune",new Date().toISOString());
  assert.equal(result.buyerRole,"customer_or_buyer");
  assert.equal(result.intent,"explicit");
  assert.ok(result.score>=70);
@@ -30,13 +30,13 @@ test("a generic article mentioning construction is not a customer request",()=>{
 });
 
 test("Hindi homeowner request is recognized as buying intent",()=>{
- const result=classify("मुझे Pune में अपना घर बनवाना है, कोई अच्छा contractor बताइए।",["construction","contractor"],"Pune");
+ const result=classify("मुझे Pune में अपना घर बनवाना है, कोई अच्छा contractor बताइए।",["construction","contractor"],"Pune",new Date().toISOString());
  assert.equal(result.buyerRole,"customer_or_buyer");
  assert.ok(result.intent==="explicit"||result.intent==="question");
 });
 
 test("a local business seeking a digital marketing agency is a buyer, not a competitor directory",()=>{
- const result=classify("Pune businesses: I need a digital marketing agency for local SEO and social media. Any recommendations?",["digital marketing","marketing agency","SEO","social media marketing"],"Pune");
+ const result=classify("Pune businesses: I need a digital marketing agency for local SEO and social media. Any recommendations?",["digital marketing","marketing agency","SEO","social media marketing"],"Pune",new Date().toISOString());
  assert.equal(result.buyerRole,"customer_or_buyer");
  assert.ok(result.intent==="explicit"||result.intent==="question");
  assert.ok(result.score>=70);
