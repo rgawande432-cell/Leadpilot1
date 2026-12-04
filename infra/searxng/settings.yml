@@ -1,0 +1,20 @@
+# Private SearXNG configuration. The only public-facing component is the
+# authenticated gateway; this service has no published host port.
+use_default_settings: true
+
+general:
+  debug: false
+  instance_name: "UrbanLeads Private Search"
+
+search:
+  safe_search: 2
+  formats:
+    - html
+    - json
+
+server:
+  # Overridden at runtime by the SEARXNG_SECRET environment variable.
+  secret_key: "replace-at-runtime"
+  limiter: false
+  public_instance: false
+  image_proxy: false
