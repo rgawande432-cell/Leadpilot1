@@ -19,6 +19,10 @@ class TrustedPeerIPMiddleware:
         self.application = application
 
     def __call__(self, environ, start_response):
+        # Record only header presence for an authenticated diagnostic route.
+        # Never log or return raw client IP values.
+        environ["urbanleads.incoming_x_forwarded_for"] = bool(environ.get("HTTP_X_FORWARDED_FOR"))
+        environ["urbanleads.incoming_x_real_ip"] = bool(environ.get("HTTP_X_REAL_IP"))
         peer_ip = environ.get("REMOTE_ADDR")
         if peer_ip:
             # Always overwrite forwarded headers supplied by the caller.
@@ -40,7 +44,7 @@ def urbanleads_gateway_guard():
             "search_configured": len(os.environ.get("SEARXNG_API_KEY", "")) >= 32,
         })
 
-    if request.path != "/search":
+    if request.path not in ("/search", "/diagnostics/headers"):
         return ("Not Found", 404)
 
     if request.method != "GET":
@@ -53,6 +57,15 @@ def urbanleads_gateway_guard():
     supplied = request.headers.get("Authorization", "")
     if not hmac.compare_digest(supplied, "Bearer " + expected):
         return ("Unauthorized", 401)
+
+    if request.path == "/diagnostics/headers":
+        return jsonify({
+            "status": "ok",
+            "remote_addr_present": bool(request.environ.get("REMOTE_ADDR")),
+            "incoming_x_forwarded_for_present": bool(request.environ.get("urbanleads.incoming_x_forwarded_for")),
+            "incoming_x_real_ip_present": bool(request.environ.get("urbanleads.incoming_x_real_ip")),
+            "effective_x_real_ip_present": bool(request.headers.get("X-Real-IP")),
+        })
 
     if request.args.get("format") != "json":
         return ("JSON format required", 400)
