@@ -1,13 +1,36 @@
-use_default_settings: true
+use_default_settings:
+  engines:
+    remove:
+      - google
+      - google cse
+      - duckduckgo
 
 general:
   debug: false
   instance_name: "UrbanLeads Search"
+  contact_url: "https://urbanbuying.com/"
 
 search:
   safe_search: 2
   formats:
     - json
+
+engines:
+  - name: bing
+    disabled: false
+    timeout: 5.0
+  - name: brave
+    disabled: false
+    timeout: 5.0
+  - name: qwant
+    disabled: false
+    timeout: 5.0
+  - name: startpage
+    disabled: false
+    timeout: 5.0
+  - name: yahoo
+    disabled: false
+    timeout: 5.0
 
 server:
   secret_key: "UL_SEARXNG_SECRET_PLACEHOLDER"
