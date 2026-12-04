@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { searchSearxngCustomerPosts } from "../../supabase/functions/leadpilot-discovery-worker/searxng-adapter.js";
+
+function response(results, status = 200) {
+  return { ok: status >= 200 && status < 300, status, json: async () => ({ results }) };
+}
+
+test("normalizes SearXNG results and keeps only supported public customer-post URLs", async () => {
+  let requested;
+  const results = await searchSearxngCustomerPosts("need a builder Pune", "https://search.example.org", "test-token", async (url, options) => {
+    requested = { url: new URL(url), options };
+    return response([
+      { title: "Need a home builder", url: "https://x.com/person/status/12345", content: "Looking for a trusted builder in Pune" },
+      { title: "SEO guide", url: "https://example.org/blog/seo", content: "Guide" },
+      { title: "Quora question", url: "https://www.quora.com/Where-can-I-find-a-builder-in-Pune/answer/Person", content: "Any recommendations?" },
+      { title: "Google search", url: "https://google.com/search?q=builder" },
+      { title: "Facebook post", url: "https://www.facebook.com/groups/builders/posts/12345" },
+      { title: "Instagram reel", url: "https://www.instagram.com/reel/ABC123/" }
+    ]);
+  });
+  assert.equal(requested.url.pathname, "/search");
+  assert.equal(requested.options.headers.Authorization, "Bearer test-token");
+  assert.equal(requested.url.searchParams.get("format"), "json");
+  assert.equal(requested.url.searchParams.get("q"), "need a builder Pune");
+  assert.equal(results.length, 2);
+  assert.equal(results[0].provider, "searxng_self_hosted");
+  assert.equal(results[0].domain, "x.com");
+});
+
+test("requires a valid HTTPS endpoint, access token, and a non-empty query", async () => {
+  await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://search.example.org", ""), /ACCESS_TOKEN missing/);
+  await assert.rejects(() => searchSearxngCustomerPosts("", "https://search.example.org", "test-token"), /query is required/);
+  await assert.rejects(() => searchSearxngCustomerPosts("builder", "http://search.example.org", "test-token"), /HTTPS/);
+  await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://user:pass@search.example.org", "test-token"), /HTTPS/);
+});
+
+test("reports HTTP and malformed SearXNG responses", async () => {
+  await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://search.example.org", "test-token", async () => response([], 503)), /HTTP 503/);
+  await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://search.example.org", "test-token", async () => ({ ok: true, json: async () => ({}) })), /missing results/);
+});
