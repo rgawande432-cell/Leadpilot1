@@ -74,7 +74,7 @@ export function createGatewayServer({
     try {
       const response = await fetchImpl(target, {
         method: "GET",
-        headers: { accept: "application/json", "user-agent": "UrbanLeads-Private-Search-Gateway/1.0" },
+        headers: { accept: "application/json", "user-agent": "UrbanLeads-Private-Search-Gateway/1.0", "x-real-ip": String(req.socket.remoteAddress || "127.0.0.1").slice(0, 64) },
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (!response.ok) return send(response.status === 429 ? 503 : 502, { error: "Search provider unavailable" });
