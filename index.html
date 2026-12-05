@@ -829,7 +829,7 @@ async function loadGrowthEngine(){
   db.from('leadpilot_growth_opportunities').select('id,title,summary,theme,quality_score,signal_count,evidence_urls,recommended_action,status,created_at,last_seen_at').eq('business_id',biz.id).order('last_seen_at',{ascending:false}).limit(5),
   db.from('leadpilot_growth_experiments').select('id,hypothesis,channel,variants,status,created_at').eq('business_id',biz.id).order('created_at',{ascending:false}).limit(4)
  ]);
- if(opps.error){oppBox.innerHTML='<div class="stat">Opportunity Radar temporarily unavailable.</div>';}
+ if(opps.error){const permissionError=opps.error.code==='42501'||/permission denied|not authorized/i.test(opps.error.message||'');oppBox.innerHTML='<div class="stat">'+(permissionError?'Opportunity Radar access is awaiting a database permission update. Your saved business data is safe; retry after the release update.':'Opportunity Radar temporarily unavailable.')+'</div>';}
  else{
   const rows=opps.data||[];
   oppBox.innerHTML=rows.length?rows.map(o=>{
@@ -839,7 +839,7 @@ async function loadGrowthEngine(){
    return '<div class="stat" style="margin:8px 0"><b>'+esc(o.title||o.theme||'Research topic')+'</b><small>'+esc(o.summary||'')+'</small><strong>Research confidence '+score+'/100 · '+Number(o.signal_count||0)+' article(s)</strong><small>'+esc(o.recommended_action||'Review the research and choose a useful content topic.')+'</small>'+(links?'<small>'+links+'</small>':'')+'<small>Research only—not a confirmed enquiry.</small></div>';
   }).join(''):'<div class="stat"><b>No opportunities yet</b><small>Useful research topics appear here when background discovery finds suitable public-source material. No results are fabricated.</small></div>';
  }
- if(experiments.error){expBox.innerHTML='<div class="stat">Content ideas temporarily unavailable.</div>';}
+ if(experiments.error){const permissionError=experiments.error.code==='42501'||/permission denied|not authorized/i.test(experiments.error.message||'');expBox.innerHTML='<div class="stat">'+(permissionError?'Growth experiment access is awaiting a database permission update. Your saved business data is safe; retry after the release update.':'Content ideas temporarily unavailable.')+'</div>';}
  else{
   const rows=experiments.data||[];
   expBox.innerHTML=rows.length?rows.map(x=>{
