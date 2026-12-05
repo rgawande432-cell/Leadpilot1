@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { classify } from "../../supabase/functions/leadpilot-discovery-worker/classifier.js";
 
 test("a homeowner asking for a construction quote is a customer buying-intent signal",()=>{
- const result=classify("Looking for a contractor for my 2BHK house construction in Pune. Please share quotation and per sq ft cost.",["house construction","construction","contractor"],"Pune");
+ const result=classify("Looking for a contractor for my 2BHK house construction in Pune. Please share quotation and per sq ft cost.",["house construction","construction","contractor"],"Pune",new Date().toISOString());
  assert.equal(result.buyerRole,"customer_or_buyer");
  assert.equal(result.intent,"explicit");
  assert.ok(result.score>=70);
@@ -30,13 +30,13 @@ test("a generic article mentioning construction is not a customer request",()=>{
 });
 
 test("Hindi homeowner request is recognized as buying intent",()=>{
- const result=classify("मुझे Pune में अपना घर बनवाना है, कोई अच्छा contractor बताइए।",["construction","contractor"],"Pune");
+ const result=classify("मुझे Pune में अपना घर बनवाना है, कोई अच्छा contractor बताइए।",["construction","contractor"],"Pune",new Date().toISOString());
  assert.equal(result.buyerRole,"customer_or_buyer");
  assert.ok(result.intent==="explicit"||result.intent==="question");
 });
 
 test("a local business seeking a digital marketing agency is a buyer, not a competitor directory",()=>{
- const result=classify("Pune businesses: I need a digital marketing agency for local SEO and social media. Any recommendations?",["digital marketing","marketing agency","SEO","social media marketing"],"Pune");
+ const result=classify("Pune businesses: I need a digital marketing agency for local SEO and social media. Any recommendations?",["digital marketing","marketing agency","SEO","social media marketing"],"Pune",new Date().toISOString());
  assert.equal(result.buyerRole,"customer_or_buyer");
  assert.ok(result.intent==="explicit"||result.intent==="question");
  assert.ok(result.score>=70);
@@ -44,6 +44,27 @@ test("a local business seeking a digital marketing agency is a buyer, not a comp
 
 test("a digital marketing agency promotion remains excluded",()=>{
  const result=classify("Best digital marketing agency in Pune. We offer SEO, social media and Google Ads. Call now for a free consultation.",["digital marketing","marketing agency","SEO"],"Pune");
+ assert.equal(result.buyerRole,"seller_or_promotion");
+ assert.equal(result.intent,"research");
+ assert.equal(result.score,0);
+});
+
+test("an agency directory is classified as competitor research, not a buyer",()=>{
+ const result=classify("Top 10 digital marketing agencies and SEO companies in Pune: directory and comparison.",["digital marketing","marketing agency","SEO"],"Pune",new Date().toISOString());
+ assert.equal(result.buyerRole,"competitor_or_directory");
+ assert.equal(result.intent,"research");
+ assert.equal(result.score,0);
+});
+
+test("a direct request for an agency recommendation remains buyer intent",()=>{
+ const result=classify("I need a digital marketing agency in Pune. Can anyone recommend a provider for my shop?",["digital marketing","marketing agency"],"Pune",new Date().toISOString());
+ assert.equal(result.buyerRole,"customer_or_buyer");
+ assert.ok(result.intent==="explicit"||result.intent==="question");
+ assert.ok(result.score>=70);
+});
+
+test("a business advertising its own agency services is excluded as a seller",()=>{
+ const result=classify("We are a digital marketing agency in Pune. We provide SEO and social media services. Contact us for a free consultation.",["digital marketing","SEO","social media"],"Pune",new Date().toISOString());
  assert.equal(result.buyerRole,"seller_or_promotion");
  assert.equal(result.intent,"research");
  assert.equal(result.score,0);
