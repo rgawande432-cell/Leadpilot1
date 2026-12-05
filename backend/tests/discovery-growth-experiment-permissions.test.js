@@ -9,3 +9,13 @@ test("dashboard can read owner-scoped growth records and worker can save experim
   assert.match(migration, /GRANT SELECT, INSERT ON TABLE[\s\S]*leadpilot_growth_experiments[\s\S]*TO service_role/i);
   assert.doesNotMatch(migration, /GRANT ALL|TO anon/i);
 });
+
+
+test("post-migration verification checks least-privilege grants and owner RLS", () => {
+  const verification = readFileSync(new URL("../../supabase/verification/verify_growth_experiment_permissions.sql", import.meta.url), "utf8");
+  assert.match(verification, /has_table_privilege\('authenticated',[\s\S]*leadpilot_growth_opportunities[\s\S]*SELECT/i);
+  assert.match(verification, /has_table_privilege\('service_role',[\s\S]*leadpilot_growth_experiments[\s\S]*INSERT/i);
+  assert.match(verification, /has_table_privilege\('anon',[\s\S]*SELECT/i);
+  assert.match(verification, /leadpilot_growth_opportunities_owner_select/);
+  assert.match(verification, /leadpilot_growth_experiments_owner_select/);
+});
