@@ -1,13 +1,14 @@
 -- UrbanLeads configurable discovery cadence.
--- Preserve the effective existing cadence during rollout; do not force all businesses to 5 minutes.
--- A business owner can choose 5/15/30/60 minutes in the dashboard after this migration is reviewed.
+-- Restore each existing business to its prior hours-based cadence, including fresh environments
+-- where the older candidate migration set every active config to 5 minutes. This one-time
+-- backfill is intentionally explicit; after rollout, dashboard selections are stored in minutes.
+-- A business owner can choose 5/15/30/60/240 minutes in the dashboard.
 
 alter table public.ai_discovery_configs
   add column if not exists scan_interval_minutes integer;
 
 update public.ai_discovery_configs
-set scan_interval_minutes = greatest(5, least(1440, coalesce(scan_interval_hours, 1) * 60))
-where scan_interval_minutes is null;
+set scan_interval_minutes = greatest(5, least(1440, coalesce(scan_interval_hours, 1) * 60));
 
 alter table public.ai_discovery_configs
   alter column scan_interval_minutes set default 60,
