@@ -145,7 +145,7 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
 export function rotateDiscoveryQueries(queries,seed=0,limit=6){const list=[...queries];if(!list.length)return[];const start=Math.abs(Number(seed)||0)%list.length;const rotated=[...list.slice(start),...list.slice(0,start)];return rotated.slice(0,Math.max(1,Math.min(Number(limit)||6,list.length)));}
 export function selectPublicPostSearchQueries(queries, seed=0, limit=2){
  const list=Array.isArray(queries)?queries:[];
- const sitePattern=/site:(?:reddit\\.com|quora\\.com|facebook\\.com\\/groups|linkedin\\.com\\/posts)/i;
+ const sitePattern=/site:(?:reddit\.com|quora\.com|facebook\.com\/groups|linkedin\.com\/posts)/i;
  const targeted=list.filter(query=>sitePattern.test(String(query||"")));
  const source=targeted.length?targeted:list;
  if(!source.length)return[];
