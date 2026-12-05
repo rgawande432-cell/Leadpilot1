@@ -100,7 +100,7 @@ function budgetIntent(category,terms,profile={}) {
 export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  const generic=isGenericBusinessTerm(category),safeCategory=generic?"local business":String(category||"local business").trim(),safeArea=String(area||"India").trim(),main=cleanBusinessTerms(terms).slice(0,6);
  if(generic&&!main.length)return [`"${safeArea}" local business ("looking for" OR "need" OR "recommend" OR "request a quote") -news -article -press release`];
- const product=main[0]||safeCategory,phrases=main.length?main.map(t=>`"${t}"`).join(" OR "):`"${safeCategory}"`,base=`"${safeArea}" (${phrases})`,sites=["site:reddit.com","site:quora.com","site:facebook.com/groups","site:linkedin.com/posts"],exclude=" -news -article -press release -market report -tender -government -directory -catalog -review -guide";
+ const product=main[0]||safeCategory,phrases=main.length?main.map(t=>`"${t}"`).join(" OR "):`"${safeCategory}"`,base=`"${safeArea}" (${phrases})`,sites=["site:quora.com","site:linkedin.com/posts","site:x.com","site:bsky.app/profile"],exclude=" -news -article -press release -market report -tender -government -directory -catalog -review -guide";
  const budgets=budgetIntent(safeCategory,main,profile);
  const lanes=[
  `${base} ("looking for" OR "need" OR "seeking" OR "request a quote") (${product})`,
@@ -145,7 +145,7 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
 export function rotateDiscoveryQueries(queries,seed=0,limit=6){const list=[...queries];if(!list.length)return[];const start=Math.abs(Number(seed)||0)%list.length;const rotated=[...list.slice(start),...list.slice(0,start)];return rotated.slice(0,Math.max(1,Math.min(Number(limit)||6,list.length)));}
 export function selectPublicPostSearchQueries(queries, seed=0, limit=2){
  const list=Array.isArray(queries)?queries:[];
- const sitePattern=/site:(?:reddit\.com|quora\.com|facebook\.com\/groups|linkedin\.com\/posts)/i;
+ const sitePattern=/site:(?:quora\.com|linkedin\.com\/posts|x\.com|bsky\.app\/profile)/i;
  const targeted=list.filter(query=>sitePattern.test(String(query||"")));
  const source=targeted.length?targeted:list;
  if(!source.length)return[];
