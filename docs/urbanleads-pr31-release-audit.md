@@ -45,11 +45,63 @@ This migration is committed but has **not** been applied to production.
 
 ## Migration history reconciliation blocker
 
-The PR branch currently contains 12 migration files. Supabase reports 52 applied migration versions in the live project:
-- 46 live migration versions have no matching file in this branch's `supabase/migrations` directory.
-- 6 migration files in the branch are not yet present in the live migration history.
+The PR branch contains 12 migration files. Supabase reports 52 applied migration versions in the live project:
+- 46 applied live versions have no matching file in the PR branch's `supabase/migrations` directory:
+  - `20261126072423` — `leadpilot_core_businesses_leads`
+  - `20261126072438` — `leadpilot_rls_performance_indexes`
+  - `20261126120816` — `leadpilot_discovery_persistence`
+  - `20261126121022` — `leadpilot_discovery_job_queue_and_sources`
+  - `20261126122704` — `leadpilot_lead_qualification_fields`
+  - `20261126123047` — `leadpilot_core_engine_scheduler`
+  - `20261126123213` — `leadpilot_scheduled_scan_worker`
+  - `20261126123256` — `leadpilot_register_public_search_connector_v2`
+  - `20261126123654` — `leadpilot_in_app_notifications_for_new_enquiries`
+  - `20261126123727` — `leadpilot_persistent_followup_reminders`
+  - `20261126123747` — `leadpilot_due_followup_notification_scheduler`
+  - `20261126123757` — `leadpilot_crm_due_followup_alerts`
+  - `20261126123906` — `leadpilot_persistent_campaign_drafts`
+  - `20261126123957` — `leadpilot_content_studio_saved_drafts`
+  - `20261126124057` — `leadpilot_public_intake_rate_limit_table`
+  - `20261126124103` — `leadpilot_intake_rate_limit_cleanup`
+  - `20261126124113` — `leadpilot_atomic_intake_rate_limit`
+  - `20261126124149` — `leadpilot_public_enquiry_consent_fields`
+  - `20261126124447` — `leadpilot_status_change_notifications`
+  - `20261126125123` — `leadpilot_batch1_crm_followup_integrity_performance`
+  - `20261126125150` — `leadpilot_batch2_discovery_retry_queue`
+  - `20261126125157` — `leadpilot_batch2_retry_delay_cast_fix`
+  - `20261126125223` — `leadpilot_batch3_verified_signal_conversion`
+  - `20261126125301` — `leadpilot_batch3_verified_intent_prospect_table`
+  - `20261126125358` — `leadpilot_batch4_prospect_notifications`
+  - `20261126125433` — `leadpilot_batch5_notification_controls_rls`
+  - `20261126125540` — `leadpilot_batch7_public_enquiry_duplicate_guards`
+  - `20261126125733` — `leadpilot_prospect_status_notification_upsert_fix`
+  - `20261126125858` — `leadpilot_batch9_engine_health_report`
+  - `20261126125958` — `leadpilot_public_intake_rate_rpc_service_role_grant`
+  - `20261126130156` — `leadpilot_prospect_notification_trigger_security_fix`
+  - `20261126130205` — `leadpilot_lead_status_notification_upsert_fix`
+  - `20261126131025` — `leadpilot_secure_scheduled_external_discovery_worker`
+  - `20261126135045` — `add_free_gdelt_news_discovery_source`
+  - `20261126183627` — `leadpilot_public_discovery_opt_in_fields`
+  - `20261127161447` — `urbanleads_meta_social_oauth_schema`
+  - `20261128174911` — `auto_activate_discovery_for_new_businesses`
+  - `20261128175012` — `lock_auto_discovery_trigger_function`
+  - `20261128175353` — `grant_service_role_content_draft_access`
+  - `20261128175912` — `grant_service_role_discovery_source_health`
+  - `20261128175922` — `extend_engine_health_with_source_health`
+  - `20261130145111` — `urbanleads_growth_intelligence_v1`
+  - `20261130145330` — `urbanleads_growth_intelligence_fk_indexes`
+  - `20261130151034` — `urbanleads_growth_opportunity_dedup_weekly`
+  - `20261130151045` — `urbanleads_growth_opportunity_upsert_rpc`
+  - `20261202133815` — `urbanleads_opt_in_buyer_request_engine`
+- 6 migration files in the PR branch are not present in live migration history:
+  - `20261126150000_leadpilot_lead_intent_score_details.sql`
+  - `20261127180000_urbanleads_meta_social_oauth_schema.sql`
+  - `20261202090000_urbanleads_five_minute_engine_and_reddit_rss_source.sql`
+  - `20261202130000_urbanleads_opt_in_buyer_request_engine.sql`
+  - `20261203090000_urbanleads_bluesky_public_buyer_intent_source.sql`
+  - `20261205140000_urbanleads_growth_experiment_worker_grants.sql`
 
-This is a material source-of-truth gap. Do not run `supabase db push` or assume this branch can reproduce a clean database until the missing migration files and unapplied local migrations are reconciled against the remote history. The grant migration should be applied only through a controlled, approved migration process after that reconciliation.
+This is a material source-of-truth gap, not proof that the live schema is broken. Do not run `supabase db push` or assume this branch can reproduce a clean database until the missing migration files and unapplied local migrations are reconciled against the remote history. The grants migration should be applied only through a controlled, approved migration process after that reconciliation.
 
 ## Branch ancestry and merge scope
 
