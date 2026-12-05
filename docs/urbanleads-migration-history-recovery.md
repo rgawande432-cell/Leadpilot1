@@ -1,28 +1,28 @@
 # UrbanLeads production migration history recovery
 
-Status: archival recovery complete; reconciliation and checksum verification pending.
+Status: production migration SQL archival and byte-for-byte content verification complete; reconciliation and CI remain pending.
 
 ## Source of truth
-The production Supabase project's `supabase_migrations.schema_migrations` table records 52 migration versions and stores the original SQL statements. This branch now contains a corresponding migration file for every one of those 52 recorded versions. Existing repository-only migration files are preserved separately and have not been deleted or rewritten.
+The production Supabase project's `supabase_migrations.schema_migrations` table contains 52 recorded migration versions and their original SQL statements. All 52 SQL statements are now preserved in this branch. For six versions whose filenames already existed in the repository, the pre-existing files were preserved unchanged and an exact production copy was placed under `supabase/migrations/production-archive/`.
+
+## Verification results
+- Production migration records: 52.
+- Production SQL statements compared against GitHub archive: 52.
+- Exact content matches after normalizing trailing newline whitespace: 52/52.
+- Six pre-existing migration files were not overwritten; their exact production SQL copies are in `supabase/migrations/production-archive/`.
+- The archive also contains a few additional exact production copies created during recovery; these are archival duplicates, not new migrations.
+- This verifies SQL statement content, not that migrations can safely be replayed or that repository history is a valid deployment baseline.
 
 ## Safety rules
 - This branch is an archival/reconciliation branch, not a deployment branch.
-- Recovered SQL must never be replayed against the production database.
+- Do not replay recovered SQL against production.
 - No production schema, data, grants, cron jobs, Edge Functions, or Vercel deployment were changed by this recovery.
-- Existing repository migration files not represented in live history must be reconciled separately; do not delete or overwrite them blindly.
-- Before any future migration push, compare each file byte-for-byte with its recorded source and compare the resulting schema against live production.
+- Existing repository-only migration files are preserved; do not delete or overwrite them blindly.
+- Before any future migration push, compare repository files with the live schema and establish a non-destructive baseline.
 
-## Recovery progress
-- Production recorded migration versions: 52.
-- Production versions represented by a matching-named SQL file in this branch: 52/52.
-- Newly reconstructed archival files: 46.
-- Pre-existing repository migration files retained: 11 (of which 6 correspond to production versions and 5 are repository-only according to the earlier inventory).
-- Recovery source for reconstructed files: live `supabase_migrations.schema_migrations.statements[1]`.
-- Reconstructed files include a header marking them as recovered and warning not to replay them.
-- Byte-for-byte checksum verification is still pending; file presence and matching names are not a checksum proof.
-
-## Next steps
-1. Verify the contents/checksums of all 52 production-version files against live recorded SQL.
-2. Compare the five repository-only migration files with the live schema and migration history.
-3. Produce a reconciliation report and a non-destructive baseline strategy.
-4. Run CI on this branch; do not merge or deploy until review is complete.
+## Remaining work
+1. Reconcile the five repository-only migration files against the live schema and migration history.
+2. Review SQL for security/RLS and dependency implications without executing it.
+3. Produce a safe baseline/reconciliation plan.
+4. Run CI on this branch.
+5. Only then consider a reviewed PR; do not merge or deploy automatically.
