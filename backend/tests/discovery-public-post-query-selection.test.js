@@ -10,7 +10,8 @@ test("SearXNG search rotates across public community post domains before generic
   assert.ok(selected.every(query=>/site:(?:reddit\.com|quora\.com|facebook\.com\/groups|linkedin\.com\/posts)/i.test(query)));
  }
  const joined=selectedSeeds.flat().join("\n");
- for(const domain of ["reddit.com","quora.com","facebook.com/groups","linkedin.com/posts"]){
+ assert.ok(!joined.includes("site:reddit.com"),"Reddit remains excluded until terms review is approved");
+ for(const domain of ["quora.com","linkedin.com/posts","x.com","bsky.app/profile"]){
   assert.ok(joined.includes("site:"+domain),`expected rotated coverage for ${domain}`);
  }
 });
