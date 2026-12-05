@@ -32,6 +32,10 @@ The worker's upsert conflict targets also have matching unique indexes:
 
 ### Growth Engine permission gap found
 
+The preview dashboard now distinguishes insufficient table privileges from generic outages and tells owners that their saved business data is safe while the permission release is pending. It does not hide the error or fabricate empty Growth Engine results.
+
+### Growth Engine permission gap found
+
 The production schema has owner-scoped RLS policies on `leadpilot_growth_opportunities` and `leadpilot_growth_experiments`, but the `authenticated` role has no table-level SELECT privilege. The dashboard's two SELECT queries therefore cannot work even though the policies exist.
 
 The worker also lacks SELECT/INSERT privileges on `leadpilot_growth_experiments`, so it cannot reliably check for or save its daily experiment draft.
@@ -41,7 +45,7 @@ PR #31 adds migration `20261205140000_urbanleads_growth_experiment_worker_grants
 - `service_role`: SELECT and INSERT on growth experiments only.
 - No `anon` grants and no RLS policy changes.
 
-This migration is committed but has **not** been applied to production.
+This migration is committed but has **not** been applied to production. A read-only post-migration check is also committed at `supabase/verification/verify_growth_experiment_permissions.sql`; it validates the exact grants, confirms the owner SELECT RLS policies remain present, and rejects unexpected anon SELECT access.
 
 ## Migration history reconciliation blocker
 
