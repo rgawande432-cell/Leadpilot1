@@ -1,6 +1,7 @@
 """Token-protected WSGI wrapper for the SearXNG application."""
 from collections import deque
 import hmac
+import ipaddress
 import os
 import time
 
@@ -23,9 +24,20 @@ class TrustedPeerIPMiddleware:
         # Never log or return raw client IP values.
         environ["urbanleads.incoming_x_forwarded_for"] = bool(environ.get("HTTP_X_FORWARDED_FOR"))
         environ["urbanleads.incoming_x_real_ip"] = bool(environ.get("HTTP_X_REAL_IP"))
-        peer_ip = environ.get("REMOTE_ADDR")
+        environ["urbanleads.incoming_cf_connecting_ip"] = bool(environ.get("HTTP_CF_CONNECTING_IP"))
+
+        # Render routes public web-service traffic through Cloudflare. Cloudflare
+        # supplies CF-Connecting-IP at its edge; validate it before use. Never
+        # trust caller-controlled X-Forwarded-For or X-Real-IP values.
+        raw_cf_ip = (environ.get("HTTP_CF_CONNECTING_IP") or "").strip()
+        try:
+            peer_ip = str(ipaddress.ip_address(raw_cf_ip))
+            environ["urbanleads.trusted_cf_connecting_ip"] = True
+        except ValueError:
+            peer_ip = environ.get("REMOTE_ADDR")
+            environ["urbanleads.trusted_cf_connecting_ip"] = False
+
         if peer_ip:
-            # Always overwrite forwarded headers supplied by the caller.
             environ["HTTP_X_REAL_IP"] = str(peer_ip)[:64]
         return self.application(environ, start_response)
 
@@ -72,6 +84,8 @@ def urbanleads_gateway_guard():
             "remote_addr_present": bool(request.environ.get("REMOTE_ADDR")),
             "incoming_x_forwarded_for_present": bool(request.environ.get("urbanleads.incoming_x_forwarded_for")),
             "incoming_x_real_ip_present": bool(request.environ.get("urbanleads.incoming_x_real_ip")),
+            "incoming_cf_connecting_ip_present": bool(request.environ.get("urbanleads.incoming_cf_connecting_ip")),
+            "trusted_cf_connecting_ip_used": bool(request.environ.get("urbanleads.trusted_cf_connecting_ip")),
             "effective_x_real_ip_present": bool(request.headers.get("X-Real-IP")),
         })
 
