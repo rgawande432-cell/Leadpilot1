@@ -80,3 +80,7 @@ $function$;
 
 comment on function public.enqueue_due_discovery_scans() is
   'Enqueues active business discovery jobs when each business cadence in scan_interval_minutes is due. The cron may call this more frequently; it does not imply each business is scanned on every cron tick.';
+
+-- This scheduler is invoked by the trusted database cron, not directly by browser clients.
+revoke all on function public.enqueue_due_discovery_scans() from public, anon, authenticated;
+grant execute on function public.enqueue_due_discovery_scans() to service_role;
