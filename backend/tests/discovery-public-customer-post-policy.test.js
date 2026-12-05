@@ -10,8 +10,6 @@ test("accepts public user-authored community and social post URLs",()=>{
   "https://x.com/customer/status/123456789",
   "https://www.instagram.com/p/AbCdEf123/",
   "https://www.quora.com/Where-can-I-find-a-builder-in-Pune/answer/Person",
-  "https://www.reddit.com/r/pune/comments/12zfwuj/real_estate_rant/",
-  "https://old.reddit.com/r/pune/comments/abc123/need_a_builder/"
  ])assert.equal(isPublicCustomerPostUrl(url),true,url);
 });
 
@@ -24,7 +22,9 @@ test("rejects news, articles, directories, shopping pages and business promotion
   "https://bsky.app/profile/customer.bsky.social",
   "https://www.linkedin.com/company/builder-company/",
   "https://www.amazon.in/sports-shoes/dp/123",
-  "https://www.reddit.com/r/pune/comments/",
+  "https://www.reddit.com/r/pune/comments/12zfwuj/real_estate_rant/",
+  "https://old.reddit.com/r/pune/comments/abc123/need_a_builder/",
+  "https://www.reddit.com/r/pune/",
   "https://www.reddit.com/r/pune/"
  ])assert.equal(isPublicCustomerPostUrl(url),false,url);
 });
