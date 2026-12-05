@@ -51,6 +51,12 @@ The PR branch currently contains 12 migration files. Supabase reports 52 applied
 
 This is a material source-of-truth gap. Do not run `supabase db push` or assume this branch can reproduce a clean database until the missing migration files and unapplied local migrations are reconciled against the remote history. The grant migration should be applied only through a controlled, approved migration process after that reconciliation.
 
+## Parallel pull-request coordination
+
+- PR #29 is also open against `main` and changes `index.html` plus the manual-scan regression test. PR #31 now carries the same manual-queue behavior and historical-counter clarification. Do not merge both independently without reconciling the overlapping frontend/test changes.
+- PR #32 adds a separate Node/Compose gateway under `infra/searxng/`; PR #35 changes the existing Render gateway under `searxng-gateway/`. The live Render service uses the latter path. Treat PR #32 as an alternate infrastructure option, not an automatic dependency of the Render service release.
+- PR #35 remains the relevant trusted-client-IP middleware candidate for the current Render gateway. It is separate from the buyer-intent worker and remains undeployed.
+
 ## Release blockers and safe sequence
 
 1. Restore/reconcile the missing migration history without replaying already-applied DDL.
