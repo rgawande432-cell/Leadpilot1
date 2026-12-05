@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classify, norm } from "./classifier.js";
-import { buildDiscoveryQueries, buildPublicPostQueries, chooseBusinessCategory, cleanBusinessTerms, expandBuyerTerms, rotateDiscoveryQueries } from "./query-builder.js";
+import { buildDiscoveryQueries, buildPublicPostQueries, chooseBusinessCategory, cleanBusinessTerms, expandBuyerTerms, rotateDiscoveryQueries, selectPublicPostSearchQueries } from "./query-builder.js";
 import { buildOpportunityRadar, buildMarketingExperiment, weeklyOpportunityFingerprint } from "./growth-intelligence.js";
 import { isSourceCoolingDown, sourceRunStatus } from "./source-health-policy.js";
 import { isPublicCustomerPostUrl } from "./public-customer-post-policy.js";
@@ -139,7 +139,7 @@ Deno.serve(async(req)=>{
      const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","searxng_self_hosted").maybeSingle();
      searxngCooldown=isSourceCoolingDown(healthRes.data);
      if(!searxngCooldown){
-      for(const query of queries.slice(0,2)){try{all.push(...await searchSearxngCustomerPosts(query,searxngEndpoint,searxngApiKey));searxngSuccess++;}catch(e){searxngFailure++;providerErrors.push("searxng_self_hosted: "+String((e as any)?.message||e));}}
+      for(const query of selectPublicPostSearchQueries(allQueries,rotationSeed,2)){try{all.push(...await searchSearxngCustomerPosts(query,searxngEndpoint,searxngApiKey));searxngSuccess++;}catch(e){searxngFailure++;providerErrors.push("searxng_self_hosted: "+String((e as any)?.message||e));}}
      }
     }else if(provider==="tavily_customer_posts"){
      const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","tavily_search").maybeSingle();
