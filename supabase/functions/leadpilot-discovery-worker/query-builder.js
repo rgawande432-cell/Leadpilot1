@@ -100,34 +100,39 @@ function budgetIntent(category,terms,profile={}) {
 export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  const generic=isGenericBusinessTerm(category),safeCategory=generic?"local business":String(category||"local business").trim(),safeArea=String(area||"India").trim(),main=cleanBusinessTerms(terms).slice(0,6);
  if(generic&&!main.length)return [`"${safeArea}" local business ("looking for" OR "need" OR "recommend" OR "request a quote") -news -article -press release`];
- const product=main[0]||safeCategory,phrases=main.length?main.map(t=>`"${t}"`).join(" OR "):`"${safeCategory}"`,base=`"${safeArea}" (${phrases})`,sites=["site:reddit.com","site:quora.com","site:facebook.com/groups","site:linkedin.com/posts"],exclude=" -news -article -press release -market report -tender -government -directory -catalog -review -guide";
+ const phrases=main.length?main.map(t=>`"${t}"`).join(" OR "):`"${safeCategory}"`,base=`"${safeArea}" (${phrases})`,sites=["site:quora.com","site:linkedin.com/posts","site:x.com","site:bsky.app/profile"],exclude=" -news -article -press release -market report -tender -government -directory -catalog -review -guide";
+ const indiaStates=new Set(["andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat","haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh","maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab","rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh","uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry","india"]);
+ const areaParts=String(area||"India").split(",").map(part=>part.trim()).filter(Boolean);
+ const searchAreas=areaParts.slice(0,2).filter(part=>!indiaStates.has(part.toLowerCase()));
+ const searchAreaClause=searchAreas.length?(`(${searchAreas.map(part=>`"${part.replace(/"/g,"")}"`).join(" OR ")})`):`"${safeArea}"`;
+ const publicPostBase=`${searchAreaClause} (${phrases})`;
  const budgets=budgetIntent(safeCategory,main,profile);
  const lanes=[
- `${base} ("looking for" OR "need" OR "seeking" OR "request a quote") (${product})`,
- `${base} (buy OR purchase OR "want to buy" OR "where can I buy" OR "where to buy") (${product})`,
- `${base} ("anyone recommend" OR "recommend a" OR "suggest a" OR "trusted" OR "reliable") (${product})`,
- `${base} ("price for" OR "price of" OR "cost" OR "quotation" OR "quote" OR "estimate") (${product})`,
- `${base} (${budgets}) (${product})`,
- `${base} ("chahiye" OR "mujhe chahiye" OR "kharidna hai" OR "buy karna" OR "mangwana hai") (${product})`,
- `${base} ("मुझे चाहिए" OR "खरीदना है" OR "कहाँ मिलेगा" OR "कहां मिलेगा" OR "कीमत" OR "बजट") (${product})`,
- `${base} ("need a" OR "need an" OR "need some" OR "need someone") (${product})`,
- `${base} ("looking to purchase" OR "planning to buy" OR "ready to buy" OR "want to purchase") (${product})`,
- `${base} ("request a quote" OR "get quotation" OR "estimate needed" OR "quotation required") (${product})`,
- `${base} ("urgent" OR "today" OR "this week" OR "asap") ("need" OR "looking for" OR "hire" OR "buy") (${product})`,
- `${base} ("bulk" OR "wholesale" OR "quantity" OR "multiple" OR "for project") ("need" OR "quote" OR "supplier") (${product})`,
- `${base} ("available near me" OR "shop near me" OR "supplier near me" OR "service in") (${product})`,
- `${base} ("which shop" OR "which seller" OR "which brand" OR "best place to buy") (${product})`,
- `${base} ("recommendation needed" OR "suggestions needed" OR "please suggest") (${product})`,
- `${sites[0]} ${base} ("looking for" OR "need" OR "recommend" OR "quote")`,
- `${sites[1]} ${base} ("need" OR "price" OR "recommend" OR "buy" OR "quotation")`,
- `${sites[2]} ${base} ("looking for" OR "need" OR "quotation" OR "recommend")`,
- `${sites[3]} ${base} ("looking for" OR "need" OR "request" OR "buy")`,
- `${base} ("budget" OR "within my budget" OR "price range" OR "affordable") (${product})`,
- `${base} ("compare price" OR "price comparison" OR "best price" OR "cost estimate") (${product})`,
- `${base} ("customer requirement" OR "buyer requirement" OR "looking to hire") (${product})`,
- `${base} ("कितने का" OR "कीमत" OR "दाम" OR "बजट" OR "चाहिए") (${product})`,
- `${base} ("lead" OR "inquiry" OR "enquiry" OR "contact for") (${product})`,
- `${base} ("booking" OR "appointment" OR "availability" OR "schedule") (${product})`
+ `${base} ("looking for" OR "need" OR "seeking" OR "request a quote")`,
+ `${base} (buy OR purchase OR "want to buy" OR "where can I buy" OR "where to buy")`,
+ `${base} ("anyone recommend" OR "recommend a" OR "suggest a" OR "trusted" OR "reliable")`,
+ `${base} ("price for" OR "price of" OR "cost" OR "quotation" OR "quote" OR "estimate")`,
+ `${base} (${budgets})`,
+ `${base} ("chahiye" OR "mujhe chahiye" OR "kharidna hai" OR "buy karna" OR "mangwana hai")`,
+ `${base} ("मुझे चाहिए" OR "खरीदना है" OR "कहाँ मिलेगा" OR "कहां मिलेगा" OR "कीमत" OR "बजट")`,
+ `${base} ("need a" OR "need an" OR "need some" OR "need someone")`,
+ `${base} ("looking to purchase" OR "planning to buy" OR "ready to buy" OR "want to purchase")`,
+ `${base} ("request a quote" OR "get quotation" OR "estimate needed" OR "quotation required")`,
+ `${base} ("urgent" OR "today" OR "this week" OR "asap") ("need" OR "looking for" OR "hire" OR "buy")`,
+ `${base} ("bulk" OR "wholesale" OR "quantity" OR "multiple" OR "for project") ("need" OR "quote" OR "supplier")`,
+ `${base} ("available near me" OR "shop near me" OR "supplier near me" OR "service in")`,
+ `${base} ("which shop" OR "which seller" OR "which brand" OR "best place to buy")`,
+ `${base} ("recommendation needed" OR "suggestions needed" OR "please suggest")`,
+ `${sites[0]} ${publicPostBase} ("looking for" OR "need" OR "recommend" OR "quote")`,
+ `${sites[1]} ${publicPostBase} ("need" OR "price" OR "recommend" OR "buy" OR "quotation")`,
+ `${sites[2]} ${publicPostBase} ("looking for" OR "need" OR "quotation" OR "recommend")`,
+ `${sites[3]} ${publicPostBase} ("looking for" OR "need" OR "request" OR "buy")`,
+ `${base} ("budget" OR "within my budget" OR "price range" OR "affordable")`,
+ `${base} ("compare price" OR "price comparison" OR "best price" OR "cost estimate")`,
+ `${base} ("customer requirement" OR "buyer requirement" OR "looking to hire")`,
+ `${base} ("कितने का" OR "कीमत" OR "दाम" OR "बजट" OR "चाहिए")`,
+ `${base} ("lead" OR "inquiry" OR "enquiry" OR "contact for")`,
+ `${base} ("booking" OR "appointment" OR "availability" OR "schedule")`
  ];
  if(/construction|builder|contractor|house|home building|renovat/i.test(safeCategory+" "+main.join(" "))){
   const bookingLane=lanes.find(q=>q.includes('"booking"'));
@@ -143,3 +148,17 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  return [...new Set(lanes.map(q=>(q+exclude+" -subcontractor -supplier -vendor -labour -tender").replace(/\s+/g," ").trim()))].slice(0,25);
 }
 export function rotateDiscoveryQueries(queries,seed=0,limit=6){const list=[...queries];if(!list.length)return[];const start=Math.abs(Number(seed)||0)%list.length;const rotated=[...list.slice(start),...list.slice(0,start)];return rotated.slice(0,Math.max(1,Math.min(Number(limit)||6,list.length)));}
+export function selectPublicPostSearchQueries(queries, seed=0, limit=2){
+ const list=Array.isArray(queries)?queries:[];
+ const sitePattern=/site:(?:quora\.com|linkedin\.com\/posts|x\.com|bsky\.app\/profile)/i;
+ const targeted=list.filter(query=>sitePattern.test(String(query||"")));
+ const source=targeted.length?targeted:list;
+ if(!source.length)return[];
+ const start=Math.abs(Number(seed)||0)%source.length;
+ const rotated=[...source.slice(start),...source.slice(0,start)];
+ const selected=rotated.slice(0,Math.max(1,Math.min(Number(limit)||2,source.length)));
+ if(selected.length<limit){
+  for(const query of list){if(selected.length>=limit)break;if(!selected.includes(query))selected.push(query);}
+ }
+ return selected;
+}
