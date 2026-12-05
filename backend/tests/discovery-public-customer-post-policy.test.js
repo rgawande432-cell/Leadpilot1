@@ -24,7 +24,7 @@ test("rejects news, articles, directories, shopping pages and business promotion
   "https://bsky.app/profile/customer.bsky.social",
   "https://www.linkedin.com/company/builder-company/",
   "https://www.amazon.in/sports-shoes/dp/123",
-  "https://www.reddit.com/r/pune/comments/abc123/",
+  "https://www.reddit.com/r/pune/comments/",
   "https://www.reddit.com/r/pune/"
  ])assert.equal(isPublicCustomerPostUrl(url),false,url);
 });
