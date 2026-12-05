@@ -109,11 +109,10 @@ Deno.serve(async(req)=>{
  const searxngEndpoint=Deno.env.get("SEARXNG_SEARCH_URL")||"https://urbanleads-searxng-gateway-ww4n.onrender.com/search";
  const searxngApproved=!!searxngSource?.enabled&&!!searxngSource?.terms_reviewed&&!searxngKeyError&&typeof searxngApiKey==="string"&&searxngApiKey.length>=32;
  // Paid Tavily search is intentionally excluded from the free-first discovery engine.
- const tavilySource=null;
+ const tavilyApproved=false;
  const blueskySource=(sources||[]).find((x:any)=>x.source_key==="bluesky_public_search");
- const tavilyApproved=!!tavilySource?.enabled&&!!tavilySource?.terms_reviewed&&!!Deno.env.get("TAVILY_API_KEY");
  const blueskyApproved=!!blueskySource?.enabled&&!!blueskySource?.terms_reviewed;
- const provider=searxngApproved?"searxng_customer_posts":tavilyApproved?"tavily_customer_posts":blueskyApproved?"bluesky_customer_posts":"none";
+ const provider=searxngApproved?"searxng_customer_posts":blueskyApproved?"bluesky_customer_posts":"none";
  const approved=provider!=="none";
  const claim=await admin.rpc("claim_leadpilot_discovery_jobs",{p_limit:1});if(claim.error)return json({error:claim.error.message},500);
  const jobs=claim.data||[],reports:any[]=[];
