@@ -41,3 +41,23 @@ The production Supabase project's `supabase_migrations.schema_migrations` table 
 - The buyer-request function depends on the caller supplying non-empty, stable `contact_hash` and `dedupe_key`; the SQL currently coalesces missing values to empty strings. Validate those values at the API boundary and add defensive SQL validation in a separately reviewed change before broad public launch.
 - The five-minute migration updates all active discovery configs and replaces the enqueue function. It is not safe to replay blindly and its current production counterpart is still hours-based.
 - These are observations and recommendations only; no SQL changes were applied to production.
+
+
+## Follow-up application and scheduler audit (6 Dec 2026)
+
+### Five-minute scheduler mismatch confirmed
+- The production definition of `public.enqueue_due_discovery_scans()` selects active configs using `scan_interval_hours` and `make_interval(hours => ...)`; it does not reference `scan_interval_minutes`.
+- The archived candidate migration adds `scan_interval_minutes`, updates active configs to five minutes, and replaces the enqueue function. None of that candidate change is currently active in production.
+- The scheduler also suppresses enqueueing while a queued/running job exists and while a recent run is inside the configured interval. Therefore, changing the cron cadence alone cannot deliver five-minute scans.
+- Do not apply the candidate migration as-is: it also forces all active configs to five minutes and changes the Reddit catalog row. Reconcile intended per-business limits, provider backoff, and existing function behavior first.
+
+### Buyer-request endpoint and RPC review
+- The deployed `buyer-request` Edge Function is ACTIVE, version 1, with JWT verification disabled. It performs its own POST, consent, required-field, phone/email, and basic spam checks before using the service-role client to call the RPC. The public endpoint therefore needs continued abuse/rate-limit monitoring; do not expose service-role credentials to clients.
+- The Edge Function computes SHA-256 contact and dedupe hashes from validated contact/category/location/date values. The SQL RPC nevertheless accepts missing hashes as empty strings via `coalesce`; add defensive non-empty/format validation in a separately reviewed SQL change before public launch.
+- **Confirmed customer-message/data mismatch:** when the RPC finds zero opted-in matching businesses, it deletes the just-inserted buyer-request row and returns `matched_business_count: 0`. The Edge Function then responds HTTP 201 with the message “Your requirement was saved. No opted-in matching business was found in this area yet.” The request is not actually retained. Correct the response wording or implement a deliberate, consent-aware unmatched-request retention workflow before launch; do not silently retain customer PII without a reviewed purpose/retention policy.
+- The RPC creates up to five CRM leads only for opted-in businesses and only when category/location matching succeeds. A matched lead is a customer-submitted request, not independently verified purchase intent; preserve that qualification distinction in CRM/UI.
+- The RPC is service-role-only and both request tables have RLS enabled with no public policies. Keep this boundary unless a reviewed access model explicitly requires otherwise.
+
+### Scope and safety
+- This is a source/live-state review only. No production SQL, Edge Function, cron, GitHub default branch, or deployment was changed.
+- Release blockers: resolve the unmatched-request confirmation mismatch; add defensive hash validation; reconcile and test the five-minute scheduler without applying the historical migration wholesale; run end-to-end tests with synthetic data and verify that no test contact data reaches real businesses.
