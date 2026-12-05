@@ -104,11 +104,12 @@ Deno.serve(async(req)=>{
  const admin=createClient(url,service);
  const {data:searxngApiKey,error:searxngKeyError}=await admin.rpc("get_urbanleads_searxng_api_key");
  const auth=await admin.rpc("verify_leadpilot_discovery_worker_token",{p_token:token});if(auth.error||auth.data!==true)return json({error:"Unauthorized"},401);
- const {data:sources}=await admin.from("ai_discovery_sources").select("source_key,enabled,terms_reviewed").in("source_key",["searxng_self_hosted","tavily_search","bluesky_public_search"]);
+ const {data:sources}=await admin.from("ai_discovery_sources").select("source_key,enabled,terms_reviewed").in("source_key",["searxng_self_hosted","bluesky_public_search"]);
  const searxngSource=(sources||[]).find((x:any)=>x.source_key==="searxng_self_hosted");
  const searxngEndpoint=Deno.env.get("SEARXNG_SEARCH_URL")||"https://urbanleads-searxng-gateway-ww4n.onrender.com/search";
  const searxngApproved=!!searxngSource?.enabled&&!!searxngSource?.terms_reviewed&&!searxngKeyError&&typeof searxngApiKey==="string"&&searxngApiKey.length>=32;
- const tavilySource=(sources||[]).find((x:any)=>x.source_key==="tavily_search");
+ // Paid Tavily search is intentionally excluded from the free-first discovery engine.
+ const tavilySource=null;
  const blueskySource=(sources||[]).find((x:any)=>x.source_key==="bluesky_public_search");
  const tavilyApproved=!!tavilySource?.enabled&&!!tavilySource?.terms_reviewed&&!!Deno.env.get("TAVILY_API_KEY");
  const blueskyApproved=!!blueskySource?.enabled&&!!blueskySource?.terms_reviewed;
