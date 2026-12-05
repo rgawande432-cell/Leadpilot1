@@ -9,7 +9,7 @@ export function isPublicCustomerPostUrl(value){
   if(hostAllowed(host,"x.com")||hostAllowed(host,"twitter.com"))return /\/status\/\d+/.test(path);
   if(hostAllowed(host,"instagram.com"))return /\/(p|reel)\/[a-z0-9_-]+/.test(path);
   if(hostAllowed(host,"quora.com"))return path.split("/").filter(Boolean).length>=2;
-  if(hostAllowed(host,"reddit.com"))return /\\/r\\/[^/]+\\/comments\\/[a-z0-9]+(?:\\/[^/]+)?\\/?$/.test(path);
+  if(hostAllowed(host,"reddit.com"))return /\/r\/[^/]+\/comments\/[a-z0-9]+(?:\/[^/]+)?\/?$/.test(path);
   return false;
  }catch{return false;}
 }
