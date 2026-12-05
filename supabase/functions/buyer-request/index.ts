@@ -39,7 +39,10 @@ Deno.serve(async (req: Request) => {
     if (category.length < 2 || location.length < 2 || requirement.length < 15 || name.length < 2 || (!phone && !email)) {
       return respond(400, { success: false, error: "Please provide category, location, requirement, name and phone or email." });
     }
-    if (phone && !/^[+\d\s()-]{7,24}$/.test(phone)) return respond(400, { success: false, error: "Please enter a valid phone number." });
+    const phoneDigits = phone.replace(/\D/g, "");
+    if (phone && (!/^[+\d\s()-]{7,24}$/.test(phone) || phoneDigits.length < 7 || phoneDigits.length > 15)) {
+      return respond(400, { success: false, error: "Please enter a valid phone number with 7 to 15 digits." });
+    }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return respond(400, { success: false, error: "Please enter a valid email address." });
     if (/^(.)\1{19,}$/.test(requirement) || (requirement.match(/https?:\/\//gi) || []).length > 2 ||
       /\b(casino|lottery|crypto giveaway|earn money fast|click here now)\b/i.test(requirement)) {
@@ -51,7 +54,7 @@ Deno.serve(async (req: Request) => {
     if (!supabaseUrl || !serviceKey) return respond(500, { success: false, error: "Buyer request service is not configured." });
     const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
 
-    const contact = phone.replace(/\D/g, "") || email;
+    const contact = phoneDigits || email;
     const contactHash = await digest(contact);
     const normalizedCategory = category.toLowerCase().replace(/\s+/g, " ");
     const normalizedLocation = location.toLowerCase().replace(/\s+/g, " ");
