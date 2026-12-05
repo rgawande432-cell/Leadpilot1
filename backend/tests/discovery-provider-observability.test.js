@@ -18,5 +18,5 @@ test("non-post search results are explained without being promoted to prospects"
 test("free-first worker never enables paid Tavily as a discovery provider", () => {
   assert.match(worker, /\.in\("source_key",\["searxng_self_hosted","bluesky_public_search"\]\)/);
   assert.match(worker, /const tavilySource=null/);
-  assert.match(worker, /const provider=searxngApproved\?"searxng_customer_posts":tavilyApproved\?"tavily_customer_posts":blueskyApproved\?"bluesky_customer_posts":"none"/);
+  assert.match(worker, /const provider=searxngApproved\?"searxng_customer_posts":blueskyApproved\?"bluesky_customer_posts":"none"/);
 });
