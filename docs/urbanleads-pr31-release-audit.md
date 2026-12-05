@@ -51,6 +51,13 @@ The PR branch currently contains 12 migration files. Supabase reports 52 applied
 
 This is a material source-of-truth gap. Do not run `supabase db push` or assume this branch can reproduce a clean database until the missing migration files and unapplied local migrations are reconciled against the remote history. The grant migration should be applied only through a controlled, approved migration process after that reconciliation.
 
+## Branch ancestry and merge scope
+
+- Current `main` is the common ancestor of the category base branch and PR #31.
+- `urbanleads-category-query-expansion` is 2 commits ahead of `main`; PR #31's head is 52 commits ahead of `main` and 0 behind.
+- PR #29 is 3 commits ahead of `main` and contains overlapping dashboard/manual-scan edits.
+- PR #31 is mergeable against its current base branch, but its merge scope is substantially larger than the latest few commits. Do not retarget or merge it to `main` without reviewing the full 52-commit integration history.
+
 ## Parallel pull-request coordination
 
 - PR #29 is also open against `main` and changes `index.html` plus the manual-scan regression test. PR #31 now carries the same manual-queue behavior and historical-counter clarification. Do not merge both independently without reconciling the overlapping frontend/test changes.
