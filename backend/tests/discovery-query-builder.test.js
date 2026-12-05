@@ -15,14 +15,14 @@ test("construction searches prioritize homeowner requirements and exclude procur
 
 test("public-post searches normalize Indian locality and city instead of exact state-country phrase",()=>{
  const q=buildDiscoveryQueries("Construction services","Kothrud, Pune, Maharashtra, India",["house construction","builder"]);
- const targeted=q.filter(x=>/site:(?:quora\\.com|linkedin\\.com\\/posts|x\\.com|bsky\\.app\\/profile)/i.test(x));
+ const targeted=q.filter(x=>["site:quora.com","site:linkedin.com/posts","site:x.com","site:bsky.app/profile"].some(site=>x.includes(site)));
  assert.equal(targeted.length,4);
  assert.ok(targeted.every(x=>x.includes('"Kothrud" OR "Pune"')));
  assert.ok(targeted.every(x=>!x.includes('"Kothrud, Pune, Maharashtra, India"')));
 });
 test("buyer intent query does not require the first keyword twice",()=>{
  const q=buildDiscoveryQueries("Digital marketing","Pune",["digital marketing","SEO","social media marketing"]);
- const targeted=q.filter(x=>/site:(?:quora\\.com|linkedin\\.com\\/posts|x\\.com|bsky\\.app\\/profile)/i.test(x));
+ const targeted=q.filter(x=>["site:quora.com","site:linkedin.com/posts","site:x.com","site:bsky.app/profile"].some(site=>x.includes(site)));
  assert.ok(targeted.every(x=>(x.match(/"digital marketing"/g)||[]).length===1));
  assert.ok(targeted.every(x=>x.includes('"SEO"')&&x.includes('"social media marketing"')));
 });
