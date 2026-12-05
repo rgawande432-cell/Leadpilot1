@@ -8,7 +8,7 @@ test("allows only HTTPS public posts from currently approved sources", () => {
     "https://www.linkedin.com/posts/example_buyer-request-123",
     "https://x.com/example/status/123456789",
     "https://twitter.com/example/status/123456789",
-    "https://www.quora.com/Where-can-I-find-a-builder-in-Pune",
+    "https://www.quora.com/Where-can-I-find-a-builder-in-Pune/answer/LocalExpert",
   ];
   for (const url of allowed) assert.equal(isPublicCustomerPostUrl(url), true, url);
 });
