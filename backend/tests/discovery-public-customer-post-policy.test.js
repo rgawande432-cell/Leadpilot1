@@ -4,20 +4,20 @@ import { isPublicCustomerPostUrl } from "../../supabase/functions/leadpilot-disc
 
 test("accepts public user-authored community and social post URLs",()=>{
  for(const url of [
-  "https://www.facebook.com/groups/punecommunity/posts/123456/",
   "https://bsky.app/profile/customer.bsky.social/post/3lxyz123",
   "https://www.linkedin.com/posts/member_need-a-contractor_123/",
   "https://x.com/customer/status/123456789",
-  "https://www.instagram.com/p/AbCdEf123/",
   "https://www.quora.com/Where-can-I-find-a-builder-in-Pune/answer/Person",
  ])assert.equal(isPublicCustomerPostUrl(url),true,url);
 });
 
-test("rejects news, articles, directories, shopping pages and business promotions",()=>{
+test("rejects news, articles, directories, shopping pages, promotions, and deferred sources",()=>{
  for(const url of [
   "https://news.google.com/rss/articles/abc",
   "https://example.com/blog/how-to-build-a-house",
   "https://www.google.com/search?q=builder+pune",
+  "https://www.facebook.com/groups/punecommunity/posts/123456/",
+  "https://www.instagram.com/p/AbCdEf123/",
   "https://www.facebook.com/ABCConstruction/",
   "https://bsky.app/profile/customer.bsky.social",
   "https://www.linkedin.com/company/builder-company/",
