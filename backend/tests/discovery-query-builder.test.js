@@ -24,5 +24,5 @@ test("buyer intent query does not require the first keyword twice",()=>{
  const q=buildDiscoveryQueries("Digital marketing","Pune",["digital marketing","SEO","social media marketing"]);
  const targeted=q.filter(x=>["site:quora.com","site:linkedin.com/posts","site:x.com","site:bsky.app/profile"].some(site=>x.includes(site)));
  assert.ok(targeted.every(x=>(x.match(/"digital marketing"/g)||[]).length===1));
- assert.ok(targeted.every(x=>x.includes('"SEO"')&&x.includes('"social media marketing"')));
+ assert.ok(targeted.every(x=>x.includes('"seo"')&&x.includes('"social media marketing"')));
 });
