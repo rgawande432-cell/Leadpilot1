@@ -20,3 +20,10 @@ test("free-first worker never enables paid Tavily as a discovery provider", () =
   assert.match(worker, /const tavilyApproved=false/);
   assert.match(worker, /const provider=searxngApproved\?"searxng_customer_posts":blueskyApproved\?"bluesky_customer_posts":"none"/);
 });
+
+
+test("worker authenticates before retrieving provider credentials from Vault", () => {
+  const auth = worker.indexOf("verify_leadpilot_discovery_worker_token");
+  const vault = worker.indexOf("get_urbanleads_searxng_api_key");
+  assert.ok(auth >= 0 && vault > auth, "token verification must happen before Vault secret retrieval");
+});
