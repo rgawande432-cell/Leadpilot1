@@ -1,4 +1,10 @@
--- The scheduled discovery worker creates owner-review growth experiment drafts.
--- Keep the existing owner-scoped RLS policies unchanged; service_role bypasses RLS
--- but still needs table privileges for its SELECT/INSERT operations.
-GRANT SELECT, INSERT ON TABLE public.leadpilot_growth_experiments TO service_role;
+-- The dashboard reads these owner-scoped growth records. The scheduled worker
+-- reads/creates experiment drafts. Keep existing RLS policies unchanged.
+GRANT SELECT ON TABLE
+  public.leadpilot_growth_opportunities,
+  public.leadpilot_growth_experiments
+TO authenticated;
+
+GRANT SELECT, INSERT ON TABLE
+  public.leadpilot_growth_experiments
+TO service_role;
