@@ -69,3 +69,10 @@ test("a business advertising its own agency services is excluded as a seller",()
  assert.equal(result.intent,"research");
  assert.equal(result.score,0);
 });
+
+test("area matching accepts any configured target location",()=>{
+ const pune=classify("Looking for shoes in Pune under 2000",["shoes"],"Pune;Mumbai","2026-12-05",false);
+ const mumbai=classify("Need shoes in Mumbai under 2000",["shoes"],"Pune;Mumbai","2026-12-05",false);
+ assert.equal(pune.areaMatch,true);
+ assert.equal(mumbai.areaMatch,true);
+});
