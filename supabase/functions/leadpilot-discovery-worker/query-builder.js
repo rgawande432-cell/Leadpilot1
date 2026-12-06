@@ -188,6 +188,33 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  }
  return [...new Set(lanes.map(q=>(q+exclude+" -subcontractor -supplier -vendor -labour -tender").replace(/\s+/g," ").trim()))].slice(0,25);
 }
+/**
+ * Build source-specific search-engine queries for public customer-authored posts.
+ * Each configured target area receives a lane on every approved public-post domain.
+ * URL policy, freshness and buyer-intent checks still gate prospect qualification.
+ */
+export function buildTargetedPublicPostQueries(category, area, terms = [], services = []) {
+ const targets=String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean);
+ const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
+ const specific=[...new Set([category,...(terms||[]),...(services||[])].map(v=>String(v||"").trim()).filter(v=>v.length>=3&&!isGenericBusinessTerm(v)))].slice(0,5);
+ const termClause=specific.length?"("+specific.map(v=>'"'+v.replace(/"/g,"")+'"').join(" OR ")+")":'"local service"';
+ let intentClause='("looking for" OR "need" OR "want to buy" OR "want to hire" OR "recommend" OR "request a quote" OR quotation OR enquiry)';
+ if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
+  intentClause='("looking for a digital marketing agency" OR "need digital marketing" OR "need SEO services" OR "looking for SEO expert" OR "need social media marketing" OR "looking for social media manager" OR "recommend a marketing agency")';
+ else if(/construct|builder|contractor|civil|house|home building|renovat/.test(text))
+  intentClause='("looking for a builder" OR "need a contractor" OR "house construction quote" OR "home construction estimate" OR "need home renovation" OR "recommend a contractor")';
+ else if(/shoe|footwear|sneaker|sandals|slipper/.test(text))
+  intentClause='("looking to buy shoes" OR "need sports shoes" OR "looking for footwear" OR "shoe shop recommendation" OR "where can I buy shoes")';
+ const excluded=' -jobs -hiring -career -recruitment -"we provide" -"our services" -"contact us" -tender -supplier -vendor -subcontractor -news -article -directory';
+ const queries=[];
+ for(const target of targets){
+  const location='"'+target.replace(/"/g,"")+'"';
+  for(const site of ["site:linkedin.com/posts","site:x.com","site:quora.com","site:bsky.app/profile"])
+   queries.push(site+" "+location+" "+intentClause+" "+termClause+excluded);
+ }
+ return [...new Set(queries)];
+}
+
 export function rotateDiscoveryQueries(queries,seed=0,limit=6){const list=[...queries];if(!list.length)return[];const start=Math.abs(Number(seed)||0)%list.length;const rotated=[...list.slice(start),...list.slice(0,start)];return rotated.slice(0,Math.max(1,Math.min(Number(limit)||6,list.length)));}
 export function selectPublicPostSearchQueries(queries, seed=0, limit=2){
  const list=Array.isArray(queries)?queries:[];
