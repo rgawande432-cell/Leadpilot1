@@ -5,7 +5,7 @@ import { isPublicCustomerPostUrl } from "./public-customer-post-policy.js";
  * SearXNG is only a discovery transport: URLs must still pass the strict post policy,
  * and returned items remain unqualified research until the worker's buyer classifier runs.
  */
-export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fetchImpl = fetch) {
+export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fetchImpl = fetch, stats = null) {
   if (!String(query || "").trim()) throw new Error("Search query is required");
   if (!baseUrl) throw new Error("SEARXNG_BASE_URL missing");
   if (!String(accessToken || "").trim()) throw new Error("SEARXNG_ACCESS_TOKEN missing");
@@ -38,18 +38,21 @@ export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fe
     if (!response.ok) throw new Error("SearXNG HTTP " + response.status);
     const data = await response.json();
     if (!Array.isArray(data?.results)) throw new Error("SearXNG response missing results");
+    if (stats) stats.rawResultCount = Number(stats.rawResultCount || 0) + data.results.length;
 
     return data.results
       .map((item) => {
         const url = String(item?.url || "").trim();
-        if (!url) return null;
+        if (!url) { if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1; return null; }
         let host;
         try { host = new URL(url).hostname.toLowerCase().replace(/^www\./, ""); } catch { return null; }
         // Facebook, Instagram, Google Business and WhatsApp are explicitly out of this project scope.
-        if (host === "facebook.com" || host.endsWith(".facebook.com") || host === "instagram.com" || host.endsWith(".instagram.com")) return null;
-        if (!isPublicCustomerPostUrl(url)) return null;
+        if (host === "facebook.com" || host.endsWith(".facebook.com") || host === "instagram.com" || host.endsWith(".instagram.com")) { if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1; return null; }
+        if (!isPublicCustomerPostUrl(url)) { if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1; return null; }
         let parsed;
-        try { parsed = new URL(url); } catch { return null; }
+        try { parsed = new URL(url); } catch { if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1; return null; }
+        if (stats) stats.allowedPostUrlCount = Number(stats.allowedPostUrlCount || 0) + 1;
+        if (!String(item.title || "").trim() && stats) stats.missingTitleCount = Number(stats.missingTitleCount || 0) + 1;
         return {
           title: String(item.title || "").trim().slice(0, 500),
           url: parsed.href,
