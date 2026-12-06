@@ -6,6 +6,7 @@ import { isSourceCoolingDown, sourceRunStatus } from "./source-health-policy.js"
 import { isPublicCustomerPostUrl } from "./public-customer-post-policy.js";
 import { isSafeRawSearchUrl } from "./raw-search-policy.js";
 import { qualificationRejectionReasons } from "./qualification-diagnostics.js";
+import { summarizeSourceDates } from "./source-date-diagnostics.js";
 import { searchSearxngRawResults } from "./searxng-adapter.js";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-leadpilot-worker-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
@@ -166,6 +167,7 @@ Deno.serve(async(req)=>{
     // Save every safe, in-scope public web result to Raw Searches as research only.
    // These rows are not buyer signals; only the strict public-post policy below can
    // promote a result into the customer-post candidate pipeline.
+   const sourceDateDiagnostics = summarizeSourceDates(all);
    const rawUnique=new Map<string,any>();
    for(const item of all){try{const u=new URL(item.url);if(!isSafeRawSearchUrl(u.href))continue;const rawHost=u.hostname.toLowerCase();const host=rawHost.startsWith("www.")?rawHost.slice(4):rawHost;if(host==="facebook.com"||host.endsWith(".facebook.com")||host==="instagram.com"||host.endsWith(".instagram.com"))continue;const prior=rawUnique.get(u.href);if(!prior||String(item.description||"").length>String(prior.description||"").length)rawUnique.set(u.href,{...item,url:u.href});}catch{}}
    const rawRows=[...rawUnique.values()].slice(0,100).map((item:any)=>({business_id:biz.id,job_id:job.id,run_id:runId,provider:String(item.provider||provider),query:String(item.query||queries[0]||"").slice(0,450),title:String(item.title||item.description||item.domain||"Untitled search result").slice(0,500),url:item.url,snippet:String(item.description||"").slice(0,4000),domain:String(item.domain||"").slice(0,250),published_at:String(item.date||"").slice(0,100),classification:"research_unqualified"}));
