@@ -232,11 +232,14 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  else if(/manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(text))
   intents=["need a supplier","looking for a manufacturer","need a wholesale supplier","request a bulk quotation"];
  const queries=[];
+ const hosts=["site:linkedin.com/posts","site:x.com","site:quora.com","site:bsky.app/profile"];
  for(const target of targets){
   const location='"'+target.replace(/"/g,"")+'"';
   for(const intent of intents){
-   const query=location+' '+intent+' '+categoryTerm+' -jobs -hiring -tender';
-   if(query.length<=220)queries.push(query);
+   for(const host of hosts){
+    const query=location+' '+intent+' '+categoryTerm+' '+host+' -jobs -hiring -tender';
+    if(query.length<=220)queries.push(query);
+   }
   }
  }
  return [...new Set(queries)];
