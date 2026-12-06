@@ -95,6 +95,21 @@ export function buildPublicPostQueries(category,area,terms=[],services=[]){
  const queries=targets.flatMap(target=>buildPublicPostQueriesForArea(category,normalizeSearchArea(target),terms,services));
  return [...new Set(queries)].slice(0,Math.max(6,Math.min(36,targets.length*6)));
 }
+export function rotateLocationCoverageQueries(queries,area,seed=0,limit=6){
+ const targets=String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean);
+ const list=Array.isArray(queries)?queries:[];
+ if(!targets.length)return rotateDiscoveryQueries(list,seed,limit);
+ const groups=targets.map(target=>list.filter(query=>String(query||"").toLowerCase().startsWith(target.toLowerCase()+" ")));
+ const start=Math.abs(Number(seed)||0)%Math.max(1,groups.length);
+ const selected=[];
+ for(let i=0;i<groups.length;i++){
+  const group=groups[(start+i)%groups.length];
+  if(group.length)selected.push(group[(start+i)%group.length]);
+ }
+ const max=Math.max(Number(limit)||6,selected.length);
+ const remaining=rotateDiscoveryQueries(list,seed,max).filter(query=>!selected.includes(query));
+ return [...selected,...remaining].slice(0,max);
+}
 export function queryCoversTargetArea(query,area){
  const text=" "+String(query||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()+" ";
  const indiaStates=new Set(["andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat","haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh","maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab","rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh","uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry","india","bharat"]);
