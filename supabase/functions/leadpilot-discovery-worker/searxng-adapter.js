@@ -1,4 +1,26 @@
 import { isPublicCustomerPostUrl } from "./public-customer-post-policy.js";
+const X_SNOWFLAKE_EPOCH_MS = 1288834974657;
+
+export function resolvePublishedDate(item, value) {
+  const supplied = String(item?.publishedDate || item?.published_date || "").trim();
+  if (supplied) return supplied;
+  try {
+    const url = new URL(String(value || ""));
+    const host = url.hostname.toLowerCase().replace(/^www\\./, "");
+    if (host !== "x.com" && host !== "twitter.com") return "";
+    const match = url.pathname.match(/\\/status\\/(\\d+)/);
+    if (!match) return "";
+    const timestamp = Number((BigInt(match[1]) >> 22n) + BigInt(X_SNOWFLAKE_EPOCH_MS));
+    const date = new Date(timestamp);
+    if (!Number.isFinite(timestamp) || Number.isNaN(date.getTime())) return "";
+    const earliest = Date.UTC(2010, 0, 1);
+    if (timestamp < earliest || timestamp > Date.now() + 5 * 60 * 1000) return "";
+    return date.toISOString();
+  } catch {
+    return "";
+  }
+}
+
 
 /**
  * Query a self-hosted SearXNG instance for publicly indexed customer-authored posts.
@@ -56,7 +78,7 @@ export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fe
         return {
           title: String(item.title || "").trim().slice(0, 500),
           url: parsed.href,
-          date: String(item.publishedDate || item.published_date || "").slice(0, 100),
+          date: resolvePublishedDate(item, parsed.href).slice(0, 100),
           description: String(item.content || item.description || "").trim().slice(0, 4000),
           domain: parsed.hostname.toLowerCase().replace(/^www\./, ""),
           provider: "searxng_self_hosted",
@@ -126,7 +148,7 @@ export async function searchSearxngRawResults(query, baseUrl, accessToken, fetch
       return {
         title: title || description.slice(0, 180) || host,
         url: parsed.href,
-        date: String(item?.publishedDate || item?.published_date || "").slice(0, 100),
+        date: resolvePublishedDate(item, parsed.href).slice(0, 100),
         description,
         domain: host,
         provider: "searxng_self_hosted",
