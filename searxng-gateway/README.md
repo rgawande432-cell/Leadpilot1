@@ -10,7 +10,7 @@ This container exposes only an authenticated JSON search endpoint.
 
 ## Client IP handling
 
-The WSGI middleware validates Cloudflare's `CF-Connecting-IP` value and copies the validated address into `X-Real-IP` before SearXNG/Flask hooks run. If the header is absent or invalid, it falls back to the socket peer address. Caller-supplied `X-Forwarded-For` and `X-Real-IP` values are never trusted as the source address. The authenticated `/diagnostics/headers` endpoint reports only boolean presence/source indicators; it never returns raw IP addresses.
+The WSGI middleware validates Cloudflare's `CF-Connecting-IP` value and copies the validated address into `X-Real-IP` before SearXNG/Flask hooks run. If the header is absent or invalid, it falls back to the socket peer address. The incoming `X-Forwarded-For` chain is removed so SearXNG cannot prefer a spoofed caller value; `REMOTE_ADDR` and `X-Real-IP` are both overwritten with the validated edge IP (or socket peer fallback). Caller-supplied `X-Real-IP` is never trusted. The authenticated `/diagnostics/headers` endpoint reports only boolean presence/source indicators; it never returns raw IP addresses.
 
 This relies on the public Render origin being routed through Cloudflare and Cloudflare setting `CF-Connecting-IP` for origin requests. Validate this assumption in the deployed environment before treating that header as a trusted identity signal.
 
