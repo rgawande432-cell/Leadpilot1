@@ -62,3 +62,18 @@ test("reports raw engine results separately from approved public-post URLs", asy
   assert.equal(stats.missingTitleCount, 1);
   assert.equal(results.length, 1);
 });
+
+test("caps long provider queries at the gateway's 450-character limit", async () => {
+  let requestedQuery = "";
+  const longQuery = "Pune " + "buyer intent ".repeat(80);
+  await searchSearxngCustomerPosts(
+    longQuery,
+    "https://search.example.org",
+    "test-token",
+    async (url) => {
+      requestedQuery = new URL(url).searchParams.get("q") || "";
+      return response([]);
+    },
+  );
+  assert.equal(requestedQuery.length, 450);
+});
