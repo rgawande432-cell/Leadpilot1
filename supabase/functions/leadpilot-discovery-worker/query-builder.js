@@ -123,7 +123,11 @@ export function rotateLocationCoverageQueries(queries,area,seed=0,limit=6){
  const targets=String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean);
  const list=Array.isArray(queries)?queries:[];
  if(!targets.length)return rotateDiscoveryQueries(list,seed,limit);
- const groups=targets.map(target=>list.filter(query=>String(query||"").toLowerCase().replace(/^["\']|["\'](?=\s)/g, "").startsWith(target.toLowerCase()+" ")));
+ const groups=targets.map(target=>list.filter(query=>{
+  const match=String(query||"").match(/"([^"]+)"/);
+  const queryArea=normalizeSearchArea(match?.[1]||"").toLowerCase();
+  return queryArea===target.toLowerCase()||queryArea.startsWith(target.toLowerCase()+",");
+ }));
  const start=Math.abs(Number(seed)||0)%Math.max(1,groups.length);
  const selected=[];
  for(let i=0;i<groups.length;i++){
