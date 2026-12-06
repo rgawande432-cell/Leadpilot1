@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPublicPostQueries, expandBuyerTerms, normalizeSearchArea, queryCoversTargetArea, rotateLocationCoverageQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
+import { buildBlueskyPostQueries, buildPublicPostQueries, expandBuyerTerms, normalizeSearchArea, queryCoversTargetArea, rotateLocationCoverageQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 
 test("digital marketing scans include local buyer phrases and service synonyms",()=>{
  const terms=expandBuyerTerms("Digital Marketing",["digital marketing","lead generation"],["social media marketing"]);
@@ -78,4 +78,22 @@ test("all configured locations remain represented beyond six cities",()=>{
  const queries=buildPublicPostQueries("Footwear",area,["shoes"],[]);
  const selected=rotateLocationCoverageQueries(queries,area,11,3);
  for(const city of cities)assert.ok(selected.some(q=>q.startsWith(city+" ")),city+" missing");
+});
+
+
+test("Bluesky search uses plain buyer-intent text instead of web-search operators", () => {
+ const terms = expandBuyerTerms("Construction services", ["construction"], ["house construction"]);
+ const queries = buildBlueskyPostQueries("Construction services", "Pune, Maharashtra, India", terms, ["house construction"]);
+ assert.ok(queries.length > 0);
+ assert.ok(queries.some(query => query.includes("Pune") && query.includes("need a builder")));
+ assert.ok(queries.every(query => !/\bOR\b/i.test(query) && !/\bsite:/i.test(query) && !/[()]/.test(query)));
+});
+
+test("Bluesky query lanes remain category-specific and cover every configured location", () => {
+ const marketing = buildBlueskyPostQueries("Digital Marketing", "Pune;Mumbai", ["digital marketing", "SEO"], ["social media marketing"]);
+ assert.ok(marketing.some(query => query.startsWith("Pune ") && query.includes("need digital marketing")));
+ assert.ok(marketing.some(query => query.startsWith("Mumbai ") && query.includes("need digital marketing")));
+ assert.ok(marketing.every(query => query.length <= 180));
+ const footwear = buildBlueskyPostQueries("Footwear", "Pune", ["footwear"], []);
+ assert.ok(footwear.some(query => query.includes("looking to buy shoes")));
 });
