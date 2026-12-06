@@ -113,7 +113,7 @@ Deno.serve(async(req)=>{
  const tavilyApproved=false;
  const blueskySource=(sources||[]).find((x:any)=>x.source_key==="bluesky_public_search");
  const blueskyApproved=!!blueskySource?.enabled&&!!blueskySource?.terms_reviewed;
- const provider=searxngApproved?"searxng_customer_posts":blueskyApproved?"bluesky_customer_posts":"none";
+ const provider: string=searxngApproved?"searxng_customer_posts":blueskyApproved?"bluesky_customer_posts":"none";
  const approved=searxngApproved||blueskyApproved;
  const claim=await admin.rpc("claim_leadpilot_discovery_jobs",{p_limit:1});if(claim.error)return json({error:claim.error.message},500);
  const jobs=claim.data||[],reports:any[]=[];
