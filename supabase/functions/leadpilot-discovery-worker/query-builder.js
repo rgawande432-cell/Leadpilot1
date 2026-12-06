@@ -71,7 +71,7 @@ export function buildPublicPostQueries(category,area,terms=[],services=[]){
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
   return clean([
    `${a} ("looking for a digital marketing agency" OR "need digital marketing")`,
-   `${a} ("need SEO services" OR "looking for SEO expert" OR "SEO agency recommendation")`,
+   `${a} ("need SEO services" OR "looking for SEO expert" OR "looking for SEO help" OR "SEO agency recommendation")`,
    `${a} ("looking for social media manager" OR "need social media marketing")`,
    `${a} ("recommend a digital marketing agency" OR "suggest a marketing agency")`,
    `${a} ("need leads for my business" OR "want to grow my business") (marketing OR SEO)`,
