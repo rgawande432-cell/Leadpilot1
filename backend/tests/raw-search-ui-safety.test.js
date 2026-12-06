@@ -11,6 +11,8 @@ const rawSearchRenderer = html.slice(
 test("Raw Searches hides unsafe, deferred and non-HTTPS legacy URLs without deleting records", () => {
   assert.match(rawSearchRenderer, /pornhub\.com/);
   assert.match(rawSearchRenderer, /facebook\.com/);
+  assert.match(rawSearchRenderer, /blockedRawProviders/);
+  assert.match(rawSearchRenderer, /google_news_rss/);
   assert.match(rawSearchRenderer, /instagram\.com/);
   assert.match(rawSearchRenderer, /u\.protocol!=='https:'/);
   assert.match(rawSearchRenderer, /Original records are retained for audit/);
