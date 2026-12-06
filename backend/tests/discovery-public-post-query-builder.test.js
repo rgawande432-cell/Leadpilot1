@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPublicPostQueries, expandBuyerTerms } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
+import { buildPublicPostQueries, expandBuyerTerms, normalizeSearchArea } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 
 test("digital marketing scans include local buyer phrases and service synonyms",()=>{
  const terms=expandBuyerTerms("Digital Marketing",["digital marketing","lead generation"],["social media marketing"]);
@@ -33,4 +33,16 @@ test("electronics and local services receive relevant search synonyms",()=>{
 test("generic query fallback uses the actual business service terms",()=>{
  const queries=buildPublicPostQueries("local service","Pune",["roof repair","waterproofing"],[]);
  assert.ok(queries.every(q=>q.includes("roof repair")&&q.includes("waterproofing")));
+});
+
+test("search area strips state/country noise while retaining a neighborhood and city",()=>{
+ assert.equal(normalizeSearchArea("Pune, Maharashtra, India"),"Pune");
+ assert.equal(normalizeSearchArea("Kothrud, Pune, Maharashtra, India"),"Kothrud Pune");
+ assert.equal(normalizeSearchArea("Pune"),"Pune");
+});
+test("public-post search phrases use normalized location, not exact full-address matching",()=>{
+ const terms=expandBuyerTerms("Digital Marketing",["digital marketing"],["SEO"]);
+ const queries=buildPublicPostQueries("Digital Marketing","Pune, Maharashtra, India",terms,["SEO"]);
+ assert.ok(queries.every(q=>q.startsWith("Pune ")));
+ assert.ok(queries.some(q=>q.includes("looking for SEO help")));
 });
