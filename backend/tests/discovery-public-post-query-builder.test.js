@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPublicPostQueries, expandBuyerTerms, normalizeSearchArea, queryCoversTargetArea } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
+import { buildPublicPostQueries, expandBuyerTerms, normalizeSearchArea, queryCoversTargetArea, rotateLocationCoverageQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 
 test("digital marketing scans include local buyer phrases and service synonyms",()=>{
  const terms=expandBuyerTerms("Digital Marketing",["digital marketing","lead generation"],["social media marketing"]);
@@ -63,4 +63,11 @@ test("query area context is isolated to the city that generated the query",()=>{
  assert.equal(queryCoversTargetArea(puneQuery,"Pune;Mumbai"),true);
  assert.equal(queryCoversTargetArea(puneQuery,"Delhi;Mumbai"),false);
  assert.equal(queryCoversTargetArea(mumbaiQuery,"Pune;Mumbai"),true);
+});
+
+test("location coverage rotation includes every configured city even when there are more locations than the normal query budget",()=>{
+ const area="Pune;Mumbai;Nashik;Delhi;Bengaluru";
+ const queries=buildPublicPostQueries("Footwear",area,["shoes"],[]);
+ const selected=rotateLocationCoverageQueries(queries,area,4,3);
+ for(const city of ["Pune","Mumbai","Nashik","Delhi","Bengaluru"])assert.ok(selected.some(q=>q.startsWith(city+" ")),city+" missing");
 });
