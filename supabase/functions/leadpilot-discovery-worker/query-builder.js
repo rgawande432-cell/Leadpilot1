@@ -125,8 +125,9 @@ export function rotateLocationCoverageQueries(queries,area,seed=0,limit=6){
  if(!targets.length)return rotateDiscoveryQueries(list,seed,limit);
  const groups=targets.map(target=>list.filter(query=>{
   const match=String(query||"").match(/"([^"]+)"/);
-  const queryArea=normalizeSearchArea(match?.[1]||"").toLowerCase();
-  return queryArea===target.toLowerCase()||queryArea.startsWith(target.toLowerCase()+",");
+  const targetKey=normalizeSearchArea(target).split(",")[0].trim().toLowerCase();
+  const queryKey=normalizeSearchArea(match?.[1]||"").split(",")[0].trim().toLowerCase();
+  return Boolean(targetKey)&&queryKey===targetKey;
  }));
  const start=Math.abs(Number(seed)||0)%Math.max(1,groups.length);
  const selected=[];
