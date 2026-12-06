@@ -87,3 +87,18 @@ test("raw research keeps relevant safe pages but rejects unrelated and unsafe re
   assert.equal(results.some((item) => item.url.includes("facebook.com")), false);
   assert.equal(results.some((item) => item.url.includes("xvideos.com")), false);
 });
+
+
+test("negative search operators do not count as relevance evidence", async () => {
+  const results = await searchSearxngRawResults(
+    '"Pune" site:x.com "need a builder" "construction" -jobs -hiring -tender',
+    "https://search.example.org",
+    "test-token",
+    async () => response([
+      { title: "Pune construction builder", url: "https://example.org/pune-construction", content: "Need a builder for construction in Pune" },
+      { title: "Pune jobs and hiring", url: "https://example.org/pune-jobs", content: "Open jobs and hiring in Pune. Tender jobs." }
+    ]),
+  );
+  assert.equal(results.length, 1);
+  assert.equal(results[0].url, "https://example.org/pune-construction");
+});
