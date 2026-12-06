@@ -13,8 +13,8 @@ const aiBlock = source.slice(
 
 test("AI qualification accepts genuine buyer demand for suppliers and manufacturers", () => {
   assert.match(aiBlock, /supplier, vendor, manufacturer, wholesaler, distributor, or stockist/);
-  assert.match(aiBlock, /do not reject a post solely because it uses supplier\\/vendor wording/);
-  assert.match(aiBlock, /businesses promoting themselves as suppliers\\/vendors\\/manufacturers/);
+  assert.ok(aiBlock.includes("do not reject a post solely because it uses supplier/vendor wording"));
+  assert.ok(aiBlock.includes("businesses promoting themselves as suppliers/vendors/manufacturers"));
   assert.match(aiBlock, /subcontractor or labour recruitment/);
-  assert.doesNotMatch(aiBlock, /supplier\\/vendor\\/subcontractor\\/labour requests/);
+  assert.equal(aiBlock.includes("supplier/vendor/subcontractor/labour requests"), false);
 });
