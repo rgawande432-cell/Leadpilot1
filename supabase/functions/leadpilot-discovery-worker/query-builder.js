@@ -37,9 +37,14 @@ export function expandBuyerTerms(category,terms=[],services=[]){
 }
 export function normalizeSearchArea(area){
  const indiaStates=new Set(["andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat","haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh","maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab","rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh","uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry"]);
- const parts=String(area||"India").split(",").map(part=>part.trim()).filter(Boolean);
- const localParts=parts.filter(part=>!["india","bharat"].includes(part.toLowerCase())&&!indiaStates.has(part.toLowerCase()));
- return (localParts.slice(0,2).join(" ")||parts[0]||"India").replace(/\s+/g," ").trim();
+ const targets=String(area||"India").split(/[;|]/).map(value=>value.trim()).filter(Boolean);
+ const normalized=targets.map(target=>{
+  const parts=target.split(",").map(part=>part.trim()).filter(Boolean);
+  const localParts=parts.filter(part=>!["india","bharat"].includes(part.toLowerCase())&&!indiaStates.has(part.toLowerCase()));
+  return (localParts.slice(0,2).join(" ")||parts[0]||"India").replace(/\\s+/g," ").trim();
+ }).filter(Boolean);
+ const unique=[...new Set(normalized)];
+ return unique.length>1?"("+unique.map(value=>'"'+value.replace(/"/g,"")+'"').join(" OR ")+")":unique[0]||"India";
 }
 export function buildPublicPostQueries(category,area,terms=[],services=[]){
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
