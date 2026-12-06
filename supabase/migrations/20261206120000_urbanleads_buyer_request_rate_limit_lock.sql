@@ -232,7 +232,7 @@ grant execute on function public.purge_urbanleads_buyer_request_attempts() to se
 
 -- pg_cron is already enabled in the target project. Remove any prior job
 -- with this stable name before scheduling exactly one daily cleanup.
-do $
+do $$
 declare
   v_job_id bigint;
 begin
@@ -250,4 +250,4 @@ begin
     'select public.purge_urbanleads_buyer_request_attempts();'
   );
 end;
-$;
+$$;
