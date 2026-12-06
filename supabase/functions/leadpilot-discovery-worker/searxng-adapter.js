@@ -1,85 +1,30 @@
 import { isPublicCustomerPostUrl } from "./public-customer-post-policy.js";
 
-/**
- * Query a self-hosted SearXNG instance for publicly indexed customer-authored posts.
- * SearXNG is only a discovery transport: URLs must still pass the strict post policy,
- * and returned items remain unqualified research until the worker's buyer classifier runs.
- */
-export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fetchImpl = fetch, stats = null) {
-  if (!String(query || "").trim()) throw new Error("Search query is required");
-  if (!baseUrl) throw new Error("SEARXNG_BASE_URL missing");
-  if (!String(accessToken || "").trim()) throw new Error("SEARXNG_ACCESS_TOKEN missing");
+const APPROVED_ENGINES = "bing,startpage,yahoo";
+const QUERY_STOP_WORDS = new Set([
+  "site","com","posts","profile","looking","need","want","buy","hire","recommend","request","quote","quotation","enquiry","estimate","where","can","find","for","the","and","with","from","near","under","within","please","anyone","best","local","what","who","you","your","are","to","of","in","is","a","an","or","not"
+]);
+const UNSAFE_HOST_PATTERN = /(?:^|[.-])(?:porn|xxx|xvideos|xhamster|youporn|pornhub|xnxx|redtube|hentai|adult|bokep|onlyfans)(?:[.-]|$)/i;
 
-  let base;
-  try {
-    base = new URL(String(baseUrl));
-  } catch {
-    throw new Error("SEARXNG_BASE_URL must be a valid URL");
-  }
-  if (base.protocol !== "https:" || base.username || base.password) {
-    throw new Error("SEARXNG_BASE_URL must use HTTPS and contain no credentials");
-  }
-
-  const endpoint = new URL("/search", base.origin);
-  endpoint.searchParams.set("q", String(query).trim().slice(0, 450));
-  endpoint.searchParams.set("format", "json");
-  endpoint.searchParams.set("categories", "general");
-  endpoint.searchParams.set("safesearch", "1");
-  endpoint.searchParams.set("language", "all");
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 70000);
-  try {
-    const response = await fetchImpl(endpoint.toString(), {
-      method: "GET",
-      headers: { Accept: "application/json", Authorization: "Bearer " + String(accessToken).trim(), "User-Agent": "UrbanLeadsAI/1.0 (+https://urbanbuying.com)" },
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error("SearXNG HTTP " + response.status);
-    const data = await response.json();
-    if (!Array.isArray(data?.results)) throw new Error("SearXNG response missing results");
-    if (stats) stats.rawResultCount = Number(stats.rawResultCount || 0) + data.results.length;
-
-    return data.results
-      .map((item) => {
-        const url = String(item?.url || "").trim();
-        if (!url) { if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1; return null; }
-        let host;
-        try { host = new URL(url).hostname.toLowerCase().replace(/^www\./, ""); } catch { if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1; return null; }
-        // Facebook, Instagram, Google Business and WhatsApp are explicitly out of this project scope.
-        if (host === "facebook.com" || host.endsWith(".facebook.com") || host === "instagram.com" || host.endsWith(".instagram.com")) { if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1; return null; }
-        if (!isPublicCustomerPostUrl(url)) { if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1; return null; }
-        let parsed;
-        try { parsed = new URL(url); } catch { if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1; return null; }
-        if (stats) stats.allowedPostUrlCount = Number(stats.allowedPostUrlCount || 0) + 1;
-        if (!String(item.title || "").trim() && stats) stats.missingTitleCount = Number(stats.missingTitleCount || 0) + 1;
-        return {
-          title: String(item.title || "").trim().slice(0, 500),
-          url: parsed.href,
-          date: String(item.publishedDate || item.published_date || "").slice(0, 100),
-          description: String(item.content || item.description || "").trim().slice(0, 4000),
-          domain: parsed.hostname.toLowerCase().replace(/^www\./, ""),
-          provider: "searxng_self_hosted",
-          query: String(query).slice(0, 450),
-        };
-      })
-      .filter((item) => item && item.title)
-      .slice(0, 20);
-  } finally {
-    clearTimeout(timer);
-  }
+function meaningfulQueryTokens(query) {
+  const cleaned = String(query || "")
+    .replace(/site:[^\s]+/gi, " ")
+    .replace(/\bOR\b/gi, " ")
+    .replace(/[()[\]"]/g, " ");
+  return [...new Set(cleaned.toLowerCase().split(/[^\p{L}\p{N}]+/u)
+    .filter((token) => token.length >= 3 && !QUERY_STOP_WORDS.has(token) && !/^\d+$/.test(token)))];
 }
 
+function matchesQueryRelevance(query, title, description) {
+  const tokens = meaningfulQueryTokens(query);
+  if (tokens.length < 2) return false;
+  const evidence = (String(title || "") + " " + String(description || "")).toLowerCase();
+  return tokens.filter((token) => evidence.includes(token)).length >= 2;
+}
 
-/**
- * Fetch publicly indexed SearXNG results for the separate Raw Searches research area.
- * These records are never leads by themselves. The worker stores them as
- * research_unqualified and applies isPublicCustomerPostUrl before buyer qualification.
- */
-export async function searchSearxngRawResults(query, baseUrl, accessToken, fetchImpl = fetch, stats = null) {
+function createSearchEndpoint(baseUrl, query) {
   if (!String(query || "").trim()) throw new Error("Search query is required");
   if (!baseUrl) throw new Error("SEARXNG_BASE_URL missing");
-  if (!String(accessToken || "").trim()) throw new Error("SEARXNG_ACCESS_TOKEN missing");
 
   let base;
   try { base = new URL(String(baseUrl)); } catch { throw new Error("SEARXNG_BASE_URL must be a valid URL"); }
@@ -91,49 +36,131 @@ export async function searchSearxngRawResults(query, baseUrl, accessToken, fetch
   endpoint.searchParams.set("q", String(query).trim().slice(0, 450));
   endpoint.searchParams.set("format", "json");
   endpoint.searchParams.set("categories", "general");
-  endpoint.searchParams.set("safesearch", "1");
+  endpoint.searchParams.set("engines", APPROVED_ENGINES);
+  endpoint.searchParams.set("safesearch", "2");
   endpoint.searchParams.set("language", "all");
+  return endpoint;
+}
 
+async function requestSearxng(endpoint, accessToken, fetchImpl) {
+  if (!String(accessToken || "").trim()) throw new Error("SEARXNG_ACCESS_TOKEN missing");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 70000);
   try {
     const response = await fetchImpl(endpoint.toString(), {
       method: "GET",
-      headers: { Accept: "application/json", Authorization: "Bearer " + String(accessToken).trim(), "User-Agent": "UrbanLeadsAI/1.0 (+https://urbanbuying.com)" },
+      headers: {
+        Accept: "application/json",
+        Authorization: "Bearer " + String(accessToken).trim(),
+        "User-Agent": "UrbanLeadsAI/1.0 (+https://urbanbuying.com)"
+      },
       signal: controller.signal,
     });
     if (!response.ok) throw new Error("SearXNG HTTP " + response.status);
     const data = await response.json();
     if (!Array.isArray(data?.results)) throw new Error("SearXNG response missing results");
-    if (stats) stats.rawResultCount = Number(stats.rawResultCount || 0) + data.results.length;
-
-    return data.results.map((item) => {
-      const rawUrl = String(item?.url || "").trim();
-      let parsed;
-      try { parsed = new URL(rawUrl); } catch { if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1; return null; }
-      if (parsed.protocol !== "https:") { if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1; return null; }
-      const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
-      if (host === "facebook.com" || host.endsWith(".facebook.com") || host === "instagram.com" || host.endsWith(".instagram.com")) {
-        if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1;
-        return null;
-      }
-      const isPost = isPublicCustomerPostUrl(parsed.href);
-      if (stats && isPost) stats.allowedPostUrlCount = Number(stats.allowedPostUrlCount || 0) + 1;
-      else if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1;
-      const title = String(item?.title || "").trim().slice(0, 500);
-      if (!title && stats) stats.missingTitleCount = Number(stats.missingTitleCount || 0) + 1;
-      const description = String(item?.content || item?.description || "").trim().slice(0, 4000);
-      return {
-        title: title || description.slice(0, 180) || host,
-        url: parsed.href,
-        date: String(item?.publishedDate || item?.published_date || "").slice(0, 100),
-        description,
-        domain: host,
-        provider: "searxng_self_hosted",
-        query: String(query).slice(0, 450),
-      };
-    }).filter(Boolean).slice(0, 20);
+    return data.results;
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Query a self-hosted SearXNG instance for publicly indexed customer-authored posts.
+ * URLs must still pass the strict post policy and buyer-intent checks.
+ */
+export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fetchImpl = fetch, stats = null) {
+  const endpoint = createSearchEndpoint(baseUrl, query);
+  const results = await requestSearxng(endpoint, accessToken, fetchImpl);
+  if (stats) stats.rawResultCount = Number(stats.rawResultCount || 0) + results.length;
+
+  return results.map((item) => {
+    const url = String(item?.url || "").trim();
+    if (!url) {
+      if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1;
+      return null;
+    }
+    let parsed;
+    try { parsed = new URL(url); } catch {
+      if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1;
+      return null;
+    }
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    if (parsed.protocol !== "https:" || host === "facebook.com" || host.endsWith(".facebook.com") || host === "instagram.com" || host.endsWith(".instagram.com") || UNSAFE_HOST_PATTERN.test(host) || !isPublicCustomerPostUrl(parsed.href)) {
+      if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1;
+      return null;
+    }
+    const title = String(item?.title || "").trim().slice(0, 500);
+    const description = String(item?.content || item?.description || "").trim().slice(0, 4000);
+    if (!title) {
+      if (stats) stats.missingTitleCount = Number(stats.missingTitleCount || 0) + 1;
+      return null;
+    }
+    if (!matchesQueryRelevance(query, title, description)) {
+      if (stats) stats.rejectedIrrelevantCount = Number(stats.rejectedIrrelevantCount || 0) + 1;
+      return null;
+    }
+    if (stats) stats.allowedPostUrlCount = Number(stats.allowedPostUrlCount || 0) + 1;
+    return {
+      title,
+      url: parsed.href,
+      date: String(item?.publishedDate || item?.published_date || "").slice(0, 100),
+      description,
+      domain: host,
+      provider: "searxng_self_hosted",
+      query: String(query).slice(0, 450),
+    };
+  }).filter(Boolean).slice(0, 20);
+}
+
+/**
+ * Store relevant public search pages as Raw Searches only.
+ * Results remain research_unqualified and are never leads by themselves.
+ */
+export async function searchSearxngRawResults(query, baseUrl, accessToken, fetchImpl = fetch, stats = null) {
+  const endpoint = createSearchEndpoint(baseUrl, query);
+  const results = await requestSearxng(endpoint, accessToken, fetchImpl);
+  if (stats) stats.rawResultCount = Number(stats.rawResultCount || 0) + results.length;
+
+  return results.map((item) => {
+    const rawUrl = String(item?.url || "").trim();
+    let parsed;
+    try { parsed = new URL(rawUrl); } catch {
+      if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1;
+      return null;
+    }
+    if (parsed.protocol !== "https:") {
+      if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1;
+      return null;
+    }
+
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    const isPost = isPublicCustomerPostUrl(parsed.href);
+    if (!isPost && stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1;
+    if (host === "facebook.com" || host.endsWith(".facebook.com") || host === "instagram.com" || host.endsWith(".instagram.com")) return null;
+    if (UNSAFE_HOST_PATTERN.test(host)) {
+      if (stats) stats.rejectedUnsafeDomainCount = Number(stats.rejectedUnsafeDomainCount || 0) + 1;
+      return null;
+    }
+
+    const title = String(item?.title || "").trim().slice(0, 500);
+    const description = String(item?.content || item?.description || "").trim().slice(0, 4000);
+    if (!title && stats) stats.missingTitleCount = Number(stats.missingTitleCount || 0) + 1;
+    const displayTitle = title || description.slice(0, 180) || host;
+    if (!matchesQueryRelevance(query, displayTitle, description)) {
+      if (stats) stats.rejectedIrrelevantCount = Number(stats.rejectedIrrelevantCount || 0) + 1;
+      return null;
+    }
+    if (isPost && stats) stats.allowedPostUrlCount = Number(stats.allowedPostUrlCount || 0) + 1;
+
+    return {
+      title: displayTitle,
+      url: parsed.href,
+      date: String(item?.publishedDate || item?.published_date || "").slice(0, 100),
+      description,
+      domain: host,
+      provider: "searxng_self_hosted",
+      query: String(query).slice(0, 450),
+    };
+  }).filter(Boolean).slice(0, 20);
 }

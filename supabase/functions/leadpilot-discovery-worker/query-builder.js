@@ -205,6 +205,8 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
   intents=["need a builder","need a contractor","house construction quote","need home renovation"];
  else if(/shoe|footwear|sneaker|sandals|slipper/.test(text))
   intents=["looking to buy shoes","need sports shoes","where can I buy footwear","shoe shop recommendation"];
+ else if(/manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(text))
+  intents=["need a supplier","looking for a manufacturer","need a wholesale supplier","request a bulk quotation"];
  const hosts=["site:linkedin.com/posts","site:x.com","site:quora.com","site:bsky.app/profile"];
  const queries=[];
  for(const target of targets){
