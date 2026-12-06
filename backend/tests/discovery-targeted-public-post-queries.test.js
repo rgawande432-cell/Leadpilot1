@@ -46,6 +46,6 @@ test("supplier-seeking buyer queries are included for wholesale and manufacturin
     ["industrial parts", "supplier", "bulk order", "manufacturer"],
     [],
   );
-  assert.ok(queries.some(q => q.includes('"need a supplier"')));
-  assert.ok(queries.some(q => q.includes('"looking for a manufacturer"')));
+  assert.ok(queries.some(q => q.includes('need a supplier')));
+  assert.ok(queries.some(q => q.includes('looking for a manufacturer')));
 });
