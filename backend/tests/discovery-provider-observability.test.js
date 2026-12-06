@@ -29,7 +29,8 @@ test("worker authenticates before retrieving provider credentials from Vault", (
 });
 
 test("SearXNG searches broadly while the strict URL allowlist still gates candidates",()=>{
- assert.ok(worker.includes("searchSearxngCustomerPosts(query,searxngEndpoint,searxngApiKey)"));
+ assert.ok(worker.includes("searchSearxngCustomerPosts(query,searxngEndpoint,searxngApiKey,fetch,searxngStats)"));
+ assert.ok(worker.includes("searxng_search_diagnostics:searxngStats"));
  assert.ok(worker.includes("isPublicCustomerPostUrl(u.href)"));
 });
 test("SearXNG and Bluesky are searched independently when both are approved",()=>{

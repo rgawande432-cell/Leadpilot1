@@ -39,3 +39,26 @@ test("reports HTTP and malformed SearXNG responses", async () => {
   await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://search.example.org", "test-token", async () => response([], 503)), /HTTP 503/);
   await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://search.example.org", "test-token", async () => ({ ok: true, json: async () => ({}) })), /missing results/);
 });
+
+
+test("reports raw engine results separately from approved public-post URLs", async () => {
+  const stats = { rawResultCount: 0, allowedPostUrlCount: 0, rejectedNonPostUrlCount: 0, missingTitleCount: 0 };
+  const results = await searchSearxngCustomerPosts(
+    "Pune need a builder",
+    "https://search.example.org",
+    "test-token",
+    async () => response([
+      { title: "Buyer post", url: "https://x.com/person/status/12345", content: "Need a builder" },
+      { title: "Generic article", url: "https://example.org/article" },
+      { title: "Directory", url: "https://example.org/directory" },
+      { title: "", url: "https://www.quora.com/Where-can-I-find-a-builder/answer/Person" },
+      { title: "Malformed URL", url: "not-a-url" },
+    ]),
+    stats,
+  );
+  assert.equal(stats.rawResultCount, 5);
+  assert.equal(stats.allowedPostUrlCount, 2);
+  assert.equal(stats.rejectedNonPostUrlCount, 3);
+  assert.equal(stats.missingTitleCount, 1);
+  assert.equal(results.length, 1);
+});
