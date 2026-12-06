@@ -96,7 +96,7 @@ test("negative search operators do not count as relevance evidence", async () =>
     "test-token",
     async () => response([
       { title: "Pune construction builder", url: "https://example.org/pune-construction", content: "Need a builder for construction in Pune" },
-      { title: "Pune jobs and hiring", url: "https://example.org/pune-jobs", content: "Construction jobs and hiring in Pune. Tender jobs." }
+      { title: "Pune jobs and hiring", url: "https://example.org/pune-jobs", content: "Open jobs and hiring in Pune. Tender jobs." }
     ]),
   );
   assert.equal(results.length, 1);
