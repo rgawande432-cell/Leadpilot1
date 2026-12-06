@@ -231,16 +231,12 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
   intents=["looking to buy shoes","need sports shoes","where can I buy footwear","shoe shop recommendation"];
  else if(/manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(text))
   intents=["need a supplier","looking for a manufacturer","need a wholesale supplier","request a bulk quotation"];
- const hosts=["site:linkedin.com/posts","site:x.com","site:quora.com","site:bsky.app/profile"];
  const queries=[];
  for(const target of targets){
   const location='"'+target.replace(/"/g,"")+'"';
   for(const intent of intents){
-   for(const site of hosts){
-    const query=location+" "+site+' "'+intent+'" "'+categoryTerm+'" -jobs -hiring -tender';
-    // Keep every query complete; never truncate a boolean expression at the provider limit.
-    if(query.length<=220)queries.push(query);
-   }
+   const query=location+' "'+intent+'" "'+categoryTerm+'" -jobs -hiring -tender';
+   if(query.length<=220)queries.push(query);
   }
  }
  return [...new Set(queries)];
