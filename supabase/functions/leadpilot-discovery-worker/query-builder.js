@@ -196,25 +196,29 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
 export function buildTargetedPublicPostQueries(category, area, terms = [], services = []) {
  const targets=String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean);
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
- const specific=[...new Set([category,...(terms||[]),...(services||[])].map(v=>String(v||"").trim()).filter(v=>v.length>=3&&!isGenericBusinessTerm(v)))].slice(0,5);
- const termClause=specific.length?"("+specific.map(v=>'"'+v.replace(/"/g,"")+'"').join(" OR ")+")":'"local service"';
- let intentClause='("looking for" OR "need" OR "want to buy" OR "want to hire" OR "recommend" OR "request a quote" OR quotation OR enquiry)';
+ const specific=[...new Set([...(terms||[]),...(services||[]),category].map(v=>String(v||"").trim()).filter(v=>v.length>=3&&!isGenericBusinessTerm(v)))];
+ const categoryTerm=String(specific[0]||category||"local service").replace(/"/g,"").trim();
+ let intents=["looking for","need","request a quote","where can I find"];
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
-  intentClause='("looking for a digital marketing agency" OR "need digital marketing" OR "need SEO services" OR "looking for SEO expert" OR "need social media marketing" OR "looking for social media manager" OR "recommend a marketing agency")';
+  intents=["need digital marketing","need SEO services","looking for marketing agency","need social media manager"];
  else if(/construct|builder|contractor|civil|house|home building|renovat/.test(text))
-  intentClause='("looking for a builder" OR "need a contractor" OR "house construction quote" OR "home construction estimate" OR "need home renovation" OR "recommend a contractor")';
+  intents=["need a builder","need a contractor","house construction quote","need home renovation"];
  else if(/shoe|footwear|sneaker|sandals|slipper/.test(text))
-  intentClause='("looking to buy shoes" OR "need sports shoes" OR "looking for footwear" OR "shoe shop recommendation" OR "where can I buy shoes")';
- const excluded=' -jobs -hiring -career -recruitment -"we provide" -"our services" -"contact us" -tender -supplier -vendor -subcontractor -news -article -directory';
+  intents=["looking to buy shoes","need sports shoes","where can I buy footwear","shoe shop recommendation"];
+ const hosts=["site:linkedin.com/posts","site:x.com","site:quora.com","site:bsky.app/profile"];
  const queries=[];
  for(const target of targets){
   const location='"'+target.replace(/"/g,"")+'"';
-  for(const site of ["site:linkedin.com/posts","site:x.com","site:quora.com","site:bsky.app/profile"])
-   queries.push(location+" "+site+" "+intentClause+" "+termClause+excluded);
+  for(const intent of intents){
+   for(const site of hosts){
+    const query=location+" "+site+' "'+intent+'" "'+categoryTerm+'" -jobs -hiring -tender';
+    // Keep every query complete; never truncate a boolean expression at the provider limit.
+    if(query.length<=220)queries.push(query);
+   }
+  }
  }
  return [...new Set(queries)];
 }
-
 export function rotateDiscoveryQueries(queries,seed=0,limit=6){const list=[...queries];if(!list.length)return[];const start=Math.abs(Number(seed)||0)%list.length;const rotated=[...list.slice(start),...list.slice(0,start)];return rotated.slice(0,Math.max(1,Math.min(Number(limit)||6,list.length)));}
 export function selectPublicPostSearchQueries(queries, seed=0, limit=2){
  const list=Array.isArray(queries)?queries:[];
