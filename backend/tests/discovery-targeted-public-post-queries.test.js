@@ -40,3 +40,15 @@ test("production discovery worker actually uses the targeted query builder", () 
   assert.match(source, /searxngQueries=rotateLocationCoverageQueries\(buildTargetedPublicPostQueries/);
   assert.match(source, /provider_queries:\[\.\.\.searxngQueries,\.\.\.blueskyQueries\]/);
 });
+
+
+test("supplier-seeking buyer queries are included for wholesale and manufacturing businesses", () => {
+  const queries = buildTargetedPublicPostQueries(
+    "Industrial Manufacturing",
+    "Pune, Maharashtra, India",
+    ["industrial parts", "supplier", "bulk order", "manufacturer"],
+    [],
+  );
+  assert.ok(queries.some(q => q.includes('"need a supplier"')));
+  assert.ok(queries.some(q => q.includes('"looking for a manufacturer"')));
+});
