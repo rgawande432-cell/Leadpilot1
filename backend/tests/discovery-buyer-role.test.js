@@ -81,3 +81,18 @@ test("multi-location matching does not accept unrelated cities from shared state
  const delhi=classify("Looking for shoes in Delhi under 2000",["shoes"],"Pune, Maharashtra, India; Mumbai, Maharashtra, India","2026-12-05",false);
  assert.equal(delhi.areaMatch,false);
 });
+
+
+test("a business seeking a supplier is a buyer, not a seller or procurement-only signal",()=>{
+ const result=classify("We need a reliable supplier for 500 office chairs in Pune. Please share a quotation.",["office chairs","supplier"],"Pune",new Date().toISOString());
+ assert.equal(result.buyerRole,"customer_or_buyer");
+ assert.equal(result.intent,"explicit");
+ assert.ok(result.score>=70);
+});
+
+test("a manufacturer advertising its own products remains excluded as a seller",()=>{
+ const result=classify("We are a manufacturer and supplier of office chairs in Pune. Contact us for wholesale orders.",["office chairs","supplier"],"Pune",new Date().toISOString());
+ assert.equal(result.buyerRole,"seller_or_promotion");
+ assert.equal(result.intent,"research");
+ assert.equal(result.score,0);
+});
