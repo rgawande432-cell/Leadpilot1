@@ -1,5 +1,29 @@
 import { isPublicCustomerPostUrl } from "./public-customer-post-policy.js";
 
+const X_SNOWFLAKE_EPOCH_MS = 1288834974657;
+
+export function resolvePublishedDate(item, value) {
+  const supplied = String(item?.publishedDate || item?.published_date || "").trim();
+  if (supplied) return supplied.slice(0, 100);
+  try {
+    const url = new URL(String(value || ""));
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    if (host !== "x.com" && host !== "twitter.com") return "";
+    const match = url.pathname.match(/\/status\/(\d+)/);
+    if (!match) return "";
+    const snowflake = BigInt(match[1]);
+    if (snowflake < (1n << 22n)) return "";
+    const timestamp = Number((snowflake >> 22n) + BigInt(X_SNOWFLAKE_EPOCH_MS));
+    const date = new Date(timestamp);
+    if (!Number.isFinite(timestamp) || Number.isNaN(date.getTime())) return "";
+    if (timestamp < Date.UTC(2010, 0, 1) || timestamp > Date.now() + 5 * 60 * 1000) return "";
+    return date.toISOString();
+  } catch {
+    return "";
+  }
+}
+
+
 const APPROVED_ENGINES = "bing,startpage,yahoo";
 const QUERY_STOP_WORDS = new Set([
   "site","com","posts","profile","looking","need","want","buy","hire","recommend","request","quote","quotation","enquiry","estimate","where","can","find","for","the","and","with","from","near","under","within","please","anyone","best","local","what","who","you","your","are","to","of","in","is","a","an","or","not"
@@ -105,7 +129,7 @@ export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fe
     return {
       title,
       url: parsed.href,
-      date: String(item?.publishedDate || item?.published_date || "").slice(0, 100),
+      date: resolvePublishedDate(item, parsed.href),
       description,
       domain: host,
       provider: "searxng_self_hosted",
@@ -157,7 +181,7 @@ export async function searchSearxngRawResults(query, baseUrl, accessToken, fetch
     return {
       title: displayTitle,
       url: parsed.href,
-      date: String(item?.publishedDate || item?.published_date || "").slice(0, 100),
+      date: resolvePublishedDate(item, parsed.href),
       description,
       domain: host,
       provider: "searxng_self_hosted",

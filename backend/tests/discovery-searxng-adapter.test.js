@@ -102,3 +102,34 @@ test("negative search operators do not count as relevance evidence", async () =>
   assert.equal(results.length, 1);
   assert.equal(results[0].url, "https://example.org/pune-construction");
 });
+
+
+test("derives a trustworthy publication timestamp from an X snowflake post URL", async () => {
+  const expected = Date.parse("2026-12-05T12:00:00.000Z");
+  const snowflake = ((BigInt(expected - 1288834974657) << 22n) + 7n).toString();
+  const results = await searchSearxngRawResults(
+    "Pune need a builder construction",
+    "https://search.example.org",
+    "test-token",
+    async () => response([
+      { title: "Recent buyer post", url: "https://x.com/person/status/" + snowflake, content: "Looking for a builder in Pune construction" },
+    ]),
+  );
+  assert.equal(results.length, 1);
+  assert.equal(Date.parse(results[0].date), expected);
+});
+
+test("does not invent publication dates for non-X URLs or invalid X IDs", async () => {
+  const results = await searchSearxngRawResults(
+    "Pune need a builder construction",
+    "https://search.example.org",
+    "test-token",
+    async () => response([
+      { title: "Quora post", url: "https://www.quora.com/Where-can-I-find-a-builder-in-Pune/answer/Person", content: "Need a builder in Pune construction" },
+      { title: "Invalid X ID", url: "https://x.com/person/status/12345", content: "Need a builder in Pune construction" },
+    ]),
+  );
+  assert.equal(results.length, 2);
+  assert.equal(results[0].date, "");
+  assert.equal(results[1].date, "");
+});
