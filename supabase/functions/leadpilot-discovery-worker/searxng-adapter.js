@@ -21,7 +21,7 @@ export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fe
   }
 
   const endpoint = new URL("/search", base.origin);
-  endpoint.searchParams.set("q", String(query).trim().slice(0, 500));
+  endpoint.searchParams.set("q", String(query).trim().slice(0, 450));
   endpoint.searchParams.set("format", "json");
   endpoint.searchParams.set("categories", "general");
   endpoint.searchParams.set("safesearch", "1");
@@ -60,7 +60,7 @@ export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fe
           description: String(item.content || item.description || "").trim().slice(0, 4000),
           domain: parsed.hostname.toLowerCase().replace(/^www\./, ""),
           provider: "searxng_self_hosted",
-          query: String(query).slice(0, 500),
+          query: String(query).slice(0, 450),
         };
       })
       .filter((item) => item && item.title)
