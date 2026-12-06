@@ -819,20 +819,31 @@ $('clearReadNotifications').onclick=async()=>{if(!confirm('Delete all read notif
 $('checkSources').onclick=async()=>{$('checkSources').disabled=true;$('sourceStatusMsg').textContent='Checking provider credentials and source catalog…';const r=await db.functions.invoke('provider-status',{body:{business_id:biz.id}});$('checkSources').disabled=false;if(r.error){$('sourceStatusMsg').textContent='Provider status check failed: '+r.error.message;return;}const d=r.data;if(d?.status!=='checked'){$('sourceStatusMsg').textContent=d?.error||'Provider status check failed.';return;}const p=d.providers;$('sourceStatusMsg').innerHTML='<b>Live provider status</b><ul><li>Bluesky public customer-post search: <b>'+esc(p.bluesky_public_search?.status||'not configured')+'</b> · '+(p.bluesky_public_search?.enabled?'Official public API enabled; no API key required':'Disabled')+'</li><li>Tavily Web Search API: <b>'+esc(p.tavily_web_search.status)+'</b> · '+(p.tavily_web_search.configured?'Secure API key configured':'Optional key not configured')+'</li><li>Customer-intent discovery: <b>'+esc(p.customer_intent_discovery?.status||'not configured')+'</b> · '+esc(p.customer_intent_discovery?.primary||'No provider')+'</li><li>Inbound enquiry capture: <b>'+esc(p.inbound_enquiry_capture?.status||'not configured')+'</b> · Public directory, direct enquiry form and consent-based buyer request portal</li><li>OpenAI content generation: '+(p.openai_content_generation.configured?'Key configured':'Free business-specific templates active; AI API optional')+'</li><li>Facebook/Instagram: '+(p.meta_facebook_instagram.connected?'Connected':'Not connected')+'</li><li>Google Business Profile: '+(p.google_business_profile.connected?'Connected':'Not connected')+'</li><li>WhatsApp opt-in: '+(p.whatsapp_opt_in.connected?'Connected':'Not connected')+'</li></ul><p>'+esc(d.note)+'</p>';};
 }
 async function loadRawSearches(){
- const box=$('rawSearchesContent'),badge=$('rawSearchesBadge');
- if(!box||!biz)return;
- box.innerHTML='<div class="stat">Loading saved raw search results…</div>';
- const {data,error}=await db.from('ai_discovery_search_results').select('id,provider,query,title,url,snippet,domain,published_at,classification,created_at').eq('business_id',biz.id).order('created_at',{ascending:false}).limit(100);
- if(error){box.innerHTML='<div class="stat">Raw search records are temporarily unavailable. Please retry.</div>';if(badge)badge.textContent='Retry';return;}
- const rows=data||[];
- if(badge)badge.textContent=rows.length+' saved result'+(rows.length===1?'':'s');
- if(!rows.length){box.innerHTML='<div class="stat"><b>No raw search results saved yet</b><small>Background discovery has not stored results for this business. No leads are fabricated.</small></div>';return;}
- box.innerHTML=rows.map(r=>{
-  let link='';
-  try{const u=new URL(r.url||'');if(u.protocol==='https:'||u.protocol==='http:')link='<a target="_blank" rel="noopener noreferrer" href="'+esc(u.href)+'">Open source ↗</a>';}catch{}
-  const created=r.created_at?new Date(r.created_at).toLocaleString():'Date unavailable';
-  return '<article class="stat" style="margin:8px 0"><b>'+esc(r.title||'Search result without title')+'</b><small><b>Business / source:</b> '+esc(r.domain||'Domain not extracted')+'</small><small><b>Search query:</b> '+esc(r.query||'Not recorded')+'</small><small><b>Provider:</b> '+esc(r.provider||'Unknown')+' · <b>Classification:</b> '+esc(r.classification||'Unclassified')+'</small><p>'+esc(r.snippet||'No snippet available')+'</p><small><b>Published:</b> '+esc(r.published_at||'Not provided')+' · <b>Captured:</b> '+esc(created)+'</small>'+(link?'<small>'+link+'</small>':'')+'<small>Research candidate only. Customer identity or intent is not confirmed unless independently verified.</small></article>';
- }).join('');
+  const box=$('rawSearchesContent'),badge=$('rawSearchesBadge');
+  if(!box||!biz)return;
+  box.innerHTML='<div class="stat">Loading saved raw search results…</div>';
+  const {data,error}=await db.from('ai_discovery_search_results').select('id,provider,query,title,url,snippet,domain,published_at,classification,created_at').eq('business_id',biz.id).order('created_at',{ascending:false}).limit(150);
+  if(error){box.innerHTML='<div class="stat">Raw search records are temporarily unavailable. Please retry.</div>';if(badge)badge.textContent='Retry';return;}
+  const blockedRawDomains=['pornhub.com','youporn.com','xvideos.com','xnxx.com','xhamster.com','redtube.com','tube8.com','spankbang.com','youjizz.com','eporner.com','xvideos2.com','onlyfans.com','facebook.com','instagram.com','google.com','bing.com','duckduckgo.com','search.yahoo.com'];
+  const sourceRows=data||[];
+  const rows=sourceRows.filter(r=>{
+   try{
+    const u=new URL(r.url||'');
+    if(u.protocol!=='https:')return false;
+    const host=u.hostname.toLowerCase().replace(/^www\./,'');
+    return !blockedRawDomains.some(d=>host===d||host.endsWith('.'+d));
+   }catch{return false;}
+  });
+  const hiddenCount=sourceRows.length-rows.length;
+  if(badge)badge.textContent=rows.length+' safe result'+(rows.length===1?'':'s');
+  const hiddenNote=hiddenCount?'<small>'+hiddenCount+' unsafe, deferred-platform, search-portal or non-HTTPS result(s) hidden from view. Original records are retained for audit.</small>':'';
+  if(!rows.length){box.innerHTML='<div class="stat"><b>No safe raw search results to display</b><small>New discovery results appear here after the background worker completes a scan. No leads are fabricated.</small>'+hiddenNote+'</div>';return;}
+  box.innerHTML=hiddenNote+rows.map(r=>{
+   let link='';
+   try{const u=new URL(r.url||'');if(u.protocol==='https:')link='<a target="_blank" rel="noopener noreferrer" href="'+esc(u.href)+'">Open source ↗</a>';}catch{}
+   const created=r.created_at?new Date(r.created_at).toLocaleString():'Date unavailable';
+   return '<article class="stat" style="margin:8px 0"><b>'+esc(r.title||'Search result without title')+'</b><small><b>Business / source:</b> '+esc(r.domain||'Domain not extracted')+'</small><small><b>Search query:</b> '+esc(r.query||'Not recorded')+'</small><small><b>Provider:</b> '+esc(r.provider||'Unknown')+' · <b>Classification:</b> '+esc(r.classification||'Unclassified')+'</small><p>'+esc(r.snippet||'No snippet available')+'</p><small><b>Published:</b> '+esc(r.published_at||'Not provided')+' · <b>Captured:</b> '+esc(created)+'</small>'+(link?'<small>'+link+'</small>':'')+'<small>Research candidate only. Customer identity or intent is not confirmed unless independently verified.</small></article>';
+  }).join('');
 }
 async function loadGrowthEngine(){
  const oppBox=$('growthEngineOpportunities'),expBox=$('growthEngineExperiments');
