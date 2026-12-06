@@ -1,17 +1,81 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPublicPostQueries, expandBuyerTerms } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
+import { buildPublicPostQueries, expandBuyerTerms, normalizeSearchArea, queryCoversTargetArea, rotateLocationCoverageQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 
-test("digital marketing scans use direct local buyer-intent phrases and synonyms",()=>{
+test("digital marketing scans include local buyer phrases and service synonyms",()=>{
  const terms=expandBuyerTerms("Digital Marketing",["digital marketing","lead generation"],["social media marketing"]);
  const queries=buildPublicPostQueries("Digital Marketing","Pune",terms,["social media marketing"]);
- assert.deepEqual(queries,["Pune need digital marketing","Pune looking for SEO help","Pune anyone recommend social media marketing"]);
+ assert.ok(queries.some(q=>q.includes("looking for a digital marketing agency")));
  for(const expected of ["marketing agency","seo","social media manager","google ads"])assert.ok(terms.includes(expected));
 });
 
-test("construction scans search for homeowner and contractor requests",()=>{
+test("construction scans include homeowner and contractor phrases",()=>{
  const terms=expandBuyerTerms("Construction services",["construction"],["house construction"]);
  const queries=buildPublicPostQueries("Construction services","Pune",terms,["house construction"]);
- assert.deepEqual(queries,["Pune need a contractor","Pune looking for a builder","Pune ghar banwana hai"]);
+ assert.ok(queries.some(q=>q.includes("need a contractor")));
  for(const expected of ["builder","contractor","civil contractor","घर बनवाना"])assert.ok(terms.includes(expected));
+});
+
+test("footwear searches expand into useful product synonyms",()=>{
+ const terms=expandBuyerTerms("Footwear",["footwear"],[]);
+ const queries=buildPublicPostQueries("Footwear","Pune",terms,[]);
+ for(const expected of ["shoes","sneakers","sports shoes","sandals"])assert.ok(terms.includes(expected));
+ assert.ok(queries.some(q=>q.includes("footwear")&&q.includes("shoes")));
+});
+
+test("electronics and local services receive relevant search synonyms",()=>{
+ const electronics=expandBuyerTerms("Electronics",["electronics"],[]);
+ const plumbing=expandBuyerTerms("Plumbing service",["plumbing"],[]);
+ for(const expected of ["smartphone","laptop","mobile shop"])assert.ok(electronics.includes(expected));
+ for(const expected of ["plumber","plumbing service","electrician"])assert.ok(plumbing.includes(expected));
+});
+
+test("generic query fallback uses the actual business service terms",()=>{
+ const queries=buildPublicPostQueries("local service","Pune",["roof repair","waterproofing"],[]);
+ assert.ok(queries.every(q=>q.includes("roof repair")&&q.includes("waterproofing")));
+});
+
+test("search area strips state/country noise while retaining a neighborhood and city",()=>{
+ assert.equal(normalizeSearchArea("Pune, Maharashtra, India"),"Pune");
+ assert.equal(normalizeSearchArea("Kothrud, Pune, Maharashtra, India"),"Kothrud Pune");
+ assert.equal(normalizeSearchArea("Pune"),"Pune");
+});
+test("public-post search phrases use normalized location, not exact full-address matching",()=>{
+ const terms=expandBuyerTerms("Digital Marketing",["digital marketing"],["SEO"]);
+ const queries=buildPublicPostQueries("Digital Marketing","Pune, Maharashtra, India",terms,["SEO"]);
+ assert.ok(queries.every(q=>q.startsWith("Pune ")));
+ assert.ok(queries.some(q=>q.includes("looking for SEO help")));
+});
+
+test("multiple target locations are searched together and normalized independently",()=>{
+ assert.equal(normalizeSearchArea("Pune, Maharashtra, India; Mumbai, Maharashtra, India"),'("Pune" OR "Mumbai")');
+ const terms=expandBuyerTerms("Footwear",["shoes"],[]);
+ const queries=buildPublicPostQueries("Footwear","Pune, Maharashtra, India; Mumbai, Maharashtra, India",terms,[]);
+ assert.ok(queries.some(q=>q.startsWith("Pune ")));
+ assert.ok(queries.some(q=>q.startsWith("Mumbai ")));
+ assert.ok(queries.every(q=>!q.includes('"Pune" OR "Mumbai"')));
+});
+
+test("query area context is isolated to the city that generated the query",()=>{
+ const queries=buildPublicPostQueries("Footwear","Pune, Maharashtra, India; Mumbai, Maharashtra, India",["shoes"],[]);
+ const puneQuery=queries.find(q=>q.startsWith("Pune "));
+ const mumbaiQuery=queries.find(q=>q.startsWith("Mumbai "));
+ assert.equal(queryCoversTargetArea(puneQuery,"Pune;Mumbai"),true);
+ assert.equal(queryCoversTargetArea(puneQuery,"Delhi;Mumbai"),false);
+ assert.equal(queryCoversTargetArea(mumbaiQuery,"Pune;Mumbai"),true);
+});
+
+test("location coverage rotation includes every configured city even when there are more locations than the normal query budget",()=>{
+ const area="Pune;Mumbai;Nashik;Delhi;Bengaluru";
+ const queries=buildPublicPostQueries("Footwear",area,["shoes"],[]);
+ const selected=rotateLocationCoverageQueries(queries,area,4,3);
+ for(const city of ["Pune","Mumbai","Nashik","Delhi","Bengaluru"])assert.ok(selected.some(q=>q.startsWith(city+" ")),city+" missing");
+});
+
+test("all configured locations remain represented beyond six cities",()=>{
+ const cities=["Pune","Mumbai","Nashik","Delhi","Bengaluru","Hyderabad","Chennai","Kolkata"];
+ const area=cities.join(";");
+ const queries=buildPublicPostQueries("Footwear",area,["shoes"],[]);
+ const selected=rotateLocationCoverageQueries(queries,area,11,3);
+ for(const city of cities)assert.ok(selected.some(q=>q.startsWith(city+" ")),city+" missing");
 });

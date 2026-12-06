@@ -4,21 +4,122 @@ export const cleanBusinessTerms = (terms = []) => [...new Set(terms.map((value) 
 export function expandBuyerTerms(category,terms=[],services=[]){
  const text=[category,...terms,...services].map(v=>String(v||"").toLowerCase()).join(" ");
  const extras=[];
+ const add=(...values)=>extras.push(...values);
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
-  extras.push("digital marketing","marketing agency","SEO","search engine optimization","social media marketing","social media manager","Google Ads","PPC","lead generation","branding","online marketing");
+  add("digital marketing","marketing agency","SEO","search engine optimization","social media marketing","social media manager","Google Ads","PPC","lead generation","branding","online marketing");
  if(/construct|builder|contractor|civil|house|home building|renovat|flat development/.test(text))
-  extras.push("builder","contractor","civil contractor","house construction","home construction","home builder","renovation","ghar banwana","ghar banane ke liye","मकान बनवाना","घर बनवाना");
+  add("builder","contractor","civil contractor","house construction","home construction","home builder","renovation","ghar banwana","ghar banane ke liye","मकान बनवाना","घर बनवाना");
+ if(/shoe|footwear|sneaker|sandals|slipper|जूता|चप्पल/.test(text))
+  add("shoes","footwear","sneakers","sports shoes","running shoes","formal shoes","sandals","slippers","जूते","चप्पल");
+ if(/fashion|apparel|clothing|garment|boutique|dress|साड़ी|कपड़े/.test(text))
+  add("clothing","garments","fashion wear","women's clothing","men's clothing","kids clothing","boutique","saree","dress material","कपड़े","साड़ी");
+ if(/mobile|smartphone|phone|laptop|computer|electronics|gadget/.test(text))
+  add("mobile phone","smartphone","laptop","computer","electronics","mobile shop","phone repair","मोबाइल","लैपटॉप");
+ if(/furniture|sofa|bed|wardrobe|interior/.test(text))
+  add("furniture","sofa","bed","wardrobe","modular kitchen","home furniture","interior design","फर्नीचर","सोफा");
+ if(/appliance|refrigerator|fridge|washing machine|air conditioner|ac repair/.test(text))
+  add("home appliances","refrigerator","washing machine","air conditioner","AC repair","appliance repair");
+ if(/jewell|gold|diamond|silver/.test(text))
+  add("jewellery","gold jewellery","silver jewellery","diamond ring","jewellery shop","सोने के गहने");
+ if(/solar|solar panel|inverter/.test(text))
+  add("solar panel","solar installation","rooftop solar","solar system","solar installer");
+ if(/plumb|electrician|electrical|wiring/.test(text))
+  add("plumber","plumbing service","electrician","electrical repair","house wiring");
+ if(/tuition|coaching|classes|education|training|course/.test(text))
+  add("tuition classes","coaching classes","home tutor","training institute","online classes");
+ if(/salon|beauty|spa|parlour|parlor/.test(text))
+  add("salon","beauty parlour","beauty salon","spa","hair stylist");
+ if(/cater|food|restaurant|bakery|cake/.test(text))
+  add("catering service","food order","restaurant","bakery","custom cake");
+ if(/car repair|automobile|garage|vehicle service|bike repair/.test(text))
+  add("car repair","bike repair","vehicle servicing","garage","mechanic");
  return cleanBusinessTerms([...(terms||[]),...(services||[]),...extras]);
 }
-export function buildPublicPostQueries(category,area,terms=[],services=[]){
- const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
- const a=String(area||"India").trim();
- if(/construct|builder|contractor|civil|house|home building|renovat|flat development/.test(text))
-  return [a+" need a contractor",a+" looking for a builder",a+" ghar banwana hai"];
- if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
-  return [a+" need digital marketing",a+" looking for SEO help",a+" anyone recommend social media marketing"];
- return [a+" need "+category,a+" looking for "+category,a+" anyone recommend "+category];
+export function normalizeSearchArea(area){
+ const indiaStates=new Set(["andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat","haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh","maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab","rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh","uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry"]);
+ const targets=String(area||"India").split(/[;|]/).map(value=>value.trim()).filter(Boolean);
+ const normalized=targets.map(target=>{
+  const parts=target.split(",").map(part=>part.trim()).filter(Boolean);
+  const localParts=parts.filter(part=>!["india","bharat"].includes(part.toLowerCase())&&!indiaStates.has(part.toLowerCase()));
+  return (localParts.slice(0,2).join(" ")||parts[0]||"India").replace(/\s+/g," ").trim();
+ }).filter(Boolean);
+ const unique=[...new Set(normalized)];
+ return unique.length>1?"("+unique.map(value=>'"'+value.replace(/"/g,"")+'"').join(" OR ")+")":unique[0]||"India";
 }
+function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
+ const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
+ const a=normalizeSearchArea(area);
+ const clean=(queries)=>[...new Set(queries.map(q=>String(q).replace(/\s+/g," ").trim()))].slice(0,6);
+ if(/real estate|property|flat|apartment|residential|housing/.test(text))
+  return clean([
+   `${a} ("looking to buy a flat" OR "looking for an apartment" OR "need a 2BHK")`,
+   `${a} ("looking for 3BHK" OR "buying a house" OR "flat recommendations")`,
+   `${a} ("budget" OR "under budget") (flat OR apartment OR property) (looking OR buy)`,
+   `${a} ("घर खरीदना है" OR "फ्लैट चाहिए" OR "मकान खरीदना है" OR "घर चाहिए")`,
+   `${a} ("recommend a property" OR "suggest a project" OR "builder recommendation")`,
+   `${a} ("ready to move" OR "resale flat") (looking OR need OR buy)`
+  ]);
+ if(/construct|builder|contractor|civil|house|home building|renovat/.test(text))
+  return clean([
+   `${a} ("looking for a builder" OR "need a contractor" OR "recommend a contractor")`,
+   `${a} ("house construction" OR "home construction") (quotation OR estimate OR quote)`,
+   `${a} ("ghar banwana hai" OR "ghar banane ke liye" OR "घर बनवाना है" OR "मकान बनवाना है")`,
+   `${a} ("looking for a civil contractor" OR "need home renovation" OR "renovation contractor")`,
+   `${a} ("planning to build my house" OR "want to construct my home")`,
+   `${a} ("need a builder" OR "construction work") (recommend OR suggest OR quote)`
+  ]);
+ if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
+  return clean([
+   `${a} ("looking for a digital marketing agency" OR "need digital marketing")`,
+   `${a} ("need SEO services" OR "looking for SEO expert" OR "looking for SEO help" OR "SEO agency recommendation")`,
+   `${a} ("looking for social media manager" OR "need social media marketing")`,
+   `${a} ("recommend a digital marketing agency" OR "suggest a marketing agency")`,
+   `${a} ("need leads for my business" OR "want to grow my business") (marketing OR SEO)`,
+   `${a} ("digital marketing services" OR "SEO services") (quotation OR budget OR price)`
+  ]);
+ const specific=(terms||[]).filter(t=>String(t||"").trim().length>=3&&!isGenericBusinessTerm(t)).slice(0,4);
+ const term=String(specific[0]||category||"service").trim();
+ const termGroup=specific.length>1?`("${specific.map(t=>String(t).replace(/"/g,"")).join('" OR "')}")`:`"${term}"`;
+ const buyerPhrases='("looking for" OR "need" OR "want to buy" OR "want to hire" OR "recommend" OR "suggest")';
+ return clean([
+  `${a} ${buyerPhrases} ${termGroup}`,
+  `${a} ("anyone recommend" OR "can anyone suggest" OR "where can I find") ${termGroup}`,
+  `${a} ("price" OR "cost" OR "budget" OR "quotation" OR "estimate") ${termGroup}`,
+  `${a} ("chahiye" OR "mujhe chahiye" OR "खरीदना है" OR "मुझे चाहिए" OR "कहाँ मिलेगा") ${termGroup}`,
+  `${a} ("looking to purchase" OR "want to buy" OR "planning to hire") ${termGroup}`,
+  `${a} ("quote" OR "quotation" OR "estimate" OR "service required") ${termGroup}`
+ ]);
+}
+export function buildPublicPostQueries(category,area,terms=[],services=[]){
+ const targets=String(area||"India").split(/[;|]/).map(value=>value.trim()).filter(Boolean);
+ const queries=targets.flatMap(target=>buildPublicPostQueriesForArea(category,normalizeSearchArea(target),terms,services));
+ return [...new Set(queries)].slice(0,Math.max(6,targets.length*6));
+}
+export function rotateLocationCoverageQueries(queries,area,seed=0,limit=6){
+ const targets=String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean);
+ const list=Array.isArray(queries)?queries:[];
+ if(!targets.length)return rotateDiscoveryQueries(list,seed,limit);
+ const groups=targets.map(target=>list.filter(query=>String(query||"").toLowerCase().startsWith(target.toLowerCase()+" ")));
+ const start=Math.abs(Number(seed)||0)%Math.max(1,groups.length);
+ const selected=[];
+ for(let i=0;i<groups.length;i++){
+  const group=groups[(start+i)%groups.length];
+  if(group.length)selected.push(group[(start+i)%group.length]);
+ }
+ const max=Math.max(Number(limit)||6,selected.length);
+ const remaining=rotateDiscoveryQueries(list,seed,max).filter(query=>!selected.includes(query));
+ return [...selected,...remaining].slice(0,max);
+}
+export function queryCoversTargetArea(query,area){
+ const text=" "+String(query||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()+" ";
+ const indiaStates=new Set(["andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat","haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh","maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab","rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh","uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry","india","bharat"]);
+ const targets=String(area||"").split(/[;|]/).map(value=>{
+  const parts=value.split(",").map(part=>part.trim()).filter(part=>!indiaStates.has(part.toLowerCase()));
+  return parts.slice(0,2).join(" ").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+ }).filter(Boolean);
+ return targets.some(target=>target.split(/\s+/).filter(Boolean).every(token=>text.includes(" "+token+" ")));
+}
+
 export function chooseBusinessCategory(niche, businessType, services = []) {
  const candidates=[niche,businessType,...services].map(v=>String(v||"").trim()).filter(Boolean);
  return candidates.find(v=>/construct|renovat|building|builder|contractor|civil/i.test(v))||candidates.find(v=>!isGenericBusinessTerm(v))||candidates[0]||"local business";
@@ -40,34 +141,39 @@ function budgetIntent(category,terms,profile={}) {
 export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  const generic=isGenericBusinessTerm(category),safeCategory=generic?"local business":String(category||"local business").trim(),safeArea=String(area||"India").trim(),main=cleanBusinessTerms(terms).slice(0,6);
  if(generic&&!main.length)return [`"${safeArea}" local business ("looking for" OR "need" OR "recommend" OR "request a quote") -news -article -press release`];
- const product=main[0]||safeCategory,phrases=main.length?main.map(t=>`"${t}"`).join(" OR "):`"${safeCategory}"`,base=`"${safeArea}" (${phrases})`,sites=["site:reddit.com","site:quora.com","site:facebook.com/groups","site:linkedin.com/posts"],exclude=" -news -article -press release -market report -tender -government -directory -catalog -review -guide";
+ const phrases=main.length?main.map(t=>`"${t}"`).join(" OR "):`"${safeCategory}"`,base=`"${safeArea}" (${phrases})`,sites=["site:quora.com","site:linkedin.com/posts","site:x.com","site:bsky.app/profile"],exclude=" -news -article -press release -market report -tender -government -directory -catalog -review -guide";
+ const indiaStates=new Set(["andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat","haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh","maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab","rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh","uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry","india"]);
+ const areaParts=String(area||"India").split(",").map(part=>part.trim()).filter(Boolean);
+ const searchAreas=areaParts.slice(0,2).filter(part=>!indiaStates.has(part.toLowerCase()));
+ const searchAreaClause=searchAreas.length?(`(${searchAreas.map(part=>`"${part.replace(/"/g,"")}"`).join(" OR ")})`):`"${safeArea}"`;
+ const publicPostBase=`${searchAreaClause} (${phrases})`;
  const budgets=budgetIntent(safeCategory,main,profile);
  const lanes=[
- `${base} ("looking for" OR "need" OR "seeking" OR "request a quote") (${product})`,
- `${base} (buy OR purchase OR "want to buy" OR "where can I buy" OR "where to buy") (${product})`,
- `${base} ("anyone recommend" OR "recommend a" OR "suggest a" OR "trusted" OR "reliable") (${product})`,
- `${base} ("price for" OR "price of" OR "cost" OR "quotation" OR "quote" OR "estimate") (${product})`,
- `${base} (${budgets}) (${product})`,
- `${base} ("chahiye" OR "mujhe chahiye" OR "kharidna hai" OR "buy karna" OR "mangwana hai") (${product})`,
- `${base} ("मुझे चाहिए" OR "खरीदना है" OR "कहाँ मिलेगा" OR "कहां मिलेगा" OR "कीमत" OR "बजट") (${product})`,
- `${base} ("need a" OR "need an" OR "need some" OR "need someone") (${product})`,
- `${base} ("looking to purchase" OR "planning to buy" OR "ready to buy" OR "want to purchase") (${product})`,
- `${base} ("request a quote" OR "get quotation" OR "estimate needed" OR "quotation required") (${product})`,
- `${base} ("urgent" OR "today" OR "this week" OR "asap") ("need" OR "looking for" OR "hire" OR "buy") (${product})`,
- `${base} ("bulk" OR "wholesale" OR "quantity" OR "multiple" OR "for project") ("need" OR "quote" OR "supplier") (${product})`,
- `${base} ("available near me" OR "shop near me" OR "supplier near me" OR "service in") (${product})`,
- `${base} ("which shop" OR "which seller" OR "which brand" OR "best place to buy") (${product})`,
- `${base} ("recommendation needed" OR "suggestions needed" OR "please suggest") (${product})`,
- `${sites[0]} ${base} ("looking for" OR "need" OR "recommend" OR "quote")`,
- `${sites[1]} ${base} ("need" OR "price" OR "recommend" OR "buy" OR "quotation")`,
- `${sites[2]} ${base} ("looking for" OR "need" OR "quotation" OR "recommend")`,
- `${sites[3]} ${base} ("looking for" OR "need" OR "request" OR "buy")`,
- `${base} ("budget" OR "within my budget" OR "price range" OR "affordable") (${product})`,
- `${base} ("compare price" OR "price comparison" OR "best price" OR "cost estimate") (${product})`,
- `${base} ("customer requirement" OR "buyer requirement" OR "looking to hire") (${product})`,
- `${base} ("कितने का" OR "कीमत" OR "दाम" OR "बजट" OR "चाहिए") (${product})`,
- `${base} ("lead" OR "inquiry" OR "enquiry" OR "contact for") (${product})`,
- `${base} ("booking" OR "appointment" OR "availability" OR "schedule") (${product})`
+ `${base} ("looking for" OR "need" OR "seeking" OR "request a quote")`,
+ `${base} (buy OR purchase OR "want to buy" OR "where can I buy" OR "where to buy")`,
+ `${base} ("anyone recommend" OR "recommend a" OR "suggest a" OR "trusted" OR "reliable")`,
+ `${base} ("price for" OR "price of" OR "cost" OR "quotation" OR "quote" OR "estimate")`,
+ `${base} (${budgets})`,
+ `${base} ("chahiye" OR "mujhe chahiye" OR "kharidna hai" OR "buy karna" OR "mangwana hai")`,
+ `${base} ("मुझे चाहिए" OR "खरीदना है" OR "कहाँ मिलेगा" OR "कहां मिलेगा" OR "कीमत" OR "बजट")`,
+ `${base} ("need a" OR "need an" OR "need some" OR "need someone")`,
+ `${base} ("looking to purchase" OR "planning to buy" OR "ready to buy" OR "want to purchase")`,
+ `${base} ("request a quote" OR "get quotation" OR "estimate needed" OR "quotation required")`,
+ `${base} ("urgent" OR "today" OR "this week" OR "asap") ("need" OR "looking for" OR "hire" OR "buy")`,
+ `${base} ("bulk" OR "wholesale" OR "quantity" OR "multiple" OR "for project") ("need" OR "quote" OR "supplier")`,
+ `${base} ("available near me" OR "shop near me" OR "supplier near me" OR "service in")`,
+ `${base} ("which shop" OR "which seller" OR "which brand" OR "best place to buy")`,
+ `${base} ("recommendation needed" OR "suggestions needed" OR "please suggest")`,
+ `${sites[0]} ${publicPostBase} ("looking for" OR "need" OR "recommend" OR "quote")`,
+ `${sites[1]} ${publicPostBase} ("need" OR "price" OR "recommend" OR "buy" OR "quotation")`,
+ `${sites[2]} ${publicPostBase} ("looking for" OR "need" OR "quotation" OR "recommend")`,
+ `${sites[3]} ${publicPostBase} ("looking for" OR "need" OR "request" OR "buy")`,
+ `${base} ("budget" OR "within my budget" OR "price range" OR "affordable")`,
+ `${base} ("compare price" OR "price comparison" OR "best price" OR "cost estimate")`,
+ `${base} ("customer requirement" OR "buyer requirement" OR "looking to hire")`,
+ `${base} ("कितने का" OR "कीमत" OR "दाम" OR "बजट" OR "चाहिए")`,
+ `${base} ("lead" OR "inquiry" OR "enquiry" OR "contact for")`,
+ `${base} ("booking" OR "appointment" OR "availability" OR "schedule")`
  ];
  if(/construction|builder|contractor|house|home building|renovat/i.test(safeCategory+" "+main.join(" "))){
   const bookingLane=lanes.find(q=>q.includes('"booking"'));
@@ -83,3 +189,17 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  return [...new Set(lanes.map(q=>(q+exclude+" -subcontractor -supplier -vendor -labour -tender").replace(/\s+/g," ").trim()))].slice(0,25);
 }
 export function rotateDiscoveryQueries(queries,seed=0,limit=6){const list=[...queries];if(!list.length)return[];const start=Math.abs(Number(seed)||0)%list.length;const rotated=[...list.slice(start),...list.slice(0,start)];return rotated.slice(0,Math.max(1,Math.min(Number(limit)||6,list.length)));}
+export function selectPublicPostSearchQueries(queries, seed=0, limit=2){
+ const list=Array.isArray(queries)?queries:[];
+ const sitePattern=/site:(?:quora\.com|linkedin\.com\/posts|x\.com|bsky\.app\/profile)/i;
+ const targeted=list.filter(query=>sitePattern.test(String(query||"")));
+ const source=targeted.length?targeted:list;
+ if(!source.length)return[];
+ const start=Math.abs(Number(seed)||0)%source.length;
+ const rotated=[...source.slice(start),...source.slice(0,start)];
+ const selected=rotated.slice(0,Math.max(1,Math.min(Number(limit)||2,source.length)));
+ if(selected.length<limit){
+  for(const query of list){if(selected.length>=limit)break;if(!selected.includes(query))selected.push(query);}
+ }
+ return selected;
+}
