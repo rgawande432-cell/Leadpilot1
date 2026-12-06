@@ -37,8 +37,15 @@ class TrustedPeerIPMiddleware:
             peer_ip = environ.get("REMOTE_ADDR")
             environ["urbanleads.trusted_cf_connecting_ip"] = False
 
+        # SearXNG prefers X-Forwarded-For over X-Real-IP. Remove the incoming
+        # chain so an untrusted caller cannot override the validated edge IP.
+        environ.pop("HTTP_X_FORWARDED_FOR", None)
         if peer_ip:
-            environ["HTTP_X_REAL_IP"] = str(peer_ip)[:64]
+            trusted_ip = str(peer_ip)[:64]
+            environ["REMOTE_ADDR"] = trusted_ip
+            environ["HTTP_X_REAL_IP"] = trusted_ip
+        else:
+            environ.pop("HTTP_X_REAL_IP", None)
         return self.application(environ, start_response)
 
 
