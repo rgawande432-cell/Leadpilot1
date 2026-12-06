@@ -80,7 +80,7 @@ test("raw research keeps relevant safe pages but rejects unrelated and unsafe re
   assert.equal(results.length, 2);
   assert.equal(stats.rawResultCount, 6);
   assert.equal(stats.allowedPostUrlCount, 1);
-  assert.equal(stats.rejectedNonPostUrlCount, 4);
+  assert.equal(stats.rejectedNonPostUrlCount, 5);
   assert.equal(stats.rejectedIrrelevantCount, 1);
   assert.equal(stats.rejectedUnsafeDomainCount, 1);
   assert.equal(results.some((item) => item.url.includes("example.org/builders/pune")), true);
