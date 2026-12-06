@@ -40,3 +40,9 @@ test("SearXNG and Bluesky are searched independently when both are approved",()=
 test("provider failure is reported only when every available provider attempt fails",()=>{
  assert.ok(worker.includes("attemptedProviderSuccesses.every((count)=>count===0)"));
 });
+
+test("Bluesky lead freshness uses the original post creation timestamp, not index time",async()=>{
+ const {content}=await readFile(new URL("../../supabase/functions/leadpilot-discovery-worker/index.ts",import.meta.url),"utf8");
+ assert.ok(content.includes("date:post.record?.createdAt||\"\""));
+ assert.ok(!content.includes("date:post.indexedAt||post.record?.createdAt"));
+});
