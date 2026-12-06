@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { searchSearxngCustomerPosts, searchSearxngRawResults } from "../../supabase/functions/leadpilot-discovery-worker/searxng-adapter.js";
 
-function response(results, status = 200) {
-  return { ok: status >= 200 && status < 300, status, json: async () => ({ results }) };
+function response(results, status = 200, extra = {}) {
+  return { ok: status >= 200 && status < 300, status, json: async () => ({ results, ...extra }) };
 }
 
 test("normalizes SearXNG results and keeps only relevant supported public customer-post URLs", async () => {
@@ -132,4 +132,24 @@ test("does not invent publication dates for non-X URLs or invalid X IDs", async 
   assert.equal(results.length, 2);
   assert.equal(results[0].date, "");
   assert.equal(results[1].date, "");
+});
+
+
+test("records the actual SearXNG engines and unresponsive-engine diagnostics", async () => {
+  const stats = {};
+  await searchSearxngRawResults(
+    "Pune need a builder construction",
+    "https://search.example.org",
+    "test-token",
+    async () => response([
+      { title: "Pune builder construction requirement", url: "https://x.com/customer/status/12345", content: "Need a builder for construction in Pune", engine: "bing" },
+      { title: "Pune construction builder listings", url: "https://example.org/pune-builders", content: "Construction builder services in Pune", engine: "startpage" }
+    ], 200, { unresponsive_engines: [["yahoo", "timeout"]] }),
+    stats,
+  );
+  assert.deepEqual(stats.enginesRequested, ["bing", "startpage", "yahoo"]);
+  assert.equal(stats.safeSearchLevel, 2);
+  assert.equal(stats.engineCounts.bing, 1);
+  assert.equal(stats.engineCounts.startpage, 1);
+  assert.ok(stats.unresponsiveEngines.some(value => value.includes("yahoo") && value.includes("timeout")));
 });
