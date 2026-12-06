@@ -10,13 +10,13 @@ test("targeted SearXNG queries search approved public-post hosts with buying lan
     ["digital marketing", "marketing agency", "SEO", "social media marketing"],
     ["Google Ads"],
   );
-  assert.equal(queries.length, 4);
+  assert.equal(queries.length, 16);
   assert.ok(queries.some(q => q.includes("site:linkedin.com/posts")));
   assert.ok(queries.some(q => q.includes("site:x.com")));
   assert.ok(queries.some(q => q.includes("site:quora.com")));
   assert.ok(queries.some(q => q.includes("site:bsky.app/profile")));
   assert.ok(queries.every(q => q.includes('"Pune"')));
-  assert.ok(queries.every(q => /looking for|need|recommend|quotation/i.test(q)));
+  assert.ok(queries.every(q => /looking for|need|quote|recommend/i.test(q)));\n  assert.ok(queries.every(q => q.length <= 220), "provider queries must remain complete and under 220 characters");\n  assert.ok(queries.every(q => !q.endsWith("-")), "queries must not end with a truncated exclusion");
   assert.ok(queries.every(q => !/site:(facebook|instagram|reddit)\.com/i.test(q)));
 });
 
