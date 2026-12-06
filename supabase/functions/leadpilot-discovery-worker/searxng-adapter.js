@@ -67,7 +67,7 @@ function createSearchEndpoint(baseUrl, query) {
   return endpoint;
 }
 
-async function requestSearxng(endpoint, accessToken, fetchImpl) {
+async function requestSearxng(endpoint, accessToken, fetchImpl, stats = null) {
   if (!String(accessToken || "").trim()) throw new Error("SEARXNG_ACCESS_TOKEN missing");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 70000);
@@ -84,6 +84,21 @@ async function requestSearxng(endpoint, accessToken, fetchImpl) {
     if (!response.ok) throw new Error("SearXNG HTTP " + response.status);
     const data = await response.json();
     if (!Array.isArray(data?.results)) throw new Error("SearXNG response missing results");
+    if (stats) {
+      stats.enginesRequested = APPROVED_ENGINES.split(",");
+      stats.safeSearchLevel = 2;
+      stats.engineCounts = stats.engineCounts || {};
+      for (const item of data.results) {
+        const engine = String(item?.engine || "unknown").toLowerCase();
+        stats.engineCounts[engine] = Number(stats.engineCounts[engine] || 0) + 1;
+      }
+      const unresponsive = Array.isArray(data?.unresponsive_engines) ? data.unresponsive_engines.map((item) => {
+        if (Array.isArray(item)) return String(item[0] || "unknown") + ": " + String(item[1] || "unresponsive");
+        if (item && typeof item === "object") return String(item.name || item.engine || "unknown") + ": " + String(item.error || item.message || "unresponsive");
+        return String(item);
+      }) : [];
+      stats.unresponsiveEngines = [...new Set([...(stats.unresponsiveEngines || []), ...unresponsive])].slice(0, 12);
+    }
     return data.results;
   } finally {
     clearTimeout(timer);
@@ -96,7 +111,7 @@ async function requestSearxng(endpoint, accessToken, fetchImpl) {
  */
 export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fetchImpl = fetch, stats = null) {
   const endpoint = createSearchEndpoint(baseUrl, query);
-  const results = await requestSearxng(endpoint, accessToken, fetchImpl);
+  const results = await requestSearxng(endpoint, accessToken, fetchImpl, stats);
   if (stats) stats.rawResultCount = Number(stats.rawResultCount || 0) + results.length;
 
   return results.map((item) => {
@@ -144,7 +159,7 @@ export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fe
  */
 export async function searchSearxngRawResults(query, baseUrl, accessToken, fetchImpl = fetch, stats = null) {
   const endpoint = createSearchEndpoint(baseUrl, query);
-  const results = await requestSearxng(endpoint, accessToken, fetchImpl);
+  const results = await requestSearxng(endpoint, accessToken, fetchImpl, stats);
   if (stats) stats.rawResultCount = Number(stats.rawResultCount || 0) + results.length;
 
   return results.map((item) => {
