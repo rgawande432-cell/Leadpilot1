@@ -11,7 +11,7 @@ export function classify(text,terms,area,dateValue="",queryAreaContext=false){
  const competitor=competitorPattern.test(normalized),editorial=newsOrEditorial.test(normalized),explicit=intentPattern.test(normalized),question=questionPattern.test(normalized);
  const sellerPromotion=sellerPromotionPattern.test(normalized),procurement=procurementPattern.test(normalized);
  const buyerRole=competitor?"competitor_or_directory":procurement?"vendor_or_procurement":sellerPromotion?"seller_or_promotion":explicit||question?"customer_or_buyer":"unknown";
- const areaNorm=norm(area),areaTokens=areaNorm.split(/[^a-z0-9]+/).filter(t=>t.length>=3),areaInEvidence=!!areaNorm&&(normalized.includes(areaNorm)||areaTokens.some(t=>normalized.includes(t))),areaMatch=areaInEvidence||!!areaNorm&&queryAreaContext;
+ const areaTargets=String(area||"").split(/[;|]/).map(value=>norm(value)).filter(Boolean),areaNorm=areaTargets.join(" "),areaTokens=areaTargets.flatMap(value=>value.split(/[^a-z0-9]+/).filter(t=>t.length>=3)),areaInEvidence=!!areaTargets.length&&(areaTargets.some(value=>normalized.includes(value))||areaTokens.some(t=>normalized.includes(t))),areaMatch=areaInEvidence||areaTargets.length>0&&queryAreaContext;
  const parsedSourceDate=dateValue?Date.parse(dateValue):NaN;const sourceAgeMs=Date.now()-parsedSourceDate;const fresh=Number.isFinite(parsedSourceDate)&&sourceAgeMs>=0&&sourceAgeMs<=21*86400000;
  const hasBusinessMatch=matched.length>0,hasDirectIntent=explicit&&!editorial&&!competitor&&!sellerPromotion&&!procurement;
  const explicitIntent=hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch,questionIntent=question&&hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch;
