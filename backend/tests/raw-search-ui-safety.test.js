@@ -15,6 +15,9 @@ test("Raw Searches hides unsafe, deferred and non-HTTPS legacy URLs without dele
   assert.match(rawSearchRenderer, /google_news_rss/);
   assert.match(rawSearchRenderer, /free_multi/);
   assert.match(rawSearchRenderer, /serper google search api/);
+  assert.match(rawSearchRenderer, /ai_discovery_jobs/);
+  assert.match(rawSearchRenderer, /searxng_search_diagnostics/);
+  assert.match(rawSearchRenderer, /rejectedIrrelevantCount/);
   assert.match(rawSearchRenderer, /instagram\.com/);
   assert.match(rawSearchRenderer, /u\.protocol!=='https:'/);
   assert.match(rawSearchRenderer, /Original records are retained for audit/);
