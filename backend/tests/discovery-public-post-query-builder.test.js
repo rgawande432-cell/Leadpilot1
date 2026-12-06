@@ -71,3 +71,11 @@ test("location coverage rotation includes every configured city even when there 
  const selected=rotateLocationCoverageQueries(queries,area,4,3);
  for(const city of ["Pune","Mumbai","Nashik","Delhi","Bengaluru"])assert.ok(selected.some(q=>q.startsWith(city+" ")),city+" missing");
 });
+
+test("all configured locations remain represented beyond six cities",()=>{
+ const cities=["Pune","Mumbai","Nashik","Delhi","Bengaluru","Hyderabad","Chennai","Kolkata"];
+ const area=cities.join(";");
+ const queries=buildPublicPostQueries("Footwear",area,["shoes"],[]);
+ const selected=rotateLocationCoverageQueries(queries,area,11,3);
+ for(const city of cities)assert.ok(selected.some(q=>q.startsWith(city+" ")),city+" missing");
+});
