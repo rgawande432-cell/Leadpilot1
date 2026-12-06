@@ -10,9 +10,13 @@ test("SearXNG uses concise location-first intent lanes and relies on strict URL 
     ["digital marketing", "marketing agency", "SEO", "social media marketing"],
     ["Google Ads"],
   );
-  assert.equal(queries.length, 4);
+  assert.equal(queries.length, 16);
   assert.ok(queries.every(q => q.startsWith('"Pune"')));
-  assert.ok(queries.every(q => !/site:/i.test(q)), "broad web search lets indexed public posts surface across approved platforms");
+  assert.ok(queries.some(q => q.includes("site:linkedin.com/posts")));
+  assert.ok(queries.some(q => q.includes("site:x.com")));
+  assert.ok(queries.some(q => q.includes("site:quora.com")));
+  assert.ok(queries.some(q => q.includes("site:bsky.app/profile")));
+  assert.ok(queries.every(q => !/site:(facebook|instagram|reddit)\.com/i.test(q)));
   assert.ok(queries.every(q => (q.match(/"/g)||[]).length === 2), "only the location phrase remains quoted; intent/category terms are unquoted");
   assert.ok(queries.every(q => /need digital marketing|need SEO services|looking for marketing agency|need social media manager/i.test(q)));
   assert.ok(queries.every(q => q.length <= 220), "provider queries must remain complete and under 220 characters");
