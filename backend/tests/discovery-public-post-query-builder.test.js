@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPublicPostQueries, expandBuyerTerms, normalizeSearchArea } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
+import { buildPublicPostQueries, expandBuyerTerms, normalizeSearchArea, queryCoversTargetArea } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 
 test("digital marketing scans include local buyer phrases and service synonyms",()=>{
  const terms=expandBuyerTerms("Digital Marketing",["digital marketing","lead generation"],["social media marketing"]);
@@ -51,5 +51,16 @@ test("multiple target locations are searched together and normalized independent
  assert.equal(normalizeSearchArea("Pune, Maharashtra, India; Mumbai, Maharashtra, India"),'("Pune" OR "Mumbai")');
  const terms=expandBuyerTerms("Footwear",["shoes"],[]);
  const queries=buildPublicPostQueries("Footwear","Pune, Maharashtra, India; Mumbai, Maharashtra, India",terms,[]);
- assert.ok(queries.every(q=>q.startsWith('("Pune" OR "Mumbai") ')));
+ assert.ok(queries.some(q=>q.startsWith("Pune ")));
+ assert.ok(queries.some(q=>q.startsWith("Mumbai ")));
+ assert.ok(queries.every(q=>!q.includes('"Pune" OR "Mumbai"')));
+});
+
+test("query area context is isolated to the city that generated the query",()=>{
+ const queries=buildPublicPostQueries("Footwear","Pune, Maharashtra, India; Mumbai, Maharashtra, India",["shoes"],[]);
+ const puneQuery=queries.find(q=>q.startsWith("Pune "));
+ const mumbaiQuery=queries.find(q=>q.startsWith("Mumbai "));
+ assert.equal(queryCoversTargetArea(puneQuery,"Pune;Mumbai"),true);
+ assert.equal(queryCoversTargetArea(puneQuery,"Delhi;Mumbai"),false);
+ assert.equal(queryCoversTargetArea(mumbaiQuery,"Pune;Mumbai"),true);
 });
