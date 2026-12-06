@@ -90,6 +90,30 @@ function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
   `${a} ("quote" OR "quotation" OR "estimate" OR "service required") ${termGroup}`
  ]);
 }
+export function buildBlueskyPostQueries(category, area, terms = [], services = []) {
+ const targets = String(area || "India").split(/[;|]/).map(value => normalizeSearchArea(value)).filter(Boolean);
+ const context = [category, ...(terms || []), ...(services || [])].map(value => String(value || "").toLowerCase()).join(" ");
+ const subject = cleanBusinessTerms([category, ...(terms || []), ...(services || [])])[0] || "local service";
+ let intents = ["looking for " + subject, "need " + subject, "recommend " + subject, subject + " quote"];
+ if (/construct|builder|contractor|civil|house|home building|renovat/.test(context)) {
+  intents = ["need a builder", "looking for a contractor", "house construction quote", "home renovation contractor"];
+ } else if (/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(context)) {
+  intents = ["need digital marketing", "looking for SEO help", "social media manager", "marketing agency recommendation"];
+ } else if (/shoe|footwear|sneaker|sandals|slipper/.test(context)) {
+  intents = ["looking to buy shoes", "need sports shoes", "shoe shop recommendation", "footwear price"];
+ } else if (/manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(context)) {
+  intents = ["need a supplier", "looking for a manufacturer", "wholesale supplier", "bulk product quotation"];
+ }
+ const queries = [];
+ for (const target of targets) {
+  for (const intent of intents) {
+   const query = (target + " " + intent + " " + subject).replace(/\s+/g, " ").trim();
+   if (query.length <= 180 && !/[()]/.test(query) && !/\bOR\b/i.test(query) && !/\bsite:/i.test(query)) queries.push(query);
+  }
+ }
+ return [...new Set(queries)];
+}
+
 export function buildPublicPostQueries(category,area,terms=[],services=[]){
  const targets=String(area||"India").split(/[;|]/).map(value=>value.trim()).filter(Boolean);
  const queries=targets.flatMap(target=>buildPublicPostQueriesForArea(category,normalizeSearchArea(target),terms,services));
