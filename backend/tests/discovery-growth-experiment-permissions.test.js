@@ -22,8 +22,8 @@ test("post-migration verification checks least-privilege grants and owner RLS", 
 });
 
 
-test("dashboard explains the known pending permission state without implying data loss", () => {
-  assert.match(html, /Opportunity Radar access is awaiting a database permission update/);
-  assert.match(html, /Growth experiment access is awaiting a database permission update/);
-  assert.match(html, /Your saved business data is safe/);
+test("dashboard renders owner-scoped Growth Advisor and experiment panels", () => {
+  assert.match(html, /id="growthEngineOpportunities"/);
+  assert.match(html, /id="growthEngineExperiments"/);
+  assert.match(html, /loadGrowthEngine\(\)/);
 });
