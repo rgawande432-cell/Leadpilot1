@@ -141,8 +141,7 @@ Deno.serve(async(req)=>{
      searxngCooldown=isSourceCoolingDown(healthRes.data);
      if(!searxngCooldown){
       const postQueries=rotateLocationCoverageQueries(buildPublicPostQueries(category,area,terms,biz.services||[]),area,rotationSeed,4);
-      const approvedSiteFilter=" (site:quora.com OR site:linkedin.com/posts OR site:x.com OR site:bsky.app/profile) -reddit -facebook -instagram -news -article -blog -directory";
-      for(const query of postQueries){try{all.push(...await searchSearxngCustomerPosts(query+approvedSiteFilter,searxngEndpoint,searxngApiKey));searxngSuccess++;}catch(e){searxngFailure++;providerErrors.push("searxng_self_hosted: "+String((e as any)?.message||e));}}
+      for(const query of postQueries){try{all.push(...await searchSearxngCustomerPosts(query,searxngEndpoint,searxngApiKey));searxngSuccess++;}catch(e){searxngFailure++;providerErrors.push("searxng_self_hosted: "+String((e as any)?.message||e));}}
      }
     }else if(provider==="tavily_customer_posts"){
      const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","tavily_search").maybeSingle();
