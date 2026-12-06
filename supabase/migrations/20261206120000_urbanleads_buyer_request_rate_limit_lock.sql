@@ -77,6 +77,10 @@ begin
     select 1
     from public.urbanleads_buyer_request_attempts
     where dedupe_key = v_dedupe_key
+  ) or exists (
+    select 1
+    from public.urbanleads_buyer_requests
+    where dedupe_key = v_dedupe_key
   ) then
     return jsonb_build_object('success', true, 'duplicate', true, 'matched_business_count', 0);
   end if;
