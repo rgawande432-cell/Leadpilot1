@@ -101,3 +101,33 @@ test("raw research adapter preserves safe public web results without promoting t
   assert.equal(results.some((item) => item.url.includes("example.org/builders/pune")), true);
   assert.equal(results.some((item) => item.url.includes("facebook.com")), false);
 });
+
+test("derives a trustworthy publication timestamp from an X snowflake post URL", async () => {
+  const expected = Date.parse("2026-12-05T12:00:00.000Z");
+  const snowflake = ((BigInt(expected - 1288834974657) << 22n) + 7n).toString();
+  const results = await searchSearxngRawResults(
+    "Pune need a builder",
+    "https://search.example.org",
+    "test-token",
+    async () => response([
+      { title: "Recent buyer post", url: "https://x.com/person/status/" + snowflake, content: "Looking for a builder in Pune" },
+    ]),
+  );
+  assert.equal(results.length, 1);
+  assert.equal(Date.parse(results[0].date), expected);
+});
+
+test("does not invent publication dates for non-X URLs or invalid X IDs", async () => {
+  const results = await searchSearxngRawResults(
+    "Pune need a builder",
+    "https://search.example.org",
+    "test-token",
+    async () => response([
+      { title: "Quora post", url: "https://www.quora.com/Where-can-I-find-a-builder/answer/Person" },
+      { title: "Invalid X ID", url: "https://x.com/person/status/12345" },
+    ]),
+  );
+  assert.equal(results.length, 2);
+  assert.equal(results[0].date, "");
+  assert.equal(results[1].date, "");
+});
