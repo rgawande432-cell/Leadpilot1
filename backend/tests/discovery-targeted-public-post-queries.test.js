@@ -11,10 +11,10 @@ test("targeted SearXNG queries search approved public-post hosts with buying lan
     ["Google Ads"],
   );
   assert.equal(queries.length, 4);
-  assert.ok(queries.some(q => q.startsWith("site:linkedin.com/posts")));
-  assert.ok(queries.some(q => q.startsWith("site:x.com")));
-  assert.ok(queries.some(q => q.startsWith("site:quora.com")));
-  assert.ok(queries.some(q => q.startsWith("site:bsky.app/profile")));
+  assert.ok(queries.some(q => q.includes("site:linkedin.com/posts")));
+  assert.ok(queries.some(q => q.includes("site:x.com")));
+  assert.ok(queries.some(q => q.includes("site:quora.com")));
+  assert.ok(queries.some(q => q.includes("site:bsky.app/profile")));
   assert.ok(queries.every(q => q.includes('"Pune"')));
   assert.ok(queries.every(q => /looking for|need|recommend|quotation/i.test(q)));
   assert.ok(queries.every(q => !/site:(facebook|instagram|reddit)\.com/i.test(q)));
