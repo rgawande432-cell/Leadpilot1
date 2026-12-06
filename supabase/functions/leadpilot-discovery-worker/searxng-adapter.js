@@ -6,9 +6,9 @@ export function resolvePublishedDate(item, value) {
   if (supplied) return supplied;
   try {
     const url = new URL(String(value || ""));
-    const host = url.hostname.toLowerCase().replace(/^www\\./, "");
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
     if (host !== "x.com" && host !== "twitter.com") return "";
-    const match = url.pathname.match(/\\/status\\/(\\d+)/);
+    const match = url.pathname.match(/\/status\/(\d+)/);
     if (!match) return "";
     const timestamp = Number((BigInt(match[1]) >> 22n) + BigInt(X_SNOWFLAKE_EPOCH_MS));
     const date = new Date(timestamp);
