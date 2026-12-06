@@ -46,7 +46,7 @@ export function normalizeSearchArea(area){
  const unique=[...new Set(normalized)];
  return unique.length>1?"("+unique.map(value=>'"'+value.replace(/"/g,"")+'"').join(" OR ")+")":unique[0]||"India";
 }
-export function buildPublicPostQueries(category,area,terms=[],services=[]){
+function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
  const a=normalizeSearchArea(area);
  const clean=(queries)=>[...new Set(queries.map(q=>String(q).replace(/\s+/g," ").trim()))].slice(0,6);
@@ -90,6 +90,21 @@ export function buildPublicPostQueries(category,area,terms=[],services=[]){
   `${a} ("quote" OR "quotation" OR "estimate" OR "service required") ${termGroup}`
  ]);
 }
+export function buildPublicPostQueries(category,area,terms=[],services=[]){
+ const targets=String(area||"India").split(/[;|]/).map(value=>value.trim()).filter(Boolean);
+ const queries=targets.flatMap(target=>buildPublicPostQueriesForArea(category,normalizeSearchArea(target),terms,services));
+ return [...new Set(queries)].slice(0,Math.max(6,Math.min(36,targets.length*6)));
+}
+export function queryCoversTargetArea(query,area){
+ const text=" "+String(query||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()+" ";
+ const indiaStates=new Set(["andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat","haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh","maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab","rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh","uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry","india","bharat"]);
+ const targets=String(area||"").split(/[;|]/).map(value=>{
+  const parts=value.split(",").map(part=>part.trim()).filter(part=>!indiaStates.has(part.toLowerCase()));
+  return parts.slice(0,2).join(" ").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+ }).filter(Boolean);
+ return targets.some(target=>target.split(/\s+/).filter(Boolean).every(token=>text.includes(" "+token+" ")));
+}
+
 export function chooseBusinessCategory(niche, businessType, services = []) {
  const candidates=[niche,businessType,...services].map(v=>String(v||"").trim()).filter(Boolean);
  return candidates.find(v=>/construct|renovat|building|builder|contractor|civil/i.test(v))||candidates.find(v=>!isGenericBusinessTerm(v))||candidates[0]||"local business";
