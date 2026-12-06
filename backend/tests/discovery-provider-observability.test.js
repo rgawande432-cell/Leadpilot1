@@ -29,7 +29,9 @@ test("worker authenticates before retrieving provider credentials from Vault", (
 });
 
 test("SearXNG searches broadly while the strict URL allowlist still gates candidates",()=>{
- assert.ok(worker.includes("searchSearxngCustomerPosts(query,searxngEndpoint,searxngApiKey,fetch,searxngStats)"));
+ assert.ok(worker.includes("searchSearxngRawResults(query,searxngEndpoint,searxngApiKey,fetch,searxngStats)"));
+ assert.ok(worker.includes("classification:\"research_unqualified\""));
+ assert.ok(worker.includes("raw_search_results_saved:rawSearchSaved"));
  assert.ok(worker.includes("searxng_search_diagnostics:searxngStats"));
  assert.ok(worker.includes("isPublicCustomerPostUrl(u.href)"));
 });
