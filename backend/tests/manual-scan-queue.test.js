@@ -23,3 +23,13 @@ test("discovery queue refresh button is wired to reload recent job status",()=>{
  assert.match(html.slice(wiring,wiring+350),/await queueStatus\(\)/);
  assert.match(html,/if\(refreshQueueButton\)\{[\s\S]*?queueStatus\(\);\}/);
 });
+
+test("password recovery uses an accessible in-app form instead of browser prompts",()=>{
+ assert.match(html,/id="passwordRecoveryModal" role="dialog" aria-modal="true"/);
+ assert.match(html,/id="recoveryPassword" type="password" minlength="8"/);
+ assert.match(html,/id="recoveryPasswordConfirm" type="password" minlength="8"/);
+ assert.match(html,/event==='PASSWORD_RECOVERY'&&session[\s\S]*?show\('passwordRecoveryModal'\)/);
+ assert.match(html,/db\.auth\.updateUser\(\{password\}\)/);
+ assert.match(html,/password!==confirm/);
+ assert.doesNotMatch(html,/prompt\('Enter your new password/);
+});
