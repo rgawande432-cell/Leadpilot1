@@ -46,3 +46,10 @@ test("public-post search phrases use normalized location, not exact full-address
  assert.ok(queries.every(q=>q.startsWith("Pune ")));
  assert.ok(queries.some(q=>q.includes("looking for SEO help")));
 });
+
+test("multiple target locations are searched together and normalized independently",()=>{
+ assert.equal(normalizeSearchArea("Pune, Maharashtra, India; Mumbai, Maharashtra, India"),'("Pune" OR "Mumbai")');
+ const terms=expandBuyerTerms("Footwear",["shoes"],[]);
+ const queries=buildPublicPostQueries("Footwear","Pune, Maharashtra, India; Mumbai, Maharashtra, India",terms,[]);
+ assert.ok(queries.every(q=>q.startsWith('("Pune" OR "Mumbai") ')));
+});
