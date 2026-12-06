@@ -35,9 +35,13 @@ export function expandBuyerTerms(category,terms=[],services=[]){
   add("car repair","bike repair","vehicle servicing","garage","mechanic");
  return cleanBusinessTerms([...(terms||[]),...(services||[]),...extras]);
 }
+export function normalizeSearchArea(area){
+ const parts=String(area||"India").split(",").map(part=>part.trim()).filter(Boolean);
+ return (parts.slice(0,2).join(" ")||"India").replace(/\s+/g," ").trim();
+}
 export function buildPublicPostQueries(category,area,terms=[],services=[]){
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
- const a=String(area||"India").trim();
+ const a=normalizeSearchArea(area);
  const clean=(queries)=>[...new Set(queries.map(q=>String(q).replace(/\\s+/g," ").trim()))].slice(0,6);
  if(/real estate|property|flat|apartment|residential|housing/.test(text))
   return clean([
