@@ -28,9 +28,9 @@ test("worker authenticates before retrieving provider credentials from Vault", (
   assert.ok(auth >= 0 && vault > auth, "token verification must happen before Vault secret retrieval");
 });
 
-test("SearXNG search covers approved public-post sites and excludes unreviewed networks",()=>{
- assert.ok(worker.includes("site:quora.com OR site:linkedin.com/posts OR site:x.com OR site:bsky.app/profile"));
- assert.ok(worker.includes("-reddit -facebook -instagram"));
+test("SearXNG searches broadly while the strict URL allowlist still gates candidates",()=>{
+ assert.ok(worker.includes("searchSearxngCustomerPosts(query,searxngEndpoint,searxngApiKey)"));
+ assert.ok(worker.includes("isPublicCustomerPostUrl(u.href)"));
 });
 test("SearXNG and Bluesky are searched independently when both are approved",()=>{
  assert.ok(worker.includes("if(searxngApproved)"));
