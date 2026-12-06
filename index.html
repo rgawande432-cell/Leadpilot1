@@ -822,8 +822,20 @@ async function loadRawSearches(){
   const box=$('rawSearchesContent'),badge=$('rawSearchesBadge');
   if(!box||!biz)return;
   box.innerHTML='<div class="stat">Loading saved raw search results…</div>';
-  const {data,error}=await db.from('ai_discovery_search_results').select('id,provider,query,title,url,snippet,domain,published_at,classification,created_at').eq('business_id',biz.id).order('created_at',{ascending:false}).limit(150);
-  if(error){box.innerHTML='<div class="stat">Raw search records are temporarily unavailable. Please retry.</div>';if(badge)badge.textContent='Retry';return;}
+  const [rawResult,jobResult]=await Promise.all([
+   db.from('ai_discovery_search_results').select('id,provider,query,title,url,snippet,domain,published_at,classification,created_at').eq('business_id',biz.id).order('created_at',{ascending:false}).limit(150),
+   db.from('ai_discovery_jobs').select('status,metadata,created_at,completed_at').eq('business_id',biz.id).order('created_at',{ascending:false}).limit(1)
+  ]);
+  const {data,error}=rawResult;
+  const latestJob=jobResult.data?.[0]||null;
+  let scanSummary='';
+  if(latestJob){
+   const report=latestJob.metadata?.report||{},diag=report.searxng_search_diagnostics||{};
+   const engines=Object.entries(diag.engineCounts||{}).map(([name,count])=>esc(name)+' '+Number(count||0)).join(', ')||'No engine results';
+   const at=latestJob.completed_at||latestJob.created_at;
+   scanSummary='<div class="stat"><b>Latest discovery scan</b><small>'+esc(latestJob.status||'unknown')+' · '+esc(at?new Date(at).toLocaleString():'time unavailable')+'</small><small>Search results: '+Number(diag.rawResultCount||0)+' · Rejected as irrelevant: '+Number(diag.rejectedIrrelevantCount||0)+' · Approved post URLs: '+Number(diag.allowedPostUrlCount||0)+' · Buyer posts: '+Number(report.public_customer_posts||0)+' · Verified leads: '+Number(report.verified_leads_created||0)+'</small><small>Search engines: '+engines+'</small>'+(report.note?'<small>'+esc(report.note)+'</small>':'')+'</div>';
+  }
+  if(error){box.innerHTML=scanSummary+'<div class="stat">Raw search records are temporarily unavailable. Please retry.</div>';if(badge)badge.textContent='Retry';return;}
   const blockedRawDomains=['pornhub.com','youporn.com','xvideos.com','xnxx.com','xhamster.com','redtube.com','tube8.com','spankbang.com','youjizz.com','eporner.com','xvideos2.com','onlyfans.com','facebook.com','instagram.com','google.com','bing.com','duckduckgo.com','search.yahoo.com'];
   const blockedRawProviders=['google_news_rss','bing_news_rss','gdelt_free_news_search','free_multi','serper google search api'];
   const sourceRows=data||[];
@@ -839,8 +851,8 @@ async function loadRawSearches(){
   const hiddenCount=sourceRows.length-rows.length;
   if(badge)badge.textContent=rows.length+' safe result'+(rows.length===1?'':'s');
   const hiddenNote=hiddenCount?'<small>'+hiddenCount+' unsafe, deferred-platform, disabled or legacy-provider, search-portal or non-HTTPS result(s) hidden from view. Original records are retained for audit.</small>':'';
-  if(!rows.length){box.innerHTML='<div class="stat"><b>No safe raw search results to display</b><small>New discovery results appear here after the background worker completes a scan. No leads are fabricated.</small>'+hiddenNote+'</div>';return;}
-  box.innerHTML=hiddenNote+rows.map(r=>{
+  if(!rows.length){box.innerHTML=scanSummary+'<div class="stat"><b>No safe raw search results to display</b><small>Only safe, relevant research records are listed here. The scan summary above explains what the providers returned and why results were not promoted. No leads are fabricated.</small>'+hiddenNote+'</div>';return;}
+  box.innerHTML=scanSummary+hiddenNote+rows.map(r=>{
    let link='';
    try{const u=new URL(r.url||'');if(u.protocol==='https:')link='<a target="_blank" rel="noopener noreferrer" href="'+esc(u.href)+'">Open source ↗</a>';}catch{}
    const created=r.created_at?new Date(r.created_at).toLocaleString():'Date unavailable';
