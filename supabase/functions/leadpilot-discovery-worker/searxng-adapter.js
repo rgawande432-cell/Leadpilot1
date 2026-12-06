@@ -45,7 +45,7 @@ export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fe
         const url = String(item?.url || "").trim();
         if (!url) { if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1; return null; }
         let host;
-        try { host = new URL(url).hostname.toLowerCase().replace(/^www\./, ""); } catch { return null; }
+        try { host = new URL(url).hostname.toLowerCase().replace(/^www\./, ""); } catch { if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1; return null; }
         // Facebook, Instagram, Google Business and WhatsApp are explicitly out of this project scope.
         if (host === "facebook.com" || host.endsWith(".facebook.com") || host === "instagram.com" || host.endsWith(".instagram.com")) { if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1; return null; }
         if (!isPublicCustomerPostUrl(url)) { if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1; return null; }
