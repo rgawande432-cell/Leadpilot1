@@ -5,12 +5,12 @@ EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN
   CREATE ROLE authenticated NOLOGIN;
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
-DO $ BEGIN
+DO $$ BEGIN
   CREATE ROLE service_role NOLOGIN;
-EXCEPTION WHEN duplicate_object THEN NULL; END $;
-DO $ BEGIN
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
   CREATE ROLE supabase_admin NOLOGIN;
-EXCEPTION WHEN duplicate_object THEN NULL; END $;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- Simulate Supabase's broad legacy defaults so the hardening migration is tested.
 GRANT CREATE ON SCHEMA public TO supabase_admin;
