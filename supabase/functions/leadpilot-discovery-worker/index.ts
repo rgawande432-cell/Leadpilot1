@@ -33,7 +33,7 @@ async function searchBlueskyCustomerPosts(query:string){
    return data.posts.map((post:any)=>{
     const text=String(post?.record?.text||"").trim(),handle=String(post?.author?.handle||"").trim(),uri=String(post?.uri||""),rkey=uri.split("/").pop();
     if(!text||!handle||!rkey)return null;
-    return {title:text.slice(0,300),url:"https://bsky.app/profile/"+encodeURIComponent(handle)+"/post/"+encodeURIComponent(rkey),date:post.indexedAt||post.record?.createdAt||"",description:text,domain:"bsky.app",provider:"bluesky_public_search",query};
+    return {title:text.slice(0,300),url:"https://bsky.app/profile/"+encodeURIComponent(handle)+"/post/"+encodeURIComponent(rkey),date:post.record?.createdAt||"",description:text,domain:"bsky.app",provider:"bluesky_public_search",query};
    }).filter((x:any)=>!!x);
   }catch(e){errors.push(host+" "+String((e as any)?.message||e));}
   finally{clearTimeout(timer);}
