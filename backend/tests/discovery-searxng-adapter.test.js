@@ -156,3 +156,26 @@ test("records the actual SearXNG engines and unresponsive-engine diagnostics", a
   assert.equal(stats.engineCounts.startpage, 1);
   assert.ok(stats.unresponsiveEngines.some(value => value.includes("yahoo") && value.includes("timeout")));
 });
+
+
+test("records rejected result domains and engines in run diagnostics", async () => {
+  const stats = {};
+  const results = await searchSearxngRawResults(
+    "Pune builder construction",
+    "https://search.example.org",
+    "test-token",
+    async () => response([
+      { title: "Pune", url: "https://wikipedia.org/wiki/Pune", content: "A city in Maharashtra", engine: "bing" },
+      { title: "Dictionary entry", url: "https://merriam-webster.com/dictionary/builder", content: "A definition only", engine: "yahoo" },
+      { title: "Pune builder construction requirement", url: "https://x.com/customer/status/12345", content: "Need a builder for construction in Pune", engine: "bing" }
+    ]),
+    stats,
+  );
+  assert.equal(results.length, 1);
+  assert.equal(stats.rejectedIrrelevantCount, 2);
+  assert.equal(stats.rejectedIrrelevantByDomain["wikipedia.org"], 1);
+  assert.equal(stats.rejectedIrrelevantByDomain["merriam-webster.com"], 1);
+  assert.equal(stats.rejectedIrrelevantByEngine.bing, 1);
+  assert.equal(stats.rejectedIrrelevantByEngine.yahoo, 1);
+  assert.equal(JSON.stringify(stats).includes("Dictionary entry"), false);
+});

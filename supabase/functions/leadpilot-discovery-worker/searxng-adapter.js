@@ -199,7 +199,14 @@ export async function searchSearxngRawResults(query, baseUrl, accessToken, fetch
     if (!title && stats) stats.missingTitleCount = Number(stats.missingTitleCount || 0) + 1;
     const displayTitle = title || description.slice(0, 180) || host;
     if (!matchesQueryRelevance(query, displayTitle, description)) {
-      if (stats) stats.rejectedIrrelevantCount = Number(stats.rejectedIrrelevantCount || 0) + 1;
+      if (stats) {
+        stats.rejectedIrrelevantCount = Number(stats.rejectedIrrelevantCount || 0) + 1;
+        const engine = String(item?.engine || "unknown").toLowerCase();
+        const domainCounts = stats.rejectedIrrelevantByDomain || (stats.rejectedIrrelevantByDomain = {});
+        const engineCounts = stats.rejectedIrrelevantByEngine || (stats.rejectedIrrelevantByEngine = {});
+        if (Object.keys(domainCounts).length < 30 || domainCounts[host]) domainCounts[host] = Number(domainCounts[host] || 0) + 1;
+        if (Object.keys(engineCounts).length < 10 || engineCounts[engine]) engineCounts[engine] = Number(engineCounts[engine] || 0) + 1;
+      }
       return null;
     }
     if (isPost && stats) stats.allowedPostUrlCount = Number(stats.allowedPostUrlCount || 0) + 1;
