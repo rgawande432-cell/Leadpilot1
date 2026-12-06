@@ -64,10 +64,9 @@ def main():
     limited = [r for r in responses if r.get("rate_limited")]
     assert len(accepted) == 1, f"expected exactly one accepted attempt: {responses}"
     assert len(limited) == 1, f"expected exactly one rate-limited attempt: {responses}"
-    accepted_key = next(
-        data["dedupe_key"]
-        for data in (payload(contact, "concurrent-attempt-1"), payload(contact, "concurrent-attempt-2"))
-        if call_key_exists(data["dedupe_key"])
+    accepted_attempt = next(
+        attempt for attempt in (1, 2)
+        if call_key_exists(payload(contact, f"concurrent-attempt-{attempt}")["dedupe_key"])
     )
 
     with psycopg.connect(DB, autocommit=True) as conn:
@@ -83,7 +82,7 @@ def main():
         assert request_count == 0, "no-match request rows should not be retained"
 
     # A retry of the accepted dedupe key remains a duplicate even at the limit.
-    duplicate = call_request(payload(contact, "concurrent-attempt-1" if call_key_exists(payload(contact, "concurrent-attempt-1")["dedupe_key"]) else "concurrent-attempt-2"))
+    duplicate = call_request(payload(contact, f"concurrent-attempt-{accepted_attempt}"))
     assert duplicate.get("duplicate") is True, f"retry should be duplicate: {duplicate}"
     limited_again = call_request(payload(contact, "sixth-distinct-attempt"))
     assert limited_again.get("rate_limited") is True, f"sixth distinct attempt should be limited: {limited_again}"
