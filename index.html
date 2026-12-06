@@ -825,8 +825,10 @@ async function loadRawSearches(){
   const {data,error}=await db.from('ai_discovery_search_results').select('id,provider,query,title,url,snippet,domain,published_at,classification,created_at').eq('business_id',biz.id).order('created_at',{ascending:false}).limit(150);
   if(error){box.innerHTML='<div class="stat">Raw search records are temporarily unavailable. Please retry.</div>';if(badge)badge.textContent='Retry';return;}
   const blockedRawDomains=['pornhub.com','youporn.com','xvideos.com','xnxx.com','xhamster.com','redtube.com','tube8.com','spankbang.com','youjizz.com','eporner.com','xvideos2.com','onlyfans.com','facebook.com','instagram.com','google.com','bing.com','duckduckgo.com','search.yahoo.com'];
+  const blockedRawProviders=['google_news_rss','bing_news_rss','gdelt_free_news_search'];
   const sourceRows=data||[];
   const rows=sourceRows.filter(r=>{
+   if(blockedRawProviders.includes(String(r.provider||'').toLowerCase()))return false;
    try{
     const u=new URL(r.url||'');
     if(u.protocol!=='https:')return false;
@@ -836,7 +838,7 @@ async function loadRawSearches(){
   });
   const hiddenCount=sourceRows.length-rows.length;
   if(badge)badge.textContent=rows.length+' safe result'+(rows.length===1?'':'s');
-  const hiddenNote=hiddenCount?'<small>'+hiddenCount+' unsafe, deferred-platform, search-portal or non-HTTPS result(s) hidden from view. Original records are retained for audit.</small>':'';
+  const hiddenNote=hiddenCount?'<small>'+hiddenCount+' unsafe, deferred-platform, disabled-news, search-portal or non-HTTPS result(s) hidden from view. Original records are retained for audit.</small>':'';
   if(!rows.length){box.innerHTML='<div class="stat"><b>No safe raw search results to display</b><small>New discovery results appear here after the background worker completes a scan. No leads are fabricated.</small>'+hiddenNote+'</div>';return;}
   box.innerHTML=hiddenNote+rows.map(r=>{
    let link='';
