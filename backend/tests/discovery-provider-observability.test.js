@@ -27,3 +27,16 @@ test("worker authenticates before retrieving provider credentials from Vault", (
   const vault = worker.indexOf("get_urbanleads_searxng_api_key");
   assert.ok(auth >= 0 && vault > auth, "token verification must happen before Vault secret retrieval");
 });
+
+test("SearXNG search covers approved public-post sites and excludes unreviewed networks",()=>{
+ assert.match(worker,/site:quora\\.com OR site:linkedin\\.com\/posts OR site:x\\.com OR site:bsky\\.app\/profile/);
+ assert.match(worker,/-reddit -facebook -instagram/);
+});
+test("SearXNG and Bluesky are searched independently when both are approved",()=>{
+ assert.match(worker,/if\\(searxngApproved\\)/);
+ assert.match(worker,/if\\(blueskyApproved\\)/);
+ assert.doesNotMatch(worker,/if\\(provider===\"searxng_customer_posts\"\\)[\\s\\S]*?else if\\(provider===\"bluesky_customer_posts\"\\)/);
+});
+test("provider failure is reported only when every available provider attempt fails",()=>{
+ assert.match(worker,/attemptedProviderSuccesses\\.every\\(\\(count\\)=>count===0\\)/);
+});
