@@ -176,8 +176,19 @@ export async function searchSearxngRawResults(query, baseUrl, accessToken, fetch
 
     const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
     const isPost = isPublicCustomerPostUrl(parsed.href);
-    if (!isPost && stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1;
-    if (host === "facebook.com" || host.endsWith(".facebook.com") || host === "instagram.com" || host.endsWith(".instagram.com")) return null;
+    if (stats) {
+      if (isPost) stats.publicPostResultCount = Number(stats.publicPostResultCount || 0) + 1;
+      else {
+        stats.nonPostResearchResultCount = Number(stats.nonPostResearchResultCount || 0) + 1;
+        // Retain the legacy counter for existing dashboards; this is research-only,
+        // not necessarily a discarded result.
+        stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1;
+      }
+    }
+    if (host === "facebook.com" || host.endsWith(".facebook.com") || host === "instagram.com" || host.endsWith(".instagram.com")) {
+      if (stats) stats.rejectedSocialPlatformCount = Number(stats.rejectedSocialPlatformCount || 0) + 1;
+      return null;
+    }
     if (UNSAFE_HOST_PATTERN.test(host)) {
       if (stats) stats.rejectedUnsafeDomainCount = Number(stats.rejectedUnsafeDomainCount || 0) + 1;
       return null;
