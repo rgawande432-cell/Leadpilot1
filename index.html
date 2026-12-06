@@ -485,6 +485,17 @@ body.motion-override:before,body.motion-override:after{content:"";position:fixed
 </div>
 </div>
 
+<div class="modal hidden" id="passwordRecoveryModal" role="dialog" aria-modal="true" aria-labelledby="passwordRecoveryHeading">
+<div class="box">
+<div class="bar"><h2 id="passwordRecoveryHeading">Set a new password</h2></div>
+<p>Choose a new password for your UrbanLeads account.</p>
+<div class="field"><label for="recoveryPassword">New password</label><div class="password-wrap"><input id="recoveryPassword" type="password" minlength="8" autocomplete="new-password" required><button class="btn alt" type="button" id="toggleRecoveryPassword" aria-label="Show new password">Show</button></div></div>
+<div class="field"><label for="recoveryPasswordConfirm">Confirm new password</label><input id="recoveryPasswordConfirm" type="password" minlength="8" autocomplete="new-password" required></div>
+<div class="actions"><button class="btn" type="button" id="saveRecoveryPassword">Update password</button><button class="btn alt" type="button" id="cancelRecoveryPassword">Cancel</button></div>
+<p id="recoveryPasswordMsg" role="status" aria-live="polite"></p>
+</div>
+</div>
+
 <div class="modal hidden" id="businessModal">
 <div class="box">
 <div class="bar"><h2>Business profile</h2><button class="btn alt" id="closeBusiness">Close</button></div>
@@ -942,7 +953,11 @@ finally{b.disabled=false;b.textContent=mode==='signup'?'Create account':'Login';
 $('showPassword').onclick=()=>{const p=$('password'),visible=p.type==='password';p.type=visible?'text':'password';$('showPassword').textContent=visible?'Hide':'Show';$('showPassword').setAttribute('aria-label',visible?'Hide password':'Show password');};
 ['email','password'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){$('authGo').click();}}));
 $('forgotPassword').onclick=async()=>{const email=$('email').value.trim().toLowerCase();if(!email||!$('email').checkValidity()){say('authMsg','Enter your account email first.');$('email').focus();return;}const b=$('forgotPassword');b.disabled=true;say('authMsg','Sending password reset email…');try{const x=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});say('authMsg',x.error?'Reset failed: '+x.error.message:'If the account exists, a password reset email has been requested. Check Inbox and Spam.');}catch(e){say('authMsg','Reset request error: '+(e?.message||'Please retry.'));}finally{b.disabled=false;}};
-db.auth.onAuthStateChange(async(event,session)=>{if(event==='PASSWORD_RECOVERY'&&session){const next=prompt('Enter your new password (minimum 6 characters):');if(next&&next.length>=6){const result=await db.auth.updateUser({password:next});alert(result.error?'Password update failed: '+result.error.message:'Password updated. Please log in with the new password.');}else if(next!==null){alert('Password must be at least 6 characters.');}}});
+let recoverySessionReady=false;
+db.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'&&session){recoverySessionReady=true;$('recoveryPassword').value='';$('recoveryPasswordConfirm').value='';say('recoveryPasswordMsg','');show('passwordRecoveryModal');$('recoveryPassword').focus();}});
+$('toggleRecoveryPassword').onclick=()=>{const p=$('recoveryPassword'),visible=p.type==='password';p.type=visible?'text':'password';$('toggleRecoveryPassword').textContent=visible?'Hide':'Show';$('toggleRecoveryPassword').setAttribute('aria-label',visible?'Hide new password':'Show new password');};
+$('cancelRecoveryPassword').onclick=async()=>{hide('passwordRecoveryModal');recoverySessionReady=false;await db.auth.signOut();};
+$('saveRecoveryPassword').onclick=async()=>{const password=$('recoveryPassword').value,confirm=$('recoveryPasswordConfirm').value;if(!recoverySessionReady){say('recoveryPasswordMsg','Password reset session expired. Request a new reset email.');return;}if(password.length<8){say('recoveryPasswordMsg','Use at least 8 characters for your new password.');$('recoveryPassword').focus();return;}if(password!==confirm){say('recoveryPasswordMsg','The passwords do not match.');$('recoveryPasswordConfirm').focus();return;}const button=$('saveRecoveryPassword');button.disabled=true;button.textContent='Updating…';say('recoveryPasswordMsg','Please wait…');try{const result=await db.auth.updateUser({password});if(result.error){say('recoveryPasswordMsg','Password update failed: '+result.error.message);return;}say('recoveryPasswordMsg','Password updated successfully. Your account is ready to use.');recoverySessionReady=false;setTimeout(()=>{hide('passwordRecoveryModal');$('password').value='';auth('login');say('authMsg','Password updated. Log in using your new password.');},900);}catch(error){say('recoveryPasswordMsg','Could not update password: '+(error?.message||'Please retry.'));}finally{button.disabled=false;button.textContent='Update password';}};
 
 $('businessForm').onsubmit=async e=>{
 e.preventDefault();
