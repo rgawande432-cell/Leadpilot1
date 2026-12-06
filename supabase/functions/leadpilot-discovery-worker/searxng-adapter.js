@@ -10,7 +10,9 @@ export function resolvePublishedDate(item, value) {
     if (host !== "x.com" && host !== "twitter.com") return "";
     const match = url.pathname.match(/\/status\/(\d+)/);
     if (!match) return "";
-    const timestamp = Number((BigInt(match[1]) >> 22n) + BigInt(X_SNOWFLAKE_EPOCH_MS));
+    const snowflake = BigInt(match[1]);
+    if (snowflake < (1n << 22n)) return "";
+    const timestamp = Number((snowflake >> 22n) + BigInt(X_SNOWFLAKE_EPOCH_MS));
     const date = new Date(timestamp);
     if (!Number.isFinite(timestamp) || Number.isNaN(date.getTime())) return "";
     const earliest = Date.UTC(2010, 0, 1);
