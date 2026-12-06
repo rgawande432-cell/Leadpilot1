@@ -235,7 +235,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  for(const target of targets){
   const location='"'+target.replace(/"/g,"")+'"';
   for(const intent of intents){
-   const query=location+' "'+intent+'" "'+categoryTerm+'" -jobs -hiring -tender';
+   const query=location+' '+intent+' '+categoryTerm+' -jobs -hiring -tender';
    if(query.length<=220)queries.push(query);
   }
  }
