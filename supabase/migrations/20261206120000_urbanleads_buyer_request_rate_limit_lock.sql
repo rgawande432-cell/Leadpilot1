@@ -230,10 +230,24 @@ $$;
 revoke all on function public.purge_urbanleads_buyer_request_attempts() from public, anon, authenticated;
 grant execute on function public.purge_urbanleads_buyer_request_attempts() to service_role;
 
--- pg_cron is already enabled in the target project. Reusing this stable job name
--- makes the migration safe to re-run without creating duplicate schedules.
-select cron.schedule(
-  'urbanleads-buyer-request-attempt-cleanup',
-  '0 3 * * *',
-  'select public.purge_urbanleads_buyer_request_attempts();'
-);
+-- pg_cron is already enabled in the target project. Remove any prior job
+-- with this stable name before scheduling exactly one daily cleanup.
+do $
+declare
+  v_job_id bigint;
+begin
+  for v_job_id in
+    select jobid
+    from cron.job
+    where jobname = 'urbanleads-buyer-request-attempt-cleanup'
+  loop
+    perform cron.unschedule(v_job_id);
+  end loop;
+
+  perform cron.schedule(
+    'urbanleads-buyer-request-attempt-cleanup',
+    '0 3 * * *',
+    'select public.purge_urbanleads_buyer_request_attempts();'
+  );
+end;
+$;
