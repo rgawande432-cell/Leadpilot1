@@ -1,0 +1,21 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+
+test("scan queue loads persisted discovery job metadata for owner diagnostics", () => {
+  assert.match(html, /from\('ai_discovery_jobs'\)\.select\([^)]*metadata/);
+});
+
+test("scan queue renders qualification rejection counts as a separate expandable detail", () => {
+  assert.match(html, /qualification_rejection_reasons/);
+  assert.match(html, /Why posts were rejected/);
+  assert.match(html, /details class="small"/);
+});
+
+test("scan diagnostics keep research, public posts, pending signals and prospects distinct", () => {
+  for (const field of ["provider_results_returned", "raw_search_results_saved", "approved_public_post_urls", "pending_search_candidates", "prospects_created"]) {
+    assert.ok(html.includes(field), field);
+  }
+});
