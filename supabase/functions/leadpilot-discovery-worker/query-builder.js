@@ -210,7 +210,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  for(const target of targets){
   const location='"'+target.replace(/"/g,"")+'"';
   for(const site of ["site:linkedin.com/posts","site:x.com","site:quora.com","site:bsky.app/profile"])
-   queries.push(site+" "+location+" "+intentClause+" "+termClause+excluded);
+   queries.push(location+" "+site+" "+intentClause+" "+termClause+excluded);
  }
  return [...new Set(queries)];
 }
