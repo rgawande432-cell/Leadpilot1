@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { searchSearxngCustomerPosts } from "../../supabase/functions/leadpilot-discovery-worker/searxng-adapter.js";
+import { searchSearxngCustomerPosts, searchSearxngRawResults } from "../../supabase/functions/leadpilot-discovery-worker/searxng-adapter.js";
 
 function response(results, status = 200) {
   return { ok: status >= 200 && status < 300, status, json: async () => ({ results }) };
@@ -76,4 +76,28 @@ test("caps long provider queries at the gateway's 450-character limit", async ()
     },
   );
   assert.equal(requestedQuery.length, 450);
+});
+
+
+test("raw research adapter preserves safe public web results without promoting them to buyer posts", async () => {
+  const stats = { rawResultCount: 0, allowedPostUrlCount: 0, rejectedNonPostUrlCount: 0, missingTitleCount: 0 };
+  const results = await searchSearxngRawResults(
+    "Pune need a builder",
+    "https://search.example.org",
+    "test-token",
+    async () => response([
+      { title: "Buyer post", url: "https://x.com/person/status/12345", content: "Need a builder in Pune" },
+      { title: "Local directory", url: "https://example.org/builders/pune", content: "Builder listings" },
+      { title: "News article", url: "https://example.org/news/building-market", content: "Market report" },
+      { title: "Facebook group", url: "https://www.facebook.com/groups/pune/posts/123" },
+      { title: "Unsafe HTTP", url: "http://example.org/insecure" },
+    ]),
+    stats,
+  );
+  assert.equal(results.length, 3);
+  assert.equal(stats.rawResultCount, 5);
+  assert.equal(stats.allowedPostUrlCount, 1);
+  assert.equal(stats.rejectedNonPostUrlCount, 4);
+  assert.equal(results.some((item) => item.url.includes("example.org/builders/pune")), true);
+  assert.equal(results.some((item) => item.url.includes("facebook.com")), false);
 });
