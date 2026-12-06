@@ -123,7 +123,12 @@ export function rotateLocationCoverageQueries(queries,area,seed=0,limit=6){
  const targets=String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean);
  const list=Array.isArray(queries)?queries:[];
  if(!targets.length)return rotateDiscoveryQueries(list,seed,limit);
- const groups=targets.map(target=>list.filter(query=>String(query||"").toLowerCase().replace(/^["\']|["\'](?=\s)/g, "").startsWith(target.toLowerCase()+" ")));
+ const groups=targets.map(target=>list.filter(query=>{
+  const match=String(query||"").match(/"([^"]+)"/);
+  const targetKey=normalizeSearchArea(target).split(",")[0].trim().toLowerCase();
+  const queryKey=normalizeSearchArea(match?.[1]||"").split(",")[0].trim().toLowerCase();
+  return Boolean(targetKey)&&queryKey===targetKey;
+ }));
  const start=Math.abs(Number(seed)||0)%Math.max(1,groups.length);
  const selected=[];
  for(let i=0;i<groups.length;i++){
@@ -232,12 +237,12 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  else if(/manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(text))
   intents=["need a supplier","looking for a manufacturer","need a wholesale supplier","request a bulk quotation"];
  const queries=[];
- const hosts=["site:linkedin.com/posts","site:x.com","site:quora.com","site:bsky.app/profile"];
+ const hosts=["site:linkedin.com","site:x.com","site:quora.com","site:bsky.app"];
  for(const target of targets){
   const location='"'+target.replace(/"/g,"")+'"';
   for(const intent of intents){
    for(const host of hosts){
-    const query=location+' '+intent+' '+categoryTerm+' '+host+' -jobs -hiring -tender';
+    const query=host+' '+location+' '+intent+' '+categoryTerm+' -jobs -hiring -tender';
     if(query.length<=220)queries.push(query);
    }
   }
