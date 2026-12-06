@@ -940,8 +940,8 @@ $('authSwitch').onclick=()=>auth(mode==='signup'?'login':'signup');
 $('authGo').onclick=async()=>{
 const email=$('email').value.trim().toLowerCase();
 const password=$('password').value;
-if(!email||!$('email').checkValidity()){say('authMsg','Valid email address enter karein.');$('email').focus();return;}
-if(password.length<6){say('authMsg','Password kam se kam 6 characters ka hona chahiye.');$('password').focus();return;}
+if(!email||!$('email').checkValidity()){say('authMsg','Enter a valid email address.');$('email').focus();return;}
+if(password.length<6){say('authMsg','Password must be at least 6 characters long.');$('password').focus();return;}
 const b=$('authGo');b.disabled=true;b.textContent=mode==='signup'?'Creating account…':'Logging in…';say('authMsg','Please wait…');
 try{
 const result=mode==='signup'
@@ -949,18 +949,18 @@ const result=mode==='signup'
 :await db.auth.signInWithPassword({email,password});
 if(result.error){
 const msg=result.error.message||'';
-if(/invalid login credentials/i.test(msg)) say('authMsg','Email ya password match nahi hua. Email spelling check karein. Password yaad nahi hai to “Forgot password?” use karein. Naya account dobara banane ki zaroorat nahi.');
-else if(/already registered|already exists|user already/i.test(msg)) say('authMsg','Is email ka account pehle se hai. “Login” par switch karke sign in karein.');
-else if(/rate limit/i.test(msg)) say('authMsg','Bahut attempts ho gaye. Thoda wait karke dobara try karein.');
-else say('authMsg',msg||'Login nahi ho paya. Dobara try karein.');
+if(/invalid login credentials/i.test(msg)) say('authMsg','Email or password did not match. Check the email address and try again. If you forgot your password, use “Forgot password?” You do not need to create another account.');
+else if(/already registered|already exists|user already/i.test(msg)) say('authMsg','An account with this email already exists. Switch to “Login” and sign in.');
+else if(/rate limit/i.test(msg)) say('authMsg','Too many attempts. Please wait a moment and try again.');
+else say('authMsg',msg||'Login failed. Please try again.');
 return;
 }
 if(mode==='signup'&&!result.data.session){
-say('authMsg','Account ban gaya, lekin Supabase par email confirmation abhi bhi ON hai. Confirmation OFF setting verify karni hogi; login tabhi hoga jab account confirm ho.');
+say('authMsg','Your account was created, but email confirmation is still enabled in Supabase. Confirm your email before signing in, or update the project’s email-confirmation setting.');
 return;
 }
 hide('authModal');user=result.data.user;await load();
-}catch(err){say('authMsg','Connection issue. Internet check karke dobara try karein. '+(err?.message||''));}
+}catch(err){say('authMsg','Connection issue. Check your internet connection and try again. '+(err?.message||''));}
 finally{b.disabled=false;b.textContent=mode==='signup'?'Create account':'Login';}
 };
 $('showPassword').onclick=()=>{const p=$('password'),visible=p.type==='password';p.type=visible?'text':'password';$('showPassword').textContent=visible?'Hide':'Show';$('showPassword').setAttribute('aria-label',visible?'Hide password':'Show password');};
