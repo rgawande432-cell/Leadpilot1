@@ -14,3 +14,12 @@ test("manual discovery action queues work for the scheduled buyer-post worker",(
  assert.match(handler,/scheduled background worker will process it/);
  assert.doesNotMatch(handler,/functions\.invoke\(['"]process-discovery-scan/);
 });
+
+test("discovery queue refresh button is wired to reload recent job status",()=>{
+ const button=html.indexOf("id=\"refreshDiscoveryQueue\"");
+ assert.notEqual(button,-1,"refresh queue button must exist");
+ const wiring=html.indexOf("refreshQueueButton.onclick=async()=>",button);
+ assert.ok(wiring>button,"refresh queue button must have a click handler");
+ assert.match(html.slice(wiring,wiring+350),/await queueStatus\(\)/);
+ assert.match(html,/if\(refreshQueueButton\)\{[\s\S]*?queueStatus\(\);\}/);
+});
