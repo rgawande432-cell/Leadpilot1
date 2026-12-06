@@ -41,7 +41,7 @@ export function normalizeSearchArea(area){
  const normalized=targets.map(target=>{
   const parts=target.split(",").map(part=>part.trim()).filter(Boolean);
   const localParts=parts.filter(part=>!["india","bharat"].includes(part.toLowerCase())&&!indiaStates.has(part.toLowerCase()));
-  return (localParts.slice(0,2).join(" ")||parts[0]||"India").replace(/\\s+/g," ").trim();
+  return (localParts.slice(0,2).join(" ")||parts[0]||"India").replace(/\s+/g," ").trim();
  }).filter(Boolean);
  const unique=[...new Set(normalized)];
  return unique.length>1?"("+unique.map(value=>'"'+value.replace(/"/g,"")+'"').join(" OR ")+")":unique[0]||"India";
@@ -49,7 +49,7 @@ export function normalizeSearchArea(area){
 export function buildPublicPostQueries(category,area,terms=[],services=[]){
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
  const a=normalizeSearchArea(area);
- const clean=(queries)=>[...new Set(queries.map(q=>String(q).replace(/\\s+/g," ").trim()))].slice(0,6);
+ const clean=(queries)=>[...new Set(queries.map(q=>String(q).replace(/\s+/g," ").trim()))].slice(0,6);
  if(/real estate|property|flat|apartment|residential|housing/.test(text))
   return clean([
    `${a} ("looking to buy a flat" OR "looking for an apartment" OR "need a 2BHK")`,
