@@ -76,3 +76,8 @@ test("area matching accepts any configured target location",()=>{
  assert.equal(pune.areaMatch,true);
  assert.equal(mumbai.areaMatch,true);
 });
+
+test("multi-location matching does not accept unrelated cities from shared state or country names",()=>{
+ const delhi=classify("Looking for shoes in Delhi under 2000",["shoes"],"Pune, Maharashtra, India; Mumbai, Maharashtra, India","2026-12-05",false);
+ assert.equal(delhi.areaMatch,false);
+});
