@@ -9,6 +9,7 @@ const UNSAFE_HOST_PATTERN = /(?:^|[.-])(?:porn|xxx|xvideos|xhamster|youporn|porn
 function meaningfulQueryTokens(query) {
   const cleaned = String(query || "")
     .replace(/site:[^\s]+/gi, " ")
+    .replace(/(^|\s)-[^\s]+/g, " ")
     .replace(/\bOR\b/gi, " ")
     .replace(/[()[\]"]/g, " ");
   return [...new Set(cleaned.toLowerCase().split(/[^\p{L}\p{N}]+/u)
