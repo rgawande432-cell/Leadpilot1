@@ -93,7 +93,7 @@ function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
 export function buildPublicPostQueries(category,area,terms=[],services=[]){
  const targets=String(area||"India").split(/[;|]/).map(value=>value.trim()).filter(Boolean);
  const queries=targets.flatMap(target=>buildPublicPostQueriesForArea(category,normalizeSearchArea(target),terms,services));
- return [...new Set(queries)].slice(0,Math.max(6,Math.min(36,targets.length*6)));
+ return [...new Set(queries)].slice(0,Math.max(6,targets.length*6));
 }
 export function rotateLocationCoverageQueries(queries,area,seed=0,limit=6){
  const targets=String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean);
