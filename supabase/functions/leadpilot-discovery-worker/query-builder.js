@@ -4,20 +4,80 @@ export const cleanBusinessTerms = (terms = []) => [...new Set(terms.map((value) 
 export function expandBuyerTerms(category,terms=[],services=[]){
  const text=[category,...terms,...services].map(v=>String(v||"").toLowerCase()).join(" ");
  const extras=[];
+ const add=(...values)=>extras.push(...values);
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
-  extras.push("digital marketing","marketing agency","SEO","search engine optimization","social media marketing","social media manager","Google Ads","PPC","lead generation","branding","online marketing");
+  add("digital marketing","marketing agency","SEO","search engine optimization","social media marketing","social media manager","Google Ads","PPC","lead generation","branding","online marketing");
  if(/construct|builder|contractor|civil|house|home building|renovat|flat development/.test(text))
-  extras.push("builder","contractor","civil contractor","house construction","home construction","home builder","renovation","ghar banwana","ghar banane ke liye","मकान बनवाना","घर बनवाना");
+  add("builder","contractor","civil contractor","house construction","home construction","home builder","renovation","ghar banwana","ghar banane ke liye","मकान बनवाना","घर बनवाना");
+ if(/shoe|footwear|sneaker|sandals|slipper|जूता|चप्पल/.test(text))
+  add("shoes","footwear","sneakers","sports shoes","running shoes","formal shoes","sandals","slippers","जूते","चप्पल");
+ if(/fashion|apparel|clothing|garment|boutique|dress|साड़ी|कपड़े/.test(text))
+  add("clothing","garments","fashion wear","women's clothing","men's clothing","kids clothing","boutique","saree","dress material","कपड़े","साड़ी");
+ if(/mobile|smartphone|phone|laptop|computer|electronics|gadget/.test(text))
+  add("mobile phone","smartphone","laptop","computer","electronics","mobile shop","phone repair","मोबाइल","लैपटॉप");
+ if(/furniture|sofa|bed|wardrobe|interior/.test(text))
+  add("furniture","sofa","bed","wardrobe","modular kitchen","home furniture","interior design","फर्नीचर","सोफा");
+ if(/appliance|refrigerator|fridge|washing machine|air conditioner|ac repair/.test(text))
+  add("home appliances","refrigerator","washing machine","air conditioner","AC repair","appliance repair");
+ if(/jewell|gold|diamond|silver/.test(text))
+  add("jewellery","gold jewellery","silver jewellery","diamond ring","jewellery shop","सोने के गहने");
+ if(/solar|solar panel|inverter/.test(text))
+  add("solar panel","solar installation","rooftop solar","solar system","solar installer");
+ if(/plumb|electrician|electrical|wiring/.test(text))
+  add("plumber","plumbing service","electrician","electrical repair","house wiring");
+ if(/tuition|coaching|classes|education|training|course/.test(text))
+  add("tuition classes","coaching classes","home tutor","training institute","online classes");
+ if(/salon|beauty|spa|parlour|parlor/.test(text))
+  add("salon","beauty parlour","beauty salon","spa","hair stylist");
+ if(/cater|food|restaurant|bakery|cake/.test(text))
+  add("catering service","food order","restaurant","bakery","custom cake");
+ if(/car repair|automobile|garage|vehicle service|bike repair/.test(text))
+  add("car repair","bike repair","vehicle servicing","garage","mechanic");
  return cleanBusinessTerms([...(terms||[]),...(services||[]),...extras]);
 }
 export function buildPublicPostQueries(category,area,terms=[],services=[]){
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
  const a=String(area||"India").trim();
- if(/construct|builder|contractor|civil|house|home building|renovat|flat development/.test(text))
-  return [a+" need a contractor",a+" looking for a builder",a+" ghar banwana hai"];
+ const clean=(queries)=>[...new Set(queries.map(q=>String(q).replace(/\\s+/g," ").trim()))].slice(0,6);
+ if(/real estate|property|flat|apartment|residential|housing/.test(text))
+  return clean([
+   `${a} ("looking to buy a flat" OR "looking for an apartment" OR "need a 2BHK")`,
+   `${a} ("looking for 3BHK" OR "buying a house" OR "flat recommendations")`,
+   `${a} ("budget" OR "under budget") (flat OR apartment OR property) (looking OR buy)`,
+   `${a} ("घर खरीदना है" OR "फ्लैट चाहिए" OR "मकान खरीदना है" OR "घर चाहिए")`,
+   `${a} ("recommend a property" OR "suggest a project" OR "builder recommendation")`,
+   `${a} ("ready to move" OR "resale flat") (looking OR need OR buy)`
+  ]);
+ if(/construct|builder|contractor|civil|house|home building|renovat/.test(text))
+  return clean([
+   `${a} ("looking for a builder" OR "need a contractor" OR "recommend a contractor")`,
+   `${a} ("house construction" OR "home construction") (quotation OR estimate OR quote)`,
+   `${a} ("ghar banwana hai" OR "ghar banane ke liye" OR "घर बनवाना है" OR "मकान बनवाना है")`,
+   `${a} ("looking for a civil contractor" OR "need home renovation" OR "renovation contractor")`,
+   `${a} ("planning to build my house" OR "want to construct my home")`,
+   `${a} ("need a builder" OR "construction work") (recommend OR suggest OR quote)`
+  ]);
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
-  return [a+" need digital marketing",a+" looking for SEO help",a+" anyone recommend social media marketing"];
- return [a+" need "+category,a+" looking for "+category,a+" anyone recommend "+category];
+  return clean([
+   `${a} ("looking for a digital marketing agency" OR "need digital marketing")`,
+   `${a} ("need SEO services" OR "looking for SEO expert" OR "SEO agency recommendation")`,
+   `${a} ("looking for social media manager" OR "need social media marketing")`,
+   `${a} ("recommend a digital marketing agency" OR "suggest a marketing agency")`,
+   `${a} ("need leads for my business" OR "want to grow my business") (marketing OR SEO)`,
+   `${a} ("digital marketing services" OR "SEO services") (quotation OR budget OR price)`
+  ]);
+ const specific=(terms||[]).filter(t=>String(t||"").trim().length>=3&&!isGenericBusinessTerm(t)).slice(0,4);
+ const term=String(specific[0]||category||"service").trim();
+ const termGroup=specific.length>1?`("${specific.map(t=>String(t).replace(/"/g,"")).join('" OR "')}")`:`"${term}"`;
+ const buyerPhrases='("looking for" OR "need" OR "want to buy" OR "want to hire" OR "recommend" OR "suggest")';
+ return clean([
+  `${a} ${buyerPhrases} ${termGroup}`,
+  `${a} ("anyone recommend" OR "can anyone suggest" OR "where can I find") ${termGroup}`,
+  `${a} ("price" OR "cost" OR "budget" OR "quotation" OR "estimate") ${termGroup}`,
+  `${a} ("chahiye" OR "mujhe chahiye" OR "खरीदना है" OR "मुझे चाहिए" OR "कहाँ मिलेगा") ${termGroup}`,
+  `${a} ("looking to purchase" OR "want to buy" OR "planning to hire") ${termGroup}`,
+  `${a} ("quote" OR "quotation" OR "estimate" OR "service required") ${termGroup}`
+ ]);
 }
 export function chooseBusinessCategory(niche, businessType, services = []) {
  const candidates=[niche,businessType,...services].map(v=>String(v||"").trim()).filter(Boolean);
