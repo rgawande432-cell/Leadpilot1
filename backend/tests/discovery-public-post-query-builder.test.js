@@ -97,3 +97,22 @@ test("Bluesky query lanes remain category-specific and cover every configured lo
  const footwear = buildBlueskyPostQueries("Footwear", "Pune", ["footwear"], []);
  assert.ok(footwear.some(query => query.includes("looking to buy running shoes")));
 });
+
+test("universal product and local-service categories get buyer-specific public-post lanes",()=>{
+ const cases=[
+  ["Electronics",["looking to buy a smartphone","need a laptop within my budget"]],
+  ["Furniture",["looking to buy a sofa","need home furniture"]],
+  ["Plumbing service",["need a plumber at home","looking for an electrician"]],
+  ["Tuition classes",["looking for tuition classes","need a home tutor"]],
+  ["Beauty salon",["looking for a beauty salon","need a hair stylist"]],
+  ["Catering service",["looking for a caterer","request a catering quote"]],
+  ["Car repair",["need a car mechanic","looking for bike repair"]],
+  ["Solar installation",["looking for rooftop solar installation","need a solar panel installer"]],
+  ["Jewellery",["looking to buy gold jewellery","looking for a diamond ring"]]
+ ];
+ for(const [category,expected] of cases){
+  const queries=buildTargetedPublicPostQueries(category,"Pune, Maharashtra, India",[category],[]);
+  for(const phrase of expected)assert.ok(queries.some(query=>query.includes(phrase)),category+" missing "+phrase);
+  assert.ok(queries.every(query=>query.includes('"Pune"')),category+" lost location scope");
+ }
+});
