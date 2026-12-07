@@ -19,3 +19,11 @@ test("scan diagnostics keep research, public posts, pending signals and prospect
     assert.ok(html.includes(field), field);
   }
 });
+
+
+test("scan queue exposes per-query provider counts and failures", () => {
+  assert.match(html, /search_query_diagnostics/);
+  assert.match(html, /Search queries:/);
+  assert.match(html, /q\.returned/);
+  assert.match(html, /q\.error/);
+});
