@@ -213,6 +213,12 @@ def main():
         ).fetchone()[0]
         assert notification_count == 1, f"duplicate retry must not create another owner notification: {notification_count}"
 
+        followup_count = conn.execute(
+            "select count(*) from public.leadpilot_followups where lead_id=%s",
+            (match_rows[0][1],),
+        ).fetchone()[0]
+        assert followup_count == 1, f"duplicate retry must not create another follow-up: {followup_count}"
+
 
     assert opted_out != eligible and wrong_area != eligible
 
