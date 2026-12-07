@@ -85,15 +85,15 @@ test("Bluesky search uses plain buyer-intent text instead of web-search operator
  const terms = expandBuyerTerms("Construction services", ["construction"], ["house construction"]);
  const queries = buildBlueskyPostQueries("Construction services", "Pune, Maharashtra, India", terms, ["house construction"]);
  assert.ok(queries.length > 0);
- assert.ok(queries.some(query => query.includes("Pune") && query.includes("need a builder")));
+ assert.ok(queries.some(query => query.includes("Pune") && query.includes("need a contractor for house construction")));
  assert.ok(queries.every(query => !/\bOR\b/i.test(query) && !/\bsite:/i.test(query) && !/[()]/.test(query)));
 });
 
 test("Bluesky query lanes remain category-specific and cover every configured location", () => {
  const marketing = buildBlueskyPostQueries("Digital Marketing", "Pune;Mumbai", ["digital marketing", "SEO"], ["social media marketing"]);
- assert.ok(marketing.some(query => query.startsWith("Pune ") && query.includes("need digital marketing")));
+ assert.ok(marketing.some(query => query.startsWith("Pune ") && query.includes("looking for a digital marketing agency for my business")));
  assert.ok(marketing.some(query => query.startsWith("Mumbai ") && query.includes("need digital marketing")));
  assert.ok(marketing.every(query => query.length <= 180));
  const footwear = buildBlueskyPostQueries("Footwear", "Pune", ["footwear"], []);
- assert.ok(footwear.some(query => query.includes("looking to buy shoes")));
+ assert.ok(footwear.some(query => query.includes("looking to buy running shoes")));
 });
