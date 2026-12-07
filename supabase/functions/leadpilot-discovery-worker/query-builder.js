@@ -128,6 +128,24 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
    "need a wholesale source for " + subject,
    "request a bulk quotation for " + subject
   ];
+ } else if (/mobile|smartphone|phone|laptop|computer|electronics|gadget/.test(context)) {
+  intents = ["looking to buy a smartphone","need a laptop within my budget","recommend an electronics shop","request an electronics price quote"];
+ } else if (/furniture|sofa|bed|wardrobe|interior/.test(context)) {
+  intents = ["looking to buy a sofa","need home furniture","recommend a furniture shop","request a furniture quotation"];
+ } else if (/plumb|electrician|electrical|wiring|home service/.test(context)) {
+  intents = ["need a plumber at home","looking for an electrician","request a home repair quote","recommend a reliable home service"];
+ } else if (/tuition|coaching|classes|education|training|course|tutor/.test(context)) {
+  intents = ["looking for tuition classes","need a home tutor","recommend a coaching class","looking for a training institute"];
+ } else if (/salon|beauty|spa|parlour|parlor/.test(context)) {
+  intents = ["looking for a beauty salon","need a hair stylist","recommend a nearby salon","looking to book a beauty service"];
+ } else if (/cater|food|restaurant|bakery|cake/.test(context)) {
+  intents = ["looking for a caterer","need a bakery for a custom cake","recommend a restaurant","request a catering quote"];
+ } else if (/car repair|automobile|garage|vehicle service|bike repair/.test(context)) {
+  intents = ["need a car mechanic","looking for bike repair","recommend a vehicle service centre","request a car repair quote"];
+ } else if (/solar|solar panel|inverter/.test(context)) {
+  intents = ["looking for rooftop solar installation","need a solar panel installer","request a solar installation quote","recommend a solar company"];
+ } else if (/jewell|gold|diamond|silver/.test(context)) {
+  intents = ["looking to buy gold jewellery","need a jeweller recommendation","looking for a diamond ring","request a jewellery price quote"];
  }
  const queries = [];
  for (const target of targets) {

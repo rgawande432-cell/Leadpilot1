@@ -45,6 +45,6 @@ test("Bluesky construction queries describe homeowner needs rather than seller k
 });
 test("Bluesky generic queries retain a buyer request and quote context",()=>{
  const q=buildBlueskyPostQueries("Plumbing services","Nashik",["plumbing"]);
- assert.ok(q.some(x=>x.includes("need plumbing for my business")));
- assert.ok(q.some(x=>x.includes("request a quote for plumbing")));
+ assert.ok(q.some(x=>x.includes("need a plumber at home")));
+ assert.ok(q.some(x=>x.includes("request a home repair quote")));
 });

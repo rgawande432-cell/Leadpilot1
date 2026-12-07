@@ -116,3 +116,23 @@ test("universal product and local-service categories get buyer-specific public-p
   assert.ok(queries.every(query=>query.includes('"Pune"')),category+" lost location scope");
  }
 });
+
+test("Bluesky discovery covers universal product and local-service buyer categories",()=>{
+ const cases=[
+  ["Electronics","looking to buy a smartphone"],
+  ["Furniture","looking to buy a sofa"],
+  ["Plumbing service","need a plumber at home"],
+  ["Tuition classes","looking for tuition classes"],
+  ["Beauty salon","looking for a beauty salon"],
+  ["Catering service","looking for a caterer"],
+  ["Car repair","need a car mechanic"],
+  ["Solar installation","looking for rooftop solar installation"],
+  ["Jewellery","looking to buy gold jewellery"]
+ ];
+ for(const [category,phrase] of cases){
+  const queries=buildBlueskyPostQueries(category,"Pune, Maharashtra, India",[category],[]);
+  assert.ok(queries.some(query=>query.includes(phrase)),category+" missing "+phrase);
+  assert.ok(queries.every(query=>query.length<=180),category+" exceeded provider query limit");
+  assert.ok(queries.every(query=>query.includes("Pune")),category+" lost location scope");
+ }
+});
