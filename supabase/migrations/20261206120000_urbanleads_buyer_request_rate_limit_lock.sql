@@ -183,6 +183,15 @@ begin
 
       insert into public.urbanleads_buyer_request_matches(request_id,business_id,lead_id,match_score)
       values(v_request_id,v_business.id,v_lead_id,v_match_score);
+
+      -- Schedule an owner-only follow-up task; never contact the buyer automatically.
+      insert into public.leadpilot_followups(
+        business_id, lead_id, lead_reference, due_at, note
+      ) values (
+        v_business.id, v_lead_id, v_lead_id::text,
+        now() + interval '24 hours',
+        'Review and respond to this customer-submitted buyer request.'
+      );
       v_count := v_count + 1;
       exit when v_count >= 5;
     end if;
