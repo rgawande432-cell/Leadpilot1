@@ -97,3 +97,34 @@ CREATE TABLE public.urbanleads_buyer_request_matches (
   lead_id uuid NOT NULL,
   match_score integer NOT NULL
 );
+
+
+CREATE TABLE public.leadpilot_notifications (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  business_id uuid NOT NULL,
+  lead_id uuid,
+  notification_type text NOT NULL,
+  title text NOT NULL,
+  message text NOT NULL,
+  read_at timestamptz,
+  created_at timestamptz DEFAULT now()
+);
+CREATE UNIQUE INDEX leadpilot_notifications_lead_unique
+  ON public.leadpilot_notifications(lead_id, notification_type)
+  WHERE lead_id IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION public.notify_business_new_lead()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO public.leadpilot_notifications(
+    business_id,lead_id,notification_type,title,message
+  ) VALUES (
+    NEW.business_id,NEW.id,'new_enquiry','New customer enquiry',
+    left(coalesce(NEW.name,'Customer') || ' submitted an enquiry: ' || coalesce(NEW.message,''),500)
+  );
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER leadpilot_new_lead_notification
+AFTER INSERT ON public.leads
+FOR EACH ROW EXECUTE FUNCTION public.notify_business_new_lead();
