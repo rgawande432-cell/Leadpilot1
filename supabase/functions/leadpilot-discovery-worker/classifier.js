@@ -13,7 +13,6 @@ export function classify(text,terms,area,dateValue="",queryAreaContext=false){
  const competitor=competitorPattern.test(normalized),editorial=newsOrEditorial.test(normalized),explicit=intentPattern.test(normalized),question=questionPattern.test(normalized);
  const buyerSupply=buyerSupplyPattern.test(normalized),sellerPromotion=sellerPromotionPattern.test(normalized)||(supplierIdentityPattern.test(normalized)&&!buyerSupply),procurement=procurementPattern.test(normalized)&&!buyerSupply;
  const buyerRole=competitor?"competitor_or_directory":procurement?"vendor_or_procurement":sellerPromotion?"seller_or_promotion":explicit||question?"customer_or_buyer":"unknown";
- const indiaStates=new Set(["andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat","haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh","maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab","rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh","uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry"]);
  const areaTargets=String(area||"").split(/[;|]/).map(value=>value.split(",").map(part=>part.trim()).filter(Boolean)[0]||"").map(value=>norm(value)).filter(Boolean);
  const evidenceAreaText=normalized.replace(/[^a-z0-9]+/g," ").trim();
  const areaInEvidence=areaTargets.some(target=>{const phrase=target.replace(/[^a-z0-9]+/g," ").trim();return !!phrase&&(" "+evidenceAreaText+" ").includes(" "+phrase+" ");});
