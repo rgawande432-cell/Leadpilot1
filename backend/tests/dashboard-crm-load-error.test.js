@@ -23,3 +23,11 @@ test("CRM lead rows are not replaced with a misleading empty-state after a query
 test("failed CRM query disables exports rather than downloading an empty report", () => {
   assert.match(html, /if\(!q\.error\)[\s\S]*?}\s*else\{[\s\S]*?exportAnalytics'\)\.disabled=true;\$\('exportLeadsBtn'\)\.disabled=true;/);
 });
+
+test("CRM exports recover after a later successful data load", () => {
+  const loadStart = html.indexOf("async function load(){");
+  const guard = html.indexOf("if(!q.error){", loadStart);
+  const metrics = html.indexOf("const statuses=['New','Qualified','Follow-up','Contacted','Won','Lost'];", guard);
+  assert.ok(guard >= 0 && metrics > guard);
+  assert.match(html.slice(guard, metrics), /exportAnalytics'\)\.disabled=false;\$\('exportLeadsBtn'\)\.disabled=false;/);
+});

@@ -892,6 +892,7 @@ if(ls.length&&!ls.some(l=>l.status==='Won'))growthActions.push({title:'Track out
 $('growthActions').innerHTML=growthActions.sort((a,b)=>a.priority-b.priority).map(a=>'<div class="stat"><b>'+esc(a.title)+'</b><small>'+esc(a.detail)+'</small><button class="btn alt" data-growth="'+a.target+'">'+esc(a.action)+'</button></div>').join('')||'<div class="stat"><b>Keep momentum</b><small>Profile and CRM are up to date. Continue publishing reviewed content and recording outcomes.</small></div>';
 $('growthActions').querySelectorAll('[data-growth]').forEach(btn=>btn.onclick=()=>{if(btn.dataset.growth==='profile'){$('editBtn').click();}else if(btn.dataset.growth==='share'){$('shareEnquiryBtn').click();}else if(btn.dataset.growth==='content')document.getElementById('contentStudio')?.scrollIntoView({behavior:'smooth',block:'start'});else document.getElementById('leadRows')?.scrollIntoView({behavior:'smooth',block:'start'});});
 if(!q.error){
+$('exportAnalytics').disabled=false;$('exportLeadsBtn').disabled=false;
 const statuses=['New','Qualified','Follow-up','Contacted','Won','Lost'];
 const sourceCounts={};ls.forEach(x=>{const src=x.source||'Unknown';sourceCounts[src]=(sourceCounts[src]||0)+1;});
 const maxStatus=Math.max(1,...statuses.map(st=>ls.filter(x=>x.status===st).length));
