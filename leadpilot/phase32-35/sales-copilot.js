@@ -1,7 +1,7 @@
 (function(root){
   "use strict";
   function clean(value,max){
-    return String(value==null?"":value).replace(/[\\u0000-\\u001f\\u007f]/g," ").replace(/\\s+/g," ").trim().slice(0,max||500);
+    return String(value==null?"":value).replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().slice(0,max||500);
   }
   function buildLeadReplyDraft(input){
     const data=input&&typeof input==="object"?input:{};
