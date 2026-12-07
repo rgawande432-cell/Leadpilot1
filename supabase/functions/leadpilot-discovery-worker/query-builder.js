@@ -93,7 +93,7 @@ function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
 export function buildBlueskyPostQueries(category, area, terms = [], services = []) {
  const targets = String(area || "India").split(/[;|]/).map(value => normalizeSearchArea(value)).filter(Boolean);
  const context = [category, ...(terms || []), ...(services || [])].map(value => String(value || "").toLowerCase()).join(" ");
- const subject = cleanBusinessTerms([category, ...(terms || []), ...(services || [])])[0] || "local service";
+ const subject = cleanBusinessTerms([...(terms || []), ...(services || []), category])[0] || "local service";
  let intents = [
   "looking for " + subject,
   "need " + subject + " for my business",
