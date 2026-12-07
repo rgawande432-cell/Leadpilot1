@@ -28,3 +28,13 @@ test("draft safely handles missing and oversized enquiry fields", () => {
   assert.ok(draft.length < 1200);
   assert.match(draft, /Thank you for contacting/);
 });
+
+const page = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+
+test("CRM exposes an owner-reviewed reply draft in English, Hindi and Marathi", () => {
+  assert.ok(page.includes('<script src="/leadpilot/phase32-35/sales-copilot.js"></script>'));
+  assert.ok(page.includes('data-replydraft'));
+  assert.ok(page.includes('data-replylanguage'));
+  assert.ok(page.includes('data-replycopy'));
+  assert.match(page, /Draft only\. Review it before sending/);
+});
