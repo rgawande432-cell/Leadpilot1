@@ -180,12 +180,22 @@ def main():
         assert lead[2] is not None and "share" in lead[3].lower(), f"consent evidence missing: {lead}"
         assert lead[4] == "Pune", f"customer location missing from CRM lead: {lead}"
 
+        notification = conn.execute(
+            """select business_id,lead_id,notification_type,title
+               from public.leadpilot_notifications where lead_id=%s""",
+            (match_rows[0][1],),
+        ).fetchone()
+        assert notification is not None, "CRM lead must trigger an owner notification"
+        assert notification[0] == eligible and notification[1] == match_rows[0][1], f"notification ownership/link mismatch: {notification}"
+        assert notification[2] == "new_enquiry", f"unexpected notification type: {notification}"
+
+
     match_retry = call_request(match_payload)
     assert match_retry.get("duplicate") is True, f"same request retry should be idempotent: {match_retry}"
 
     assert opted_out != eligible and wrong_area != eligible
 
-    print("PASS: concurrency, rate limits, dedupe, 48h retention, permissions, opted-in location matching and CRM conversion")
+    print("PASS: concurrency, rate limits, dedupe, 48h retention, permissions, opted-in location matching, CRM conversion and owner notification")
 
 
 def call_key_exists(key: str) -> bool:
