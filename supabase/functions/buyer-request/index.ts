@@ -57,10 +57,8 @@ Deno.serve(async (req: Request) => {
 
     const contact = phoneDigits || email;
     const contactHash = await digest(contact);
-    const normalizedCategory = category.toLowerCase().replace(/\s+/g, " ");
-    const normalizedLocation = location.toLowerCase().replace(/\s+/g, " ");
     const day = new Date().toISOString().slice(0, 10);
-    const dedupeKey = await digest([contactHash, normalizedCategory, normalizedLocation, day].join(":"));
+    const dedupeKey = await createBuyerRequestDedupeKey(contactHash, category, location, requirement, day);
     const scoring = scoreBuyerRequest(requirement, budget, timeline);
 
     const { data, error } = await db.rpc("submit_urbanleads_buyer_request", {
