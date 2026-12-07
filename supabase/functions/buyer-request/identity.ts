@@ -1,5 +1,5 @@
 export function normalizeBuyerRequestRequirement(value: unknown): string {
-  return String(value ?? "").normalize("NFKC").toLowerCase().trim().replace(/\\s+/g, " ");
+  return String(value ?? "").normalize("NFKC").toLowerCase().trim().replace(/\s+/g, " ");
 }
 
 const digest = async (value: string): Promise<string> => {
@@ -16,8 +16,8 @@ export async function createBuyerRequestDedupeKey(
 ): Promise<string> {
   return await digest([
     contactHash,
-    category.toLowerCase().trim().replace(/\\s+/g, " "),
-    location.toLowerCase().trim().replace(/\\s+/g, " "),
+    category.toLowerCase().trim().replace(/\s+/g, " "),
+    location.toLowerCase().trim().replace(/\s+/g, " "),
     normalizeBuyerRequestRequirement(requirement),
     day,
   ].join(":"));
