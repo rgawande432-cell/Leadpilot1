@@ -189,6 +189,18 @@ def main():
         assert notification[0] == eligible and notification[1] == match_rows[0][1], f"notification ownership/link mismatch: {notification}"
         assert notification[2] == "new_enquiry", f"unexpected notification type: {notification}"
 
+        followup = conn.execute(
+            """select business_id,lead_id,lead_reference,due_at,note,completed_at
+               from public.leadpilot_followups where lead_id=%s""",
+            (match_rows[0][1],),
+        ).fetchone()
+        assert followup is not None, "buyer-request CRM lead must schedule an owner follow-up"
+        assert followup[0] == eligible and followup[1] == match_rows[0][1], f"follow-up ownership/link mismatch: {followup}"
+        assert followup[2] == str(match_rows[0][1]), f"follow-up lead reference mismatch: {followup}"
+        assert followup[3] is not None and followup[3] > datetime.now(timezone.utc), f"follow-up must be scheduled in the future: {followup}"
+        assert "respond" in followup[4].lower() and followup[5] is None, f"unexpected initial follow-up state: {followup}"
+
+
 
     match_retry = call_request(match_payload)
     assert match_retry.get("duplicate") is True, f"same request retry should be idempotent: {match_retry}"
@@ -203,7 +215,7 @@ def main():
 
     assert opted_out != eligible and wrong_area != eligible
 
-    print("PASS: concurrency, rate limits, dedupe, 48h retention, permissions, opted-in location matching, CRM conversion and owner notification")
+    print("PASS: concurrency, rate limits, dedupe, 48h retention, permissions, opted-in location matching, CRM conversion, owner notification and follow-up scheduling")
 
 
 def call_key_exists(key: str) -> bool:
