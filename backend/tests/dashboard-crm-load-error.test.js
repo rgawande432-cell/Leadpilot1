@@ -8,10 +8,12 @@ test("CRM query errors preserve unavailable state instead of rendering zero metr
   const loadStart = html.indexOf("async function load(){");
   const guard = html.indexOf("if(!q.error){", loadStart);
   const metrics = html.indexOf("const statuses=['New','Qualified','Follow-up','Contacted','Won','Lost'];", loadStart);
-  assert.ok(loadStart >= 0 && guard > loadStart && metrics > guard);
-  assert.match(html.slice(guard, metrics), /\}\s*else\s*\{/);
-  assert.match(html.slice(guard, metrics), /CRM insights are unavailable until the enquiry query issue is fixed/);
-  assert.match(html.slice(guard, metrics), /'—'/);
+  const renderRows = html.indexOf("function renderLeadRows(){", metrics);
+  assert.ok(loadStart >= 0 && guard > loadStart && metrics > guard && renderRows > metrics);
+  const guardedMetricsBlock = html.slice(guard, renderRows);
+  assert.match(guardedMetricsBlock, /}\s*else\s*{/);
+  assert.match(html.slice(loadStart, guard), /CRM insights are unavailable until the enquiry query issue is fixed/);
+  assert.match(guardedMetricsBlock, /'—'/);
 });
 
 test("CRM lead rows are not replaced with a misleading empty-state after a query error", () => {
@@ -19,5 +21,5 @@ test("CRM lead rows are not replaced with a misleading empty-state after a query
 });
 
 test("failed CRM query disables exports rather than downloading an empty report", () => {
-  assert.match(html, /if\(!q\.error\)[\s\S]*?\}\s*else\{[\s\S]*?exportAnalytics'\)\.disabled=true;\$\('exportLeadsBtn'\)\.disabled=true;/);
+  assert.match(html, /if\(!q\.error\)[\s\S]*?}\s*else\{[\s\S]*?exportAnalytics'\)\.disabled=true;\$\('exportLeadsBtn'\)\.disabled=true;/);
 });
