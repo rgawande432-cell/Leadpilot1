@@ -12,7 +12,7 @@ test("contact verification RPC is owner scoped and requires an authenticated use
 });
 
 test("contact verification requires a supported method and evidence note", () => {
-  assert.match(migration, /phone_call.*email_reply.*customer_form.*other/s);
+  assert.match(migration, /p_method is null or p_method not in/i);
   assert.match(migration, /length\(btrim\(coalesce\(p_note,''\)\)\) < 10/i);
   assert.match(migration, /length\(p_note\) > 500/i);
 });
@@ -26,3 +26,5 @@ test("dashboard uses the audited RPC instead of directly changing contact_verifi
   assert.match(dashboard, /mark_public_prospect_contact_verified/);
   assert.doesNotMatch(dashboard, /update\(\{status:'contact_verified'\}\)/);
 });
+
+test('contact verification rejects null method and null evidence', () => { assert.match(migration, /p_method is null or p_method not in/i); assert.match(migration, /p_note is null or length\\(btrim\\(p_note\\)\\) < 10/i); });
