@@ -193,6 +193,14 @@ def main():
     match_retry = call_request(match_payload)
     assert match_retry.get("duplicate") is True, f"same request retry should be idempotent: {match_retry}"
 
+    with psycopg.connect(DB) as conn:
+        notification_count = conn.execute(
+            "select count(*) from public.leadpilot_notifications where lead_id=%s and notification_type='new_enquiry'",
+            (match_rows[0][1],),
+        ).fetchone()[0]
+        assert notification_count == 1, f"duplicate retry must not create another owner notification: {notification_count}"
+
+
     assert opted_out != eligible and wrong_area != eligible
 
     print("PASS: concurrency, rate limits, dedupe, 48h retention, permissions, opted-in location matching, CRM conversion and owner notification")
