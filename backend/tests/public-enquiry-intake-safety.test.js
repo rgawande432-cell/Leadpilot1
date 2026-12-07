@@ -53,10 +53,15 @@ test("saved enquiries create owner notification and a linked follow-up reminder"
 test("CRM reads and mutations are scoped to the active business", () => {
   const leadLoad = html.indexOf("db.from('leads').select(");
   assert.ok(leadLoad >= 0);
-  const crm = html.slice(leadLoad, leadLoad + 18000);
-  assert.match(crm, /\.eq\('business_id',biz\.id\)/);
-  assert.match(crm, /\.eq\('id',sel\.dataset\.id\)\.eq\('business_id',biz\.id\)/);
-  assert.match(crm, /\.eq\('id',id\)\.eq\('business_id',biz\.id\)/);
+  assert.match(html.slice(leadLoad, leadLoad + 500), /\.eq\('business_id',biz\.id\)/);
+  const statusStart = html.indexOf("$('leadRows').querySelectorAll('select[data-status]')");
+  const statusEnd = html.indexOf("$('leadRows').querySelectorAll('[data-copylead]')", statusStart);
+  assert.ok(statusStart >= 0 && statusEnd > statusStart);
+  assert.match(html.slice(statusStart, statusEnd), /\.eq\('id',id\)\.eq\('business_id',biz\.id\)/);
+  const saveStart = html.indexOf("$('leadRows').querySelectorAll('[data-savelead]')");
+  const saveEnd = html.indexOf("\\n}", saveStart);
+  assert.ok(saveStart >= 0);
+  assert.match(html.slice(saveStart, saveEnd > saveStart ? saveEnd : saveStart + 2500), /\.eq\('id',id\)\.eq\('business_id',biz\.id\)/);
 });
 
 test("public form displays server duplicate errors instead of false success", () => {
