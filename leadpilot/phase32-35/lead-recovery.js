@@ -8,8 +8,9 @@
     open.forEach(lead=>{
       if(lead.followup_at){
         const at=new Date(lead.followup_at);
-        if(!Number.isNaN(at.getTime())&&at.getTime()<=now.getTime())overdue.push(lead);
-        else if(!Number.isNaN(at.getTime()))upcoming.push(lead);
+        if(Number.isNaN(at.getTime()))unscheduled.push(lead);
+        else if(at.getTime()<=now.getTime())overdue.push(lead);
+        else upcoming.push(lead);
       }else if(["new","qualified","contacted","follow-up"].includes(String(lead.status||"").toLowerCase())){
         unscheduled.push(lead);
       }
