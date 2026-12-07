@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildBlueskyPostQueries, buildPublicPostQueries, expandBuyerTerms, normalizeSearchArea, queryCoversTargetArea, rotateLocationCoverageQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
+import { buildBlueskyPostQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, expandBuyerTerms, normalizeSearchArea, queryCoversTargetArea, rotateLocationCoverageQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 
 test("digital marketing scans include local buyer phrases and service synonyms",()=>{
  const terms=expandBuyerTerms("Digital Marketing",["digital marketing","lead generation"],["social media marketing"]);
@@ -96,4 +96,23 @@ test("Bluesky query lanes remain category-specific and cover every configured lo
  assert.ok(marketing.every(query => query.length <= 180));
  const footwear = buildBlueskyPostQueries("Footwear", "Pune", ["footwear"], []);
  assert.ok(footwear.some(query => query.includes("looking to buy running shoes")));
+});
+
+test("universal product and local-service categories get buyer-specific public-post lanes",()=>{
+ const cases=[
+  ["Electronics",["looking to buy a smartphone","need a laptop within my budget"]],
+  ["Furniture",["looking to buy a sofa","need home furniture"]],
+  ["Plumbing service",["need a plumber at home","looking for an electrician"]],
+  ["Tuition classes",["looking for tuition classes","need a home tutor"]],
+  ["Beauty salon",["looking for a beauty salon","need a hair stylist"]],
+  ["Catering service",["looking for a caterer","request a catering quote"]],
+  ["Car repair",["need a car mechanic","looking for bike repair"]],
+  ["Solar installation",["looking for rooftop solar installation","need a solar panel installer"]],
+  ["Jewellery",["looking to buy gold jewellery","looking for a diamond ring"]]
+ ];
+ for(const [category,expected] of cases){
+  const queries=buildTargetedPublicPostQueries(category,"Pune, Maharashtra, India",[category],[]);
+  for(const phrase of expected)assert.ok(queries.some(query=>query.includes(phrase)),category+" missing "+phrase);
+  assert.ok(queries.every(query=>query.includes('"Pune"')),category+" lost location scope");
+ }
 });
