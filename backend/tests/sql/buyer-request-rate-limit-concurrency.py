@@ -131,7 +131,61 @@ def main():
     else:
         raise AssertionError("malformed contact hash should be rejected")
 
-    print("PASS: concurrency, unmatched-attempt rate limit, duplicate idempotency, independent contacts, 48h retention, cron and permission boundaries")
+    # End-to-end match test: only opted-in businesses in the requested area receive a CRM lead.
+    with psycopg.connect(DB, autocommit=True) as conn:
+        eligible = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Eligible Construction','Construction','Construction services','Residential construction','Pune, Maharashtra, India',array['home construction'],true,true)
+               returning id"""
+        ).fetchone()[0]
+        opted_out = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Opted Out Construction','Construction','Construction services','Residential construction','Pune, Maharashtra, India',array['home construction'],true,false)
+               returning id"""
+        ).fetchone()[0]
+        wrong_area = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Mumbai Construction','Construction','Construction services','Residential construction','Mumbai, Maharashtra, India',array['home construction'],true,true)
+               returning id"""
+        ).fetchone()[0]
+
+    match_contact = digest("synthetic-buyer-match-contact")
+    match_payload = payload(match_contact, "synthetic-buyer-match-request")
+    match_payload.update({
+        "requirement": "Need a residential construction contractor for a new home project in Pune.",
+        "customer_name": "Synthetic Buyer Match Test",
+        "consent_at": "2026-12-07T12:00:00Z",
+        "intent_score": 82,
+    })
+    matched = call_request(match_payload)
+    assert matched.get("success") is True and matched.get("matched_business_count") == 1, f"expected exactly one opted-in Pune match: {matched}"
+    request_id = matched.get("request_id")
+    assert request_id, "matched request should retain its request record"
+
+    with psycopg.connect(DB) as conn:
+        match_rows = conn.execute(
+            "select business_id,lead_id from public.urbanleads_buyer_request_matches where request_id=%s",
+            (request_id,),
+        ).fetchall()
+        assert len(match_rows) == 1 and match_rows[0][0] == eligible, f"opt-in/location filter failed: {match_rows}"
+        lead = conn.execute(
+            "select business_id,source,consent_at,consent_text,customer_location from public.leads where id=%s",
+            (match_rows[0][1],),
+        ).fetchone()
+        assert lead is not None, "matching request must create a CRM lead"
+        assert lead[0] == eligible and lead[1] == "UrbanLeads Buyer Request", f"unexpected CRM lead: {lead}"
+        assert lead[2] is not None and "share" in lead[3].lower(), f"consent evidence missing: {lead}"
+        assert lead[4] == "Pune", f"customer location missing from CRM lead: {lead}"
+
+    match_retry = call_request(match_payload)
+    assert match_retry.get("duplicate") is True, f"same request retry should be idempotent: {match_retry}"
+
+    assert opted_out != eligible and wrong_area != eligible
+
+    print("PASS: concurrency, rate limits, dedupe, 48h retention, permissions, opted-in location matching and CRM conversion")
 
 
 def call_key_exists(key: str) -> bool:
