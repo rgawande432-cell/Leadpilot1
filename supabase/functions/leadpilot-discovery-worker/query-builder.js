@@ -257,6 +257,24 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
   intents=["looking to buy shoes","need sports shoes","where can I buy footwear","shoe shop recommendation"];
  else if(/manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(text))
   intents=["need a supplier","looking for a manufacturer","need a wholesale supplier","request a bulk quotation"];
+ else if(/mobile|smartphone|phone|laptop|computer|electronics|gadget/.test(text))
+  intents=["looking to buy a smartphone","need a laptop within my budget","recommend an electronics shop","request an electronics price quote"];
+ else if(/furniture|sofa|bed|wardrobe|interior/.test(text))
+  intents=["looking to buy a sofa","need home furniture","recommend a furniture shop","request a furniture quotation"];
+ else if(/plumb|electrician|electrical|wiring|home service|repair/.test(text))
+  intents=["need a plumber at home","looking for an electrician","request a home repair quote","recommend a reliable home service"];
+ else if(/tuition|coaching|classes|education|training|course|tutor/.test(text))
+  intents=["looking for tuition classes","need a home tutor","recommend a coaching class","looking for a training institute"];
+ else if(/salon|beauty|spa|parlour|parlor/.test(text))
+  intents=["looking for a beauty salon","need a hair stylist","recommend a nearby salon","looking to book a beauty service"];
+ else if(/cater|food|restaurant|bakery|cake/.test(text))
+  intents=["looking for a caterer","need a bakery for a custom cake","recommend a restaurant","request a catering quote"];
+ else if(/car repair|automobile|garage|vehicle service|bike repair/.test(text))
+  intents=["need a car mechanic","looking for bike repair","recommend a vehicle service centre","request a car repair quote"];
+ else if(/solar|solar panel|inverter/.test(text))
+  intents=["looking for rooftop solar installation","need a solar panel installer","request a solar installation quote","recommend a solar company"];
+ else if(/jewell|gold|diamond|silver/.test(text))
+  intents=["looking to buy gold jewellery","need a jeweller recommendation","looking for a diamond ring","request a jewellery price quote"];
  const queries=[];
  const hosts=["site:linkedin.com/posts","site:x.com","site:quora.com","site:bsky.app/profile"];
  for(const target of targets){
