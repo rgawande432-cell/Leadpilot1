@@ -19,10 +19,10 @@ declare
   owner_id uuid;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
-  if p_method not in ('phone_call','email_reply','customer_form','other') then
+  if p_method is null or p_method not in ('phone_call','email_reply','customer_form','other') then
     raise exception 'Unsupported verification method';
   end if;
-  if length(btrim(coalesce(p_note,''))) < 10 or length(p_note) > 500 then
+  if p_note is null or length(btrim(p_note)) < 10 or length(p_note) > 500 then
     raise exception 'Add a short verification note (10 to 500 characters)';
   end if;
 
