@@ -128,3 +128,16 @@ END $$;
 CREATE TRIGGER leadpilot_new_lead_notification
 AFTER INSERT ON public.leads
 FOR EACH ROW EXECUTE FUNCTION public.notify_business_new_lead();
+
+
+CREATE TABLE public.leadpilot_followups (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  business_id uuid NOT NULL,
+  lead_id uuid,
+  lead_reference text NOT NULL,
+  due_at timestamptz NOT NULL,
+  note text,
+  completed_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX leadpilot_followups_due_idx ON public.leadpilot_followups(business_id,due_at);
