@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { scoreBuyerRequest } from "./scoring.ts";
 import { createBuyerRequestDedupeKey } from "./identity.ts";
+import { hasExplicitBuyerRequestConsent } from "./consent.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -36,7 +37,7 @@ Deno.serve(async (req: Request) => {
     const email = clean(body.email, 254).toLowerCase();
     const budget = clean(body.budget, 120);
     const timeline = clean(body.timeline, 120);
-    if (body.consent !== true) return respond(400, { success: false, error: "Please agree to share your request with relevant opted-in businesses." });
+    if (!hasExplicitBuyerRequestConsent(body.consent)) return respond(400, { success: false, error: "Please agree to share your request with relevant opted-in businesses." });
     if (category.length < 2 || location.length < 2 || requirement.length < 15 || name.length < 2 || (!phone && !email)) {
       return respond(400, { success: false, error: "Please provide category, location, requirement, name and phone or email." });
     }
