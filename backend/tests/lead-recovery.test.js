@@ -39,3 +39,14 @@ test("invalid dates do not become overdue and closed leads are excluded",()=>{
  assert.equal(result.overdue.length,0);
  assert.equal(result.unscheduled.length,1);
 });
+
+const page=readFileSync(new URL("../../index.html",import.meta.url),"utf8");
+
+test("CRM renders missed enquiry recovery and saves reminders through existing lead records",()=>{
+ assert.ok(page.includes('<script src="/leadpilot/phase32-35/lead-recovery.js"></script>'));
+ assert.ok(page.includes('id="leadRecoveryPanel"'));
+ assert.ok(page.includes('data-recovery-remind'));
+ assert.match(page,/Schedule tomorrow · 10 AM/);
+ assert.match(page,/from\('leads'\)\.update\(\{followup_at,updated_at/);
+ assert.match(page,/No messages are sent automatically/);
+});
