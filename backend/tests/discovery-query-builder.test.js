@@ -1,4 +1,4 @@
-import test from "node:test";import assert from "node:assert/strict";import{buildDiscoveryQueries,chooseBusinessCategory,cleanBusinessTerms,rotateDiscoveryQueries}from"../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
+import test from "node:test";import assert from "node:assert/strict";import{buildBlueskyPostQueries,buildDiscoveryQueries,chooseBusinessCategory,cleanBusinessTerms,rotateDiscoveryQueries}from"../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 test("construction niche prefers specific service",()=>assert.equal(chooseBusinessCategory("Service","Real Estate",["construction building","homes","real estate"]),"construction building"));
 test("generic keywords are filtered",()=>assert.deepEqual(cleanBusinessTerms(["Service","Pune","construction building","homes","real estate"]),["construction building","homes","real estate"]));
 test("business queries are expanded into intent-specific lanes and avoid editorial content",()=>{const q=buildDiscoveryQueries("Shoes","Pune",["shoes","running shoes","sneakers"]);assert.equal(q.length,25);assert.ok(q.some(x=>x.includes("looking for")&&x.includes("need")));assert.ok(q.some(x=>x.includes("under ₹500")&&x.includes("under ₹2000")));assert.ok(q.some(x=>x.includes("site:quora.com")));assert.ok(!q.some(x=>x.includes("site:reddit.com")));assert.ok(q.some(x=>x.includes("bulk")&&x.includes("wholesale")));assert.ok(q.every(x=>x.includes("Pune")&&x.includes("-news -article -press release")));});
@@ -25,4 +25,26 @@ test("buyer intent query does not require the first keyword twice",()=>{
  const targeted=q.filter(x=>["site:quora.com","site:linkedin.com/posts","site:x.com","site:bsky.app/profile"].some(site=>x.includes(site)));
  assert.ok(targeted.every(x=>(x.match(/"digital marketing"/g)||[]).length===1));
  assert.ok(targeted.every(x=>x.includes('"seo"')&&x.includes('"social media marketing"')));
+});
+
+
+test("Bluesky buyer queries use first-person purchase context without duplicate category terms",()=>{
+ const q=buildBlueskyPostQueries("Digital marketing","Pune",["digital marketing","SEO","social media marketing"]);
+ assert.equal(q.length,4);
+ assert.ok(q.some(x=>x.includes("looking for a digital marketing agency for my business")));
+ assert.ok(q.some(x=>x.includes("need an SEO expert for my business")));
+ assert.ok(q.some(x=>x.includes("recommend a social media marketing agency")));
+ assert.ok(q.every(x=>(x.match(/digital marketing/gi)||[]).length<=1));
+ assert.ok(q.every(x=>x.includes("Pune")));
+});
+test("Bluesky construction queries describe homeowner needs rather than seller keywords",()=>{
+ const q=buildBlueskyPostQueries("Construction services","Pune",["construction","home builder"]);
+ assert.ok(q.some(x=>x.includes("home builder for my house")));
+ assert.ok(q.some(x=>x.includes("contractor for house construction")));
+ assert.ok(q.every(x=>!x.includes("supplier")&&!x.includes("vendor")));
+});
+test("Bluesky generic queries retain a buyer request and quote context",()=>{
+ const q=buildBlueskyPostQueries("Plumbing services","Nashik",["plumbing"]);
+ assert.ok(q.some(x=>x.includes("need plumbing for my business")));
+ assert.ok(q.some(x=>x.includes("request a quote for plumbing")));
 });

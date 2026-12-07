@@ -93,27 +93,53 @@ function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
 export function buildBlueskyPostQueries(category, area, terms = [], services = []) {
  const targets = String(area || "India").split(/[;|]/).map(value => normalizeSearchArea(value)).filter(Boolean);
  const context = [category, ...(terms || []), ...(services || [])].map(value => String(value || "").toLowerCase()).join(" ");
- const subject = cleanBusinessTerms([category, ...(terms || []), ...(services || [])])[0] || "local service";
- let intents = ["looking for " + subject, "need " + subject, "recommend " + subject, subject + " quote"];
+ const subject = cleanBusinessTerms([...(terms || []), ...(services || []), category])[0] || "local service";
+ let intents = [
+  "looking for " + subject,
+  "need " + subject + " for my business",
+  "can anyone recommend a " + subject + " provider",
+  "request a quote for " + subject
+ ];
  if (/construct|builder|contractor|civil|house|home building|renovat/.test(context)) {
-  intents = ["need a builder", "looking for a contractor", "house construction quote", "home renovation contractor"];
+  intents = [
+   "looking for a home builder for my house",
+   "need a contractor for house construction",
+   "request a home construction quote",
+   "looking for a home renovation contractor"
+  ];
  } else if (/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(context)) {
-  intents = ["need digital marketing", "looking for SEO help", "social media manager", "marketing agency recommendation"];
+  intents = [
+   "looking for a digital marketing agency for my business",
+   "need an SEO expert for my business",
+   "can anyone recommend a social media marketing agency",
+   "need Google Ads management for my business"
+  ];
  } else if (/shoe|footwear|sneaker|sandals|slipper/.test(context)) {
-  intents = ["looking to buy shoes", "need sports shoes", "shoe shop recommendation", "footwear price"];
+  intents = [
+   "looking to buy running shoes",
+   "need sports shoes within my budget",
+   "can anyone recommend a footwear shop",
+   "looking for a shoe store to buy from"
+  ];
  } else if (/manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(context)) {
-  intents = ["need a supplier", "looking for a manufacturer", "wholesale supplier", "bulk product quotation"];
+  intents = [
+   "need a supplier for " + subject,
+   "looking for a manufacturer of " + subject,
+   "need a wholesale source for " + subject,
+   "request a bulk quotation for " + subject
+  ];
  }
  const queries = [];
  for (const target of targets) {
   for (const intent of intents) {
-   const query = (target + " " + intent + " " + subject).replace(/\s+/g, " ").trim();
+   const normalizedIntent = intent.toLowerCase();
+   const alreadyContainsSubject = subject.length >= 3 && normalizedIntent.includes(subject.toLowerCase());
+   const query = (target + " " + intent + (alreadyContainsSubject ? "" : " " + subject)).replace(/\s+/g, " ").trim();
    if (query.length <= 180 && !/[()]/.test(query) && !/\bOR\b/i.test(query) && !/\bsite:/i.test(query)) queries.push(query);
   }
  }
  return [...new Set(queries)];
 }
-
 export function buildPublicPostQueries(category,area,terms=[],services=[]){
  const targets=String(area||"India").split(/[;|]/).map(value=>value.trim()).filter(Boolean);
  const queries=targets.flatMap(target=>buildPublicPostQueriesForArea(category,normalizeSearchArea(target),terms,services));
