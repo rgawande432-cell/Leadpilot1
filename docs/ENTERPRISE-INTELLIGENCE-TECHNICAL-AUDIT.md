@@ -37,7 +37,7 @@ The current database contains (snapshot at audit time): 4 business profiles, 0 C
 ## 4. Security audit observations (live Supabase advisors)
 
 - All 21 listed public tables had RLS enabled at audit time.
-- Supabase Security Advisor reported five RLS-enabled tables with no policies: `urbanleads_buyer_request_attempts`, `urbanleads_buyer_request_matches`, `urbanleads_buyer_requests`, `urbanleads_social_connections`, and `urbanleads_social_oauth_states`. This can be intentional for service-role-only tables, but effective grants and API exposure must be verified before changing policies.
+- Supabase Security Advisor reported five RLS-enabled tables with no policies: `urbanleads_buyer_request_attempts`, `urbanleads_buyer_request_matches`, `urbanleads_buyer_requests`, `urbanleads_social_connections`, and `urbanleads_social_oauth_states`. A live `information_schema.role_table_grants` check found grants only for `service_role` (no `anon` or `authenticated` table grants), consistent with server-only access. Keep this restrictive pattern; do not add client policies unless a reviewed use case requires them.
 - Advisor reported two authenticated-callable SECURITY DEFINER functions: `leadpilot_engine_health(uuid)` and `save_verified_intent_as_prospect(uuid)`. Their current function bodies include explicit `auth.uid()` ownership checks. Preserve this protection; review grants and input/tenant isolation before any change.
 - Advisor also reports leaked-password protection disabled. This is an Auth configuration item, not changed by this code batch.
 - Performance advisor reported unused indexes. Do not drop them without workload evidence.
