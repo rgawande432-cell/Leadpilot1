@@ -52,3 +52,27 @@ test("Raw search cards are compact and keep long evidence inside an optional dis
   assert.match(html, /snippet\.length>420/);
   assert.doesNotMatch(html, /<p>'\+esc\(r\.snippet\|\|'No snippet available'\)\+'<\/p>/);
 });
+
+test("Raw Searches does not load automatically when the business dashboard opens", () => {
+  const start = html.indexOf("async function load(){");
+  const end = html.indexOf("const q=await db.from('leads').select(", start);
+  assert.ok(start >= 0 && end > start, "dashboard loader exists");
+  const loader = html.slice(start, end);
+  assert.doesNotMatch(loader, /loadRawSearches\(\)/);
+  assert.match(html, /if\(opening\)await loadRawSearches\(\)/);
+});
+
+test("Demand Intelligence keeps evidence candidates collapsed and limits visible items", () => {
+  assert.match(html, /<details class="stat"><summary>View '\+report\.candidates\.length\+' evidence candidates \(showing up to 5\)<\/summary>/);
+  assert.match(html, /report\.candidates\.slice\(0,5\)/);
+  assert.match(html, /Research candidate only\. It is not a CRM enquiry/);
+  assert.doesNotMatch(html, /<small>Query: '\+esc\(x\.query\|\|'Not recorded'\)\+'<\/small>/);
+});
+
+test("CRM enquiries are loaded from the leads table, separately from public search research", () => {
+  const start = html.indexOf("const q=await db.from('leads').select(");
+  assert.ok(start >= 0, "CRM reads saved leads");
+  const query = html.slice(start, start + 650);
+  assert.match(query, /\.eq\('business_id',biz\.id\)/);
+  assert.doesNotMatch(query, /ai_discovery_search_results|leadpilot_public_prospects/);
+});
