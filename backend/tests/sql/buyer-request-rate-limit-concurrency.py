@@ -249,7 +249,44 @@ def main():
 
     assert opted_out != eligible and wrong_area != eligible
 
-    print("PASS: concurrency, rate limits, dedupe, 48h retention, permissions, opted-in location matching, CRM conversion, owner notification and follow-up scheduling")
+    # Whole-word category matching: "AC" must not match the substring inside "back".
+    with psycopg.connect(DB, autocommit=True) as conn:
+        ac_business = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Pune AC Repair','AC Repair','Air conditioning','AC repair and installation','Pune, Maharashtra, India',array['AC servicing'],true,true)
+               returning id"""
+        ).fetchone()[0]
+        back_office = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Back Office Furniture','Office Furniture','Furniture','Back office furniture supplier','Pune, Maharashtra, India',array['office furniture'],true,true)
+               returning id"""
+        ).fetchone()[0]
+
+    ac_payload = payload(digest("synthetic-ac-buyer-contact"), "synthetic-ac-buyer-request")
+    ac_payload.update({
+        "category": "AC repair",
+        "requirement": "Need an AC repair technician for my home this week.",
+        "customer_name": "Synthetic AC Buyer Test",
+        "customer_location": "Pune, Maharashtra, India",
+    })
+    ac_result = call_request(ac_payload)
+    assert ac_result.get("success") is True and ac_result.get("matched_business_count") == 1, (
+        f"AC repair must not match substring-only Back Office business: {ac_result}"
+    )
+    with psycopg.connect(DB) as conn:
+        ac_matches = conn.execute(
+            """select business_id from public.urbanleads_buyer_request_matches
+               where request_id=%s""",
+            (ac_result.get("request_id"),),
+        ).fetchall()
+        assert len(ac_matches) == 1 and ac_matches[0][0] == ac_business, (
+            f"whole-word category match selected unexpected businesses: {ac_matches}"
+        )
+    assert back_office != ac_business
+
+    print("PASS: concurrency, rate limits, dedupe, 48h retention, permissions, exact location/category matching, opted-in CRM conversion, owner notification and follow-up scheduling")
 
 
 def call_key_exists(key: str) -> bool:
