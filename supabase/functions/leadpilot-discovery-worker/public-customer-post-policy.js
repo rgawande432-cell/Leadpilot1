@@ -12,3 +12,26 @@ export function isPublicCustomerPostUrl(value){
   return false;
  }catch{return false;}
 }
+
+/**
+ * Stable public-post URL used for within-run and cross-run duplicate detection.
+ * Removes only known tracking parameters; meaningful post identifiers are preserved.
+ */
+export function canonicalizePublicPostUrl(value) {
+  try {
+    const url = new URL(String(value || ""));
+    if (url.protocol !== "https:" || !isPublicCustomerPostUrl(url.href)) return null;
+    url.hostname = url.hostname.toLowerCase().replace(/^www\\./, "");
+    url.hash = "";
+    for (const key of [...url.searchParams.keys()]) {
+      if (/^(utm_[a-z0-9_]+|fbclid|gclid|mc_cid|mc_eid|ref|ref_src|source|s)$/i.test(key)) {
+        url.searchParams.delete(key);
+      }
+    }
+    url.searchParams.sort();
+    if (url.pathname.length > 1) url.pathname = url.pathname.replace(/\\/+$/, "");
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
