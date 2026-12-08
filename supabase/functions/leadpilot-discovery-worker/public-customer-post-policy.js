@@ -35,3 +35,8 @@ export function canonicalizePublicPostUrl(value) {
     return null;
   }
 }
+
+/** Stable identity for duplicate public posts across scans, independent of title edits. */
+export function publicPostDedupeKey(value) {
+  return canonicalizePublicPostUrl(value);
+}
