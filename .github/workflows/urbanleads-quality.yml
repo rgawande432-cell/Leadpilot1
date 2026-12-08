@@ -111,6 +111,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261206200000_urbanleads_revoke_elevated_public_table_privileges.sql
+      - name: Apply buyer request data access hardening migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261208140000_urbanleads_revoke_unsafe_table_privileges.sql
       - name: Verify public table privileges and future defaults
         env:
           PGPASSWORD: postgres
