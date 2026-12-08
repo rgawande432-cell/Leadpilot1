@@ -72,3 +72,26 @@ test("CRM evidence cards remain usable in the existing mobile dashboard layout",
   assert.match(html, /\.bar\{align-items:flex-start;flex-direction:column\}/);
   assert.match(html, /\.wrap\{padding:12px\}/);
 });
+
+test("public prospects are explicitly labelled research-only, never CRM leads", () => {
+  const start = html.indexOf("function renderProspects()");
+  const end = html.indexOf("$('refreshProspects').onclick", start);
+  assert.ok(start >= 0 && end > start, "prospect renderer exists");
+  const renderer = html.slice(start, end);
+  assert.match(renderer, /Research candidate · '\+esc\(state\)/);
+  assert.match(renderer, /Research relevance score:/);
+  assert.match(renderer, /Not a CRM lead/);
+  assert.match(renderer, /does not confirm a real buyer, purchase intent, or permission to contact/);
+  assert.match(renderer, /It cannot be converted into a CRM enquiry from this screen/);
+});
+
+test("contact verification is not represented as buyer-intent or consent verification", () => {
+  const start = html.indexOf("function renderProspects()");
+  const end = html.indexOf("$('refreshProspects').onclick", start);
+  const renderer = html.slice(start, end);
+  assert.match(renderer, /Contact details verified/);
+  assert.match(renderer, /Buyer intent and consent are still unconfirmed/);
+  assert.match(renderer, /Record contact verification/);
+  assert.match(renderer, /Dismiss research candidate/);
+  assert.match(renderer, /does not create a CRM lead or prove consent to receive marketing/);
+});
