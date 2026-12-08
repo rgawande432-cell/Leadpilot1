@@ -79,7 +79,7 @@ test("public prospects are explicitly labelled research-only, never CRM leads", 
   assert.ok(start >= 0 && end > start, "prospect renderer exists");
   const renderer = html.slice(start, end);
   assert.match(renderer, /Research candidate · '\+esc\(state\)/);
-  assert.match(renderer, /Research relevance score:/);
+  assert.match(renderer, /Review priority:/);
   assert.match(renderer, /Not a CRM lead/);
   assert.match(renderer, /does not confirm a real buyer, purchase intent, or permission to contact/);
   assert.match(renderer, /It cannot be converted into a CRM enquiry from this screen/);
