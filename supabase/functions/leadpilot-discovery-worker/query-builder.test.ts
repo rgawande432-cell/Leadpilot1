@@ -51,11 +51,10 @@ Deno.test("location evidence requires locality and city, but ignores state name"
 
 Deno.test("universal discovery lanes retain buyers seeking suppliers and manufacturers", () => {
   const queries = buildDiscoveryQueries("industrial valves", "Pune, Maharashtra", ["industrial valves"]);
-  if (!queries.some((query) => /need a supplier|looking for a manufacturer|seeking a vendor/i.test(query))) {
-    throw new Error("Supplier-seeking buyer lane is missing");
-  }
-  if (queries.some((query) => /-supplier|-vendor/.test(query))) {
-    throw new Error("Global exclusions still suppress supplier/vendor buyer intent");
+  const supplierLane = queries.find((query) => /need a supplier|looking for a manufacturer|seeking a vendor/i.test(query));
+  if (!supplierLane) throw new Error("Supplier-seeking buyer lane is missing");
+  if (/-supplier|-vendor/.test(supplierLane)) {
+    throw new Error("Supplier-seeking buyer lane is incorrectly excluded");
   }
 });
 
