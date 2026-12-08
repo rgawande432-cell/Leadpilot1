@@ -20,7 +20,7 @@ const HEADER_ALIASES = {
   total_amount: ["total", "grand_total", "total_amount", "invoice_total"],
   purchase_order_number: ["po", "po_no", "po_number", "purchase_order", "purchase_order_number"]
 };
-const normalizeHeader = value => String(value ?? "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+const normalizeHeader = value => String(value ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
 
 function excelDate(value) {
   if (value instanceof Date && Number.isFinite(value.getTime())) return value.toISOString().slice(0, 10);
