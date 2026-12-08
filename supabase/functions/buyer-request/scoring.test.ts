@@ -21,7 +21,7 @@ Deno.test("unrelated numbers such as model years are not treated as quantity", (
   assert(!result.reasons.includes("Explicit quantity or measurable requirement"));
 });
 
-Deno.test("unstructured budget and vague timeline do not receive extra points", () => {
+Deno.test("plain numeric budget is accepted because the field is explicitly a budget", () => {\n  const result = scoreBuyerRequest("Need an AC repair service at my home.", "5000", "");\n  assert(result.reasons.includes("Usable budget amount provided"));\n});\n\nDeno.test("unstructured budget and vague timeline do not receive extra points", () => {
   const result = scoreBuyerRequest("Need an AC repair service at my home.", "budget is good", "whenever possible");
   assert(!result.reasons.includes("Usable budget amount provided"));
   assert(!result.reasons.includes("Specific response timeline provided"));
