@@ -45,3 +45,23 @@ test("manual follow-up planner can link a reminder to an active business CRM lea
   assert.match(html, /lead_id:linkedLead\?\.id\|\|null/);
   assert.match(html, /\.eq\('business_id',biz\.id\)/);
 });
+
+test("CRM loads and displays customer location plus recorded consent evidence", () => {
+  assert.match(html, /qualification_notes,customer_location,consent_at,consent_text/);
+  assert.match(html, /Customer location:<\/b> '\+esc\(l\.customer_location\)/);
+  assert.match(html, /Consent:<\/b> '\+\(l\.consent_at\?/);
+  assert.match(html, /View consent wording/);
+  assert.match(html, /esc\(l\.consent_text\)/);
+});
+
+test("copy and CSV export preserve buyer location and consent audit fields", () => {
+  assert.match(html, /Customer location: '\+\(l\.customer_location\|\|'Not provided'\)/);
+  assert.match(html, /Consent wording: '\+\(l\.consent_text\|\|'Not available'\)/);
+  assert.match(html, /'Customer location','Consent recorded at','Consent wording'/);
+  assert.match(html, /l\.customer_location,l\.consent_at,l\.consent_text/);
+});
+
+test("buyer-request CRM records carry explicit consent and customer location", () => {
+  assert.match(migration, /qualification_status,\s*qualification_notes,\s*consent_at,\s*consent_text,\s*customer_location,\s*intent_summary/i);
+  assert.match(migration, /v_consent_at,\s*v_consent_text,\s*v_location/i);
+});
