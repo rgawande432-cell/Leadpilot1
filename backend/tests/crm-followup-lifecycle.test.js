@@ -32,3 +32,16 @@ test("closing a lead reports follow-up errors without undoing the saved lead sta
   assert.match(handler, /Lead status saved, but its open follow-up could not be closed/);
   assert.match(handler, /load\(\)/);
 });
+
+test("CRM navigation target points to the customer enquiry panel, not the intent radar form", () => {
+  assert.match(html, /<div class="panel" id="crm">\s*<div class="bar"><h3>Customer enquiries<\/h3>/);
+  assert.doesNotMatch(html, /class="grid" id="crm"/);
+});
+
+test("manual follow-up planner can link a reminder to an active business CRM lead", () => {
+  assert.match(html, /<select name="lead_id" id="followupLeadSelect">/);
+  assert.match(html, /leadSelect\.innerHTML=.*ls\.map\(l=>/);
+  assert.match(html, /linkedLead=leadId\?ls\.find\(l=>l\.id===leadId\):null/);
+  assert.match(html, /lead_id:linkedLead\?\.id\|\|null/);
+  assert.match(html, /\.eq\('business_id',biz\.id\)/);
+});
