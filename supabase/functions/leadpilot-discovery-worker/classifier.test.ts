@@ -73,3 +73,35 @@ Deno.test("discovery scan time cannot replace a missing source publication date"
     throw new Error("Missing publication date was treated as fresh because the query matched area");
   }
 });
+
+Deno.test("business terms require whole-token phrase evidence", () => {
+  const falseMatch = classify(
+    "Looking for back office furniture in Pune. Please share a quotation.",
+    ["AC repair"], area, today(), false,
+  );
+  if (falseMatch.hasBusinessMatch || falseMatch.score !== 0) {
+    throw new Error("AC repair matched the letters inside an unrelated phrase");
+  }
+  const trueMatch = classify(
+    "Looking for AC repair service in Pune. Please share a quotation.",
+    ["AC repair"], area, today(), false,
+  );
+  if (!trueMatch.hasBusinessMatch || !trueMatch.matched.includes("AC repair")) {
+    throw new Error("Exact AC repair phrase was not matched");
+  }
+});
+
+Deno.test("location evidence requires whole-token locality match", () => {
+  const falseMatch = classify(
+    "Looking for industrial valves in Puneville. Please send a quotation.",
+    terms, "Pune, Maharashtra, India", today(), false,
+  );
+  if (falseMatch.areaInEvidence || falseMatch.score !== 0) {
+    throw new Error("Pune was incorrectly matched inside Puneville");
+  }
+  const trueMatch = classify(
+    "Looking for industrial valves in Pune. Please send a quotation.",
+    terms, "Pune, Maharashtra, India", today(), false,
+  );
+  if (!trueMatch.areaInEvidence) throw new Error("Exact Pune location evidence was missed");
+});
