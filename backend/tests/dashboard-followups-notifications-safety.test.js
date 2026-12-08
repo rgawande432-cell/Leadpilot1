@@ -37,3 +37,18 @@ test("notification sound is opt-in and polling pauses while the page is hidden",
   assert.match(notifications, /if\(!notificationSoundEnabled\)return/);
   assert.match(html, /setInterval\(\(\)=>\{if\(document\.visibilityState!=='hidden'\)renderNotices\(\);\},60000\)/);
 });
+
+test("Raw Searches stays collapsed by default and expands only on owner action", () => {
+  assert.match(html, /id="toggleRawSearches" type="button" aria-expanded="false"/);
+  assert.match(html, /id="rawSearchesPanel" class="hidden"/);
+  assert.match(html, /panel\.classList\.toggle\('hidden',!opening\)/);
+  assert.match(html, /if\(opening\)await loadRawSearches\(\)/);
+});
+
+test("Raw search cards are compact and keep long evidence inside an optional disclosure", () => {
+  assert.match(html, /\.limit\(20\);[\s\S]*?Raw search records are temporarily unavailable/);
+  assert.match(html, /raw-result-card/);
+  assert.match(html, /<details><summary>View raw evidence<\/summary>/);
+  assert.match(html, /snippet\.length>420/);
+  assert.doesNotMatch(html, /<p>'\+esc\(r\.snippet\|\|'No snippet available'\)\+'<\/p>/);
+});
