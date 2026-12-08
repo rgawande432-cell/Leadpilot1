@@ -3,6 +3,8 @@ import {
   buildPublicPostQueries,
   rotateLocationCoverageQueries,
   queryCoversTargetArea,
+  buildDiscoveryQueries,
+  expandBuyerTerms,
 } from "./query-builder.js";
 
 Deno.test("normalizes locality and city while removing state and country", () => {
@@ -44,5 +46,48 @@ Deno.test("location evidence requires locality and city, but ignores state name"
   }
   if (queryCoversTargetArea('"Mumbai" AC repair', "Pune, Maharashtra")) {
     throw new Error("Different city was incorrectly accepted");
+  }
+});
+
+Deno.test("universal discovery lanes retain buyers seeking suppliers and manufacturers", () => {
+  const queries = buildDiscoveryQueries("industrial valves", "Pune, Maharashtra", ["industrial valves"]);
+  if (!queries.some((query) => /need a supplier|looking for a manufacturer|seeking a vendor/i.test(query))) {
+    throw new Error("Supplier-seeking buyer lane is missing");
+  }
+  if (queries.some((query) => /-supplier|-vendor/.test(query))) {
+    throw new Error("Global exclusions still suppress supplier/vendor buyer intent");
+  }
+});
+
+Deno.test("category expansion covers common Indian retail and service categories", () => {
+  const cases = [
+    ["footwear", ["running shoes", "sports shoes"]],
+    ["solar installation", ["solar panel", "rooftop solar"]],
+    ["electronics", ["smartphone", "laptop"]],
+    ["home furniture", ["sofa", "wardrobe"]],
+    ["coaching classes", ["home tutor", "training institute"]],
+  ];
+  for (const [category, expected] of cases) {
+    const expanded = expandBuyerTerms(category, [category], []);
+    for (const term of expected) {
+      if (!expanded.includes(term)) throw new Error(category + " missing " + term);
+    }
+  }
+});
+
+Deno.test("category budget lanes honor owner-configured price ranges", () => {
+  const queries = buildDiscoveryQueries("footwear", "Pune", ["running shoes"], {
+    priceRanges: ["₹1500-₹3000"],
+  });
+  if (!queries.some((query) => query.includes("₹1500-₹3000"))) {
+    throw new Error("Configured price range was not used in search lanes");
+  }
+});
+
+Deno.test("default footwear budget lanes include common Indian price thresholds", () => {
+  const queries = buildDiscoveryQueries("footwear", "Pune", ["running shoes"]);
+  const joined = queries.join(" ");
+  for (const amount of ["₹500", "₹1000", "₹2000", "₹5000"]) {
+    if (!joined.includes(amount)) throw new Error("Missing budget threshold " + amount);
   }
 });
