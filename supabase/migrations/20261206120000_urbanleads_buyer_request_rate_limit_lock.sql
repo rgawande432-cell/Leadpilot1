@@ -121,6 +121,9 @@ begin
 end;
 $location_match$;
 
+revoke all on function public.urbanleads_location_matches(text, text) from public, anon, authenticated;
+grant execute on function public.urbanleads_location_matches(text, text) to service_role;
+
 create or replace function public.submit_urbanleads_buyer_request(p_payload jsonb)
 returns jsonb
 language plpgsql
