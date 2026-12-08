@@ -235,18 +235,26 @@ begin
       and public.urbanleads_location_matches(v_location, b.location)
     order by (
       select count(*) from unnest(v_terms) as category_terms(term)
-      where lower(coalesce(b.business_type,'') || ' ' || coalesce(b.niche,'') || ' ' ||
-                  coalesce(b.description,'') || ' ' || array_to_string(coalesce(b.services,'{}'::text[]),' '))
-            like '%' || category_terms.term || '%'
+      where category_terms.term = any(
+        regexp_split_to_array(
+          lower(coalesce(b.business_type,'') || ' ' || coalesce(b.niche,'') || ' ' ||
+                coalesce(b.description,'') || ' ' || array_to_string(coalesce(b.services,'{}'::text[]),' ')),
+          '[^[:alnum:]À-ÿ]+'
+        )
+      )
     ) desc, b.created_at asc
   loop
     select count(*) into v_category_hits
     from unnest(v_terms) as business_terms(term)
-    where lower(coalesce(v_business.business_type,'') || ' ' ||
-                 coalesce(v_business.niche,'') || ' ' ||
-                 coalesce(v_business.description,'') || ' ' ||
-                 array_to_string(coalesce(v_business.services,'{}'::text[]),' '))
-          like '%' || business_terms.term || '%';
+    where business_terms.term = any(
+      regexp_split_to_array(
+        lower(coalesce(v_business.business_type,'') || ' ' ||
+              coalesce(v_business.niche,'') || ' ' ||
+              coalesce(v_business.description,'') || ' ' ||
+              array_to_string(coalesce(v_business.services,'{}'::text[]),' ')),
+        '[^[:alnum:]À-ÿ]+'
+      )
+    );
 
     if v_category_hits > 0 then
       v_match_score := least(100, 55 + least(v_category_hits,5) * 8 + 5);
