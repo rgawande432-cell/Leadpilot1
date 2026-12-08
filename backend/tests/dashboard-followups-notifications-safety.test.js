@@ -76,3 +76,9 @@ test("CRM enquiries are loaded from the leads table, separately from public sear
   assert.match(query, /\.eq\('business_id',biz\.id\)/);
   assert.doesNotMatch(query, /ai_discovery_search_results|leadpilot_public_prospects/);
 });
+
+test("opening a linked follow-up refreshes CRM before reporting a stale enquiry", () => {
+  assert.match(followups, /let leadButton=document\.querySelector\('\[data-savelead=/);
+  assert.match(followups, /if\(!leadButton\)\{await load\(\);leadButton=document\.querySelector/);
+  assert.match(followups, /linked CRM enquiry is no longer available for this business/);
+});
