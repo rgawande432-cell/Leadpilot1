@@ -157,6 +157,23 @@ def main():
             "select has_table_privilege('anon','public.urbanleads_buyer_request_attempts','SELECT')"
         ).fetchone()[0] is False, "anon must not read attempt ledger"
 
+        for table in ("leads", "leadpilot_notifications", "leadpilot_followups"):
+            assert conn.execute(
+                "select has_table_privilege('anon',%s,'TRUNCATE')",
+                (f"public.{table}",),
+            ).fetchone()[0] is False, f"anon must not truncate {table}"
+            for privilege in ("REFERENCES", "TRIGGER", "TRUNCATE"):
+                assert conn.execute(
+                    "select has_table_privilege('authenticated',%s,%s)",
+                    (f"public.{table}", privilege),
+                ).fetchone()[0] is False, f"authenticated must not have {privilege} on {table}"
+        for table in ("urbanleads_buyer_requests", "urbanleads_buyer_request_matches", "urbanleads_buyer_request_attempts"):
+            for role in ("anon", "authenticated"):
+                assert conn.execute(
+                    "select has_table_privilege(%s,%s,'SELECT')",
+                    (role, f"public.{table}"),
+                ).fetchone()[0] is False, f"{role} must not read {table}"
+
     bad = payload(digest("invalid-hash-test"), "invalid-hash-key")
     bad["contact_hash"] = "NOT-A-SHA256"
     try:
