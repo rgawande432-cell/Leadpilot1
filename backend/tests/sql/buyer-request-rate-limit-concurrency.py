@@ -52,7 +52,7 @@ def assert_location_matching(conn):
         ("Pimpri-Chinchwad, Pune, Maharashtra", "Pimpri Chinchwad, Pune", True, "hyphen and whitespace normalization"),
         ("New Town, Kolkata, West Bengal", "Old Town, Kolkata, West Bengal", False, "same city does not override conflicting locality"),
         ("Baner, Pune", "Mumbai, Maharashtra", False, "unrelated city rejected"),
-        ("Pune, Maharashtra", "Pune, Gujarat", True, "same city component is accepted despite malformed/conflicting admin metadata"),
+        ("Pune, Maharashtra", "Pune, Gujarat", False, "conflicting states disambiguate same-named city components"),
     ]
     for buyer_location, business_location, expected, label in cases:
         actual = conn.execute(
