@@ -5,7 +5,7 @@
 const patterns = {
   urgency: /\b(?:urgent(?:ly)?|asap|immediately|right away|today|by tomorrow|this week)\b/i,
   budget: /(?:₹|\brs\.?\s?\d|\binr\s?\d|\bbudget\s*(?:of|is|around|under|below|between)?\s*(?:₹|rs\.?\s*)?\d)/i,
-  nearTerm: /\b(?:within\s*(?:the\s*)?(?:next\s*)?(?:7|seven|14|fourteen|15|fifteen|30|thirty)\s*days?|next\s*(?:week|month)|in\s*(?:a\s*)?(?:week|fortnight|month)|by\s*(?:this\s*)?(?:week|month))\b/i,
+  nearTerm: /\b(?:within\s*(?:the\s*)?(?:next\s*)?(?:7|seven|14|fourteen|15|fifteen|30|thirty)\s*days?|(?:next|this)\s*(?:week|month)|in\s*(?:a\s*)?(?:week|fortnight|month)|by\s*(?:this\s*)?(?:week|month))\b/i,
   quantity: /\b\d[\d,]*(?:\.\d+)?\s*(?:units?|pieces?|pcs?|sets?|pairs?|dozen|kg|kgs|tons?|tonnes?|litres?|liters?|boxes?| cartons?|orders?)\b|\b(?:bulk order|wholesale quantity|large quantity|in bulk)\b/i,
   purchaseAction: /\b(?:ready to buy|ready to purchase|want to order|place an order|looking to buy|planning to purchase|need to hire|ready to hire|book a service|request(?:ing)? a quote|need a quotation)\b/i,
 };
