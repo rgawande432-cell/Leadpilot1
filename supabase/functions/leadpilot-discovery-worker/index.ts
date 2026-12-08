@@ -6,6 +6,7 @@ import { isSourceCoolingDown, sourceRunStatus } from "./source-health-policy.js"
 import { isPublicCustomerPostUrl, canonicalizePublicPostUrl, publicPostDedupeKey } from "./public-customer-post-policy.js";
 import { isSafeRawSearchUrl } from "./raw-search-policy.js";
 import { qualificationRejectionReasons } from "./qualification-diagnostics.js";
+import { calculateLeadPriorityScore } from "./lead-priority-score.js";
 import { summarizeSourceDates } from "./source-date-diagnostics.js";
 import { searchSearxngRawResults } from "./searxng-adapter.js";
 
@@ -216,12 +217,16 @@ Deno.serve(async(req)=>{
     const intent=heur.intent,heuristicScore=Math.round(Math.max(0,Math.min(100,heur.score))),matched=heur.matched;
     // AI enrichment is conservative: it may lower a heuristic score, never promote a weak signal.
     const aiRelevance=Number(aiItem?.relevance_score);
-    const score=Number.isFinite(aiRelevance)?Math.min(heuristicScore,Math.max(0,Math.min(100,Math.round(aiRelevance)))):heuristicScore;
-    const rejectionReasons=qualificationRejectionReasons({item,heuristic:heur,score,aiItem});
+    const qualificationScore=Number.isFinite(aiRelevance)?Math.min(heuristicScore,Math.max(0,Math.min(100,Math.round(aiRelevance)))):heuristicScore;
+    const rejectionReasons=qualificationRejectionReasons({item,heuristic:heur,score:qualificationScore,aiItem});
     for(const reasonCode of rejectionReasons)qualificationRejectionCounts[reasonCode]=(qualificationRejectionCounts[reasonCode]||0)+1;
     if(rejectionReasons.length)continue;
-    const summary=String(aiItem?.summary||item.title||"Public web intent signal").slice(0,500),reason=("Matched business terms: "+matched.join(", ")+"; buyer role: "+heur.buyerRole+"; location evidence: "+(heur.areaInEvidence?"present in post text":"matched configured query area")+"; source publication date: "+item.date).slice(0,400),dedupe=publicPostDedupeKey(item.url);
-    eligible.push({item,evidence,intent,score,summary,reason,dedupe});
+    // Priority scoring runs only after the strict qualification gate has passed.
+    const priority=calculateLeadPriorityScore({text:evidence,baseScore:qualificationScore});
+    const score=priority.priorityScore;
+    const priorityEvidence=priority.signals.length?priority.signals.map(x=>x.label).join(", "):"No additional urgency, budget, timeline or quantity stated";
+    const summary=String(aiItem?.summary||item.title||"Public web intent signal").slice(0,500),reason=("Matched business terms: "+matched.join(", ")+"; buyer role: "+heur.buyerRole+"; location evidence: "+(heur.areaInEvidence?"present in post text":"matched configured query area")+"; source publication date: "+item.date+"; review priority: "+score+"/100; explicit buying signals: "+priorityEvidence).slice(0,650),dedupe=publicPostDedupeKey(item.url);
+    eligible.push({item,evidence,intent,score,qualificationScore,prioritySignals:priority.signalKeys,summary,reason,dedupe});
    }
    for(let start=0;start<eligible.length;start+=20){
     const batch=eligible.slice(start,start+20),keys=batch.map(x=>x.dedupe);
