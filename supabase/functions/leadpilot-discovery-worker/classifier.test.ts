@@ -44,3 +44,32 @@ Deno.test("tender and labour recruitment remain excluded", () => {
     throw new Error("Labour recruitment was incorrectly accepted");
   }
 });
+
+Deno.test("missing, invalid, stale and future source dates never qualify", () => {
+  const now = Date.now();
+  const dates = [
+    "",
+    "not-a-real-publication-date",
+    new Date(now - 22 * 86400000).toISOString(),
+    new Date(now + 60 * 60 * 1000).toISOString(),
+  ];
+  for (const date of dates) {
+    const result = classify(
+      "Looking for industrial valves for our Pune factory. Please send a quotation.",
+      terms, area, date, false,
+    );
+    if (result.fresh || result.score !== 0 || result.explicitIntent) {
+      throw new Error("Untrusted publication date passed freshness gate: " + date);
+    }
+  }
+});
+
+Deno.test("discovery scan time cannot replace a missing source publication date", () => {
+  const result = classify(
+    "Need industrial valves for our Pune facility. Please share a price quotation.",
+    terms, area, "", true,
+  );
+  if (result.fresh || result.score !== 0) {
+    throw new Error("Missing publication date was treated as fresh because the query matched area");
+  }
+});
