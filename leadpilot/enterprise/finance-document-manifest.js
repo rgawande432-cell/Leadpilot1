@@ -19,7 +19,7 @@ export function buildFinanceDocumentManifest(input = {}) {
   const byteSize = Number(input.byteSize);
   const sha256 = clean(input.sha256, 64).toLowerCase();
   if (!UUID.test(businessId) || !UUID.test(documentId) || !UUID.test(actorId)) return fail("valid_tenant_document_actor_ids_required");
-  if (!filename || /[\\/\\u0000-\\u001f]/.test(filename) || filename === "." || filename === "..") return fail("unsafe_filename");
+  if (!filename || filename.includes("/") || filename.includes("\\") || Array.from(filename).some(ch => ch.charCodeAt(0) < 32) || filename === "." || filename === "..") return fail("unsafe_filename");
   if (!ALLOWED_MIME.has(mimeType)) return fail("unsupported_document_mime");
   if (!Number.isSafeInteger(byteSize) || byteSize < 1 || byteSize > MAX_BYTES) return fail("document_size_out_of_range");
   if (!/^[a-f0-9]{64}$/.test(sha256)) return fail("sha256_required");
