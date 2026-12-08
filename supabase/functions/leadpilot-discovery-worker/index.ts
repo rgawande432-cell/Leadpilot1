@@ -3,7 +3,7 @@ import { classify, norm } from "./classifier.js";
 import { buildDiscoveryQueries, buildBlueskyPostQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, queryCoversTargetArea, rotateLocationCoverageQueries, chooseBusinessCategory, cleanBusinessTerms, expandBuyerTerms, rotateDiscoveryQueries } from "./query-builder.js";
 import { buildOpportunityRadar, buildMarketingExperiment, weeklyOpportunityFingerprint } from "./growth-intelligence.js";
 import { isSourceCoolingDown, sourceRunStatus } from "./source-health-policy.js";
-import { isPublicCustomerPostUrl, canonicalizePublicPostUrl } from "./public-customer-post-policy.js";
+import { isPublicCustomerPostUrl, canonicalizePublicPostUrl, publicPostDedupeKey } from "./public-customer-post-policy.js";
 import { isSafeRawSearchUrl } from "./raw-search-policy.js";
 import { qualificationRejectionReasons } from "./qualification-diagnostics.js";
 import { summarizeSourceDates } from "./source-date-diagnostics.js";
@@ -220,7 +220,7 @@ Deno.serve(async(req)=>{
     const rejectionReasons=qualificationRejectionReasons({item,heuristic:heur,score,aiItem});
     for(const reasonCode of rejectionReasons)qualificationRejectionCounts[reasonCode]=(qualificationRejectionCounts[reasonCode]||0)+1;
     if(rejectionReasons.length)continue;
-    const summary=String(aiItem?.summary||item.title||"Public web intent signal").slice(0,500),reason=String(aiItem?.reason||("Matched terms: "+matched.join(", "))).slice(0,400),dedupe=norm(item.url+"|"+item.title).slice(0,500);
+    const summary=String(aiItem?.summary||item.title||"Public web intent signal").slice(0,500),reason=("Matched business terms: "+matched.join(", ")+"; buyer role: "+heur.buyerRole+"; location evidence: "+(heur.areaInEvidence?"present in post text":"matched configured query area")+"; source publication date: "+item.date).slice(0,400),dedupe=publicPostDedupeKey(item.url);
     eligible.push({item,evidence,intent,score,summary,reason,dedupe});
    }
    for(let start=0;start<eligible.length;start+=20){
