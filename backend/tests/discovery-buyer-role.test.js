@@ -96,3 +96,19 @@ test("a manufacturer advertising its own products remains excluded as a seller",
  assert.equal(result.intent,"research");
  assert.equal(result.score,0);
 });
+
+test("Delhi remains a valid target location even though it is also a Union Territory",()=>{
+ const result=classify("Looking for shoes in Delhi under 2000",["shoes"],"Delhi, India","2026-12-05",false);
+ assert.equal(result.areaMatch,true);
+ assert.equal(result.areaInEvidence,true);
+});
+test("multi-word target locations require the full location phrase, not one shared word",()=>{
+ const partial=classify("Looking for shoes in York under 2000",["shoes"],"New York, NY, USA","2026-12-05",false);
+ const full=classify("Looking for shoes in New York under 2000",["shoes"],"New York, NY, USA","2026-12-05",false);
+ assert.equal(partial.areaMatch,false);
+ assert.equal(full.areaMatch,true);
+});
+test("a state-level target remains matchable when selected as the primary target area",()=>{
+ const result=classify("Looking for office chairs across Maharashtra",["office chairs"],"Maharashtra, India","2026-12-05",false);
+ assert.equal(result.areaMatch,true);
+});
