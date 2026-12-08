@@ -15,7 +15,7 @@ const hasExplicitTimeline = (value: string) => {
 
 const hasExplicitQuantity = (text: string) =>
   /\b(?:qty|quantity)\s*[:=-]?\s*\d+\b/i.test(text) ||
-  /\b\d[\d,]*\s*(?:pcs?|pieces?|units?|sets?|nos?\.?|chairs?|tables?|rooms?|flats?|beds?|kg|kgs|grams?|litres?|liters?|metres?|meters?|sq\.?\s*ft|sqft|sq\.?\s*m|sqmt|boxes?|packs?|people|persons?)\b/i.test(text);
+  /\b\d[\d,]*(?:\s+[a-z-]+){0,2}\s+(?:pcs?|pieces?|units?|sets?|nos?\.?|chairs?|tables?|rooms?|flats?|beds?|kg|kgs|grams?|litres?|liters?|metres?|meters?|sq\.?\s*ft|sqft|sq\.?\s*m|sqmt|boxes?|packs?|people|persons?)\b/i.test(text);
 
 export function scoreBuyerRequest(requirement: string, budget = "", timeline = "") {
   const text = requirement.toLowerCase().normalize("NFKC");
