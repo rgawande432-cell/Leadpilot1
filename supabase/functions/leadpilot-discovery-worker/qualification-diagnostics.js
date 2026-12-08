@@ -10,6 +10,7 @@ export function qualificationRejectionReasons({ item, heuristic, score, aiItem }
   if (heuristic?.sellerPromotion) reasons.push("seller_promotion");
   if (heuristic?.procurement) reasons.push("labour_or_tender_procurement");
   if (heuristic?.buyerRole !== "customer_or_buyer") reasons.push("not_identified_as_customer");
+  if (heuristic?.hasDirectIntent === false) reasons.push("no_direct_buyer_intent_evidence");
   if (!["explicit", "question"].includes(heuristic?.intent)) reasons.push("no_explicit_buyer_intent");
   if (aiItem && aiItem.intent_type === "research") reasons.push("ai_classified_as_research");
   if (Number(score) < 70) reasons.push("score_below_70");
