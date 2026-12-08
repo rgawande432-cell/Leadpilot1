@@ -174,6 +174,18 @@ def main():
                     (role, f"public.{table}"),
                 ).fetchone()[0] is False, f"{role} must not read {table}"
 
+        for table in ("leads", "leadpilot_notifications", "leadpilot_followups"):
+            for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+                assert conn.execute(
+                    "select has_table_privilege('authenticated',%s,%s)",
+                    (f"public.{table}", privilege),
+                ).fetchone()[0] is True, f"authenticated owner workflow must retain {privilege} on {table}"
+        for table in ("urbanleads_buyer_requests", "urbanleads_buyer_request_matches", "urbanleads_buyer_request_attempts"):
+            assert conn.execute(
+                "select has_table_privilege('service_role',%s,'SELECT')",
+                (f"public.{table}",),
+            ).fetchone()[0] is True, f"service_role must retain access to {table}"
+
     bad = payload(digest("invalid-hash-test"), "invalid-hash-key")
     bad["contact_hash"] = "NOT-A-SHA256"
     try:
