@@ -15,7 +15,7 @@ const notifications = html.slice(notificationStart, notificationEnd);
 
 test("follow-up reads and mutations are scoped to the active business", () => {
   assert.match(followups, /from\('leadpilot_followups'\)[\s\S]*?\.eq\('business_id',biz\.id\)/);
-  assert.match(followups, /insert\(\{business_id:biz\.id,lead_reference:lead,due_at:/);
+  assert.match(followups, /insert\(\{business_id:biz\.id,lead_id:linkedLead\?\.id\|\|null,lead_reference:leadReference,due_at:/);
   assert.match(followups, /update\(\{completed_at:[\s\S]*?\.eq\('business_id',biz\.id\)/);
   assert.match(followups, /delete\(\)[\s\S]*?\.eq\('business_id',biz\.id\)/);
 });
