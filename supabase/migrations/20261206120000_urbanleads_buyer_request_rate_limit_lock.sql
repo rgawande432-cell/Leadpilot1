@@ -30,6 +30,64 @@ where created_at > now() - interval '48 hours'
   and dedupe_key ~ '^[0-9a-f]{64}$'
 on conflict (dedupe_key) do nothing;
 
+-- Compare comma-separated India location hierarchy without matching shared state/country tokens.
+-- If both sides specify a locality, the locality must agree; city-only profiles may
+-- still match a locality request through the exact city component.
+create or replace function public.urbanleads_location_matches(
+  p_buyer_location text,
+  p_business_location text
+)
+returns boolean
+language plpgsql
+immutable
+strict
+set search_path = pg_catalog, public
+as $location_match$
+declare
+  v_buyer_parts text[];
+  v_business_parts text[];
+  v_admin_parts constant text[] := array[
+    'andhra pradesh','arunachal pradesh','assam','bihar','chhattisgarh',
+    'goa','gujarat','haryana','himachal pradesh','jharkhand','karnataka',
+    'kerala','madhya pradesh','maharashtra','manipur','meghalaya','mizoram',
+    'nagaland','odisha','orissa','punjab','rajasthan','sikkim','tamil nadu',
+    'telangana','tripura','uttar pradesh','uttarakhand','west bengal',
+    'jammu and kashmir','ladakh','puducherry','india','bharat'
+  ];
+begin
+  select array_agg(part order by ord) into v_buyer_parts
+  from (
+    select btrim(regexp_replace(lower(part), '[^[:alnum:]À-ÿ]+', ' ', 'g')) as part, ord
+    from unnest(string_to_array(p_buyer_location, ',')) with ordinality as x(part, ord)
+  ) normalized
+  where part <> '' and part <> all(v_admin_parts);
+
+  select array_agg(part order by ord) into v_business_parts
+  from (
+    select btrim(regexp_replace(lower(part), '[^[:alnum:]À-ÿ]+', ' ', 'g')) as part, ord
+    from unnest(string_to_array(p_business_location, ',')) with ordinality as x(part, ord)
+  ) normalized
+  where part <> '' and part <> all(v_admin_parts);
+
+  if coalesce(cardinality(v_buyer_parts), 0) = 0
+     or coalesce(cardinality(v_business_parts), 0) = 0 then
+    return false;
+  end if;
+
+  if cardinality(v_buyer_parts) > 1 and cardinality(v_business_parts) > 1 then
+    return v_buyer_parts[1] = v_business_parts[1]
+       and v_buyer_parts[cardinality(v_buyer_parts)] = v_business_parts[cardinality(v_business_parts)];
+  elsif cardinality(v_buyer_parts) > 1 then
+    return v_business_parts[1] = v_buyer_parts[cardinality(v_buyer_parts)];
+  elsif cardinality(v_business_parts) > 1 then
+    return v_buyer_parts[1] = v_business_parts[1]
+        or v_buyer_parts[1] = v_business_parts[cardinality(v_business_parts)];
+  end if;
+
+  return v_buyer_parts[1] = v_business_parts[1];
+end;
+$location_match$;
+
 create or replace function public.submit_urbanleads_buyer_request(p_payload jsonb)
 returns jsonb
 language plpgsql
@@ -129,11 +187,8 @@ begin
     limit 18
   );
 
-  v_location_terms := array(
-    select distinct lower(term)
-    from regexp_split_to_table(v_location, '[^[:alnum:]À-ÿ]+') as terms(term)
-    where length(term) >= 3
-  );
+  -- Location matching uses exact hierarchy components; shared state/country words never qualify a match.
+  v_location_terms := array[]::text[];
 
   for v_business in
     select b.id, b.name, b.business_type, b.niche, b.description, b.location, b.services
@@ -141,10 +196,7 @@ begin
     where b.public_listing_enabled = true
       and b.buyer_requests_enabled = true
       and nullif(trim(coalesce(b.location,'')),'') is not null
-      and exists (
-        select 1 from unnest(v_location_terms) as location_terms(term)
-        where lower(b.location) like '%' || location_terms.term || '%'
-      )
+      and public.urbanleads_location_matches(v_location, b.location)
     order by (
       select count(*) from unnest(v_terms) as category_terms(term)
       where lower(coalesce(b.business_type,'') || ' ' || coalesce(b.niche,'') || ' ' ||
