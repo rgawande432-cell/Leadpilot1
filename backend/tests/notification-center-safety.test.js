@@ -58,3 +58,9 @@ test("follow-up planner loads business-owned linked lead IDs and opens the match
   assert.match(followups, /\[data-savelead=/);
   assert.match(followups, /\$\('crm'\)\.scrollIntoView/);
 });
+
+test("notification CRM navigation refreshes a missing lead row and reports stale enquiries", () => {
+  assert.match(center, /let leadButton=document\.querySelector\('\[data-savelead=/);
+  assert.match(center, /if\(!leadButton\)\{await load\(\);leadButton=document\.querySelector/);
+  assert.match(center, /This enquiry is no longer available in the current CRM list/);
+});
