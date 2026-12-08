@@ -65,3 +65,10 @@ test("buyer-request CRM records carry explicit consent and customer location", (
   assert.match(migration, /qualification_status,\s*qualification_notes,\s*consent_at,\s*consent_text,\s*customer_location,\s*intent_summary/i);
   assert.match(migration, /v_consent_at,\s*v_consent_text,\s*v_location/i);
 });
+
+test("CRM evidence cards remain usable in the existing mobile dashboard layout", () => {
+  assert.match(html, /@media\(max-width:720px\)/);
+  assert.match(html, /#dashboard \.grid\{grid-template-columns:1fr\}/);
+  assert.match(html, /\.bar\{align-items:flex-start;flex-direction:column\}/);
+  assert.match(html, /\.wrap\{padding:12px\}/);
+});
