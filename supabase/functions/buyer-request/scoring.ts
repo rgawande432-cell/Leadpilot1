@@ -1,7 +1,8 @@
 const hasExplicitBudget = (value: string) => {
   const text = value.trim().toLowerCase();
   if (!text) return false;
-  return /(?:₹|rs\.?\s*|inr\s*)\s*\d/i.test(text) ||
+  return /^\s*(?:(?:₹|rs\\.?|inr)\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:k|thousand|lakh|lac|crore)?\\s*$/i.test(text) ||
+    /(?:₹|rs\\.?\\s*|inr\\s*)\\s*\\d/i.test(text) ||
     /\b\d[\d,]*(?:\.\d+)?\s*(?:k|thousand|lakh|lac|crore)\b/i.test(text) ||
     /\b\d[\d,]*(?:\s*(?:-|–|to)\s*₹?\s*\d[\d,]*)\b/i.test(text);
 };
