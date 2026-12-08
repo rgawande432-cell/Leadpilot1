@@ -7,18 +7,19 @@ const competitorPattern=/(?:agency|consultant)\s+directory|directory\s+(?:of\s+)
 const sellerPromotionPattern=/(contact us for|we provide|we offer|our services|our company|call now|dm us|whatsapp us|book now|available now|for sale|limited offer|special offer|visit our (?:store|shop|website)|follow us|message us|free consultation|best price guaranteed|subcontractors? required|need subcontractors?|looking for subcontractors?|labou?rs? required|material required|tender(?: notice)?)/i;
 const supplierIdentityPattern=/(?:we are|we're|we manufacture|we supply|we distribute|manufacturer of|supplier of|authorized dealer|official dealer|as a supplier|as a manufacturer|as a dealer)\b/i;
 const buyerSupplyPattern=/(?:looking for|need|seeking|require|requiring|want|request(?:ing)?|searching for)\s+(?:(?:a|an|some|reliable|trusted|local|bulk|wholesale)\s+)*(?:suppliers?|vendors?|manufacturers?|wholesalers?|distributors?|dealers?|stockists?)/i;
-const procurementPattern=/(subcontractors?|labou?rs?|manpower|workforce|material required|tender(?: notice)?|purchase order|rfq|eoi|b2b procurement)/i;
+const buyerProcurementPattern=/(?:\\b(?:rfq|request for quotation|request for quote|eoi)\\b.{0,80}\\b(?:for|of)\\b|\\b(?:seeking|requesting|need|require)\\b.{0,80}\\b(?:quotations?|proposals?|bids?)\\b|\\bpurchase order\\b.{0,60}\\b(?:for|to buy|to procure)\\b)/i;
+const procurementPattern=/(subcontractors?|labou?rs?|manpower|workforce|tender(?: notice)?)/i;
 export function classify(text,terms,area,dateValue="",queryAreaContext=false){
  const normalized=norm(text),matched=(terms||[]).filter(t=>t&&norm(t).length>=3&&!generic.has(norm(t))&&normalized.includes(norm(t))).slice(0,8);
  const competitor=competitorPattern.test(normalized),editorial=newsOrEditorial.test(normalized),explicit=intentPattern.test(normalized),question=questionPattern.test(normalized);
- const buyerSupply=buyerSupplyPattern.test(normalized),sellerPromotion=sellerPromotionPattern.test(normalized)||(supplierIdentityPattern.test(normalized)&&!buyerSupply),procurement=procurementPattern.test(normalized)&&!buyerSupply;
- const buyerRole=competitor?"competitor_or_directory":procurement?"vendor_or_procurement":sellerPromotion?"seller_or_promotion":explicit||question?"customer_or_buyer":"unknown";
+ const buyerSupply=buyerSupplyPattern.test(normalized),buyerProcurement=buyerProcurementPattern.test(normalized),sellerPromotion=sellerPromotionPattern.test(normalized)||(supplierIdentityPattern.test(normalized)&&!buyerSupply&&!buyerProcurement),procurement=procurementPattern.test(normalized)&&!buyerSupply&&!buyerProcurement;
+ const buyerRole=competitor?"competitor_or_directory":procurement?"vendor_or_procurement":sellerPromotion?"seller_or_promotion":explicit||question||buyerSupply||buyerProcurement?"customer_or_buyer":"unknown";
  const areaTargets=String(area||"").split(/[;|]/).map(value=>value.split(",").map(part=>part.trim()).filter(Boolean)[0]||"").map(value=>norm(value)).filter(Boolean);
  const evidenceAreaText=normalized.replace(/[^a-z0-9]+/g," ").trim();
  const areaInEvidence=areaTargets.some(target=>{const phrase=target.replace(/[^a-z0-9]+/g," ").trim();return !!phrase&&(" "+evidenceAreaText+" ").includes(" "+phrase+" ");});
  const areaMatch=areaInEvidence||(areaTargets.length>0&&queryAreaContext);
  const parsedSourceDate=dateValue?Date.parse(dateValue):NaN;const sourceAgeMs=Date.now()-parsedSourceDate;const fresh=Number.isFinite(parsedSourceDate)&&sourceAgeMs>=0&&sourceAgeMs<=21*86400000;
- const hasBusinessMatch=matched.length>0,hasDirectIntent=explicit&&!editorial&&!competitor&&!sellerPromotion&&!procurement;
+ const hasBusinessMatch=matched.length>0,hasDirectIntent=(explicit||buyerSupply||buyerProcurement)&&!editorial&&!competitor&&!sellerPromotion&&!procurement;
  const explicitIntent=hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch,questionIntent=question&&hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch;
  const intent=explicitIntent?(question&&!/(looking for|need|want to buy|want to purchase|want to hire|request|quote|quotation|budget|under (?:₹|rs.?\s*)?\d)/i.test(normalized)?"question":"explicit"):"research";
  let score=intent==="explicit"?75:intent==="question"?68:0;
