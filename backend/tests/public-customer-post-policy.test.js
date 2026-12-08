@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isPublicCustomerPostUrl, canonicalizePublicPostUrl } from "../../supabase/functions/leadpilot-discovery-worker/public-customer-post-policy.js";
+import { isPublicCustomerPostUrl, canonicalizePublicPostUrl, publicPostDedupeKey } from "../../supabase/functions/leadpilot-discovery-worker/public-customer-post-policy.js";
 
 test("allows only HTTPS public posts from currently approved sources", () => {
   const allowed = [
@@ -49,4 +49,15 @@ test("canonical URL preserves meaningful post identifiers", () => {
 test("canonical URL rejects pages outside the approved public-post policy", () => {
   assert.equal(canonicalizePublicPostUrl("https://example.com/post/123?utm_source=x"), null);
   assert.equal(canonicalizePublicPostUrl("http://x.com/example/status/123"), null);
+});
+
+test("cross-run dedupe identity is stable when a post title changes", () => {
+  const first = publicPostDedupeKey("https://x.com/example/status/123456789?utm_source=feed");
+  const later = publicPostDedupeKey("https://www.x.com/example/status/123456789#conversation");
+  assert.equal(first, later);
+  assert.equal(first, "https://x.com/example/status/123456789");
+});
+
+test("cross-run dedupe identity rejects non-approved URLs", () => {
+  assert.equal(publicPostDedupeKey("https://example.com/blog/industrial-valves"), null);
 });
