@@ -41,7 +41,34 @@ def call_request(data: dict):
         return decode_json(result)
 
 
+def assert_location_matching(conn):
+    cases = [
+        ("Baner, Pune, Maharashtra, India", "Pune, Maharashtra, India", True, "locality request may match city-only business"),
+        ("Baner, Pune, Maharashtra, India", "Baner, Pune, Maharashtra, India", True, "exact locality match"),
+        ("Hadapsar, Pune, Maharashtra, India", "Pimpri, Pune, Maharashtra, India", False, "different localities in same city"),
+        ("Pune, Maharashtra, India", "Mumbai, Maharashtra, India", False, "shared state must not match different cities"),
+        ("Pune, Maharashtra, India", "Pune", True, "city-only exact match"),
+        ("Delhi, India", "Delhi", True, "Delhi remains a valid city"),
+        ("Pimpri-Chinchwad, Pune, Maharashtra", "Pimpri Chinchwad, Pune", True, "hyphen and whitespace normalization"),
+        ("New Town, Kolkata, West Bengal", "Old Town, Kolkata, West Bengal", False, "same city does not override conflicting locality"),
+        ("Baner, Pune", "Mumbai, Maharashtra", False, "unrelated city rejected"),
+        ("Pune, Maharashtra", "Pune, Gujarat", True, "same city component is accepted despite malformed/conflicting admin metadata"),
+    ]
+    for buyer_location, business_location, expected, label in cases:
+        actual = conn.execute(
+            "select public.urbanleads_location_matches(%s,%s)",
+            (buyer_location, business_location),
+        ).fetchone()[0]
+        assert actual is expected, (
+            f"location matcher failed ({label}): buyer={buyer_location!r}, "
+            f"business={business_location!r}, expected={expected}, actual={actual}"
+        )
+
+
 def main():
+    with psycopg.connect(DB) as conn:
+        assert_location_matching(conn)
+
     contact = digest("synthetic-concurrency-contact")
     with psycopg.connect(DB, autocommit=True) as conn:
         for i in range(4):
