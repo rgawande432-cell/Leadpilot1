@@ -75,7 +75,7 @@ Deno.serve(async (req: Request) => {
       return respond(500, { success: false, error: "We could not process this request right now. Please try again later." });
     }
     if (data?.rate_limited) return respond(429, { success: false, error: "Daily request limit reached. Please try again tomorrow." });
-    if (data?.duplicate) return respond(200, { success: true, duplicate: true, matched_business_count: 0, message: "A similar request from this contact was already submitted today." });
+    if (data?.duplicate) return respond(200, { success: true, duplicate: true, matched_business_count: 0, message: "This request was already processed today. If no business matched earlier, try another area or submit again tomorrow." });
     return respond(201, {
       success: true,
       matched_business_count: Number(data?.matched_business_count || 0),
