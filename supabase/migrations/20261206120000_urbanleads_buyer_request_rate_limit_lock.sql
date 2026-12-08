@@ -46,6 +46,16 @@ as $location_match$
 declare
   v_buyer_parts text[];
   v_business_parts text[];
+  v_buyer_state text;
+  v_business_state text;
+  v_states constant text[] := array[
+    'andhra pradesh','arunachal pradesh','assam','bihar','chhattisgarh',
+    'goa','gujarat','haryana','himachal pradesh','jharkhand','karnataka',
+    'kerala','madhya pradesh','maharashtra','manipur','meghalaya','mizoram',
+    'nagaland','odisha','orissa','punjab','rajasthan','sikkim','tamil nadu',
+    'telangana','tripura','uttar pradesh','uttarakhand','west bengal',
+    'jammu and kashmir','ladakh','puducherry'
+  ];
   v_admin_parts constant text[] := array[
     'andhra pradesh','arunachal pradesh','assam','bihar','chhattisgarh',
     'goa','gujarat','haryana','himachal pradesh','jharkhand','karnataka',
@@ -55,6 +65,29 @@ declare
     'jammu and kashmir','ladakh','puducherry','india','bharat'
   ];
 begin
+  select part into v_buyer_state
+  from (
+    select btrim(regexp_replace(lower(part), '[^[:alnum:]À-ÿ]+', ' ', 'g')) as part, ord
+    from unnest(string_to_array(p_buyer_location, ',')) with ordinality as x(part, ord)
+  ) normalized
+  where part = any(v_states)
+  order by ord
+  limit 1;
+
+  select part into v_business_state
+  from (
+    select btrim(regexp_replace(lower(part), '[^[:alnum:]À-ÿ]+', ' ', 'g')) as part, ord
+    from unnest(string_to_array(p_business_location, ',')) with ordinality as x(part, ord)
+  ) normalized
+  where part = any(v_states)
+  order by ord
+  limit 1;
+
+  if v_buyer_state is not null and v_business_state is not null
+     and v_buyer_state <> v_business_state then
+    return false;
+  end if;
+
   select array_agg(part order by ord) into v_buyer_parts
   from (
     select btrim(regexp_replace(lower(part), '[^[:alnum:]À-ÿ]+', ' ', 'g')) as part, ord
