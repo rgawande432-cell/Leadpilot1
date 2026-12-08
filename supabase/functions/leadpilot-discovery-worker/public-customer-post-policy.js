@@ -21,7 +21,7 @@ export function canonicalizePublicPostUrl(value) {
   try {
     const url = new URL(String(value || ""));
     if (url.protocol !== "https:" || !isPublicCustomerPostUrl(url.href)) return null;
-    url.hostname = url.hostname.toLowerCase().replace(/^www\\./, "");
+    url.hostname = url.hostname.toLowerCase().replace(/^www\./, "");
     url.hash = "";
     for (const key of [...url.searchParams.keys()]) {
       if (/^(utm_[a-z0-9_]+|fbclid|gclid|mc_cid|mc_eid|ref|ref_src|source|s)$/i.test(key)) {
@@ -29,7 +29,7 @@ export function canonicalizePublicPostUrl(value) {
       }
     }
     url.searchParams.sort();
-    if (url.pathname.length > 1) url.pathname = url.pathname.replace(/\\/+$/, "");
+    if (url.pathname.length > 1) url.pathname = url.pathname.replace(/\/+$/, "");
     return url.toString();
   } catch {
     return null;
