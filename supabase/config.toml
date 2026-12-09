@@ -3,3 +3,6 @@ verify_jwt = false
 
 [functions.ai-agent-orchestrator]
 verify_jwt = true
+
+[functions.ai-model-catalog]
+verify_jwt = true
