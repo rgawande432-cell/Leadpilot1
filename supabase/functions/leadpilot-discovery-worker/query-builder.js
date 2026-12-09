@@ -47,7 +47,7 @@ export function parseConfiguredSearchAreas(area) {
 }
 export function normalizeSearchArea(area){
  const indiaStates=new Set(["andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat","haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh","maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab","rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh","uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry"]);
- const targets=parseConfiguredSearchAreas(area);
+ const targets=String(area||"India").split(/[;|]/).map(value=>value.trim()).filter(Boolean);
  const normalized=targets.map(target=>{
   const parts=target.split(",").map(part=>part.trim()).filter(Boolean);
   const localParts=parts.filter(part=>!["india","bharat"].includes(part.toLowerCase())&&!indiaStates.has(part.toLowerCase()));
@@ -276,7 +276,7 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  * URL policy, freshness and buyer-intent checks still gate prospect qualification.
  */
 export function buildTargetedPublicPostQueries(category, area, terms = [], services = []) {
- const targets=String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean);
+ const targets=parseConfiguredSearchAreas(area);
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
  const specific=expandBuyerTerms(category,terms||[],services||[]).slice(0,8);
  const categoryTerm=String(specific[0]||category||"local service").replace(/"/g,"").trim().slice(0,48);
