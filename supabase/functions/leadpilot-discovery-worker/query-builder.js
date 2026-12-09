@@ -190,12 +190,12 @@ export function rotateLocationCoverageQueries(queries,area,seed=0,limit=6){
 }
 export function queryCoversTargetArea(query,area){
  const text=" "+String(query||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()+" ";
- const indiaStates=new Set(["andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat","haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh","maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab","rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh","uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry","india","bharat"]);
- const targets=String(area||"").split(/[;|]/).map(value=>{
-  const parts=value.split(",").map(part=>part.trim()).filter(part=>!indiaStates.has(part.toLowerCase()));
-  return parts.slice(0,2).join(" ").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
- }).filter(Boolean);
- return targets.some(target=>target.split(/\s+/).filter(Boolean).every(token=>text.includes(" "+token+" ")));
+ const targets=parseConfiguredSearchAreas(area);
+ return targets.some(target=>{
+  if(target.toLowerCase()==="india") return text.includes(" india ") || text.includes(" bharat ");
+  const normalized=target.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  return normalized.split(/\s+/).filter(Boolean).every(token=>text.includes(" "+token+" "));
+ });
 }
 
 export function chooseBusinessCategory(niche, businessType, services = []) {
