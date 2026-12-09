@@ -215,6 +215,18 @@ def main():
                values ('Mumbai Construction','Construction','Construction services','Residential construction','Mumbai, Maharashtra, India',array['home construction'],true,true)
                returning id"""
         ).fetchone()[0]
+    hidden_listing = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Hidden Construction','Construction','Construction services','Residential construction','Pune, Maharashtra, India',array['home construction'],false,true)
+               returning id"""
+        ).fetchone()[0]
+    wrong_category = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Pune Furniture','Furniture','Office furniture','Office furniture supplier','Pune, Maharashtra, India',array['office furniture'],true,true)
+               returning id"""
+        ).fetchone()[0]
 
     match_contact = digest("synthetic-buyer-match-contact")
     match_payload = payload(match_contact, "synthetic-buyer-match-request")
@@ -252,6 +264,13 @@ def main():
         assert notification is not None, "CRM lead must trigger an owner notification"
         assert notification[0] == eligible and notification[1] == match_rows[0][1], f"notification ownership/link mismatch: {notification}"
         assert notification[2] == "new_enquiry", f"unexpected notification type: {notification}"
+        notification_body = conn.execute(
+            "select message from public.leadpilot_notifications where lead_id=%s and notification_type='new_enquiry'",
+            (match_rows[0][1],),
+        ).fetchone()[0]
+        assert "new home project" in notification_body.lower(), "owner notification should describe the enquiry"
+        assert "9000000001" not in notification_body, "notification body must not duplicate buyer phone contact"
+        assert "synthetic-buyer-match-contact" not in notification_body, "notification body must not expose contact hash"
 
         followup = conn.execute(
             """select business_id,lead_id,lead_reference,due_at,note,completed_at
@@ -284,6 +303,16 @@ def main():
 
 
     assert opted_out != eligible and wrong_area != eligible
+    assert hidden_listing != eligible and wrong_category != eligible
+    with psycopg.connect(DB) as conn:
+        matched_business_ids = {
+            row[0] for row in conn.execute(
+                "select business_id from public.urbanleads_buyer_request_matches where request_id=%s",
+                (request_id,),
+            ).fetchall()
+        }
+        assert hidden_listing not in matched_business_ids, "non-public business listing must not receive buyer data"
+        assert wrong_category not in matched_business_ids, "different category must not receive buyer data"
 
     # Whole-word category matching: "AC" must not match the substring inside "back".
     with psycopg.connect(DB, autocommit=True) as conn:
@@ -352,6 +381,8 @@ def main():
         "requirement": "Need solar panel installation for my home in Pune. Please share a quotation.",
         "customer_name": "Synthetic Solar Buyer Test",
         "customer_location": "Pune, Maharashtra, India",
+        "budget": "₹500",
+        "timeline": "Flexible",
     })
     solar_result = call_request(solar_payload)
     assert solar_result.get("success") is True and solar_result.get("matched_business_count") == 5, (
@@ -369,7 +400,19 @@ def main():
         assert weak_solar not in ranked_ids, f"weak one-token overlap outranked stronger matches: {ranked}"
         assert ranked[0][1] > ranked[-1][1], f"match relevance scores were not differentiated: {ranked}"
 
-    print("PASS: concurrency, rate limits, dedupe, 48h retention, permissions, exact location/category matching, relevance ranking, five-business cap, opted-in CRM conversion, owner notification and follow-up scheduling")
+    # Confirm the notification idempotency constraint is enforced by the database.
+    with psycopg.connect(DB) as conn:
+        unique_notification_index = conn.execute(
+            """select i.indisunique
+               from pg_index i
+               join pg_class c on c.oid=i.indexrelid
+               where c.relname='leadpilot_notifications_lead_unique'"""
+        ).fetchone()
+        assert unique_notification_index is not None and unique_notification_index[0] is True, (
+            "new-enquiry notifications require a unique lead/type guard"
+        )
+
+    print("PASS: concurrency, rate limits, dedupe, retention, permissions, exact location/category matching, listing eligibility, relevance ranking, budget/timeline neutrality, five-business cap, consent evidence, notification privacy/idempotency and owner follow-up")
 
 
 def call_key_exists(key: str) -> bool:
