@@ -1,6 +1,6 @@
 -- Verify CRM has only intended authenticated row-scoped CRUD grants, and browser roles
 -- do not receive elevated table privileges (TRUNCATE, REFERENCES, TRIGGER, MAINTAIN).
-DO $
+DO $body$
 BEGIN
   IF NOT has_table_privilege('authenticated', 'public.leads', 'SELECT')
      OR NOT has_table_privilege('authenticated', 'public.leads', 'INSERT')
@@ -15,7 +15,7 @@ BEGIN
     RAISE EXCEPTION 'Anon role must not have CRM leads CRUD privileges';
   END IF;
 END
-$;
+$body$;
 CREATE TABLE public.privilege_test_postgres_after_migration (id integer);
 SET ROLE supabase_admin;
 CREATE TABLE public.privilege_test_supabase_admin_after_migration (id integer);
