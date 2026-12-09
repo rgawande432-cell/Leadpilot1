@@ -119,6 +119,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209100000_urbanleads_universal_buyer_qualification.sql
+      - name: Restore authenticated CRM CRUD grants behind owner RLS
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209120000_urbanleads_restore_owner_scoped_leads_crud_grants.sql
       - name: Verify public table privileges and future defaults
         env:
           PGPASSWORD: postgres
