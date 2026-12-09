@@ -322,7 +322,54 @@ def main():
         )
     assert back_office != ac_business
 
-    print("PASS: concurrency, rate limits, dedupe, 48h retention, permissions, exact location/category matching, opted-in CRM conversion, owner notification and follow-up scheduling")
+
+    # Ranking and five-business cap: exact multi-token category matches outrank a
+    # weak one-token overlap, even when the weak candidate was created first.
+    with psycopg.connect(DB, autocommit=True) as conn:
+        weak_solar = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Solar Weak Overlap','Solar services','Solar','Solar maintenance only','Pune, Maharashtra, India',array['solar maintenance'],true,true)
+               returning id"""
+        ).fetchone()[0]
+        solar_strong = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Solar Exact Match','Solar Panel Installation','Solar panels','Solar panel installation and commissioning','Pune, Maharashtra, India',array['solar panels','installation'],true,true)
+               returning id"""
+        ).fetchone()[0]
+        for n in range(1, 5):
+            conn.execute(
+                """insert into public.businesses
+                   (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+                   values (%s,'Solar Panel Services','Solar panels','Solar panel supply and support','Pune, Maharashtra, India',array['solar panels'],true,true)""",
+                (f"Solar Multi Match {n}",),
+            )
+
+    solar_payload = payload(digest("synthetic-solar-buyer-contact"), "synthetic-solar-buyer-request")
+    solar_payload.update({
+        "category": "solar panel installation",
+        "requirement": "Need solar panel installation for my home in Pune. Please share a quotation.",
+        "customer_name": "Synthetic Solar Buyer Test",
+        "customer_location": "Pune, Maharashtra, India",
+    })
+    solar_result = call_request(solar_payload)
+    assert solar_result.get("success") is True and solar_result.get("matched_business_count") == 5, (
+        f"expected at most five ranked eligible solar matches: {solar_result}"
+    )
+    with psycopg.connect(DB) as conn:
+        ranked = conn.execute(
+            """select business_id,match_score from public.urbanleads_buyer_request_matches
+               where request_id=%s order by match_score desc, business_id""",
+            (solar_result.get("request_id"),),
+        ).fetchall()
+        assert len(ranked) == 5, f"five-business cap not enforced: {ranked}"
+        ranked_ids = [row[0] for row in ranked]
+        assert solar_strong in ranked_ids, f"exact multi-token match was not selected: {ranked}"
+        assert weak_solar not in ranked_ids, f"weak one-token overlap outranked stronger matches: {ranked}"
+        assert ranked[0][1] > ranked[-1][1], f"match relevance scores were not differentiated: {ranked}"
+
+    print("PASS: concurrency, rate limits, dedupe, 48h retention, permissions, exact location/category matching, relevance ranking, five-business cap, opted-in CRM conversion, owner notification and follow-up scheduling")
 
 
 def call_key_exists(key: str) -> bool:
