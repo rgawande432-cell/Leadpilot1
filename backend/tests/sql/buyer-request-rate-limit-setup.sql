@@ -39,8 +39,15 @@ BEGIN
   RETURN v_id;
 END $$;
 
+CREATE SCHEMA IF NOT EXISTS auth;
+CREATE OR REPLACE FUNCTION auth.uid()
+RETURNS uuid LANGUAGE sql STABLE AS $
+  SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+$;
+
 CREATE TABLE public.businesses (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_user_id uuid,
   name text NOT NULL,
   business_type text,
   niche text,
@@ -73,6 +80,17 @@ CREATE TABLE public.leads (
   intent_summary text,
   created_at timestamptz DEFAULT now()
 );
+ALTER TABLE public.leads ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Owners can view their leads" ON public.leads FOR SELECT TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.businesses b WHERE b.id = leads.business_id AND b.owner_user_id = (SELECT auth.uid())));
+CREATE POLICY "Owners can create their leads" ON public.leads FOR INSERT TO authenticated
+  WITH CHECK (EXISTS (SELECT 1 FROM public.businesses b WHERE b.id = leads.business_id AND b.owner_user_id = (SELECT auth.uid())));
+CREATE POLICY "Owners can update their leads" ON public.leads FOR UPDATE TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.businesses b WHERE b.id = leads.business_id AND b.owner_user_id = (SELECT auth.uid())))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.businesses b WHERE b.id = leads.business_id AND b.owner_user_id = (SELECT auth.uid())));
+CREATE POLICY "Owners can delete their leads" ON public.leads FOR DELETE TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.businesses b WHERE b.id = leads.business_id AND b.owner_user_id = (SELECT auth.uid())));
+
 CREATE TABLE public.urbanleads_buyer_requests (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   category text NOT NULL,
