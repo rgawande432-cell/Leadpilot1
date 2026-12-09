@@ -160,7 +160,7 @@ Deno.serve(async(req)=>{
      const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","bluesky_public_search").maybeSingle();
      blueskyCooldown=isSourceCoolingDown(healthRes.data);
      if(!blueskyCooldown){
-      blueskyQueries=rotateLocationCoverageQueries(buildBlueskyPostQueries(category,area,terms,biz.services||[]),area,rotationSeed,3);
+      blueskyQueries=rotateLocationCoverageQueries(buildBlueskyPostQueries(category,area,terms,biz.services||[]),area,rotationSeed,6);
       for(const query of blueskyQueries){try{const results=await searchBlueskyCustomerPosts(query);all.push(...results);blueskySuccess++;queryDiagnostics.push({provider:"bluesky_public_search",query,returned:results.length,status:"success"});}catch(e){blueskyFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"bluesky_public_search",query,returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("bluesky_public_search: "+message);}}
      }
     }
