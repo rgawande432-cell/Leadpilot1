@@ -102,6 +102,6 @@ test("CRM progressively renders enquiries in batches and resets pagination on fi
   assert.match(html, /filtered\.slice\(0,leadVisibleCount\)/);
   assert.match(html, /Load 10 more enquiries/);
   assert.match(html, /leadVisibleCount\+=10;renderLeadRows\(\)/);
-  assert.match(html, /leadSearch'\)\.oninput=\(\)=>\{leadVisibleCount=10;renderLeadRows\(\)\}/);
-  assert.match(html, /leadStatusFilter'\)\.onchange=\(\)=>\{leadVisibleCount=10;renderLeadRows\(\)\}/);
+  assert.ok(html.includes("$('leadSearch').oninput=()=>{leadVisibleCount=10;renderLeadRows();}"));
+  assert.ok(html.includes("$('leadStatusFilter').onchange=()=>{leadVisibleCount=10;renderLeadRows();}"));
 });
