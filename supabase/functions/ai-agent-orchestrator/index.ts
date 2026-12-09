@@ -1,0 +1,103 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json",
+};
+const respond = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: cors });
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return respond(405, { success: false, error: "POST required" });
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !anonKey || !serviceKey) return respond(500, { success: false, error: "Server configuration missing" });
+
+  const authorization = req.headers.get("Authorization") || "";
+  if (!authorization.startsWith("Bearer ")) return respond(401, { success: false, error: "Sign-in required" });
+
+  const userClient = createClient(url, anonKey, { global: { headers: { Authorization: authorization } } });
+  const { data: { user }, error: authError } = await userClient.auth.getUser();
+  if (authError || !user) return respond(401, { success: false, error: "Valid sign-in required" });
+
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch {
+    return respond(400, { success: false, error: "Invalid JSON" });
+  }
+
+  const businessId = String(body.business_id || "").trim();
+  const agentId = String(body.agent_id || "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(businessId)) return respond(400, { success: false, error: "Valid business_id required" });
+  if (agentId !== "lead_quality_audit") return respond(400, { success: false, error: "This agent is not enabled for execution yet" });
+
+  const admin = createClient(url, serviceKey);
+  const { data: business, error: businessError } = await admin
+    .from("businesses").select("id, owner_user_id").eq("id", businessId).maybeSingle();
+  if (businessError) return respond(500, { success: false, error: "Could not verify business access" });
+  if (!business || business.owner_user_id !== user.id) return respond(403, { success: false, error: "Business access denied" });
+
+  const { data: agent, error: agentError } = await admin
+    .from("urbanleads_ai_agents").select("id, lifecycle_status, execution_mode").eq("id", agentId).maybeSingle();
+  if (agentError || !agent || agent.lifecycle_status !== "available" || agent.execution_mode !== "read_only") {
+    return respond(409, { success: false, error: "Agent is not available" });
+  }
+
+  const { data: run, error: runError } = await admin
+    .from("urbanleads_ai_agent_runs")
+    .insert({ agent_id: agentId, business_id: businessId, requested_by: user.id, status: "running", input: {}, started_at: new Date().toISOString() })
+    .select("id").single();
+  if (runError || !run) return respond(500, { success: false, error: "Could not create agent run" });
+
+  const event = async (event_type: string, detail: Record<string, unknown> = {}) => {
+    const { error } = await admin.from("urbanleads_ai_agent_run_events").insert({ run_id: run.id, event_type, detail });
+    if (error) throw error;
+  };
+
+  try {
+    await event("accepted");
+    await event("started");
+    const [leads, signals, prospects, discoveryRuns, sourceHealth] = await Promise.all([
+      admin.from("leads").select("id", { count: "exact", head: true }).eq("business_id", businessId),
+      admin.from("ai_discovery_signals").select("id", { count: "exact", head: true }).eq("business_id", businessId),
+      admin.from("leadpilot_public_prospects").select("id", { count: "exact", head: true }).eq("business_id", businessId),
+      admin.from("ai_discovery_runs").select("id, status, created_at").eq("business_id", businessId).order("created_at", { ascending: false }).limit(1),
+      admin.from("ai_discovery_source_health").select("id", { count: "exact", head: true }).eq("business_id", businessId),
+    ]);
+    const queryErrors = [leads.error, signals.error, prospects.error, discoveryRuns.error, sourceHealth.error].filter(Boolean);
+    if (queryErrors.length) throw new Error("BUSINESS_AUDIT_QUERY_FAILED");
+
+    const output = {
+      audit_type: "read_only_lead_quality_snapshot",
+      generated_at: new Date().toISOString(),
+      business_id: businessId,
+      counts: {
+        crm_leads: leads.count ?? 0,
+        discovery_signals: signals.count ?? 0,
+        research_prospects: prospects.count ?? 0,
+        source_health_records: sourceHealth.count ?? 0,
+      },
+      latest_discovery_run: discoveryRuns.data?.[0] ?? null,
+      interpretation: "Counts describe stored records only. Discovery signals and research prospects are not verified CRM leads.",
+    };
+
+    const { error: finishError } = await admin.from("urbanleads_ai_agent_runs")
+      .update({ status: "succeeded", output, completed_at: new Date().toISOString() }).eq("id", run.id);
+    if (finishError) throw new Error("AGENT_RUN_FINALIZE_FAILED");
+    await event("completed", { result_type: output.audit_type });
+    return respond(200, { success: true, run_id: run.id, agent_id: agentId, output });
+  } catch (error) {
+    const code = error instanceof Error && /^[A-Z_]{3,80}$/.test(error.message) ? error.message : "AGENT_EXECUTION_FAILED";
+    await admin.from("urbanleads_ai_agent_runs")
+      .update({ status: "failed", error_code: code, completed_at: new Date().toISOString() }).eq("id", run.id);
+    await admin.from("urbanleads_ai_agent_run_events").insert({ run_id: run.id, event_type: "failed", detail: { error_code: code } });
+    return respond(500, { success: false, run_id: run.id, error: "Agent execution failed", error_code: code });
+  }
+});
