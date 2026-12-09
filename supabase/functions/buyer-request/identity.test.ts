@@ -21,3 +21,25 @@ Deno.test("retries of the same normalized requirement remain idempotent", async 
   const retry = await createBuyerRequestDedupeKey(common[0], common[1], common[2], "  NEED   AC REPAIR THIS WEEK ", common[3]);
   assertEquals(first, retry);
 });
+
+Deno.test("dedupe identity normalizes Unicode compatibility forms in category and location", async () => {
+  const contact = "c".repeat(64);
+  const first = await createBuyerRequestDedupeKey(
+    contact, "ＡＣ Repair", "Pune, Maharashtra", "Need AC repair", "2026-12-09",
+  );
+  const normalized = await createBuyerRequestDedupeKey(
+    contact, "AC Repair", "Pune, Maharashtra", "Need AC repair", "2026-12-09",
+  );
+  assertEquals(first, normalized);
+});
+
+Deno.test("dedupe identity keeps different locations distinct after normalization", async () => {
+  const contact = "d".repeat(64);
+  const pune = await createBuyerRequestDedupeKey(
+    contact, "AC Repair", "Pune, Maharashtra", "Need AC repair", "2026-12-09",
+  );
+  const mumbai = await createBuyerRequestDedupeKey(
+    contact, "AC Repair", "Mumbai, Maharashtra", "Need AC repair", "2026-12-09",
+  );
+  assertNotEquals(pune, mumbai);
+});
