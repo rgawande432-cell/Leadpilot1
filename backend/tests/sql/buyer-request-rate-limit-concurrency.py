@@ -215,18 +215,22 @@ def main():
                values ('Mumbai Construction','Construction','Construction services','Residential construction','Mumbai, Maharashtra, India',array['home construction'],true,true)
                returning id"""
         ).fetchone()[0]
-        hidden_listing = conn.execute(
-                """insert into public.businesses
-                   (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
-                   values ('Hidden Construction','Construction','Construction services','Residential construction','Pune, Maharashtra, India',array['home construction'],false,true)
-                   returning id"""
-            ).fetchone()[0]
-        wrong_category = conn.execute(
-                """insert into public.businesses
-                   (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
-                   values ('Pune Furniture','Furniture','Office furniture','Office furniture supplier','Pune, Maharashtra, India',array['office furniture'],true,true)
-                   returning id"""
-            ).fetchone()[0]
+
+    # Use a fresh connection for the additional negative-match fixtures. This keeps
+    # fixture setup isolated from any connection state changed by preceding inserts.
+    with psycopg.connect(DB, autocommit=True) as fixture_conn:
+        hidden_listing = fixture_conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Hidden Construction','Construction','Construction services','Residential construction','Pune, Maharashtra, India',array['home construction'],false,true)
+               returning id"""
+        ).fetchone()[0]
+        wrong_category = fixture_conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Pune Furniture','Furniture','Office furniture','Office furniture supplier','Pune, Maharashtra, India',array['office furniture'],true,true)
+               returning id"""
+        ).fetchone()[0]
 
     match_contact = digest("synthetic-buyer-match-contact")
     match_payload = payload(match_contact, "synthetic-buyer-match-request")
