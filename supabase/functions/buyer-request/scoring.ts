@@ -10,7 +10,7 @@ const hasExplicitBudget = (value: string) => {
 const hasExplicitTimeline = (value: string) => {
   const text = value.trim().toLowerCase();
   if (!text) return false;
-  return /\b(today|tonight|tomorrow|asap|immediately|urgent|this week|next week|this month|next month|within\s+\d+\s+(?:hours?|days?|weeks?|months?)|in\s+\d+\s+(?:hours?|days?|weeks?|months?)|by\s+\d{1,2}(?:st|nd|rd|th)?(?:\s+[a-z]+)?|flexible|anytime)\b/i.test(text) ||
+  return /\b(today|tonight|tomorrow|asap|immediately|urgent|this week|next week|this month|next month|within\s+\d+\s+(?:hours?|days?|weeks?|months?)|in\s+\d+\s+(?:hours?|days?|weeks?|months?)|by\s+\d{1,2}(?:st|nd|rd|th)?(?:\s+[a-z]+)?)\b/i.test(text) ||
     /\b(aaj|kal|abhi|jaldi)\b|आज|कल|अभी|जल्दी/i.test(text);
 };
 
