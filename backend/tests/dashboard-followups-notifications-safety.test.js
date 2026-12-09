@@ -85,7 +85,7 @@ test("opening a linked follow-up refreshes CRM before reporting a stale enquiry"
 
 
 test("follow-up form blocks rapid duplicate submissions and always restores the submit control", () => {
-  assert.match(html, /let followupSaving=false;\$\('followupForm'\)\.onsubmit=async e=>\{e\.preventDefault\(\);if\(followupSaving\)return;followupSaving=true/);
+  assert.match(html, /let followupSaving=false;\$\('followupForm'\)\.onsubmit=async e=>\{e\.preventDefault\(\);if\(followupSaving\)return;const form=e\.currentTarget,submit=form\.querySelector\('button\[type=submit\]'\);followupSaving=true/);
   assert.match(html, /finally\{followupSaving=false;if\(submit\)\{submit\.disabled=false;submit\.textContent='Save reminder';\}\}\};/);
   assert.match(html, /submit\.disabled=true;submit\.textContent='Saving…'/);
 });
