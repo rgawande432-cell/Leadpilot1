@@ -42,6 +42,9 @@
     }
   };
 
+  const navButton = byId("agentFactoryNav");
+  if (navButton) navButton.addEventListener("click", () => byId("agentFactoryPanel")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+
   async function init() {
     const panel = byId("agentFactoryPanel");
     if (!panel || !window.supabase || typeof window.supabase.createClient !== "function") return;
