@@ -98,28 +98,36 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
   "looking for " + subject,
   "need " + subject + " for my business",
   "can anyone recommend a " + subject + " provider",
-  "request a quote for " + subject
+  "request a quote for " + subject,
+  "where can I find a " + subject,
+  "planning to buy or hire " + subject
  ];
  if (/construct|builder|contractor|civil|house|home building|renovat/.test(context)) {
   intents = [
    "looking for a home builder for my house",
    "need a contractor for house construction",
    "request a home construction quote",
-   "looking for a home renovation contractor"
+   "looking for a home renovation contractor",
+   "anyone know a reliable home builder",
+   "planning to hire a civil contractor"
   ];
  } else if (/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(context)) {
   intents = [
    "looking for a digital marketing agency for my business",
    "need an SEO expert for my business",
    "can anyone recommend a social media marketing agency",
-   "need Google Ads management for my business"
+   "need Google Ads management for my business",
+   "where can I hire a marketing agency",
+   "request a digital marketing service quotation"
   ];
  } else if (/shoe|footwear|sneaker|sandals|slipper/.test(context)) {
   intents = [
    "looking to buy running shoes",
    "need sports shoes within my budget",
    "can anyone recommend a footwear shop",
-   "looking for a shoe store to buy from"
+   "looking for a shoe store to buy from",
+   "where can I buy affordable sneakers",
+   "need a shop for formal shoes"
   ];
  } else if (/manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(context)) {
   intents = [
