@@ -30,7 +30,7 @@ test("buyer intent query does not require the first keyword twice",()=>{
 
 test("Bluesky buyer queries use first-person purchase context without duplicate category terms",()=>{
  const q=buildBlueskyPostQueries("Digital marketing","Pune",["digital marketing","SEO","social media marketing"]);
- assert.equal(q.length,4);
+ assert.equal(q.length,6);
  assert.ok(q.some(x=>x.includes("looking for a digital marketing agency for my business")));
  assert.ok(q.some(x=>x.includes("need an SEO expert for my business")));
  assert.ok(q.some(x=>x.includes("recommend a social media marketing agency")));
