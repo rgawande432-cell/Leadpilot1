@@ -59,6 +59,7 @@ test("caps long provider queries at the gateway's 450-character limit", async ()
   assert.equal(requestedQuery.length, 450);
   assert.equal(requested.searchParams.get("safesearch"), "2");
   assert.equal(requested.searchParams.get("engines"), "bing,startpage,yahoo");
+  assert.equal(requested.searchParams.get("time_range"), "month");
 });
 
 test("raw research keeps relevant safe pages but rejects unrelated and unsafe results", async () => {

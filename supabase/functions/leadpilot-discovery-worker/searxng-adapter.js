@@ -64,6 +64,9 @@ function createSearchEndpoint(baseUrl, query) {
   endpoint.searchParams.set("engines", APPROVED_ENGINES);
   endpoint.searchParams.set("safesearch", "2");
   endpoint.searchParams.set("language", "all");
+  // Bound search-engine discovery to recent material; the classifier still requires
+  // a verifiable source publication date and applies its stricter freshness window.
+  endpoint.searchParams.set("time_range", "month");
   return endpoint;
 }
 
