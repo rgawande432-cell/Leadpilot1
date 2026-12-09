@@ -5,6 +5,9 @@ import {
   queryCoversTargetArea,
   buildDiscoveryQueries,
   expandBuyerTerms,
+  parseConfiguredSearchAreas,
+  queryCoversTargetArea,
+  buildTargetedPublicPostQueries,
 } from "./query-builder.js";
 
 Deno.test("normalizes locality and city while removing state and country", () => {
@@ -88,5 +91,29 @@ Deno.test("default footwear budget lanes include common Indian price thresholds"
   const joined = queries.join(" ");
   for (const amount of ["₹500", "₹1000", "₹2000", "₹5000"]) {
     if (!joined.includes(amount)) throw new Error("Missing budget threshold " + amount);
+  }
+});
+
+Deno.test("configured search areas accept newline and pipe separators and remove duplicates", () => {
+  const areas = parseConfiguredSearchAreas("Baner, Pune, Maharashtra;Wakad, Pune, Maharashtra\nAndheri, Mumbai, Maharashtra|Baner, Pune, Maharashtra");
+  if (areas.join("|") !== "Baner Pune|Wakad Pune|Andheri Mumbai") {
+    throw new Error("Configured search areas were not parsed and deduplicated consistently: " + areas.join("|"));
+  }
+});
+
+Deno.test("India-wide search scope can qualify a query explicitly anchored to India", () => {
+  if (!queryCoversTargetArea('"India" looking for a supplier site:linkedin.com/posts', "India")) {
+    throw new Error("India-wide query was not recognized as matching the India target");
+  }
+  if (queryCoversTargetArea('"London" looking for a supplier site:linkedin.com/posts', "India")) {
+    throw new Error("Non-India query incorrectly matched the India target");
+  }
+});
+
+Deno.test("targeted post search rotates through configured category and service synonyms", () => {
+  const queries = buildTargetedPublicPostQueries("Digital Marketing", "Pune, Maharashtra, India", ["SEO", "social media marketing"], ["Google Ads"]);
+  const joined = queries.join(" ").toLowerCase();
+  for (const term of ["seo", "social media marketing", "google ads"]) {
+    if (!joined.includes(term)) throw new Error("Targeted search omitted configured term: " + term);
   }
 });
