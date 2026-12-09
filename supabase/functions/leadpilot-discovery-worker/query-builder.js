@@ -36,7 +36,7 @@ export function expandBuyerTerms(category,terms=[],services=[]){
  return cleanBusinessTerms([...(terms||[]),...(services||[]),...extras]);
 }
 export function parseConfiguredSearchAreas(area) {
- const raw=String(area||"India").split(/[;|\\n\\r]+/).map(value=>value.trim()).filter(Boolean);
+ const raw=String(area||"India").split(/[;|\n\r]+/).map(value=>value.trim()).filter(Boolean);
  const seen=new Set(),areas=[];
  for(const value of raw){
   const normalized=normalizeSearchArea(value);
