@@ -72,7 +72,7 @@ jobs:
       - name: Run buyer-intent scoring regression tests
         run: deno test supabase/functions/submit-lead/buyer-intent-scoring.test.ts supabase/functions/buyer-request/scoring.test.ts supabase/functions/buyer-request/validation.test.ts supabase/functions/buyer-request/identity.test.ts supabase/functions/buyer-request/consent.test.ts supabase/functions/leadpilot-discovery-worker/classifier.test.ts supabase/functions/leadpilot-discovery-worker/query-builder.test.ts supabase/functions/leadpilot-discovery-worker/lead-priority-score.test.ts
       - name: Type-check Edge Functions
-        run: deno check supabase/functions/content-generation/index.ts supabase/functions/public-intent-search/index.ts supabase/functions/provider-status/index.ts supabase/functions/leadpilot-discovery-worker/index.ts supabase/functions/process-discovery-scan/index.ts supabase/functions/submit-lead/index.ts supabase/functions/buyer-request/index.ts
+        run: deno check supabase/functions/content-generation/index.ts supabase/functions/public-intent-search/index.ts supabase/functions/provider-status/index.ts supabase/functions/leadpilot-discovery-worker/index.ts supabase/functions/process-discovery-scan/index.ts supabase/functions/submit-lead/index.ts supabase/functions/buyer-request/index.ts supabase/functions/ai-agent-orchestrator/index.ts
 
   buyer-request-sql-integration:
     runs-on: ubuntu-latest
@@ -119,6 +119,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209100000_urbanleads_universal_buyer_qualification.sql
+      - name: Apply AI Agent Factory foundation migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209150000_urbanleads_ai_agent_factory_foundation.sql
+      - name: Verify AI Agent Factory access and catalog
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/verify-agent-factory.sql
       - name: Verify public table privileges and future defaults
         env:
           PGPASSWORD: postgres
