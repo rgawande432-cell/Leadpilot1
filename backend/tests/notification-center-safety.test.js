@@ -69,5 +69,5 @@ test("notification CRM navigation refreshes a missing lead row and reports stale
 test("notification refresh is single-flight and resumes immediately when the tab becomes visible", () => {
   assert.match(html, /notificationRefreshInFlight=false;async function renderNotices\(\)\{if\(notificationRefreshInFlight\)return;notificationRefreshInFlight=true;try\{/);
   assert.match(html, /finally\{notificationRefreshInFlight=false;\}\}/);
-  assert.match(html, /document\.addEventListener\('visibilitychange',\(\)=>\{if\(document\.visibilityState==='visible'\)renderNotices\(\)\}\)/);
+  assert.match(html, /document\.addEventListener\('visibilitychange',\(\)=>\{if\(document\.visibilityState==='visible'\)renderNotices\(\);\}\)/);
 });
