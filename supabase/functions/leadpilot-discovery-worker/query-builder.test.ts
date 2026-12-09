@@ -6,7 +6,6 @@ import {
   buildDiscoveryQueries,
   expandBuyerTerms,
   parseConfiguredSearchAreas,
-  queryCoversTargetArea,
   buildTargetedPublicPostQueries,
 } from "./query-builder.js";
 
