@@ -1,2 +1,5 @@
 [functions.buyer-request]
 verify_jwt = false
+
+[functions.ai-agent-orchestrator]
+verify_jwt = true
