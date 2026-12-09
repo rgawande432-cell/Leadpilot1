@@ -153,10 +153,24 @@ def main():
         assert conn.execute(
             "select has_function_privilege('service_role','public.submit_urbanleads_buyer_request(jsonb)','EXECUTE')"
         ).fetchone()[0] is True, "service_role must execute buyer request RPC"
+        buyer_rpc = conn.execute(
+            """
+            select p.prosecdef,
+                   p.proconfig,
+                   has_function_privilege('authenticated', p.oid, 'EXECUTE')
+            from pg_proc p
+            where p.oid = 'public.submit_urbanleads_buyer_request(jsonb)'::regprocedure
+            """
+        ).fetchone()
+        assert buyer_rpc is not None, "buyer request RPC must exist"
+        assert buyer_rpc[0] is False, "buyer request RPC must remain SECURITY INVOKER"
+        assert buyer_rpc[2] is False, "authenticated clients must not execute buyer request RPC directly"
+        assert any("search_path=" in setting for setting in buyer_rpc[1]), (
+            "buyer request RPC must keep a pinned search_path"
+        )
         assert conn.execute(
             "select has_table_privilege('anon','public.urbanleads_buyer_request_attempts','SELECT')"
         ).fetchone()[0] is False, "anon must not read attempt ledger"
-
         for table in ("leads", "leadpilot_notifications", "leadpilot_followups"):
             assert conn.execute(
                 "select has_table_privilege('anon',%s,'TRUNCATE')",
