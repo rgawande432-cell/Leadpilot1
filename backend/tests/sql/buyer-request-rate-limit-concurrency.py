@@ -400,6 +400,47 @@ def main():
         assert weak_solar not in ranked_ids, f"weak one-token overlap outranked stronger matches: {ranked}"
         assert ranked[0][1] > ranked[-1][1], f"match relevance scores were not differentiated: {ranked}"
 
+    # Requirement relevance breaks ties between businesses with the same category fit.
+    with psycopg.connect(DB, autocommit=True) as conn:
+        standard_chair = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Standard Office Chair Store','Office Chair','Office furniture','Standard office chair sales','Pune, Maharashtra, India',array['office chair supply'],true,true)
+               returning id"""
+        ).fetchone()[0]
+        ergonomic_chair = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Ergonomic Chair Specialist','Office Chair','Office furniture','Ergonomic office chair with lumbar support','Pune, Maharashtra, India',array['ergonomic chair','lumbar support'],true,true)
+               returning id"""
+        ).fetchone()[0]
+
+    chair_payload = payload(digest("synthetic-chair-buyer-contact"), "synthetic-chair-buyer-request")
+    chair_payload.update({
+        "category": "office chair",
+        "requirement": "Need an ergonomic office chair with lumbar support for my home.",
+        "customer_name": "Synthetic Chair Buyer Test",
+        "customer_location": "Pune, Maharashtra, India",
+    })
+    chair_result = call_request(chair_payload)
+    assert chair_result.get("success") is True and chair_result.get("matched_business_count") == 2, (
+        f"both category-qualified chair businesses should match: {chair_result}"
+    )
+    with psycopg.connect(DB) as conn:
+        chair_ranked = conn.execute(
+            """select business_id,match_score from public.urbanleads_buyer_request_matches
+               where request_id=%s order by match_score desc, business_id""",
+            (chair_result.get("request_id"),),
+        ).fetchall()
+        assert len(chair_ranked) == 2, f"expected two category-qualified chair matches: {chair_ranked}"
+        assert chair_ranked[0][0] == ergonomic_chair, (
+            f"explicit requirement/service relevance should rank the ergonomic specialist first: {chair_ranked}"
+        )
+        assert chair_ranked[0][1] > chair_ranked[1][1], (
+            f"requirement relevance should increase review priority score: {chair_ranked}"
+        )
+    assert standard_chair != ergonomic_chair
+
     # Confirm the notification idempotency constraint is enforced by the database.
     with psycopg.connect(DB) as conn:
         unique_notification_index = conn.execute(
