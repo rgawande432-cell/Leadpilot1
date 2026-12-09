@@ -173,7 +173,8 @@ begin
       )
     );
 
-    if v_category_hits > 0 then
+    if cardinality(v_terms) > 0 and v_category_hits = cardinality(v_terms) then
+      -- Every meaningful category token must be present; partial overlaps are rejected.
       -- Relevance score is for review ordering, not purchase probability.
       v_match_score := least(100, 55 + least(v_category_hits,5) * 8 + least(v_requirement_hits,3) * 3 + 5);
       insert into public.leads(
