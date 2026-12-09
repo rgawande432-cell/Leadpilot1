@@ -5,6 +5,7 @@ import {
   queryCoversTargetArea,
   buildDiscoveryQueries,
   expandBuyerTerms,
+  buildBlueskyPostQueries,
 } from "./query-builder.js";
 
 Deno.test("normalizes locality and city while removing state and country", () => {
@@ -89,4 +90,13 @@ Deno.test("default footwear budget lanes include common Indian price thresholds"
   for (const amount of ["₹500", "₹1000", "₹2000", "₹5000"]) {
     if (!joined.includes(amount)) throw new Error("Missing budget threshold " + amount);
   }
+});
+
+
+Deno.test("Bluesky search rotates six distinct buyer-intent queries per configured location", () => {
+  const queries = buildBlueskyPostQueries("digital marketing", "Pune, Maharashtra", ["digital marketing"], ["SEO"]);
+  if (queries.length < 6) throw new Error("Bluesky query coverage did not reach six intent variants");
+  if (new Set(queries).size !== queries.length) throw new Error("Bluesky query generator returned duplicates");
+  if (!queries.every((query) => query.startsWith("Pune "))) throw new Error("A Bluesky query lost its configured location");
+  if (!queries.some((query) => /quotation/i.test(query))) throw new Error("Quotation intent variant is missing");
 });
