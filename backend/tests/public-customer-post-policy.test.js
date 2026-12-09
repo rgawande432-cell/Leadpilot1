@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isPublicCustomerPostUrl } from "../../supabase/functions/leadpilot-discovery-worker/public-customer-post-policy.js";
+import { isPublicCustomerPostUrl, canonicalizePublicPostUrl, publicPostDedupeKey } from "../../supabase/functions/leadpilot-discovery-worker/public-customer-post-policy.js";
 
 test("allows only HTTPS public posts from currently approved sources", () => {
   const allowed = [
@@ -32,4 +32,32 @@ test("rejects non-post pages, unsafe schemes, and malformed URLs", () => {
     "not-a-url",
   ];
   for (const url of blocked) assert.equal(isPublicCustomerPostUrl(url), false, url);
+});
+
+test("canonical URL removes tracking parameters and fragments", () => {
+  const input = "https://www.x.com/example/status/123456789/?utm_source=feed&fbclid=tracking#reply";
+  assert.equal(canonicalizePublicPostUrl(input), "https://x.com/example/status/123456789");
+});
+
+test("canonical URL preserves meaningful post identifiers", () => {
+  const input = "https://www.facebook.com/groups/pune/permalink.php?story_fbid=456&id=123&utm_campaign=test";
+  assert.equal(canonicalizePublicPostUrl(input), null);
+  const post = "https://www.quora.com/Where-can-I-find-a-builder-in-Pune/answer/LocalExpert?utm_medium=social";
+  assert.equal(canonicalizePublicPostUrl(post), "https://quora.com/Where-can-I-find-a-builder-in-Pune/answer/LocalExpert");
+});
+
+test("canonical URL rejects pages outside the approved public-post policy", () => {
+  assert.equal(canonicalizePublicPostUrl("https://example.com/post/123?utm_source=x"), null);
+  assert.equal(canonicalizePublicPostUrl("http://x.com/example/status/123"), null);
+});
+
+test("cross-run dedupe identity is stable when a post title changes", () => {
+  const first = publicPostDedupeKey("https://x.com/example/status/123456789?utm_source=feed");
+  const later = publicPostDedupeKey("https://www.x.com/example/status/123456789#conversation");
+  assert.equal(first, later);
+  assert.equal(first, "https://x.com/example/status/123456789");
+});
+
+test("cross-run dedupe identity rejects non-approved URLs", () => {
+  assert.equal(publicPostDedupeKey("https://example.com/blog/industrial-valves"), null);
 });

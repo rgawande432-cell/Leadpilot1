@@ -30,6 +30,100 @@ where created_at > now() - interval '48 hours'
   and dedupe_key ~ '^[0-9a-f]{64}$'
 on conflict (dedupe_key) do nothing;
 
+-- Compare comma-separated India location hierarchy without matching shared state/country tokens.
+-- If both sides specify a locality, the locality must agree; city-only profiles may
+-- still match a locality request through the exact city component.
+create or replace function public.urbanleads_location_matches(
+  p_buyer_location text,
+  p_business_location text
+)
+returns boolean
+language plpgsql
+immutable
+strict
+set search_path = pg_catalog, public
+as $location_match$
+declare
+  v_buyer_parts text[];
+  v_business_parts text[];
+  v_buyer_state text;
+  v_business_state text;
+  v_states constant text[] := array[
+    'andhra pradesh','arunachal pradesh','assam','bihar','chhattisgarh',
+    'goa','gujarat','haryana','himachal pradesh','jharkhand','karnataka',
+    'kerala','madhya pradesh','maharashtra','manipur','meghalaya','mizoram',
+    'nagaland','odisha','orissa','punjab','rajasthan','sikkim','tamil nadu',
+    'telangana','tripura','uttar pradesh','uttarakhand','west bengal',
+    'jammu and kashmir','ladakh','puducherry'
+  ];
+  v_admin_parts constant text[] := array[
+    'andhra pradesh','arunachal pradesh','assam','bihar','chhattisgarh',
+    'goa','gujarat','haryana','himachal pradesh','jharkhand','karnataka',
+    'kerala','madhya pradesh','maharashtra','manipur','meghalaya','mizoram',
+    'nagaland','odisha','orissa','punjab','rajasthan','sikkim','tamil nadu',
+    'telangana','tripura','uttar pradesh','uttarakhand','west bengal',
+    'jammu and kashmir','ladakh','puducherry','india','bharat'
+  ];
+begin
+  select part into v_buyer_state
+  from (
+    select btrim(regexp_replace(lower(part), '[^[:alnum:]À-ÿ]+', ' ', 'g')) as part, ord
+    from unnest(string_to_array(p_buyer_location, ',')) with ordinality as x(part, ord)
+  ) normalized
+  where part = any(v_states)
+  order by ord
+  limit 1;
+
+  select part into v_business_state
+  from (
+    select btrim(regexp_replace(lower(part), '[^[:alnum:]À-ÿ]+', ' ', 'g')) as part, ord
+    from unnest(string_to_array(p_business_location, ',')) with ordinality as x(part, ord)
+  ) normalized
+  where part = any(v_states)
+  order by ord
+  limit 1;
+
+  if v_buyer_state is not null and v_business_state is not null
+     and v_buyer_state <> v_business_state then
+    return false;
+  end if;
+
+  select array_agg(part order by ord) into v_buyer_parts
+  from (
+    select btrim(regexp_replace(lower(part), '[^[:alnum:]À-ÿ]+', ' ', 'g')) as part, ord
+    from unnest(string_to_array(p_buyer_location, ',')) with ordinality as x(part, ord)
+  ) normalized
+  where part <> '' and part <> all(v_admin_parts);
+
+  select array_agg(part order by ord) into v_business_parts
+  from (
+    select btrim(regexp_replace(lower(part), '[^[:alnum:]À-ÿ]+', ' ', 'g')) as part, ord
+    from unnest(string_to_array(p_business_location, ',')) with ordinality as x(part, ord)
+  ) normalized
+  where part <> '' and part <> all(v_admin_parts);
+
+  if coalesce(cardinality(v_buyer_parts), 0) = 0
+     or coalesce(cardinality(v_business_parts), 0) = 0 then
+    return false;
+  end if;
+
+  if cardinality(v_buyer_parts) > 1 and cardinality(v_business_parts) > 1 then
+    return v_buyer_parts[1] = v_business_parts[1]
+       and v_buyer_parts[cardinality(v_buyer_parts)] = v_business_parts[cardinality(v_business_parts)];
+  elsif cardinality(v_buyer_parts) > 1 then
+    return v_business_parts[1] = v_buyer_parts[cardinality(v_buyer_parts)];
+  elsif cardinality(v_business_parts) > 1 then
+    return v_buyer_parts[1] = v_business_parts[1]
+        or v_buyer_parts[1] = v_business_parts[cardinality(v_business_parts)];
+  end if;
+
+  return v_buyer_parts[1] = v_business_parts[1];
+end;
+$location_match$;
+
+revoke all on function public.urbanleads_location_matches(text, text) from public, anon, authenticated;
+grant execute on function public.urbanleads_location_matches(text, text) to service_role;
+
 create or replace function public.submit_urbanleads_buyer_request(p_payload jsonb)
 returns jsonb
 language plpgsql
@@ -129,11 +223,8 @@ begin
     limit 18
   );
 
-  v_location_terms := array(
-    select distinct lower(term)
-    from regexp_split_to_table(v_location, '[^[:alnum:]À-ÿ]+') as terms(term)
-    where length(term) >= 3
-  );
+  -- Location matching uses exact hierarchy components; shared state/country words never qualify a match.
+  v_location_terms := array[]::text[];
 
   for v_business in
     select b.id, b.name, b.business_type, b.niche, b.description, b.location, b.services
@@ -141,24 +232,29 @@ begin
     where b.public_listing_enabled = true
       and b.buyer_requests_enabled = true
       and nullif(trim(coalesce(b.location,'')),'') is not null
-      and exists (
-        select 1 from unnest(v_location_terms) as location_terms(term)
-        where lower(b.location) like '%' || location_terms.term || '%'
-      )
+      and public.urbanleads_location_matches(v_location, b.location)
     order by (
       select count(*) from unnest(v_terms) as category_terms(term)
-      where lower(coalesce(b.business_type,'') || ' ' || coalesce(b.niche,'') || ' ' ||
-                  coalesce(b.description,'') || ' ' || array_to_string(coalesce(b.services,'{}'::text[]),' '))
-            like '%' || category_terms.term || '%'
+      where category_terms.term = any(
+        regexp_split_to_array(
+          lower(coalesce(b.business_type,'') || ' ' || coalesce(b.niche,'') || ' ' ||
+                coalesce(b.description,'') || ' ' || array_to_string(coalesce(b.services,'{}'::text[]),' ')),
+          '[^[:alnum:]À-ÿ]+'
+        )
+      )
     ) desc, b.created_at asc
   loop
     select count(*) into v_category_hits
     from unnest(v_terms) as business_terms(term)
-    where lower(coalesce(v_business.business_type,'') || ' ' ||
-                 coalesce(v_business.niche,'') || ' ' ||
-                 coalesce(v_business.description,'') || ' ' ||
-                 array_to_string(coalesce(v_business.services,'{}'::text[]),' '))
-          like '%' || business_terms.term || '%';
+    where business_terms.term = any(
+      regexp_split_to_array(
+        lower(coalesce(v_business.business_type,'') || ' ' ||
+              coalesce(v_business.niche,'') || ' ' ||
+              coalesce(v_business.description,'') || ' ' ||
+              array_to_string(coalesce(v_business.services,'{}'::text[]),' ')),
+        '[^[:alnum:]À-ÿ]+'
+      )
+    );
 
     if v_category_hits > 0 then
       v_match_score := least(100, 55 + least(v_category_hits,5) * 8 + 5);
@@ -183,6 +279,15 @@ begin
 
       insert into public.urbanleads_buyer_request_matches(request_id,business_id,lead_id,match_score)
       values(v_request_id,v_business.id,v_lead_id,v_match_score);
+
+      -- Schedule an owner-only follow-up task; never contact the buyer automatically.
+      insert into public.leadpilot_followups(
+        business_id, lead_id, lead_reference, due_at, note
+      ) values (
+        v_business.id, v_lead_id, v_lead_id::text,
+        now() + interval '24 hours',
+        'Review and respond to this customer-submitted buyer request.'
+      );
       v_count := v_count + 1;
       exit when v_count >= 5;
     end if;

@@ -3,9 +3,10 @@ import { classify, norm } from "./classifier.js";
 import { buildDiscoveryQueries, buildBlueskyPostQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, queryCoversTargetArea, rotateLocationCoverageQueries, chooseBusinessCategory, cleanBusinessTerms, expandBuyerTerms, rotateDiscoveryQueries } from "./query-builder.js";
 import { buildOpportunityRadar, buildMarketingExperiment, weeklyOpportunityFingerprint } from "./growth-intelligence.js";
 import { isSourceCoolingDown, sourceRunStatus } from "./source-health-policy.js";
-import { isPublicCustomerPostUrl } from "./public-customer-post-policy.js";
+import { isPublicCustomerPostUrl, canonicalizePublicPostUrl, publicPostDedupeKey } from "./public-customer-post-policy.js";
 import { isSafeRawSearchUrl } from "./raw-search-policy.js";
 import { qualificationRejectionReasons } from "./qualification-diagnostics.js";
+import { calculateLeadPriorityScore } from "./lead-priority-score.js";
 import { summarizeSourceDates } from "./source-date-diagnostics.js";
 import { searchSearxngRawResults } from "./searxng-adapter.js";
 
@@ -174,7 +175,7 @@ Deno.serve(async(req)=>{
    let rawSearchSaved=0;
    if(rawRows.length){const rawSave=await admin.from("ai_discovery_search_results").upsert(rawRows,{onConflict:"business_id,url,job_id"});if(rawSave.error)providerErrors.push("raw search save failed: "+rawSave.error.message);else rawSearchSaved=rawRows.length;}
    const unique=new Map<string,any>();
-   for(const item of all){try{const u=new URL(item.url);if(!["http:","https:"].includes(u.protocol)||!isPublicCustomerPostUrl(u.href))continue;const key=u.href;const prev=unique.get(key);if(!prev||String(item.description||"").length>String(prev.description||"").length)unique.set(key,{...item,url:key});}catch{}}
+   for(const item of all){const key=canonicalizePublicPostUrl(item.url);if(!key)continue;const prev=unique.get(key);if(!prev||String(item.description||"").length>String(prev.description||"").length)unique.set(key,{...item,url:key});}
    const candidates=[...unique.values()].slice(0,60);
    // Persist only public social/community post candidates separately from qualified buyer signals.
    if(candidates.length){const researchRows=candidates.map((item:any)=>({business_id:biz.id,job_id:job.id,run_id:runId,provider:String(item.provider||provider),query:String(item.query||queries[0]||""),title:String(item.title||"").slice(0,500),url:item.url,snippet:String(item.description||"").slice(0,4000),domain:String(item.domain||"").slice(0,250),published_at:String(item.date||"").slice(0,100),classification:"research_unqualified"}));
@@ -216,12 +217,16 @@ Deno.serve(async(req)=>{
     const intent=heur.intent,heuristicScore=Math.round(Math.max(0,Math.min(100,heur.score))),matched=heur.matched;
     // AI enrichment is conservative: it may lower a heuristic score, never promote a weak signal.
     const aiRelevance=Number(aiItem?.relevance_score);
-    const score=Number.isFinite(aiRelevance)?Math.min(heuristicScore,Math.max(0,Math.min(100,Math.round(aiRelevance)))):heuristicScore;
-    const rejectionReasons=qualificationRejectionReasons({item,heuristic:heur,score,aiItem});
+    const qualificationScore=Number.isFinite(aiRelevance)?Math.min(heuristicScore,Math.max(0,Math.min(100,Math.round(aiRelevance)))):heuristicScore;
+    const rejectionReasons=qualificationRejectionReasons({item,heuristic:heur,score:qualificationScore,aiItem});
     for(const reasonCode of rejectionReasons)qualificationRejectionCounts[reasonCode]=(qualificationRejectionCounts[reasonCode]||0)+1;
     if(rejectionReasons.length)continue;
-    const summary=String(aiItem?.summary||item.title||"Public web intent signal").slice(0,500),reason=String(aiItem?.reason||("Matched terms: "+matched.join(", "))).slice(0,400),dedupe=norm(item.url+"|"+item.title).slice(0,500);
-    eligible.push({item,evidence,intent,score,summary,reason,dedupe});
+    // Priority scoring runs only after the strict qualification gate has passed.
+    const priority=calculateLeadPriorityScore({text:evidence,baseScore:qualificationScore});
+    const score=priority.priorityScore;
+    const priorityEvidence=priority.signals.length?priority.signals.map(x=>x.label).join(", "):"No additional urgency, budget, timeline or quantity stated";
+    const summary=String(aiItem?.summary||item.title||"Public web intent signal").slice(0,500),reason=("Matched business terms: "+matched.join(", ")+"; buyer role: "+heur.buyerRole+"; location evidence: "+(heur.areaInEvidence?"present in post text":"matched configured query area")+"; source publication date: "+item.date+"; review priority: "+score+"/100; explicit buying signals: "+priorityEvidence).slice(0,650),dedupe=publicPostDedupeKey(item.url);
+    eligible.push({item,evidence,intent,score,qualificationScore,prioritySignals:priority.signalKeys,summary,reason,dedupe});
    }
    for(let start=0;start<eligible.length;start+=20){
     const batch=eligible.slice(start,start+20),keys=batch.map(x=>x.dedupe);

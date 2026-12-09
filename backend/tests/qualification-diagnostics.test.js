@@ -47,3 +47,19 @@ test("never allows news providers through the prospect gate", () => {
   });
   assert.ok(reasons.includes("news_provider_not_allowed"));
 });
+
+test("reports when a post has no direct buyer-intent evidence", () => {
+  const reasons = qualificationRejectionReasons({
+    ...passing,
+    heuristic: { ...passing.heuristic, hasDirectIntent: false },
+  });
+  assert.ok(reasons.includes("no_direct_buyer_intent_evidence"));
+});
+
+test("does not report missing direct intent for a qualified buyer post", () => {
+  const reasons = qualificationRejectionReasons({
+    ...passing,
+    heuristic: { ...passing.heuristic, hasDirectIntent: true },
+  });
+  assert.ok(!reasons.includes("no_direct_buyer_intent_evidence"));
+});

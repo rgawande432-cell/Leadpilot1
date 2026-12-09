@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import threading
+from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 
 import psycopg
@@ -40,7 +41,34 @@ def call_request(data: dict):
         return decode_json(result)
 
 
+def assert_location_matching(conn):
+    cases = [
+        ("Baner, Pune, Maharashtra, India", "Pune, Maharashtra, India", True, "locality request may match city-only business"),
+        ("Baner, Pune, Maharashtra, India", "Baner, Pune, Maharashtra, India", True, "exact locality match"),
+        ("Hadapsar, Pune, Maharashtra, India", "Pimpri, Pune, Maharashtra, India", False, "different localities in same city"),
+        ("Pune, Maharashtra, India", "Mumbai, Maharashtra, India", False, "shared state must not match different cities"),
+        ("Pune, Maharashtra, India", "Pune", True, "city-only exact match"),
+        ("Delhi, India", "Delhi", True, "Delhi remains a valid city"),
+        ("Pimpri-Chinchwad, Pune, Maharashtra", "Pimpri Chinchwad, Pune", True, "hyphen and whitespace normalization"),
+        ("New Town, Kolkata, West Bengal", "Old Town, Kolkata, West Bengal", False, "same city does not override conflicting locality"),
+        ("Baner, Pune", "Mumbai, Maharashtra", False, "unrelated city rejected"),
+        ("Pune, Maharashtra", "Pune, Gujarat", False, "conflicting states disambiguate same-named city components"),
+    ]
+    for buyer_location, business_location, expected, label in cases:
+        actual = conn.execute(
+            "select public.urbanleads_location_matches(%s,%s)",
+            (buyer_location, business_location),
+        ).fetchone()[0]
+        assert actual is expected, (
+            f"location matcher failed ({label}): buyer={buyer_location!r}, "
+            f"business={business_location!r}, expected={expected}, actual={actual}"
+        )
+
+
 def main():
+    with psycopg.connect(DB) as conn:
+        assert_location_matching(conn)
+
     contact = digest("synthetic-concurrency-contact")
     with psycopg.connect(DB, autocommit=True) as conn:
         for i in range(4):
@@ -90,6 +118,13 @@ def main():
     other_contact = digest("synthetic-independent-contact")
     independent = call_request(payload(other_contact, "independent-contact-attempt"))
     assert independent.get("success") is True and independent.get("matched_business_count") == 0
+    independent_retry = call_request(payload(other_contact, "independent-contact-attempt"))
+    assert independent_retry.get("duplicate") is True, f"unmatched retry should be idempotent: {independent_retry}"
+    with psycopg.connect(DB) as conn:
+        assert conn.execute(
+            "select count(*) from public.urbanleads_buyer_requests where contact_hash=%s",
+            (other_contact,),
+        ).fetchone()[0] == 0, "unmatched buyer request must not retain contact details"
 
     # Hash-only retention cleanup deletes rows older than 48 hours.
     old_hash, old_key = digest("old-contact"), digest("old-attempt")
@@ -122,6 +157,35 @@ def main():
             "select has_table_privilege('anon','public.urbanleads_buyer_request_attempts','SELECT')"
         ).fetchone()[0] is False, "anon must not read attempt ledger"
 
+        for table in ("leads", "leadpilot_notifications", "leadpilot_followups"):
+            assert conn.execute(
+                "select has_table_privilege('anon',%s,'TRUNCATE')",
+                (f"public.{table}",),
+            ).fetchone()[0] is False, f"anon must not truncate {table}"
+            for privilege in ("REFERENCES", "TRIGGER", "TRUNCATE"):
+                assert conn.execute(
+                    "select has_table_privilege('authenticated',%s,%s)",
+                    (f"public.{table}", privilege),
+                ).fetchone()[0] is False, f"authenticated must not have {privilege} on {table}"
+        for table in ("urbanleads_buyer_requests", "urbanleads_buyer_request_matches", "urbanleads_buyer_request_attempts"):
+            for role in ("anon", "authenticated"):
+                assert conn.execute(
+                    "select has_table_privilege(%s,%s,'SELECT')",
+                    (role, f"public.{table}"),
+                ).fetchone()[0] is False, f"{role} must not read {table}"
+
+        for table in ("leads", "leadpilot_notifications", "leadpilot_followups"):
+            for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+                assert conn.execute(
+                    "select has_table_privilege('authenticated',%s,%s)",
+                    (f"public.{table}", privilege),
+                ).fetchone()[0] is True, f"authenticated owner workflow must retain {privilege} on {table}"
+        for table in ("urbanleads_buyer_requests", "urbanleads_buyer_request_matches", "urbanleads_buyer_request_attempts"):
+            assert conn.execute(
+                "select has_table_privilege('service_role',%s,'SELECT')",
+                (f"public.{table}",),
+            ).fetchone()[0] is True, f"service_role must retain access to {table}"
+
     bad = payload(digest("invalid-hash-test"), "invalid-hash-key")
     bad["contact_hash"] = "NOT-A-SHA256"
     try:
@@ -131,7 +195,269 @@ def main():
     else:
         raise AssertionError("malformed contact hash should be rejected")
 
-    print("PASS: concurrency, unmatched-attempt rate limit, duplicate idempotency, independent contacts, 48h retention, cron and permission boundaries")
+    # End-to-end match test: only opted-in businesses in the requested area receive a CRM lead.
+    with psycopg.connect(DB, autocommit=True) as conn:
+        eligible = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Eligible Construction','Construction','Construction services','Residential construction','Pune, Maharashtra, India',array['home construction'],true,true)
+               returning id"""
+        ).fetchone()[0]
+        opted_out = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Opted Out Construction','Construction','Construction services','Residential construction','Pune, Maharashtra, India',array['home construction'],true,false)
+               returning id"""
+        ).fetchone()[0]
+        wrong_area = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Mumbai Construction','Construction','Construction services','Residential construction','Mumbai, Maharashtra, India',array['home construction'],true,true)
+               returning id"""
+        ).fetchone()[0]
+
+    # Use a fresh connection for the additional negative-match fixtures. This keeps
+    # fixture setup isolated from any connection state changed by preceding inserts.
+    with psycopg.connect(DB, autocommit=True) as fixture_conn:
+        hidden_listing = fixture_conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Hidden Construction','Construction','Construction services','Residential construction','Pune, Maharashtra, India',array['home construction'],false,true)
+               returning id"""
+        ).fetchone()[0]
+        wrong_category = fixture_conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Pune Furniture','Furniture','Office furniture','Office furniture supplier','Pune, Maharashtra, India',array['office furniture'],true,true)
+               returning id"""
+        ).fetchone()[0]
+
+    match_contact = digest("synthetic-buyer-match-contact")
+    match_payload = payload(match_contact, "synthetic-buyer-match-request")
+    match_payload.update({
+        "requirement": "Need a residential construction contractor for a new home project in Pune.",
+        "customer_name": "Synthetic Buyer Match Test",
+        "consent_at": "2026-12-07T12:00:00Z",
+        "intent_score": 82,
+    })
+    matched = call_request(match_payload)
+    assert matched.get("success") is True and matched.get("matched_business_count") == 1, f"expected exactly one opted-in Pune match: {matched}"
+    request_id = matched.get("request_id")
+    assert request_id, "matched request should retain its request record"
+
+    with psycopg.connect(DB) as conn:
+        match_rows = conn.execute(
+            "select business_id,lead_id from public.urbanleads_buyer_request_matches where request_id=%s",
+            (request_id,),
+        ).fetchall()
+        assert len(match_rows) == 1 and match_rows[0][0] == eligible, f"opt-in/location filter failed: {match_rows}"
+        lead = conn.execute(
+            "select business_id,source,consent_at,consent_text,customer_location from public.leads where id=%s",
+            (match_rows[0][1],),
+        ).fetchone()
+        assert lead is not None, "matching request must create a CRM lead"
+        assert lead[0] == eligible and lead[1] == "UrbanLeads Buyer Request", f"unexpected CRM lead: {lead}"
+        assert lead[2] is not None and "share" in lead[3].lower(), f"consent evidence missing: {lead}"
+        assert lead[4] == "Pune", f"customer location missing from CRM lead: {lead}"
+
+        notification = conn.execute(
+            """select business_id,lead_id,notification_type,title
+               from public.leadpilot_notifications where lead_id=%s""",
+            (match_rows[0][1],),
+        ).fetchone()
+        assert notification is not None, "CRM lead must trigger an owner notification"
+        assert notification[0] == eligible and notification[1] == match_rows[0][1], f"notification ownership/link mismatch: {notification}"
+        assert notification[2] == "new_enquiry", f"unexpected notification type: {notification}"
+        notification_body = conn.execute(
+            "select message from public.leadpilot_notifications where lead_id=%s and notification_type='new_enquiry'",
+            (match_rows[0][1],),
+        ).fetchone()[0]
+        assert "new home project" in notification_body.lower(), "owner notification should describe the enquiry"
+        assert "9000000001" not in notification_body, "notification body must not duplicate buyer phone contact"
+        assert "synthetic-buyer-match-contact" not in notification_body, "notification body must not expose contact hash"
+
+        followup = conn.execute(
+            """select business_id,lead_id,lead_reference,due_at,note,completed_at
+               from public.leadpilot_followups where lead_id=%s""",
+            (match_rows[0][1],),
+        ).fetchone()
+        assert followup is not None, "buyer-request CRM lead must schedule an owner follow-up"
+        assert followup[0] == eligible and followup[1] == match_rows[0][1], f"follow-up ownership/link mismatch: {followup}"
+        assert followup[2] == str(match_rows[0][1]), f"follow-up lead reference mismatch: {followup}"
+        assert followup[3] is not None and followup[3] > datetime.now(timezone.utc), f"follow-up must be scheduled in the future: {followup}"
+        assert "respond" in followup[4].lower() and followup[5] is None, f"unexpected initial follow-up state: {followup}"
+
+
+
+    match_retry = call_request(match_payload)
+    assert match_retry.get("duplicate") is True, f"same request retry should be idempotent: {match_retry}"
+
+    with psycopg.connect(DB) as conn:
+        notification_count = conn.execute(
+            "select count(*) from public.leadpilot_notifications where lead_id=%s and notification_type='new_enquiry'",
+            (match_rows[0][1],),
+        ).fetchone()[0]
+        assert notification_count == 1, f"duplicate retry must not create another owner notification: {notification_count}"
+
+        followup_count = conn.execute(
+            "select count(*) from public.leadpilot_followups where lead_id=%s",
+            (match_rows[0][1],),
+        ).fetchone()[0]
+        assert followup_count == 1, f"duplicate retry must not create another follow-up: {followup_count}"
+
+
+    assert opted_out != eligible and wrong_area != eligible
+    assert hidden_listing != eligible and wrong_category != eligible
+    with psycopg.connect(DB) as conn:
+        matched_business_ids = {
+            row[0] for row in conn.execute(
+                "select business_id from public.urbanleads_buyer_request_matches where request_id=%s",
+                (request_id,),
+            ).fetchall()
+        }
+        assert hidden_listing not in matched_business_ids, "non-public business listing must not receive buyer data"
+        assert wrong_category not in matched_business_ids, "different category must not receive buyer data"
+
+    # Whole-word category matching: "AC" must not match the substring inside "back".
+    with psycopg.connect(DB, autocommit=True) as conn:
+        ac_business = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Pune AC Repair','AC Repair','Air conditioning','AC repair and installation','Pune, Maharashtra, India',array['AC servicing'],true,true)
+               returning id"""
+        ).fetchone()[0]
+        back_office = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Back Office Furniture','Office Furniture','Furniture','Back office furniture supplier','Pune, Maharashtra, India',array['office furniture'],true,true)
+               returning id"""
+        ).fetchone()[0]
+
+    ac_payload = payload(digest("synthetic-ac-buyer-contact"), "synthetic-ac-buyer-request")
+    ac_payload.update({
+        "category": "AC repair",
+        "requirement": "Need an AC repair technician for my home this week.",
+        "customer_name": "Synthetic AC Buyer Test",
+        "customer_location": "Pune, Maharashtra, India",
+    })
+    ac_result = call_request(ac_payload)
+    assert ac_result.get("success") is True and ac_result.get("matched_business_count") == 1, (
+        f"AC repair must not match substring-only Back Office business: {ac_result}"
+    )
+    with psycopg.connect(DB) as conn:
+        ac_matches = conn.execute(
+            """select business_id from public.urbanleads_buyer_request_matches
+               where request_id=%s""",
+            (ac_result.get("request_id"),),
+        ).fetchall()
+        assert len(ac_matches) == 1 and ac_matches[0][0] == ac_business, (
+            f"whole-word category match selected unexpected businesses: {ac_matches}"
+        )
+    assert back_office != ac_business
+
+
+    # Ranking and five-business cap: exact multi-token category matches outrank a
+    # weak one-token overlap, even when the weak candidate was created first.
+    with psycopg.connect(DB, autocommit=True) as conn:
+        weak_solar = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Solar Weak Overlap','Solar services','Solar','Solar maintenance only','Pune, Maharashtra, India',array['solar maintenance'],true,true)
+               returning id"""
+        ).fetchone()[0]
+        solar_strong = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Solar Exact Match','Solar Panel Installation','Solar panels','Solar panel installation and commissioning','Pune, Maharashtra, India',array['solar panels','installation'],true,true)
+               returning id"""
+        ).fetchone()[0]
+        for n in range(1, 5):
+            conn.execute(
+                """insert into public.businesses
+                   (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+                   values (%s,'Solar Panel Services','Solar panels','Solar panel supply and support','Pune, Maharashtra, India',array['solar panels'],true,true)""",
+                (f"Solar Multi Match {n}",),
+            )
+
+    solar_payload = payload(digest("synthetic-solar-buyer-contact"), "synthetic-solar-buyer-request")
+    solar_payload.update({
+        "category": "solar panel installation",
+        "requirement": "Need solar panel installation for my home in Pune. Please share a quotation.",
+        "customer_name": "Synthetic Solar Buyer Test",
+        "customer_location": "Pune, Maharashtra, India",
+        "budget": "₹500",
+        "timeline": "Flexible",
+    })
+    solar_result = call_request(solar_payload)
+    assert solar_result.get("success") is True and solar_result.get("matched_business_count") == 5, (
+        f"expected at most five ranked eligible solar matches: {solar_result}"
+    )
+    with psycopg.connect(DB) as conn:
+        ranked = conn.execute(
+            """select business_id,match_score from public.urbanleads_buyer_request_matches
+               where request_id=%s order by match_score desc, business_id""",
+            (solar_result.get("request_id"),),
+        ).fetchall()
+        assert len(ranked) == 5, f"five-business cap not enforced: {ranked}"
+        ranked_ids = [row[0] for row in ranked]
+        assert solar_strong in ranked_ids, f"exact multi-token match was not selected: {ranked}"
+        assert weak_solar not in ranked_ids, f"weak one-token overlap outranked stronger matches: {ranked}"
+        assert ranked[0][1] > ranked[-1][1], f"match relevance scores were not differentiated: {ranked}"
+
+    # Requirement relevance breaks ties between businesses with the same category fit.
+    with psycopg.connect(DB, autocommit=True) as conn:
+        standard_chair = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Standard Office Chair Store','Office Chair','Office furniture','Standard office chair sales','Pune, Maharashtra, India',array['office chair supply'],true,true)
+               returning id"""
+        ).fetchone()[0]
+        ergonomic_chair = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Ergonomic Chair Specialist','Office Chair','Office furniture','Ergonomic office chair with lumbar support','Pune, Maharashtra, India',array['ergonomic chair','lumbar support'],true,true)
+               returning id"""
+        ).fetchone()[0]
+
+    chair_payload = payload(digest("synthetic-chair-buyer-contact"), "synthetic-chair-buyer-request")
+    chair_payload.update({
+        "category": "office chair",
+        "requirement": "Need an ergonomic office chair with lumbar support for my home.",
+        "customer_name": "Synthetic Chair Buyer Test",
+        "customer_location": "Pune, Maharashtra, India",
+    })
+    chair_result = call_request(chair_payload)
+    assert chair_result.get("success") is True and chair_result.get("matched_business_count") == 2, (
+        f"both category-qualified chair businesses should match: {chair_result}"
+    )
+    with psycopg.connect(DB) as conn:
+        chair_ranked = conn.execute(
+            """select business_id,match_score from public.urbanleads_buyer_request_matches
+               where request_id=%s order by match_score desc, business_id""",
+            (chair_result.get("request_id"),),
+        ).fetchall()
+        assert len(chair_ranked) == 2, f"expected two category-qualified chair matches: {chair_ranked}"
+        assert chair_ranked[0][0] == ergonomic_chair, (
+            f"explicit requirement/service relevance should rank the ergonomic specialist first: {chair_ranked}"
+        )
+        assert chair_ranked[0][1] > chair_ranked[1][1], (
+            f"requirement relevance should increase review priority score: {chair_ranked}"
+        )
+    assert standard_chair != ergonomic_chair
+
+    # Confirm the notification idempotency constraint is enforced by the database.
+    with psycopg.connect(DB) as conn:
+        unique_notification_index = conn.execute(
+            """select i.indisunique
+               from pg_index i
+               join pg_class c on c.oid=i.indexrelid
+               where c.relname='leadpilot_notifications_lead_unique'"""
+        ).fetchone()
+        assert unique_notification_index is not None and unique_notification_index[0] is True, (
+            "new-enquiry notifications require a unique lead/type guard"
+        )
+
+    print("PASS: concurrency, rate limits, dedupe, retention, permissions, exact location/category matching, listing eligibility, relevance ranking, budget/timeline neutrality, five-business cap, consent evidence, notification privacy/idempotency and owner follow-up")
 
 
 def call_key_exists(key: str) -> bool:

@@ -1,6 +1,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { scoreBuyerRequest } from "./scoring.ts";
+import { createBuyerRequestDedupeKey } from "./identity.ts";
+import { hasExplicitBuyerRequestConsent } from "./consent.ts";
+import { hasMeaningfulBuyerCategory } from "./validation.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -35,8 +38,8 @@ Deno.serve(async (req: Request) => {
     const email = clean(body.email, 254).toLowerCase();
     const budget = clean(body.budget, 120);
     const timeline = clean(body.timeline, 120);
-    if (body.consent !== true) return respond(400, { success: false, error: "Please agree to share your request with relevant opted-in businesses." });
-    if (category.length < 2 || location.length < 2 || requirement.length < 15 || name.length < 2 || (!phone && !email)) {
+    if (!hasExplicitBuyerRequestConsent(body.consent)) return respond(400, { success: false, error: "Please agree to share your request with relevant opted-in businesses." });
+    if (!hasMeaningfulBuyerCategory(category) || location.length < 2 || requirement.length < 15 || name.length < 2 || (!phone && !email)) {
       return respond(400, { success: false, error: "Please provide category, location, requirement, name and phone or email." });
     }
     const phoneDigits = phone.replace(/\D/g, "");
@@ -56,10 +59,8 @@ Deno.serve(async (req: Request) => {
 
     const contact = phoneDigits || email;
     const contactHash = await digest(contact);
-    const normalizedCategory = category.toLowerCase().replace(/\s+/g, " ");
-    const normalizedLocation = location.toLowerCase().replace(/\s+/g, " ");
     const day = new Date().toISOString().slice(0, 10);
-    const dedupeKey = await digest([contactHash, normalizedCategory, normalizedLocation, day].join(":"));
+    const dedupeKey = await createBuyerRequestDedupeKey(contactHash, category, location, requirement, day);
     const scoring = scoreBuyerRequest(requirement, budget, timeline);
 
     const { data, error } = await db.rpc("submit_urbanleads_buyer_request", {
@@ -75,7 +76,7 @@ Deno.serve(async (req: Request) => {
       return respond(500, { success: false, error: "We could not process this request right now. Please try again later." });
     }
     if (data?.rate_limited) return respond(429, { success: false, error: "Daily request limit reached. Please try again tomorrow." });
-    if (data?.duplicate) return respond(200, { success: true, duplicate: true, matched_business_count: 0, message: "A similar request from this contact was already submitted today." });
+    if (data?.duplicate) return respond(200, { success: true, duplicate: true, matched_business_count: 0, message: "This request was already processed today. If no business matched earlier, try another area or submit again tomorrow." });
     return respond(201, {
       success: true,
       matched_business_count: Number(data?.matched_business_count || 0),

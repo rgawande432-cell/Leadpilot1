@@ -1,4 +1,13 @@
 export const norm=(value)=>String(value||"").toLowerCase().replace(/\s+/g," ").trim().slice(0,1000);
+const phraseTokens=(value)=>String(value||"").toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const containsWholePhrase=(text,phrase)=>{
+ const haystack=phraseTokens(text),needle=phraseTokens(phrase);
+ if(!needle.length||needle.length>haystack.length)return false;
+ for(let i=0;i<=haystack.length-needle.length;i++){
+  if(needle.every((token,j)=>haystack[i+j]===token))return true;
+ }
+ return false;
+};
 const generic=new Set(["service","services","business","businesses","shop","shops","store","stores","company","companies","local","agency","agencies","pune","india","best","top","product","products"]);
 const intentPattern=/(looking for|searching for|in need of|need help finding|looking for a builder|need a builder|need a contractor|ghar banwana|ghar banane ke liye|घर बनवाना है|मकान बनवाना है|घर बनाने के लिए|looking to (?:buy|hire|get|find|purchase)|want (?:a|an|to buy|to purchase|to hire)|need (?:a|an|some|one|to)?\s*[a-z][a-z0-9 -]{1,45}|want to buy|want to purchase|want to hire|planning to buy|trying to buy|seeking|request(?:ing)? (?:a|for)|request a quote|quote for|quotation for|price (?:for|of)|cost of|budget (?:for|is|around|under)|under (?:₹|rs.?\s*)?\d|buy (?:a|an|some)|where can i (?:buy|find|get|book|hire)|where to (?:buy|find|get)|anyone (?:know|recommend)|can anyone recommend|any recommendations|please share (?:price|details)|recommend (?:a|an|some)|suggest (?:a|an|some)|which (?:shop|store|provider|service)|how much (?:does|is|are)|chahiye|kharid(?:n|na|ni)|mangwana|मुझे .* चाहिए|खरीदना है|खरीदनी है|लेना है|किसके पास|कहाँ मिलेगा|कहां मिलेगा|कोटेशन|कीमत|दाम|बजट)/i;
 const questionPattern=/(anyone (?:know|recommend)|can anyone recommend|any recommendations|recommend (?:a|an|some)|suggest (?:a|an|some)|best (?:digital marketing|marketing|seo|advertising|social media)?\s*(?:agency|company|service provider)|where can i (?:buy|find|get|book|hire)|where to (?:buy|find|get)|which (?:shop|store|provider|service)|how much|price (?:for|of)|quote for|kahan milega|kaha milega|कहाँ मिलेगा|कहां मिलेगा|कहाँ खरीद|कहां खरीद|कौन (?:सा|सी)|कोई (?:दुकान|सुझाव|रिकमेंड))/i;
@@ -7,16 +16,19 @@ const competitorPattern=/(?:agency|consultant)\s+directory|directory\s+(?:of\s+)
 const sellerPromotionPattern=/(contact us for|we provide|we offer|our services|our company|call now|dm us|whatsapp us|book now|available now|for sale|limited offer|special offer|visit our (?:store|shop|website)|follow us|message us|free consultation|best price guaranteed|subcontractors? required|need subcontractors?|looking for subcontractors?|labou?rs? required|material required|tender(?: notice)?)/i;
 const supplierIdentityPattern=/(?:we are|we're|we manufacture|we supply|we distribute|manufacturer of|supplier of|authorized dealer|official dealer|as a supplier|as a manufacturer|as a dealer)\b/i;
 const buyerSupplyPattern=/(?:looking for|need|seeking|require|requiring|want|request(?:ing)?|searching for)\s+(?:(?:a|an|some|reliable|trusted|local|bulk|wholesale)\s+)*(?:suppliers?|vendors?|manufacturers?|wholesalers?|distributors?|dealers?|stockists?)/i;
-const procurementPattern=/(subcontractors?|labou?rs?|manpower|workforce|material required|tender(?: notice)?|purchase order|rfq|eoi|b2b procurement)/i;
+const buyerProcurementPattern=/(?:\b(?:rfq|request for quotation|request for quote|eoi)\b.{0,80}\b(?:for|of)\b|\b(?:seeking|requesting|need|require)\b.{0,80}\b(?:quotations?|proposals?|bids?)\b|\bpurchase order\b.{0,60}\b(?:for|to buy|to procure)\b)/i;
+const procurementPattern=/(subcontractors?|labou?rs?|manpower|workforce|tender(?: notice)?)/i;
 export function classify(text,terms,area,dateValue="",queryAreaContext=false){
- const normalized=norm(text),matched=(terms||[]).filter(t=>t&&norm(t).length>=3&&!generic.has(norm(t))&&normalized.includes(norm(t))).slice(0,8);
+ const normalized=norm(text),matched=(terms||[]).filter(t=>t&&norm(t).length>=3&&!generic.has(norm(t))&&containsWholePhrase(normalized,norm(t))).slice(0,8);
  const competitor=competitorPattern.test(normalized),editorial=newsOrEditorial.test(normalized),explicit=intentPattern.test(normalized),question=questionPattern.test(normalized);
- const buyerSupply=buyerSupplyPattern.test(normalized),sellerPromotion=sellerPromotionPattern.test(normalized)||(supplierIdentityPattern.test(normalized)&&!buyerSupply),procurement=procurementPattern.test(normalized)&&!buyerSupply;
- const buyerRole=competitor?"competitor_or_directory":procurement?"vendor_or_procurement":sellerPromotion?"seller_or_promotion":explicit||question?"customer_or_buyer":"unknown";
- const indiaStates=new Set(["andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat","haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh","maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab","rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh","uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry"]);
- const areaTargets=String(area||"").split(/[;|]/).map(value=>value.split(",").map(part=>part.trim()).filter(part=>!["india","bharat"].includes(part.toLowerCase())&&!indiaStates.has(part.toLowerCase())).slice(0,2).join(" ")).map(value=>norm(value)).filter(Boolean),areaNorm=areaTargets.join(" "),areaTokens=areaTargets.flatMap(value=>value.split(/[^a-z0-9]+/).filter(t=>t.length>=3)),evidenceTokens=new Set(normalized.split(/[^a-z0-9]+/).filter(Boolean)),areaInEvidence=!!areaTargets.length&&areaTokens.some(t=>evidenceTokens.has(t)),areaMatch=areaInEvidence||areaTargets.length>0&&queryAreaContext;
+ const buyerSupply=buyerSupplyPattern.test(normalized),buyerProcurement=buyerProcurementPattern.test(normalized),sellerPromotion=sellerPromotionPattern.test(normalized)||(supplierIdentityPattern.test(normalized)&&!buyerSupply&&!buyerProcurement),procurement=procurementPattern.test(normalized)&&!buyerSupply&&!buyerProcurement;
+ const buyerRole=competitor?"competitor_or_directory":procurement?"vendor_or_procurement":sellerPromotion?"seller_or_promotion":explicit||question||buyerSupply||buyerProcurement?"customer_or_buyer":"unknown";
+ const areaTargets=String(area||"").split(/[;|]/).map(value=>value.split(",").map(part=>part.trim()).filter(Boolean)[0]||"").map(value=>norm(value)).filter(Boolean);
+ const evidenceAreaText=normalized.replace(/[^a-z0-9]+/g," ").trim();
+ const areaInEvidence=areaTargets.some(target=>{const phrase=target.replace(/[^a-z0-9]+/g," ").trim();return !!phrase&&containsWholePhrase(evidenceAreaText,phrase);});
+ const areaMatch=areaInEvidence||(areaTargets.length>0&&queryAreaContext);
  const parsedSourceDate=dateValue?Date.parse(dateValue):NaN;const sourceAgeMs=Date.now()-parsedSourceDate;const fresh=Number.isFinite(parsedSourceDate)&&sourceAgeMs>=0&&sourceAgeMs<=21*86400000;
- const hasBusinessMatch=matched.length>0,hasDirectIntent=explicit&&!editorial&&!competitor&&!sellerPromotion&&!procurement;
+ const hasBusinessMatch=matched.length>0,hasDirectIntent=(explicit||buyerSupply||buyerProcurement)&&!editorial&&!competitor&&!sellerPromotion&&!procurement;
  const explicitIntent=hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch,questionIntent=question&&hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch;
  const intent=explicitIntent?(question&&!/(looking for|need|want to buy|want to purchase|want to hire|request|quote|quotation|budget|under (?:₹|rs.?\s*)?\d)/i.test(normalized)?"question":"explicit"):"research";
  let score=intent==="explicit"?75:intent==="question"?68:0;

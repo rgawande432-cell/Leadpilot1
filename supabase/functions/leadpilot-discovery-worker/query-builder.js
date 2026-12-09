@@ -216,8 +216,10 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  const searchAreaClause=searchAreas.length?(`(${searchAreas.map(part=>`"${part.replace(/"/g,"")}"`).join(" OR ")})`):`"${safeArea}"`;
  const publicPostBase=`${searchAreaClause} (${phrases})`;
  const budgets=budgetIntent(safeCategory,main,profile);
+ const supplierBuyerLane=`${base} ("need a supplier" OR "looking for a manufacturer" OR "seeking a vendor" OR "wholesale supplier" OR "bulk quotation")`;
  const lanes=[
  `${base} ("looking for" OR "need" OR "seeking" OR "request a quote")`,
+
  `${base} (buy OR purchase OR "want to buy" OR "where can I buy" OR "where to buy")`,
  `${base} ("anyone recommend" OR "recommend a" OR "suggest a" OR "trusted" OR "reliable")`,
  `${base} ("price for" OR "price of" OR "cost" OR "quotation" OR "quote" OR "estimate")`,
@@ -254,7 +256,9 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
    `"${safeArea}" ("planning to build my house" OR "want to construct my home" OR "need home construction" OR "planning a renovation" OR "want to renovate my home")`
   );
  }
- return [...new Set(lanes.map(q=>(q+exclude+" -subcontractor -supplier -vendor -labour -tender").replace(/\s+/g," ").trim()))].slice(0,25);
+ const constructionCategory=/construction|builder|contractor|house|home building|renovat/i.test(safeCategory+" "+main.join(" "));
+ const finalLanes=constructionCategory?lanes:[...lanes.slice(0,1),supplierBuyerLane,...lanes.slice(1)];
+ return [...new Set(finalLanes.map(q=>(q+exclude+(q===supplierBuyerLane?" -subcontractor -labour -tender":" -subcontractor -supplier -vendor -labour -tender")).replace(/\\s+/g," ").trim()))].slice(0,25);
 }
 /**
  * Build source-specific search-engine queries for public customer-authored posts.
