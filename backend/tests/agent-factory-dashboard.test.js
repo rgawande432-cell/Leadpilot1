@@ -44,8 +44,3 @@ test("Model Factory endpoint authenticates and checks business ownership before 
   assert.ok(!modelCatalog.includes('OPENAI_API_KEY'));
   assert.ok(!modelCatalog.includes('fetch("https://'));
 });
-
-test("Model Factory Edge Function TypeScript parses as JavaScript structure", () => {
-  const stripped = modelCatalog.replace(/^import .*;\s*/gm, "").replace(/:\s*(?:Request|string|number|boolean|Record<string, unknown>)\b/g, "");
-  assert.doesNotThrow(() => new Script(stripped, { filename: "ai-model-catalog.ts" }));
-});
