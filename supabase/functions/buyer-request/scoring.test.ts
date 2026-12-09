@@ -26,6 +26,20 @@ Deno.test("plain numeric budget is accepted because the field is explicitly a bu
   assert(result.reasons.includes("Usable budget amount provided"));
 });
 
+Deno.test("Rs and INR currency-prefixed budgets are recognized", () => {
+  for (const budget of ["Rs. 5,000", "INR 5000", "₹ 5,000"]) {
+    const result = scoreBuyerRequest("Need an AC repair service.", budget, "");
+    assert(result.reasons.includes("Usable budget amount provided"));
+  }
+});
+
+Deno.test("flexible or anytime is not scored as a specific timeline", () => {
+  for (const timeline of ["Flexible", "Anytime", "Whenever possible"]) {
+    const result = scoreBuyerRequest("Need an AC repair service.", "", timeline);
+    assert(!result.reasons.includes("Specific response timeline provided"));
+  }
+});
+
 Deno.test("unstructured budget and vague timeline do not receive extra points", () => {
   const result = scoreBuyerRequest("Need an AC repair service at my home.", "budget is good", "whenever possible");
   assert(!result.reasons.includes("Usable budget amount provided"));
