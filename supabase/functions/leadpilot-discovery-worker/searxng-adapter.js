@@ -2,9 +2,45 @@ import { isPublicCustomerPostUrl } from "./public-customer-post-policy.js";
 
 const X_SNOWFLAKE_EPOCH_MS = 1288834974657;
 
+function normalizeSourceDate(value) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const milliseconds = value > 1e12 ? value : value > 1e9 ? value * 1000 : NaN;
+    const date = new Date(milliseconds);
+    return Number.isFinite(milliseconds) && !Number.isNaN(date.getTime()) ? date.toISOString() : "";
+  }
+
+  const text = String(value ?? "").trim();
+  if (!text) return "";
+
+  // Search providers sometimes return Unix seconds/milliseconds instead of ISO text.
+  if (/^\d{10,13}$/.test(text)) {
+    const numeric = Number(text);
+    const milliseconds = text.length === 13 ? numeric : numeric * 1000;
+    const date = new Date(milliseconds);
+    return Number.isFinite(milliseconds) && !Number.isNaN(date.getTime()) ? date.toISOString() : "";
+  }
+
+  const parsed = Date.parse(text);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : "";
+}
+
 export function resolvePublishedDate(item, value) {
-  const supplied = String(item?.publishedDate || item?.published_date || "").trim();
-  if (supplied) return supplied.slice(0, 100);
+  // Accept only explicit source-publication fields. Never substitute scan/crawl time.
+  const sourceDateFields = [
+    item?.publishedDate,
+    item?.published_date,
+    item?.published_at,
+    item?.createdAt,
+    item?.created_at,
+    item?.date,
+    item?.timestamp,
+  ];
+  for (const field of sourceDateFields) {
+    const normalized = normalizeSourceDate(field);
+    if (normalized) return normalized;
+  }
+
+  // X/Twitter status IDs encode their creation time and are a safe URL-based fallback.
   try {
     const url = new URL(String(value || ""));
     const host = url.hostname.toLowerCase().replace(/^www\./, "");
