@@ -63,3 +63,21 @@ test("does not report missing direct intent for a qualified buyer post", () => {
   });
   assert.ok(!reasons.includes("no_direct_buyer_intent_evidence"));
 });
+
+test("rejects an AI response with an unknown intent label instead of treating it as buyer intent", () => {
+  const reasons = qualificationRejectionReasons({
+    ...passing,
+    aiItem: { intent_type: "maybe_buyer", relevance_score: 99 },
+  });
+  assert.ok(reasons.includes("ai_intent_type_invalid"));
+});
+
+test("accepts only documented AI buyer labels when all independent gates pass", () => {
+  for (const intent_type of ["explicit", "question"]) {
+    const reasons = qualificationRejectionReasons({
+      ...passing,
+      aiItem: { intent_type, relevance_score: 90 },
+    });
+    assert.deepEqual(reasons, []);
+  }
+});
