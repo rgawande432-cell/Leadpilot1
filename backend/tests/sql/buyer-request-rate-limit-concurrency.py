@@ -457,6 +457,43 @@ def main():
             "new-enquiry notifications require a unique lead/type guard"
         )
 
+    # SECURITY DEFINER RPCs are intentional owner-scoped operations. Keep their
+    # execution surface limited to signed-in users and retain an explicit owner guard.
+    protected_rpcs = (
+        ("leadpilot_engine_health", "public.leadpilot_engine_health(uuid)"),
+        ("mark_public_prospect_contact_verified", "public.mark_public_prospect_contact_verified(uuid,text,text)"),
+        ("save_verified_intent_as_prospect", "public.save_verified_intent_as_prospect(uuid)"),
+    )
+    with psycopg.connect(DB) as conn:
+        for function_name, signature in protected_rpcs:
+            rpc = conn.execute(
+                """
+                select p.prosecdef,
+                       pg_get_functiondef(p.oid),
+                       coalesce(p.proconfig, array[]::text[]),
+                       has_function_privilege('anon', p.oid, 'EXECUTE'),
+                       has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                from pg_proc p
+                where p.oid = %s::regprocedure
+                """,
+                (signature,),
+            ).fetchone()
+            assert rpc is not None, f"missing protected RPC: {function_name}"
+            is_definer, definition, config, anon_can_execute, authenticated_can_execute = rpc
+            assert is_definer is True, f"{function_name} security model changed unexpectedly"
+            assert anon_can_execute is False, f"anon must not execute {function_name}"
+            assert authenticated_can_execute is True, f"authenticated owners must execute {function_name}"
+            normalized_definition = definition.lower()
+            assert "auth.uid()" in normalized_definition, (
+                f"{function_name} must bind authorization to the signed-in user"
+            )
+            assert "is distinct from auth.uid()" in normalized_definition, (
+                f"{function_name} must reject calls for another user's business"
+            )
+            assert any("search_path=" in setting for setting in config), (
+                f"{function_name} must pin its search_path"
+            )
+
     print("PASS: concurrency, rate limits, dedupe, retention, permissions, exact location/category matching, listing eligibility, relevance ranking, budget/timeline neutrality, five-business cap, consent evidence, notification privacy/idempotency and owner follow-up")
 
 
