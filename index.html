@@ -360,7 +360,14 @@ body.motion-override:before,body.motion-override:after{content:"";position:fixed
   <p class="plan-note">Pricing shown is a proposal for product planning only. Subscription checkout, paid entitlements and plan-based usage controls are not enabled yet. No plan promises a fixed number of leads, enquiries or sales.</p>
 </section>
 
-<section id="dashboard" class="hidden"><div id="dashboardNav" class="actions" style="position:sticky;top:0;background:#f5f7fc;z-index:2;padding:10px;border:1px solid #dbe5f5;border-radius:12px;overflow:auto;flex-wrap:nowrap"><button class="btn alt" data-nav="overview">Overview</button><button class="btn alt" data-nav="profile">Profile</button><button class="btn alt" data-nav="aiActivation">AI Leads</button><button class="btn alt" data-nav="intentRadar">Intent Radar</button><button class="btn alt" data-nav="crm">CRM</button><button class="btn alt" data-nav="contentStudio">Content</button><button class="btn alt" data-nav="analytics">Analytics</button><button class="btn alt" data-nav="notifications">Notifications</button><button class="btn alt" data-nav="campaignPlanner">Campaigns</button><button class="btn alt" data-nav="sourceConnections">Sources</button><button class="btn alt" data-nav="followupPlanner">Follow-ups</button></div>
+<section id="dashboard" class="hidden"><div id="dashboardNav" class="actions" style="position:sticky;top:0;background:#f5f7fc;z-index:2;padding:10px;border:1px solid #dbe5f5;border-radius:12px;overflow:auto;flex-wrap:nowrap"><button class="btn alt" data-nav="overview">Overview</button><button class="btn alt" data-nav="profile">Profile</button><button class="btn alt" data-nav="aiActivation">AI Leads</button><button class="btn alt" data-nav="intentRadar">Intent Radar</button><button class="btn alt" data-nav="crm">CRM</button><button class="btn alt" data-nav="contentStudio">Content</button><button class="btn alt" data-nav="analytics">Analytics</button><button class="btn alt" data-nav="notifications">Notifications</button><button class="btn alt" data-nav="campaignPlanner">Campaigns</button><button class="btn alt" data-nav="sourceConnections">Sources</button><button class="btn alt" data-nav="followupPlanner">Follow-ups</button><button class="btn alt" id="agentFactoryNav" type="button">AI Agents</button></div>
+<section id="agentFactoryPanel" class="panel" style="margin:12px 0;border-color:#ffcca3" aria-labelledby="agentFactoryHeading">
+<div class="bar"><div><h3 id="agentFactoryHeading">AI Agent Factory</h3><p class="small">Run an evidence-based, read-only audit of this business workspace. No leads are created or modified.</p></div><span class="pill">1 agent available</span></div>
+<div class="actions"><button class="btn" id="runLeadQualityAudit" type="button">Run Lead Quality Audit</button><button class="btn alt" id="refreshAgentFactory" type="button">Refresh status</button></div>
+<p id="agentFactoryStatus" role="status" aria-live="polite">Checking sign-in and business workspace…</p>
+<div id="agentFactoryResults" class="cards" aria-live="polite"></div>
+<p id="agentFactoryNote" class="small">Planned agents are not executable yet. This panel only exposes the currently implemented read-only audit.</p>
+</section>
 <div class="bar">
 <div><div class="logo" style="font-size:18px;margin-bottom:8px"><img class="logo-mark" src="/urbanleads-logo.svg" alt="UrbanLeads logo"><span class="logo-text"><span>UrbanLeads<sup class="brand-mark" aria-label="trademark">™</sup></span><span class="logo-sub">BY URBANBUYING</span></span></div><span class="tag">Workspace</span><h2 id="welcome">Dashboard</h2></div>
 <div class="actions">
@@ -1111,6 +1118,7 @@ hide('dashboard');
 })();
 
 
+<script src="/leadpilot/phase32-35/agent-factory.js"></script>
 // Automatic motion showcase: highlights cards only; never auto-scrolls the page.
 (()=>{
  const statuses=[...document.querySelectorAll('[data-motion-status]')];
