@@ -13,6 +13,11 @@ export function qualificationRejectionReasons({ item, heuristic, score, aiItem }
   if (heuristic?.hasDirectIntent === false) reasons.push("no_direct_buyer_intent_evidence");
   if (!["explicit", "question"].includes(heuristic?.intent)) reasons.push("no_explicit_buyer_intent");
   if (aiItem && aiItem.intent_type === "research") reasons.push("ai_classified_as_research");
+  // The optional AI classifier must use the documented schema. An unknown label
+  // is not evidence of buyer intent and must never silently pass the gate.
+  if (aiItem && !["explicit", "question", "research"].includes(String(aiItem.intent_type || "").toLowerCase())) {
+    reasons.push("ai_intent_type_invalid");
+  }
   if (Number(score) < 70) reasons.push("score_below_70");
   if (!Array.isArray(heuristic?.matched) || heuristic.matched.length === 0) reasons.push("no_business_term_match");
   if (!heuristic?.fresh) reasons.push("missing_or_stale_publication_date");

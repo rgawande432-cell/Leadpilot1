@@ -82,3 +82,26 @@ test("opening a linked follow-up refreshes CRM before reporting a stale enquiry"
   assert.match(followups, /if\(!leadButton\)\{await load\(\);leadButton=document\.querySelector/);
   assert.match(followups, /linked CRM enquiry is no longer available for this business/);
 });
+
+
+test("follow-up form blocks rapid duplicate submissions and always restores the submit control", () => {
+  assert.match(html, /let followupSaving=false;\$\('followupForm'\)\.onsubmit=async e=>\{e\.preventDefault\(\);if\(followupSaving\)return;const form=e\.currentTarget,submit=form\.querySelector\('button\[type=submit\]'\);followupSaving=true/);
+  assert.match(html, /finally\{followupSaving=false;if\(submit\)\{submit\.disabled=false;submit\.textContent='Save reminder';\}\}\};/);
+  assert.match(html, /submit\.disabled=true;submit\.textContent='Saving…'/);
+});
+
+
+test("mobile dashboard navigation stays in a touch-friendly horizontal strip", () => {
+  assert.match(html, /@media\(max-width:720px\)\{#dashboardNav\{[^}]*overflow-x:auto!important/);
+  assert.match(html, /#dashboardNav \.btn\{[^}]*min-height:44px/);
+  assert.match(html, /#dashboard input,#dashboard select,#dashboard textarea\{font-size:16px\}/);
+});
+
+test("CRM progressively renders enquiries in batches and resets pagination on filtering", () => {
+  assert.match(html, /let leadVisibleCount=10;function renderLeadRows\(\)/);
+  assert.match(html, /filtered\.slice\(0,leadVisibleCount\)/);
+  assert.match(html, /Load 10 more enquiries/);
+  assert.match(html, /leadVisibleCount\+=10;renderLeadRows\(\)/);
+  assert.ok(html.includes("$('leadSearch').oninput=()=>{leadVisibleCount=10;renderLeadRows();}"));
+  assert.ok(html.includes("$('leadStatusFilter').onchange=()=>{leadVisibleCount=10;renderLeadRows();}"));
+});

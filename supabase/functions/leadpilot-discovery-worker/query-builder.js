@@ -35,6 +35,16 @@ export function expandBuyerTerms(category,terms=[],services=[]){
   add("car repair","bike repair","vehicle servicing","garage","mechanic");
  return cleanBusinessTerms([...(terms||[]),...(services||[]),...extras]);
 }
+export function parseConfiguredSearchAreas(area) {
+ const raw=String(area||"India").split(/[;|\n\r]+/).map(value=>value.trim()).filter(Boolean);
+ const seen=new Set(),areas=[];
+ for(const value of raw){
+  const normalized=normalizeSearchArea(value);
+  const key=normalized.toLocaleLowerCase("en-IN");
+  if(normalized&&!seen.has(key)){seen.add(key);areas.push(normalized);}
+ }
+ return areas.length?areas:["India"];
+}
 export function normalizeSearchArea(area){
  const indiaStates=new Set(["andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat","haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh","maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab","rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh","uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry"]);
  const targets=String(area||"India").split(/[;|]/).map(value=>value.trim()).filter(Boolean);
@@ -91,7 +101,7 @@ function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
  ]);
 }
 export function buildBlueskyPostQueries(category, area, terms = [], services = []) {
- const targets = String(area || "India").split(/[;|]/).map(value => normalizeSearchArea(value)).filter(Boolean);
+ const targets = parseConfiguredSearchAreas(area);
  const context = [category, ...(terms || []), ...(services || [])].map(value => String(value || "").toLowerCase()).join(" ");
  const subject = cleanBusinessTerms([...(terms || []), ...(services || []), category])[0] || "local service";
  let intents = [
@@ -159,12 +169,12 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  return [...new Set(queries)];
 }
 export function buildPublicPostQueries(category,area,terms=[],services=[]){
- const targets=String(area||"India").split(/[;|]/).map(value=>value.trim()).filter(Boolean);
+ const targets=parseConfiguredSearchAreas(area);
  const queries=targets.flatMap(target=>buildPublicPostQueriesForArea(category,normalizeSearchArea(target),terms,services));
  return [...new Set(queries)].slice(0,Math.max(6,targets.length*6));
 }
 export function rotateLocationCoverageQueries(queries,area,seed=0,limit=6){
- const targets=String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean);
+ const targets=parseConfiguredSearchAreas(area);
  const list=Array.isArray(queries)?queries:[];
  if(!targets.length)return rotateDiscoveryQueries(list,seed,limit);
  const groups=targets.map(target=>list.filter(query=>String(query||"").toLowerCase().replace(/^["\']|["\'](?=\s)/g, "").startsWith(target.toLowerCase()+" ")));
@@ -180,12 +190,12 @@ export function rotateLocationCoverageQueries(queries,area,seed=0,limit=6){
 }
 export function queryCoversTargetArea(query,area){
  const text=" "+String(query||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()+" ";
- const indiaStates=new Set(["andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat","haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh","maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab","rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh","uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry","india","bharat"]);
- const targets=String(area||"").split(/[;|]/).map(value=>{
-  const parts=value.split(",").map(part=>part.trim()).filter(part=>!indiaStates.has(part.toLowerCase()));
-  return parts.slice(0,2).join(" ").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
- }).filter(Boolean);
- return targets.some(target=>target.split(/\s+/).filter(Boolean).every(token=>text.includes(" "+token+" ")));
+ const targets=parseConfiguredSearchAreas(area);
+ return targets.some(target=>{
+  if(target.toLowerCase()==="india") return text.includes(" india ") || text.includes(" bharat ");
+  const normalized=target.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  return normalized.split(/\s+/).filter(Boolean).every(token=>text.includes(" "+token+" "));
+ });
 }
 
 export function chooseBusinessCategory(niche, businessType, services = []) {
@@ -266,10 +276,10 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  * URL policy, freshness and buyer-intent checks still gate prospect qualification.
  */
 export function buildTargetedPublicPostQueries(category, area, terms = [], services = []) {
- const targets=String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean);
+ const targets=parseConfiguredSearchAreas(area);
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
- const specific=[...new Set([...(terms||[]),...(services||[]),category].map(v=>String(v||"").trim()).filter(v=>v.length>=3&&!isGenericBusinessTerm(v)))];
- const categoryTerm=String(specific[0]||category||"local service").replace(/"/g,"").trim();
+ const specific=expandBuyerTerms(category,terms||[],services||[]).slice(0,8);
+ const categoryTerm=String(specific[0]||category||"local service").replace(/"/g,"").trim().slice(0,48);
  let intents=["looking for","need","request a quote","where can I find"];
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
   intents=["need digital marketing","need SEO services","looking for marketing agency","need social media manager"];
@@ -301,9 +311,12 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  const hosts=["site:linkedin.com/posts","site:x.com","site:quora.com","site:bsky.app/profile"];
  for(const target of targets){
   const location='"'+target.replace(/"/g,"")+'"';
-  for(const intent of intents){
-   for(const host of hosts){
-    const query=location+' '+intent+' '+categoryTerm+' '+host+' -jobs -hiring -tender';
+  for(let intentIndex=0;intentIndex<intents.length;intentIndex++){
+   for(let hostIndex=0;hostIndex<hosts.length;hostIndex++){
+    // Rotate category/service synonyms through the fixed 16-query budget so one
+    // configured business is not searched using only its first keyword.
+    const subject=String(specific[(intentIndex+hostIndex)%Math.max(1,Math.min(4,specific.length))]||categoryTerm).replace(/"/g,"").slice(0,48);
+    const query=location+' '+intents[intentIndex]+' '+subject+' '+hosts[hostIndex]+' -jobs -hiring -tender';
     if(query.length<=220)queries.push(query);
    }
   }

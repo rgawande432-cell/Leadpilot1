@@ -1,5 +1,21 @@
--- Verify current and future public tables do not grant browser roles
--- TRUNCATE, REFERENCES, TRIGGER, or PostgreSQL 17 MAINTAIN privileges.
+-- Verify CRM has only intended authenticated row-scoped CRUD grants, and browser roles
+-- do not receive elevated table privileges (TRUNCATE, REFERENCES, TRIGGER, MAINTAIN).
+DO $body$
+BEGIN
+  IF NOT has_table_privilege('authenticated', 'public.leads', 'SELECT')
+     OR NOT has_table_privilege('authenticated', 'public.leads', 'INSERT')
+     OR NOT has_table_privilege('authenticated', 'public.leads', 'UPDATE')
+     OR NOT has_table_privilege('authenticated', 'public.leads', 'DELETE') THEN
+    RAISE EXCEPTION 'Authenticated role is missing expected CRM leads CRUD privileges';
+  END IF;
+  IF has_table_privilege('anon', 'public.leads', 'SELECT')
+     OR has_table_privilege('anon', 'public.leads', 'INSERT')
+     OR has_table_privilege('anon', 'public.leads', 'UPDATE')
+     OR has_table_privilege('anon', 'public.leads', 'DELETE') THEN
+    RAISE EXCEPTION 'Anon role must not have CRM leads CRUD privileges';
+  END IF;
+END
+$body$;
 CREATE TABLE public.privilege_test_postgres_after_migration (id integer);
 SET ROLE supabase_admin;
 CREATE TABLE public.privilege_test_supabase_admin_after_migration (id integer);
