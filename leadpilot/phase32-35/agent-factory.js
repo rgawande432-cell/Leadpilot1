@@ -42,6 +42,50 @@
     }
   };
 
+  const renderModelCatalog = (payload) => {
+    const root = byId("modelFactoryResults");
+    if (!root) return;
+    root.replaceChildren();
+    const models = Array.isArray(payload.models) ? payload.models : [];
+    if (!models.length) {
+      const empty = document.createElement("p");
+      empty.className = "small";
+      empty.textContent = "No model catalogue entries are available.";
+      root.append(empty);
+      return;
+    }
+    for (const model of models) {
+      const card = document.createElement("article");
+      card.className = "stat";
+      const title = document.createElement("strong");
+      title.textContent = model.display_name || model.model_identifier || model.id;
+      const detail = document.createElement("span");
+      detail.textContent = String(model.model_identifier || "") + " · " + String(model.task_type || "task");
+      const license = document.createElement("span");
+      license.textContent = "License: " + String(model.license_name || "Not listed");
+      const status = document.createElement("span");
+      status.textContent = model.execution_enabled && model.lifecycle_status === "available"
+        ? "Execution enabled"
+        : "Planned · runtime not configured";
+      const notes = document.createElement("span");
+      notes.textContent = String(model.notes || "No additional runtime notes.");
+      card.append(title, detail, license, status, notes);
+      if (model.model_card_url && /^https:\/\//i.test(model.model_card_url)) {
+        const link = document.createElement("a");
+        link.href = model.model_card_url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "Open model card";
+        card.append(link);
+      }
+      root.append(card);
+    }
+    const note = document.createElement("p");
+    note.className = "small";
+    note.textContent = payload.note || "Catalogue metadata only. No inference runtime is currently enabled.";
+    root.append(note);
+  };
+
   const navButton = byId("agentFactoryNav");
   if (navButton) navButton.addEventListener("click", () => byId("agentFactoryPanel")?.scrollIntoView({ behavior: "smooth", block: "start" }));
 
@@ -52,6 +96,7 @@
     const selector = byId("agentFactoryBusiness");
     const runButton = byId("runLeadQualityAudit");
     const refreshButton = byId("refreshAgentFactory");
+    const modelButton = byId("loadModelCatalog");
     if (!selector || !runButton || !refreshButton) return;
 
     async function refreshBusinesses() {
@@ -116,9 +161,40 @@
       }
     });
     refreshButton.addEventListener("click", refreshBusinesses);
+    if (modelButton) modelButton.addEventListener("click", async () => {
+      const businessId = selector.value;
+      const status = byId("modelFactoryStatus");
+      if (!businessId) {
+        if (status) status.textContent = "Choose a business workspace first.";
+        return;
+      }
+      modelButton.disabled = true;
+      if (status) status.textContent = "Loading Model Factory catalogue…";
+      byId("modelFactoryResults").replaceChildren();
+      try {
+        const { data, error } = await db.functions.invoke("ai-model-catalog", {
+          body: { business_id: businessId }
+        });
+        if (error) throw error;
+        if (!data || data.success !== true || !Array.isArray(data.models)) {
+          throw new Error((data && data.error) || "Model catalogue response was invalid.");
+        }
+        renderModelCatalog(data);
+        if (status) status.textContent = data.execution_available
+          ? "At least one model is marked executable."
+          : "Catalogue loaded. No model runtime is currently executable.";
+      } catch (error) {
+        if (status) status.textContent = "Could not load catalogue: " + String(error && error.message ? error.message : "Please retry.");
+      } finally {
+        modelButton.disabled = false;
+      }
+    });
+
     selector.addEventListener("change", () => {
       byId("agentFactoryResults").replaceChildren();
       setStatus("Selected workspace changed. Run the audit to load current evidence.");
+      byId("modelFactoryResults").replaceChildren();
+      if (byId("modelFactoryStatus")) byId("modelFactoryStatus").textContent = "Selected workspace changed. Load catalogue metadata to refresh.";
     });
     db.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "TOKEN_REFRESHED") {
