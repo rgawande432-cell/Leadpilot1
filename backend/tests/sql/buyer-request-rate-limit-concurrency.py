@@ -171,6 +171,56 @@ def main():
         assert conn.execute(
             "select has_table_privilege('anon','public.urbanleads_buyer_request_attempts','SELECT')"
         ).fetchone()[0] is False, "anon must not read attempt ledger"
+        # Sensitive OAuth credentials and state are service-role-only.
+        for table in ("urbanleads_social_connections", "urbanleads_social_oauth_states"):
+            rls = conn.execute(
+                """
+                select c.relrowsecurity
+                from pg_class c
+                join pg_namespace n on n.oid=c.relnamespace
+                where n.nspname='public' and c.relname=%s
+                """,
+                (table,),
+            ).fetchone()
+            assert rls is not None and rls[0] is True, f"RLS must remain enabled on {table}"
+            for role in ("anon", "authenticated"):
+                for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+                    assert conn.execute(
+                        "select has_table_privilege(%s,%s,%s)",
+                        (role, f"public.{table}", privilege),
+                    ).fetchone()[0] is False, (
+                        f"{role} must not have {privilege} on sensitive table {table}"
+                    )
+
+        # Owner-scoped SECURITY DEFINER RPCs must retain their auth.uid() guard.
+        owner_rpcs = (
+            ("leadpilot_engine_health", "public.leadpilot_engine_health(uuid)"),
+            ("mark_public_prospect_contact_verified", "public.mark_public_prospect_contact_verified(uuid,text,text)"),
+            ("save_verified_intent_as_prospect", "public.save_verified_intent_as_prospect(uuid)"),
+        )
+        for function_name, signature in owner_rpcs:
+            rpc = conn.execute(
+                """
+                select p.prosecdef, p.proconfig,
+                       has_function_privilege('anon', p.oid, 'EXECUTE'),
+                       has_function_privilege('authenticated', p.oid, 'EXECUTE'),
+                       lower(pg_get_functiondef(p.oid))
+                from pg_proc p where p.oid=%s::regprocedure
+                """,
+                (signature,),
+            ).fetchone()
+            assert rpc is not None, f"missing owner RPC: {function_name}"
+            is_definer, config, anon_exec, auth_exec, definition = rpc
+            assert is_definer is True, f"{function_name} security mode unexpectedly changed"
+            assert anon_exec is False, f"anon must not execute {function_name}"
+            assert auth_exec is True, f"authenticated owner workflow must execute {function_name}"
+            assert "auth.uid()" in definition, f"{function_name} must authenticate caller"
+            assert "is distinct from auth.uid()" in definition, (
+                f"{function_name} must enforce business ownership"
+            )
+            assert config and any("search_path=" in setting for setting in config), (
+                f"{function_name} must pin search_path"
+            )
 
         for table in ("leads", "leadpilot_notifications", "leadpilot_followups"):
             assert conn.execute(
