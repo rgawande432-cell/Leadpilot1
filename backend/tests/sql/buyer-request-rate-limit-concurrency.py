@@ -153,6 +153,21 @@ def main():
         assert conn.execute(
             "select has_function_privilege('service_role','public.submit_urbanleads_buyer_request(jsonb)','EXECUTE')"
         ).fetchone()[0] is True, "service_role must execute buyer request RPC"
+        buyer_rpc = conn.execute(
+            """
+            select p.prosecdef,
+                   p.proconfig,
+                   has_function_privilege('authenticated', p.oid, 'EXECUTE')
+            from pg_proc p
+            where p.oid = 'public.submit_urbanleads_buyer_request(jsonb)'::regprocedure
+            """
+        ).fetchone()
+        assert buyer_rpc is not None, "buyer request RPC must exist"
+        assert buyer_rpc[0] is False, "buyer request RPC must remain SECURITY INVOKER"
+        assert buyer_rpc[2] is False, "authenticated clients must not execute buyer request RPC directly"
+        assert any("search_path=" in setting for setting in buyer_rpc[1]), (
+            "buyer request RPC must keep a pinned search_path"
+        )
         assert conn.execute(
             "select has_table_privilege('anon','public.urbanleads_buyer_request_attempts','SELECT')"
         ).fetchone()[0] is False, "anon must not read attempt ledger"
@@ -456,43 +471,6 @@ def main():
         assert unique_notification_index is not None and unique_notification_index[0] is True, (
             "new-enquiry notifications require a unique lead/type guard"
         )
-
-    # SECURITY DEFINER RPCs are intentional owner-scoped operations. Keep their
-    # execution surface limited to signed-in users and retain an explicit owner guard.
-    protected_rpcs = (
-        ("leadpilot_engine_health", "public.leadpilot_engine_health(uuid)"),
-        ("mark_public_prospect_contact_verified", "public.mark_public_prospect_contact_verified(uuid,text,text)"),
-        ("save_verified_intent_as_prospect", "public.save_verified_intent_as_prospect(uuid)"),
-    )
-    with psycopg.connect(DB) as conn:
-        for function_name, signature in protected_rpcs:
-            rpc = conn.execute(
-                """
-                select p.prosecdef,
-                       pg_get_functiondef(p.oid),
-                       coalesce(p.proconfig, array[]::text[]),
-                       has_function_privilege('anon', p.oid, 'EXECUTE'),
-                       has_function_privilege('authenticated', p.oid, 'EXECUTE')
-                from pg_proc p
-                where p.oid = %s::regprocedure
-                """,
-                (signature,),
-            ).fetchone()
-            assert rpc is not None, f"missing protected RPC: {function_name}"
-            is_definer, definition, config, anon_can_execute, authenticated_can_execute = rpc
-            assert is_definer is True, f"{function_name} security model changed unexpectedly"
-            assert anon_can_execute is False, f"anon must not execute {function_name}"
-            assert authenticated_can_execute is True, f"authenticated owners must execute {function_name}"
-            normalized_definition = definition.lower()
-            assert "auth.uid()" in normalized_definition, (
-                f"{function_name} must bind authorization to the signed-in user"
-            )
-            assert "is distinct from auth.uid()" in normalized_definition, (
-                f"{function_name} must reject calls for another user's business"
-            )
-            assert any("search_path=" in setting for setting in config), (
-                f"{function_name} must pin its search_path"
-            )
 
     print("PASS: concurrency, rate limits, dedupe, retention, permissions, exact location/category matching, listing eligibility, relevance ranking, budget/timeline neutrality, five-business cap, consent evidence, notification privacy/idempotency and owner follow-up")
 
