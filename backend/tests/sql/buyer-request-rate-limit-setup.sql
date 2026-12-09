@@ -41,9 +41,9 @@ END $$;
 
 CREATE SCHEMA IF NOT EXISTS auth;
 CREATE OR REPLACE FUNCTION auth.uid()
-RETURNS uuid LANGUAGE sql STABLE AS $
+RETURNS uuid LANGUAGE sql STABLE AS $body$
   SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
-$;
+$body$;
 
 CREATE TABLE public.businesses (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
