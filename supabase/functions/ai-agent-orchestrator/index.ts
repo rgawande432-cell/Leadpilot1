@@ -128,14 +128,15 @@ Deno.serve(async (req: Request) => {
     const buyerRequestLeadIdsSet = new Set(buyerRequestLeadIds);
     const buyerRequestLeadsMissingMatch = buyerRequestLeadIds.filter((id) => !buyerRequestMatchLeadIds.has(id)).length;
     const buyerRequestMatchesMissingLead = [...buyerRequestMatchLeadIds].filter((id) => !buyerRequestLeadIdsSet.has(id)).length;
-    let buyerRequestFollowupCount = 0;
+    const buyerRequestFollowupLeadIds = new Set<string>();
     for (let index = 0; index < buyerRequestLeadIds.length; index += 500) {
       const batch = buyerRequestLeadIds.slice(index, index + 500);
       const followups = await readAllPages((from, to) => admin.from("leadpilot_followups")
         .select("lead_id").eq("business_id", businessId).in("lead_id", batch)
         .order("lead_id", { ascending: true }).range(from, to));
-      for (const row of followups) buyerRequestFollowupCount++;
+      for (const row of followups) buyerRequestFollowupLeadIds.add(row.lead_id);
     }
+    const buyerRequestFollowupCount = buyerRequestFollowupLeadIds.size;
 
     const output = {
       audit_type: "read_only_lead_quality_snapshot",
