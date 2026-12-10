@@ -41,7 +41,7 @@ test("SearXNG and Bluesky are searched independently when both are approved",()=
  assert.ok(!worker.includes('else if(provider==="bluesky_customer_posts")'));
 });
 test("provider failure is reported only when every available provider attempt fails",()=>{
- assert.ok(worker.includes("attemptedProviderSuccesses.every((count)=>count===0)"));
+ assert.ok(worker.includes("allAttemptedSourcesFailed(attemptedProviders)"));
 });
 
 test("Bluesky lead freshness uses the original post creation timestamp, not index time",()=>{
