@@ -64,14 +64,15 @@ Deno.serve(async (req: Request) => {
   try {
     await event("accepted");
     await event("started");
-    const [leads, signals, prospects, discoveryRuns, sourceHealth] = await Promise.all([
+    const [leads, signals, prospects, discoveryRuns, sourceHealth, agentRuns] = await Promise.all([
       admin.from("leads").select("id", { count: "exact", head: true }).eq("business_id", businessId),
       admin.from("ai_discovery_signals").select("id", { count: "exact", head: true }).eq("business_id", businessId),
       admin.from("leadpilot_public_prospects").select("id", { count: "exact", head: true }).eq("business_id", businessId),
       admin.from("ai_discovery_runs").select("id, status, source_name, signals_found, leads_created, error_summary, created_at, completed_at").eq("business_id", businessId).order("created_at", { ascending: false }).limit(5),
       admin.from("ai_discovery_source_health").select("source_key, status, last_checked_at, last_success_at, consecutive_failures", { count: "exact" }).eq("business_id", businessId).order("last_checked_at", { ascending: false }).limit(20),
+      admin.from("urbanleads_ai_agent_runs").select("id, agent_id, status, error_code, created_at, started_at, completed_at").eq("business_id", businessId).order("created_at", { ascending: false }).limit(10),
     ]);
-    const queryErrors = [leads.error, signals.error, prospects.error, discoveryRuns.error, sourceHealth.error].filter(Boolean);
+    const queryErrors = [leads.error, signals.error, prospects.error, discoveryRuns.error, sourceHealth.error, agentRuns.error].filter(Boolean);
     if (queryErrors.length) throw new Error("BUSINESS_AUDIT_QUERY_FAILED");
 
     const output = {
@@ -87,6 +88,7 @@ Deno.serve(async (req: Request) => {
       latest_discovery_run: discoveryRuns.data?.[0] ?? null,
       recent_discovery_runs: (discoveryRuns.data ?? []).map((row) => ({ id: row.id, status: row.status, source_name: row.source_name, signals_found: row.signals_found, leads_created: row.leads_created, error_summary: row.error_summary, created_at: row.created_at, completed_at: row.completed_at })),
       source_health: (sourceHealth.data ?? []).map((row) => ({ source_key: row.source_key, status: row.status, last_checked_at: row.last_checked_at, last_success_at: row.last_success_at, consecutive_failures: row.consecutive_failures })),
+      recent_agent_runs: (agentRuns.data ?? []).map((row) => ({ id: row.id, agent_id: row.agent_id, status: row.id === run.id ? "succeeded" : row.status, error_code: row.error_code, created_at: row.created_at, started_at: row.started_at, completed_at: row.id === run.id ? new Date().toISOString() : row.completed_at })),
       interpretation: "Counts describe stored records only. Discovery signals and research prospects are not verified CRM leads.",
     };
 
