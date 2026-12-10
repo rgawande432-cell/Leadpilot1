@@ -100,3 +100,12 @@ test("Lead Quality Audit checks follow-up coverage for consent-based buyer-reque
   assert.ok(client.includes('Buyer-request leads with follow-up'));
   assert.ok(client.includes('Buyer-request leads missing follow-up'));
 });
+
+test("Lead Quality Audit reconciles buyer-request CRM leads against match records", () => {
+  assert.ok(orchestrator.includes("buyer_request_leads_missing_match"));
+  assert.ok(orchestrator.includes("buyer_request_matches_missing_crm_lead"));
+  assert.ok(orchestrator.includes("buyerRequestMatchLeadIds"));
+  assert.ok(orchestrator.includes("buyerRequestLeadIdsSet"));
+  assert.ok(client.includes("Buyer-request leads missing match record"));
+  assert.ok(client.includes("Match records without buyer-request CRM lead"));
+});
