@@ -75,4 +75,21 @@ BEGIN
      public.urbanleads_normalize_category('mobile repair') THEN
     RAISE EXCEPTION 'Automobile repair must remain distinct from mobile-phone repair';
   END IF;
+
+  IF public.urbanleads_normalize_category('architecture') =
+     public.urbanleads_normalize_category('construction') THEN
+    RAISE EXCEPTION 'Architecture must remain distinct from construction';
+  END IF;
+  IF public.urbanleads_normalize_category('tailoring') =
+     public.urbanleads_normalize_category('clothing') THEN
+    RAISE EXCEPTION 'Tailoring must remain distinct from clothing retail';
+  END IF;
+  IF public.urbanleads_normalize_category('air conditioning repair') =
+     public.urbanleads_normalize_category('appliance repair') THEN
+    RAISE EXCEPTION 'HVAC must remain distinct from general appliance repair';
+  END IF;
+  IF public.urbanleads_normalize_category('pharmacy') =
+     public.urbanleads_normalize_category('clinic') THEN
+    RAISE EXCEPTION 'Pharmacy must remain distinct from clinic services';
+  END IF;
 END $$;
