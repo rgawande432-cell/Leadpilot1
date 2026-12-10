@@ -115,10 +115,18 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261208140000_urbanleads_revoke_unsafe_table_privileges.sql
+      - name: Apply India location matcher and buyer-request rate-limit forward fix
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209092408_urbanleads_location_matcher_rate_limit_forward_fix.sql
       - name: Apply universal buyer qualification migration
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209100000_urbanleads_universal_buyer_qualification.sql
+      - name: Verify India location hierarchy matching
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/verify-india-location-matcher.sql
       - name: Apply AI Agent Factory foundation migration
         env:
           PGPASSWORD: postgres
