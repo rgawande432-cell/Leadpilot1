@@ -95,7 +95,7 @@ test("Lead Quality Audit checks follow-up coverage for consent-based buyer-reque
   assert.ok(orchestrator.includes('buyer_request_leads_with_followup'));
   assert.ok(orchestrator.includes('buyer_request_leads_missing_followup'));
   assert.ok(orchestrator.includes('.from("leadpilot_followups")'));
-  assert.ok(orchestrator.includes('.in("lead_id", buyerRequestLeadIds)'));
+  assert.ok(orchestrator.includes('.in("lead_id", batch)'));
   assert.ok(orchestrator.includes('BUYER_REQUEST_FOLLOWUP_AUDIT_FAILED'));
   assert.ok(client.includes('Buyer-request leads with follow-up'));
   assert.ok(client.includes('Buyer-request leads missing follow-up'));
