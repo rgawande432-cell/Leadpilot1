@@ -177,7 +177,7 @@ Deno.serve(async (req: Request) => {
       recent_discovery_runs: (discoveryRuns.data ?? []).map((row) => ({ id: row.id, status: row.status, source_name: row.source_name, signals_found: row.signals_found, leads_created: row.leads_created, error_summary: row.error_summary, created_at: row.created_at, completed_at: row.completed_at })),
       recent_discovery_funnels: (discoveryJobs.data ?? []).map((row) => {
         const report = row.metadata && typeof row.metadata === "object" && row.metadata.report && typeof row.metadata.report === "object" ? row.metadata.report : {};
-        const numeric = (key: string) => Number.isFinite(Number(report[key])) ? Number(report[key]) : null;
+        const numeric = (key: string) => typeof report[key] === "number" && Number.isFinite(report[key]) ? report[key] : null;
         return { id: row.id, status: row.status, created_at: row.created_at, provider_results_returned: numeric("provider_results_returned"), qualification_rejected_candidates: numeric("qualification_rejected_candidates"), qualified_candidates: numeric("qualified_candidates"), qualified_signals_upserted: numeric("qualified_signals_upserted"), new_qualified_signals: numeric("new_qualified_signals"), prospect_records_created: numeric("prospect_records_created"), crm_leads_created: numeric("crm_leads_created"), lead_generation_status: typeof report.lead_generation_status === "string" ? report.lead_generation_status : null };
       }),
       source_health: (sourceHealth.data ?? []).map((row) => ({ source_key: row.source_key, status: row.status, last_checked_at: row.last_checked_at, last_success_at: row.last_success_at, consecutive_failures: row.consecutive_failures })),
