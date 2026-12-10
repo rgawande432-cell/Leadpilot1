@@ -13,7 +13,7 @@ const respond = (status: number, body: unknown) =>
 const PAGE_SIZE = 1000;
 const MAX_AUDIT_ROWS = 10000;
 
-async function readAllPages(loadPage: (from: number, to: number) => Promise<{ data: any[] | null; error: any }>) {
+async function readAllPages(loadPage: (from: number, to: number) => PromiseLike<{ data: any[] | null; error: any }>) {
   const rows: any[] = [];
   for (let offset = 0; offset <= MAX_AUDIT_ROWS; offset += PAGE_SIZE) {
     const { data, error } = await loadPage(offset, offset + PAGE_SIZE - 1);
