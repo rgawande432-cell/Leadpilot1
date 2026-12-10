@@ -57,3 +57,13 @@ test("Agent Factory exposes owner-scoped source health and recent discovery run 
   assert.ok(client.includes('textContent'));
   assert.ok(!client.includes('source.notes'));
 });
+
+test("Agent Factory returns and safely renders persisted execution history", () => {
+  assert.ok(orchestrator.includes('urbanleads_ai_agent_runs'));
+  assert.ok(orchestrator.includes('recent_agent_runs'));
+  assert.ok(orchestrator.includes('.eq("business_id", businessId)'));
+  assert.ok(orchestrator.includes('error_code'));
+  assert.ok(client.includes('Agent Factory run history'));
+  assert.ok(client.includes('Array.isArray(output.recent_agent_runs)'));
+  assert.ok(client.includes('row.textContent = when'));
+});
