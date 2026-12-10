@@ -92,6 +92,8 @@ test("Agent Factory exposes a read-only owner-verified run history action", () =
   assert.ok(client.includes('action: "history"'));
   assert.ok(client.includes('Agent Factory run history · latest 20'));
   assert.ok(client.includes('History is read-only'));
+  assert.ok(client.includes("events.sort((a, b) => Date.parse(a.created_at || \"\") - Date.parse(b.created_at || \"\"))"));
+  assert.ok(client.includes(".map((event) => String(event.event_type || \"event\"))"));
   assert.ok(orchestrator.includes('action === "history"'));
   assert.ok(orchestrator.includes('.eq("business_id", businessId)'));
   assert.ok(orchestrator.includes('.in("run_id", runIds)'));
