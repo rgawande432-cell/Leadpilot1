@@ -6,6 +6,7 @@ import { Script } from "node:vm";
 const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
 const client = readFileSync(new URL("../../leadpilot/phase32-35/agent-factory.js", import.meta.url), "utf8");
 const modelCatalog = readFileSync(new URL("../../supabase/functions/ai-model-catalog/index.ts", import.meta.url), "utf8");
+const orchestrator = readFileSync(new URL("../../supabase/functions/ai-agent-orchestrator/index.ts", import.meta.url), "utf8");
 
 test("dashboard exposes a business-scoped Agent Factory panel", () => {
   assert.ok(html.includes('id="agentFactoryPanel"'));
@@ -43,4 +44,16 @@ test("Model Factory endpoint authenticates and checks business ownership before 
   assert.ok(modelCatalog.includes('execution_enabled'));
   assert.ok(!modelCatalog.includes('OPENAI_API_KEY'));
   assert.ok(!modelCatalog.includes('fetch("https://'));
+});
+
+test("Agent Factory exposes owner-scoped source health and recent discovery run diagnostics", () => {
+  assert.ok(orchestrator.includes('business.owner_user_id !== user.id'));
+  assert.ok(orchestrator.includes('recent_discovery_runs'));
+  assert.ok(orchestrator.includes('source_health:'));
+  assert.ok(orchestrator.includes('consecutive_failures'));
+  assert.ok(client.includes('renderOperationalDiagnostics'));
+  assert.ok(client.includes('Recent discovery runs'));
+  assert.ok(client.includes('Source health'));
+  assert.ok(client.includes('textContent'));
+  assert.ok(!client.includes('source.notes'));
 });
