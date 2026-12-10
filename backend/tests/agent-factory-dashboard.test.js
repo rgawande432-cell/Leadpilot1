@@ -109,3 +109,13 @@ test("Lead Quality Audit reconciles buyer-request CRM leads against match record
   assert.ok(client.includes("Buyer-request leads missing match record"));
   assert.ok(client.includes("Match records without buyer-request CRM lead"));
 });
+
+
+test("Lead Quality Audit paginates buyer-request reconciliation and fails closed above the audit cap", () => {
+  assert.ok(orchestrator.includes("const PAGE_SIZE = 1000"));
+  assert.ok(orchestrator.includes("const MAX_AUDIT_ROWS = 10000"));
+  assert.ok(orchestrator.includes("readAllPages"));
+  assert.ok(orchestrator.includes(".range(from, to)"));
+  assert.ok(orchestrator.includes("AGENT_AUDIT_ROW_LIMIT_EXCEEDED"));
+  assert.ok(orchestrator.includes('count: "exact", head: true'));
+});
