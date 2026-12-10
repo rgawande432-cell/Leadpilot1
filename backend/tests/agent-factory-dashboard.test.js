@@ -58,6 +58,19 @@ test("Agent Factory exposes owner-scoped source health and recent discovery run 
   assert.ok(!client.includes('source.notes'));
 });
 
+
+test("Agent Factory exposes numeric-only discovery funnel diagnostics from worker job reports", () => {
+  assert.ok(orchestrator.includes('.from("ai_discovery_jobs")'));
+  assert.ok(orchestrator.includes('row.metadata.report'));
+  assert.ok(orchestrator.includes('recent_discovery_funnels'));
+  assert.ok(orchestrator.includes('provider_results_returned'));
+  assert.ok(orchestrator.includes('crm_leads_created: numeric("crm_leads_created")'));
+  assert.ok(client.includes('Latest discovery funnel'));
+  assert.ok(client.includes('qualification_rejected_candidates'));
+  assert.ok(client.includes('CRM leads'));
+  assert.ok(!client.includes('funnel.metadata'));
+});
+
 test("Agent Factory returns and safely renders persisted execution history", () => {
   assert.ok(orchestrator.includes('urbanleads_ai_agent_runs'));
   assert.ok(orchestrator.includes('recent_agent_runs'));
