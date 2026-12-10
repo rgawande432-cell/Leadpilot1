@@ -10,6 +10,22 @@ const cors = {
 const respond = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: cors });
 
+const PAGE_SIZE = 1000;
+const MAX_AUDIT_ROWS = 10000;
+
+async function readAllPages(loadPage: (from: number, to: number) => Promise<{ data: any[] | null; error: any }>) {
+  const rows: any[] = [];
+  for (let offset = 0; offset <= MAX_AUDIT_ROWS; offset += PAGE_SIZE) {
+    const { data, error } = await loadPage(offset, offset + PAGE_SIZE - 1);
+    if (error) throw new Error("BUSINESS_AUDIT_QUERY_FAILED");
+    const page = data ?? [];
+    if (offset === MAX_AUDIT_ROWS && page.length) throw new Error("AGENT_AUDIT_ROW_LIMIT_EXCEEDED");
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) return rows;
+  }
+  throw new Error("AGENT_AUDIT_ROW_LIMIT_EXCEEDED");
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return respond(405, { success: false, error: "POST required" });
@@ -90,8 +106,8 @@ Deno.serve(async (req: Request) => {
     await event("started");
     const [leads, buyerRequestLeads, buyerRequestMatches, signals, prospects, discoveryRuns, sourceHealth, agentRuns] = await Promise.all([
       admin.from("leads").select("id", { count: "exact", head: true }).eq("business_id", businessId),
-      admin.from("leads").select("id").eq("business_id", businessId).eq("source", "UrbanLeads Buyer Request"),
-      admin.from("urbanleads_buyer_request_matches").select("lead_id").eq("business_id", businessId),
+      admin.from("leads").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("source", "UrbanLeads Buyer Request"),
+      admin.from("urbanleads_buyer_request_matches").select("lead_id", { count: "exact", head: true }).eq("business_id", businessId),
       admin.from("ai_discovery_signals").select("id", { count: "exact", head: true }).eq("business_id", businessId),
       admin.from("leadpilot_public_prospects").select("id", { count: "exact", head: true }).eq("business_id", businessId),
       admin.from("ai_discovery_runs").select("id, status, source_name, signals_found, leads_created, error_summary, created_at, completed_at").eq("business_id", businessId).order("created_at", { ascending: false }).limit(5),
@@ -100,19 +116,25 @@ Deno.serve(async (req: Request) => {
     ]);
     const queryErrors = [leads.error, buyerRequestLeads.error, buyerRequestMatches.error, signals.error, prospects.error, discoveryRuns.error, sourceHealth.error, agentRuns.error].filter(Boolean);
     if (queryErrors.length) throw new Error("BUSINESS_AUDIT_QUERY_FAILED");
-    const buyerRequestLeadIds = (buyerRequestLeads.data ?? []).map((row) => row.id);
-    const buyerRequestMatchLeadIds = new Set((buyerRequestMatches.data ?? []).map((row) => row.lead_id));
+    const [buyerRequestLeadRows, buyerRequestMatchRows] = await Promise.all([
+      readAllPages((from, to) => admin.from("leads").select("id")
+        .eq("business_id", businessId).eq("source", "UrbanLeads Buyer Request")
+        .order("id", { ascending: true }).range(from, to)),
+      readAllPages((from, to) => admin.from("urbanleads_buyer_request_matches").select("lead_id")
+        .eq("business_id", businessId).order("lead_id", { ascending: true }).range(from, to)),
+    ]);
+    const buyerRequestLeadIds = buyerRequestLeadRows.map((row) => row.id);
+    const buyerRequestMatchLeadIds = new Set(buyerRequestMatchRows.map((row) => row.lead_id));
     const buyerRequestLeadIdsSet = new Set(buyerRequestLeadIds);
     const buyerRequestLeadsMissingMatch = buyerRequestLeadIds.filter((id) => !buyerRequestMatchLeadIds.has(id)).length;
     const buyerRequestMatchesMissingLead = [...buyerRequestMatchLeadIds].filter((id) => !buyerRequestLeadIdsSet.has(id)).length;
     let buyerRequestFollowupCount = 0;
-    if (buyerRequestLeadIds.length) {
-      const { data, error } = await admin.from("leadpilot_followups")
-        .select("lead_id")
-        .eq("business_id", businessId)
-        .in("lead_id", buyerRequestLeadIds);
-      if (error) throw new Error("BUYER_REQUEST_FOLLOWUP_AUDIT_FAILED");
-      buyerRequestFollowupCount = new Set((data ?? []).map((row) => row.lead_id)).size;
+    for (let index = 0; index < buyerRequestLeadIds.length; index += 500) {
+      const batch = buyerRequestLeadIds.slice(index, index + 500);
+      const followups = await readAllPages((from, to) => admin.from("leadpilot_followups")
+        .select("lead_id").eq("business_id", businessId).in("lead_id", batch)
+        .order("lead_id", { ascending: true }).range(from, to));
+      for (const row of followups) buyerRequestFollowupCount++;
     }
 
     const output = {
@@ -121,10 +143,10 @@ Deno.serve(async (req: Request) => {
       business_id: businessId,
       counts: {
         crm_leads: leads.count ?? 0,
-        consented_buyer_request_leads: buyerRequestLeadIds.length,
+        consented_buyer_request_leads: buyerRequestLeads.count ?? buyerRequestLeadIds.length,
         buyer_request_leads_with_followup: buyerRequestFollowupCount,
         buyer_request_leads_missing_followup: Math.max(0, buyerRequestLeadIds.length - buyerRequestFollowupCount),
-        buyer_request_matches: buyerRequestMatchLeadIds.size,
+        buyer_request_matches: buyerRequestMatches.count ?? buyerRequestMatchLeadIds.size,
         buyer_request_leads_missing_match: buyerRequestLeadsMissingMatch,
         buyer_request_matches_missing_crm_lead: buyerRequestMatchesMissingLead,
         discovery_signals: signals.count ?? 0,
