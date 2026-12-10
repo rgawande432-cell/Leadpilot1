@@ -20,16 +20,16 @@ begin
   v_value := regexp_replace(v_value, '\m(sofa(s)?|couch(es)?|wardrobe(s)?|cupboard(s)?|furniture)\M', ' furniture ', 'gi');
 
   -- Construction and civil contractors; architecture/design remains separate.
-  v_value := regexp_replace(v_value, '\m(construction([ -]?(service|contractor|company))?|civil[ -]?(works|contractor|construction)|building[ -]?contractor(s)?)\M', ' construction ', 'gi');
+  v_value := regexp_replace(v_value, '\m(construction([ -]?(service|contractor|company))?|civil[ -]?(works|contractor|construction)|building[ -]?construction([ -]?service)?|building[ -]?contractor(s)?)\M', ' construction ', 'gi');
 
   -- Electrical installation and electrician services.
-  v_value := regexp_replace(v_value, '\m(electrician(s)?|electrical([ -]?(service|repair|work|contractor))?|electric[ -]?(work|repair|service)|wiring[ -]?service(s)?)\M', ' electrical ', 'gi');
+  v_value := regexp_replace(v_value, '\m(electrician(s)?|electrical([ -]?(service|repair|work|contractor|wiring([ -]?service)?))?|electric[ -]?(work|repair|service)|wiring[ -]?service(s)?)\M', ' electrical ', 'gi');
 
   -- Plumbing and plumber services.
   v_value := regexp_replace(v_value, '\m(plumber(s)?|plumbing([ -]?(service|repair))?|pipe[ -]?(repair|fitting))\M', ' plumbing ', 'gi');
 
   -- Appliance repair: keep individual appliance categories together, not with HVAC.
-  v_value := regexp_replace(v_value, '\m(appliance(s)?([ -]?(repair|service))?|refrigerator(s)?|fridge(s)?|washing[ -]?machine(s)?|microwave(s)?)\M', ' appliances ', 'gi');
+  v_value := regexp_replace(v_value, '\m(appliance(s)?([ -]?(repair|service))?|refrigerator(s)?([ -]?(repair|service))?|fridge(s)?([ -]?(repair|service))?|washing[ -]?machine(s)?([ -]?(repair|service))?|microwave(s)?([ -]?(repair|service))?)\M', ' appliances ', 'gi');
 
   -- Motor vehicles: mechanic/auto/car repair; two-wheelers are included as vehicle repair.
   v_value := regexp_replace(v_value, '\m(automotive([ -]?(repair|service))?|automobile([ -]?(repair|service))?|auto[ -]?(repair|service)|car([ -]?(repair|service))?|mechanic(s)?|bike([ -]?(repair|service))?)\M', ' automotive ', 'gi');
