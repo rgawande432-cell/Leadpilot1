@@ -11,17 +11,17 @@ declare
   v_value text := lower(p_value);
 begin
   -- Air-conditioning: AC, HVAC and common service/repair phrasings.
-  v_value := regexp_replace(v_value, '\\m(air[ -]?conditioning([ -]?(service|repair|technician))?|air[ -]?conditioner([ -]?(service|repair))?|ac([ -]?(service|repair))?|hvac([ -]?(service|repair))?)\\M', ' airconditioning ', 'gi');
+  v_value := regexp_replace(v_value, '\m(air[ -]?conditioning([ -]?(service|repair|technician))?|air[ -]?conditioner([ -]?(service|repair))?|ac([ -]?(service|repair))?|hvac([ -]?(service|repair))?)\M', ' airconditioning ', 'gi');
 
   -- Mobile-phone repair and sales terminology.
-  v_value := regexp_replace(v_value, '\\m(smart[ -]?phone([ -]?(repair|service))?|cell[ -]?phone([ -]?(repair|service))?|mobile([ -]?(phone|repair|service))?)\\M', ' mobilephone ', 'gi');
+  v_value := regexp_replace(v_value, '\m(smart[ -]?phone([ -]?(repair|service))?|cell[ -]?phone([ -]?(repair|service))?|mobile([ -]?(phone|repair|service))?)\M', ' mobilephone ', 'gi');
 
   -- Furniture product terms; interior design is intentionally not aliased.
-  v_value := regexp_replace(v_value, '\\m(sofa(s)?|couch(es)?|wardrobe(s)?|cupboard(s)?|furniture)\\M', ' furniture ', 'gi');
+  v_value := regexp_replace(v_value, '\m(sofa(s)?|couch(es)?|wardrobe(s)?|cupboard(s)?|furniture)\M', ' furniture ', 'gi');
 
   -- Keep word boundaries and collapse punctuation/whitespace consistently.
   v_value := regexp_replace(v_value, '[^[:alnum:]À-ÿ]+', ' ', 'g');
-  return btrim(regexp_replace(v_value, '\\s+', ' ', 'g'));
+  return btrim(regexp_replace(v_value, '\s+', ' ', 'g'));
 end;
 $$;
 
