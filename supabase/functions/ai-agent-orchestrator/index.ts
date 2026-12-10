@@ -64,15 +64,17 @@ Deno.serve(async (req: Request) => {
   try {
     await event("accepted");
     await event("started");
-    const [leads, signals, prospects, discoveryRuns, sourceHealth, agentRuns] = await Promise.all([
+    const [leads, buyerRequestLeads, buyerRequestMatches, signals, prospects, discoveryRuns, sourceHealth, agentRuns] = await Promise.all([
       admin.from("leads").select("id", { count: "exact", head: true }).eq("business_id", businessId),
+      admin.from("leads").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("source", "UrbanLeads Buyer Request"),
+      admin.from("urbanleads_buyer_request_matches").select("id", { count: "exact", head: true }).eq("business_id", businessId),
       admin.from("ai_discovery_signals").select("id", { count: "exact", head: true }).eq("business_id", businessId),
       admin.from("leadpilot_public_prospects").select("id", { count: "exact", head: true }).eq("business_id", businessId),
       admin.from("ai_discovery_runs").select("id, status, source_name, signals_found, leads_created, error_summary, created_at, completed_at").eq("business_id", businessId).order("created_at", { ascending: false }).limit(5),
       admin.from("ai_discovery_source_health").select("source_key, status, last_checked_at, last_success_at, consecutive_failures", { count: "exact" }).eq("business_id", businessId).order("last_checked_at", { ascending: false }).limit(20),
       admin.from("urbanleads_ai_agent_runs").select("id, agent_id, status, error_code, created_at, started_at, completed_at").eq("business_id", businessId).order("created_at", { ascending: false }).limit(10),
     ]);
-    const queryErrors = [leads.error, signals.error, prospects.error, discoveryRuns.error, sourceHealth.error, agentRuns.error].filter(Boolean);
+    const queryErrors = [leads.error, buyerRequestLeads.error, buyerRequestMatches.error, signals.error, prospects.error, discoveryRuns.error, sourceHealth.error, agentRuns.error].filter(Boolean);
     if (queryErrors.length) throw new Error("BUSINESS_AUDIT_QUERY_FAILED");
 
     const output = {
@@ -81,6 +83,8 @@ Deno.serve(async (req: Request) => {
       business_id: businessId,
       counts: {
         crm_leads: leads.count ?? 0,
+        consented_buyer_request_leads: buyerRequestLeads.count ?? 0,
+        buyer_request_matches: buyerRequestMatches.count ?? 0,
         discovery_signals: signals.count ?? 0,
         research_prospects: prospects.count ?? 0,
         source_health_records: sourceHealth.count ?? 0,
