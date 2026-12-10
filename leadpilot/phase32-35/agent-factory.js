@@ -89,6 +89,25 @@
         (run.error_summary ? " · issue: " + String(run.error_summary).slice(0, 180) : "");
       root.append(row);
     }
+    const agentHeading = document.createElement("strong");
+    agentHeading.textContent = "Agent Factory run history";
+    root.append(agentHeading);
+    const agentRuns = Array.isArray(output.recent_agent_runs) ? output.recent_agent_runs : [];
+    if (!agentRuns.length) {
+      const empty = document.createElement("p");
+      empty.className = "small";
+      empty.textContent = "No previous agent executions are recorded for this workspace.";
+      root.append(empty);
+    }
+    for (const run of agentRuns) {
+      const row = document.createElement("p");
+      row.className = "small";
+      const when = run.created_at ? new Date(run.created_at).toLocaleString() : "Date unavailable";
+      row.textContent = when + " · " + String(run.agent_id || "Agent") + " · " +
+        String(run.status || "unknown") +
+        (run.error_code ? " · error code: " + String(run.error_code) : "");
+      root.append(row);
+    }
     const note = document.createElement("p");
     note.className = "small";
     note.textContent = "A discovery signal is not a confirmed buyer enquiry. CRM leads are counted separately; buyer contact is shared only through the explicit-consent flow.";
