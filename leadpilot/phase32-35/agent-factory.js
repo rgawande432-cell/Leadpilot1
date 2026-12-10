@@ -95,6 +95,34 @@
         (run.error_summary ? " · issue: " + String(run.error_summary).slice(0, 180) : "");
       root.append(row);
     }
+
+    const funnelHeading = document.createElement("strong");
+    funnelHeading.textContent = "Latest discovery funnel";
+    root.append(funnelHeading);
+    const funnels = Array.isArray(output.recent_discovery_funnels) ? output.recent_discovery_funnels : [];
+    if (!funnels.length) {
+      const empty = document.createElement("p");
+      empty.className = "small";
+      empty.textContent = "No discovery funnel reports are available yet.";
+      root.append(empty);
+    }
+    for (const funnel of funnels) {
+      const row = document.createElement("p");
+      row.className = "small";
+      const stages = [
+        ["provider results", funnel.provider_results_returned],
+        ["rejected", funnel.qualification_rejected_candidates],
+        ["qualified", funnel.qualified_candidates],
+        ["signals saved", funnel.qualified_signals_upserted],
+        ["new signals", funnel.new_qualified_signals],
+        ["prospects", funnel.prospect_records_created],
+        ["CRM leads", funnel.crm_leads_created]
+      ].map(([label, value]) => label + ": " + (Number.isFinite(value) ? String(value) : "n/a"));
+      row.textContent = (funnel.created_at ? new Date(funnel.created_at).toLocaleString() : "Date unavailable") +
+        " · " + String(funnel.status || "unknown") + " · " + stages.join(" · ") +
+        (funnel.lead_generation_status ? " · " + String(funnel.lead_generation_status) : "");
+      root.append(row);
+    }
     const agentHeading = document.createElement("strong");
     agentHeading.textContent = "Agent Factory run history";
     root.append(agentHeading);
