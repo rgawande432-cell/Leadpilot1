@@ -91,7 +91,7 @@ Deno.serve(async (req: Request) => {
     const [leads, buyerRequestLeads, buyerRequestMatches, signals, prospects, discoveryRuns, sourceHealth, agentRuns] = await Promise.all([
       admin.from("leads").select("id", { count: "exact", head: true }).eq("business_id", businessId),
       admin.from("leads").select("id").eq("business_id", businessId).eq("source", "UrbanLeads Buyer Request"),
-      admin.from("urbanleads_buyer_request_matches").select("id", { count: "exact", head: true }).eq("business_id", businessId),
+      admin.from("urbanleads_buyer_request_matches").select("lead_id").eq("business_id", businessId),
       admin.from("ai_discovery_signals").select("id", { count: "exact", head: true }).eq("business_id", businessId),
       admin.from("leadpilot_public_prospects").select("id", { count: "exact", head: true }).eq("business_id", businessId),
       admin.from("ai_discovery_runs").select("id, status, source_name, signals_found, leads_created, error_summary, created_at, completed_at").eq("business_id", businessId).order("created_at", { ascending: false }).limit(5),
@@ -101,6 +101,10 @@ Deno.serve(async (req: Request) => {
     const queryErrors = [leads.error, buyerRequestLeads.error, buyerRequestMatches.error, signals.error, prospects.error, discoveryRuns.error, sourceHealth.error, agentRuns.error].filter(Boolean);
     if (queryErrors.length) throw new Error("BUSINESS_AUDIT_QUERY_FAILED");
     const buyerRequestLeadIds = (buyerRequestLeads.data ?? []).map((row) => row.id);
+    const buyerRequestMatchLeadIds = new Set((buyerRequestMatches.data ?? []).map((row) => row.lead_id));
+    const buyerRequestLeadIdsSet = new Set(buyerRequestLeadIds);
+    const buyerRequestLeadsMissingMatch = buyerRequestLeadIds.filter((id) => !buyerRequestMatchLeadIds.has(id)).length;
+    const buyerRequestMatchesMissingLead = [...buyerRequestMatchLeadIds].filter((id) => !buyerRequestLeadIdsSet.has(id)).length;
     let buyerRequestFollowupCount = 0;
     if (buyerRequestLeadIds.length) {
       const { data, error } = await admin.from("leadpilot_followups")
@@ -120,7 +124,9 @@ Deno.serve(async (req: Request) => {
         consented_buyer_request_leads: buyerRequestLeadIds.length,
         buyer_request_leads_with_followup: buyerRequestFollowupCount,
         buyer_request_leads_missing_followup: Math.max(0, buyerRequestLeadIds.length - buyerRequestFollowupCount),
-        buyer_request_matches: buyerRequestMatches.count ?? 0,
+        buyer_request_matches: buyerRequestMatchLeadIds.size,
+        buyer_request_leads_missing_match: buyerRequestLeadsMissingMatch,
+        buyer_request_matches_missing_crm_lead: buyerRequestMatchesMissingLead,
         discovery_signals: signals.count ?? 0,
         research_prospects: prospects.count ?? 0,
         source_health_records: sourceHealth.count ?? 0,
