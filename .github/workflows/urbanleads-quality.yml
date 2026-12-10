@@ -131,6 +131,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261211010000_urbanleads_category_synonym_matching.sql
+      - name: Apply standalone AC category boundary fix
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261211020000_urbanleads_ac_category_boundary_fix.sql
       - name: Verify universal category synonym matching
         env:
           PGPASSWORD: postgres
