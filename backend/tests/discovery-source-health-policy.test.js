@@ -1,3 +1,10 @@
 import test from "node:test";import assert from "node:assert/strict";import{isSourceCoolingDown,sourceRunStatus}from"../../supabase/functions/leadpilot-discovery-worker/source-health-policy.js";
 test("source cooldown activates after repeated failures for 30 minutes",()=>{const now=Date.parse("2026-12-02T10:00:00Z");assert.equal(isSourceCoolingDown({status:"failed",consecutive_failures:1,last_checked_at:"2026-12-02T09:55:00Z"},now),false);assert.equal(isSourceCoolingDown({status:"failed",consecutive_failures:2,last_checked_at:"2026-12-02T09:55:00Z"},now),true);assert.equal(isSourceCoolingDown({status:"failed",consecutive_failures:3,last_checked_at:"2026-12-02T09:20:00Z"},now),false);});
 test("cooldown helper never skips healthy or disabled sources",()=>{assert.equal(isSourceCoolingDown({status:"healthy",consecutive_failures:4,last_checked_at:"2026-12-02T09:55:00Z"},Date.parse("2026-12-02T10:00:00Z")),false);assert.equal(sourceRunStatus(false,0,0), "disabled");assert.equal(sourceRunStatus(true,2,1),"degraded");});
+test("all attempted sources failing marks the run failed, including an optional provider",()=>{
+ assert.equal(allAttemptedSourcesFailed([{source:"searxng",successes:0,failures:4},{source:"bluesky",successes:0,failures:3}]),true);
+ assert.equal(allAttemptedSourcesFailed([{source:"searxng",successes:1,failures:3},{source:"bluesky",successes:0,failures:2}]),false);
+ assert.equal(allAttemptedSourcesFailed([{source:"tavily",successes:0,failures:1}]),true);
+ assert.equal(allAttemptedSourcesFailed([]),false);
+ assert.equal(allAttemptedSourcesFailed([{source:"cooldown",successes:0,failures:0}]),false);
+});
