@@ -42,6 +42,59 @@
     }
   };
 
+  const renderOperationalDiagnostics = (output) => {
+    const root = byId("agentFactoryResults");
+    if (!root) return;
+    const heading = document.createElement("h3");
+    heading.textContent = "Discovery operations";
+    root.append(heading);
+
+    const sourceHeading = document.createElement("strong");
+    sourceHeading.textContent = "Source health";
+    root.append(sourceHeading);
+    const sources = Array.isArray(output.source_health) ? output.source_health : [];
+    if (!sources.length) {
+      const empty = document.createElement("p");
+      empty.className = "small";
+      empty.textContent = "No source health checks have been recorded for this workspace yet.";
+      root.append(empty);
+    }
+    for (const source of sources) {
+      const row = document.createElement("p");
+      row.className = "small";
+      const checked = source.last_checked_at ? new Date(source.last_checked_at).toLocaleString() : "Not checked";
+      row.textContent = String(source.source_key || "Source") + " · " +
+        String(source.status || "unknown") + " · checked " + checked +
+        " · consecutive failures: " + String(Number(source.consecutive_failures || 0));
+      root.append(row);
+    }
+
+    const runHeading = document.createElement("strong");
+    runHeading.textContent = "Recent discovery runs";
+    root.append(runHeading);
+    const runs = Array.isArray(output.recent_discovery_runs) ? output.recent_discovery_runs : [];
+    if (!runs.length) {
+      const empty = document.createElement("p");
+      empty.className = "small";
+      empty.textContent = "No discovery run history is available yet.";
+      root.append(empty);
+    }
+    for (const run of runs) {
+      const row = document.createElement("p");
+      row.className = "small";
+      const when = run.created_at ? new Date(run.created_at).toLocaleString() : "Date unavailable";
+      row.textContent = when + " · " + String(run.status || "unknown") +
+        " · signals: " + String(Number(run.signals_found || 0)) +
+        " · CRM leads created: " + String(Number(run.leads_created || 0)) +
+        (run.error_summary ? " · issue: " + String(run.error_summary).slice(0, 180) : "");
+      root.append(row);
+    }
+    const note = document.createElement("p");
+    note.className = "small";
+    note.textContent = "A discovery signal is not a confirmed buyer enquiry. CRM leads are counted separately; buyer contact is shared only through the explicit-consent flow.";
+    root.append(note);
+  };
+
   const renderModelCatalog = (payload) => {
     const root = byId("modelFactoryResults");
     if (!root) return;
@@ -152,6 +205,7 @@
           throw new Error((data && data.error) || "Agent did not return a valid audit result.");
         }
         renderCounts(data.output);
+        renderOperationalDiagnostics(data.output);
         setStatus("Audit completed successfully · Run ID: " + String(data.run_id || "recorded"));
       } catch (error) {
         setStatus("Audit could not complete: " + String(error && error.message ? error.message : "Please retry."));
