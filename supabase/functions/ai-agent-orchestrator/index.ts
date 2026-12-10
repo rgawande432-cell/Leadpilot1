@@ -90,7 +90,7 @@ Deno.serve(async (req: Request) => {
     await event("started");
     const [leads, buyerRequestLeads, buyerRequestMatches, signals, prospects, discoveryRuns, sourceHealth, agentRuns] = await Promise.all([
       admin.from("leads").select("id", { count: "exact", head: true }).eq("business_id", businessId),
-      admin.from("leads").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("source", "UrbanLeads Buyer Request"),
+      admin.from("leads").select("id").eq("business_id", businessId).eq("source", "UrbanLeads Buyer Request"),
       admin.from("urbanleads_buyer_request_matches").select("id", { count: "exact", head: true }).eq("business_id", businessId),
       admin.from("ai_discovery_signals").select("id", { count: "exact", head: true }).eq("business_id", businessId),
       admin.from("leadpilot_public_prospects").select("id", { count: "exact", head: true }).eq("business_id", businessId),
@@ -100,6 +100,16 @@ Deno.serve(async (req: Request) => {
     ]);
     const queryErrors = [leads.error, buyerRequestLeads.error, buyerRequestMatches.error, signals.error, prospects.error, discoveryRuns.error, sourceHealth.error, agentRuns.error].filter(Boolean);
     if (queryErrors.length) throw new Error("BUSINESS_AUDIT_QUERY_FAILED");
+    const buyerRequestLeadIds = (buyerRequestLeads.data ?? []).map((row) => row.id);
+    let buyerRequestFollowupCount = 0;
+    if (buyerRequestLeadIds.length) {
+      const { count, error } = await admin.from("leadpilot_followups")
+        .select("id", { count: "exact", head: true })
+        .eq("business_id", businessId)
+        .in("lead_id", buyerRequestLeadIds);
+      if (error) throw new Error("BUYER_REQUEST_FOLLOWUP_AUDIT_FAILED");
+      buyerRequestFollowupCount = count ?? 0;
+    }
 
     const output = {
       audit_type: "read_only_lead_quality_snapshot",
@@ -107,7 +117,9 @@ Deno.serve(async (req: Request) => {
       business_id: businessId,
       counts: {
         crm_leads: leads.count ?? 0,
-        consented_buyer_request_leads: buyerRequestLeads.count ?? 0,
+        consented_buyer_request_leads: buyerRequestLeadIds.length,
+        buyer_request_leads_with_followup: buyerRequestFollowupCount,
+        buyer_request_leads_missing_followup: Math.max(0, buyerRequestLeadIds.length - buyerRequestFollowupCount),
         buyer_request_matches: buyerRequestMatches.count ?? 0,
         discovery_signals: signals.count ?? 0,
         research_prospects: prospects.count ?? 0,
