@@ -69,7 +69,7 @@ Deno.serve(async (req: Request) => {
       admin.from("ai_discovery_signals").select("id", { count: "exact", head: true }).eq("business_id", businessId),
       admin.from("leadpilot_public_prospects").select("id", { count: "exact", head: true }).eq("business_id", businessId),
       admin.from("ai_discovery_runs").select("id, status, source_name, signals_found, leads_created, error_summary, created_at, completed_at").eq("business_id", businessId).order("created_at", { ascending: false }).limit(5),
-      admin.from("ai_discovery_source_health").select("source_key, status, last_checked_at, last_success_at, consecutive_failures").eq("business_id", businessId).order("last_checked_at", { ascending: false }).limit(20),
+      admin.from("ai_discovery_source_health").select("source_key, status, last_checked_at, last_success_at, consecutive_failures", { count: "exact" }).eq("business_id", businessId).order("last_checked_at", { ascending: false }).limit(20),
     ]);
     const queryErrors = [leads.error, signals.error, prospects.error, discoveryRuns.error, sourceHealth.error].filter(Boolean);
     if (queryErrors.length) throw new Error("BUSINESS_AUDIT_QUERY_FAILED");
@@ -82,7 +82,7 @@ Deno.serve(async (req: Request) => {
         crm_leads: leads.count ?? 0,
         discovery_signals: signals.count ?? 0,
         research_prospects: prospects.count ?? 0,
-        source_health_records: sourceHealth.data?.length ?? 0,
+        source_health_records: sourceHealth.count ?? 0,
       },
       latest_discovery_run: discoveryRuns.data?.[0] ?? null,
       recent_discovery_runs: (discoveryRuns.data ?? []).map((row) => ({ id: row.id, status: row.status, source_name: row.source_name, signals_found: row.signals_found, leads_created: row.leads_created, error_summary: row.error_summary, created_at: row.created_at, completed_at: row.completed_at })),
