@@ -18,6 +18,8 @@
       ["Buyer-request leads with follow-up", counts.buyer_request_leads_with_followup],
       ["Buyer-request leads missing follow-up", counts.buyer_request_leads_missing_followup],
       ["Buyer-request business matches", counts.buyer_request_matches],
+      ["Buyer-request leads missing match record", counts.buyer_request_leads_missing_match],
+      ["Match records without buyer-request CRM lead", counts.buyer_request_matches_missing_crm_lead],
       ["Discovery signals", counts.discovery_signals],
       ["Research prospects", counts.research_prospects],
       ["Source health records", counts.source_health_records]
