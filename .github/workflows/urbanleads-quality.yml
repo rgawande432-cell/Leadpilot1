@@ -135,6 +135,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/verify-category-synonyms.sql
+      - name: Verify buyer request end-to-end matching, consent and no-match privacy
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/verify-buyer-request-end-to-end.sql
       - name: Apply AI Agent Factory foundation migration
         env:
           PGPASSWORD: postgres
