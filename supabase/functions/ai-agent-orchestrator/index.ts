@@ -77,11 +77,24 @@ Deno.serve(async (req: Request) => {
         .from("urbanleads_ai_agent_run_events")
         .select("run_id, event_type, created_at")
         .in("run_id", runIds)
-        .order("created_at", { ascending: true });
+        .order("created_at", { ascending: false })
+        .limit(100);
       if (error) return respond(500, { success: false, error: "Could not load agent run events" });
       events = data || [];
     }
     return respond(200, { success: true, action: "history", runs: runs || [], events });
+  }
+
+  // Bound owner-triggered audit execution to prevent accidental or abusive run creation.
+  const runWindowStart = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const { count: recentRunCount, error: runLimitError } = await admin
+    .from("urbanleads_ai_agent_runs")
+    .select("id", { count: "exact", head: true })
+    .eq("business_id", businessId)
+    .gte("created_at", runWindowStart);
+  if (runLimitError) return respond(500, { success: false, error: "Could not verify agent execution limit" });
+  if ((recentRunCount ?? 0) >= 10) {
+    return respond(429, { success: false, error: "Agent run limit reached. Please try again later.", retry_after: "1 hour" });
   }
 
   const { data: agent, error: agentError } = await admin
