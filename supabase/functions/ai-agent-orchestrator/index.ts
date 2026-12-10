@@ -103,12 +103,12 @@ Deno.serve(async (req: Request) => {
     const buyerRequestLeadIds = (buyerRequestLeads.data ?? []).map((row) => row.id);
     let buyerRequestFollowupCount = 0;
     if (buyerRequestLeadIds.length) {
-      const { count, error } = await admin.from("leadpilot_followups")
-        .select("id", { count: "exact", head: true })
+      const { data, error } = await admin.from("leadpilot_followups")
+        .select("lead_id")
         .eq("business_id", businessId)
         .in("lead_id", buyerRequestLeadIds);
       if (error) throw new Error("BUYER_REQUEST_FOLLOWUP_AUDIT_FAILED");
-      buyerRequestFollowupCount = count ?? 0;
+      buyerRequestFollowupCount = new Set((data ?? []).map((row) => row.lead_id)).size;
     }
 
     const output = {
