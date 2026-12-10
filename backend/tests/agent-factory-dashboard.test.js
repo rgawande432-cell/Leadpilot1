@@ -141,6 +141,7 @@ test("Lead Quality Audit paginates buyer-request reconciliation and fails closed
   assert.ok(orchestrator.includes("const PAGE_SIZE = 1000"));
   assert.ok(orchestrator.includes("const MAX_AUDIT_ROWS = 10000"));
   assert.ok(orchestrator.includes("readAllPages"));
+  assert.ok(orchestrator.includes("PromiseLike<{ data: any[] | null; error: any }>"));
   assert.ok(orchestrator.includes(".range(from, to)"));
   assert.ok(orchestrator.includes("AGENT_AUDIT_ROW_LIMIT_EXCEEDED"));
   assert.ok(orchestrator.includes('count: "exact", head: true'));
