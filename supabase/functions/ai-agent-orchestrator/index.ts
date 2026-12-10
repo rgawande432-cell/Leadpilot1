@@ -131,9 +131,14 @@ Deno.serve(async (req: Request) => {
     const buyerRequestFollowupLeadIds = new Set<string>();
     for (let index = 0; index < buyerRequestLeadIds.length; index += 500) {
       const batch = buyerRequestLeadIds.slice(index, index + 500);
-      const followups = await readAllPages((from, to) => admin.from("leadpilot_followups")
-        .select("lead_id").eq("business_id", businessId).in("lead_id", batch)
-        .order("lead_id", { ascending: true }).range(from, to));
+      let followups: any[];
+      try {
+        followups = await readAllPages((from, to) => admin.from("leadpilot_followups")
+          .select("lead_id").eq("business_id", businessId).in("lead_id", batch)
+          .order("lead_id", { ascending: true }).range(from, to));
+      } catch {
+        throw new Error("BUYER_REQUEST_FOLLOWUP_AUDIT_FAILED");
+      }
       for (const row of followups) buyerRequestFollowupLeadIds.add(row.lead_id);
     }
     const buyerRequestFollowupCount = buyerRequestFollowupLeadIds.size;
