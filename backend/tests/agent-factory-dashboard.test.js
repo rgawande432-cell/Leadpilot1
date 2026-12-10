@@ -78,6 +78,15 @@ test("Lead Quality Audit distinguishes consent-based buyer-request leads from di
 });
 
 
+test("Agent Factory bounds audit execution and persisted event history", () => {
+  assert.ok(orchestrator.includes("60 * 60 * 1000"));
+  assert.ok(orchestrator.includes(".gte(\"created_at\", runWindowStart)"));
+  assert.ok(orchestrator.includes("(recentRunCount ?? 0) >= 10"));
+  assert.ok(orchestrator.includes("status: 429"));
+  assert.ok(orchestrator.includes(".limit(100)"));
+  assert.ok(orchestrator.includes(".order(\"created_at\", { ascending: false })"));
+});
+
 test("Agent Factory exposes a read-only owner-verified run history action", () => {
   assert.ok(html.includes('id="loadAgentRunHistory"'));
   assert.ok(client.includes('action: "history"'));
