@@ -266,7 +266,12 @@
         const eventMap = new Map();
         for (const event of data.events) {
           if (!eventMap.has(event.run_id)) eventMap.set(event.run_id, []);
-          eventMap.get(event.run_id).push(event.event_type);
+          eventMap.get(event.run_id).push(event);
+        }
+        // The API returns newest-first for bounded retrieval; display each run's
+        // events oldest-first so the timeline reads in execution order.
+        for (const events of eventMap.values()) {
+          events.sort((a, b) => Date.parse(a.created_at || "") - Date.parse(b.created_at || ""));
         }
         if (!data.runs.length) {
           const empty = document.createElement("p");
@@ -283,7 +288,7 @@
           detail.textContent = (run.created_at ? new Date(run.created_at).toLocaleString() : "Date unavailable") +
             " · Run ID: " + String(run.id);
           const events = document.createElement("span");
-          events.textContent = "Events: " + ((eventMap.get(run.id) || []).join(" → ") || "No event records");
+          events.textContent = "Events: " + ((eventMap.get(run.id) || []).map((event) => String(event.event_type || "event")).join(" → ") || "No event records");
           row.append(title, detail, events);
           if (run.error_code) {
             const error = document.createElement("span");
