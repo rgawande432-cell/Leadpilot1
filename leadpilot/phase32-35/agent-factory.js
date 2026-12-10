@@ -170,6 +170,7 @@
     const selector = byId("agentFactoryBusiness");
     const runButton = byId("runLeadQualityAudit");
     const refreshButton = byId("refreshAgentFactory");
+    const historyButton = byId("loadAgentRunHistory");
     const modelButton = byId("loadModelCatalog");
     if (!selector || !runButton || !refreshButton) return;
 
@@ -236,6 +237,69 @@
       }
     });
     refreshButton.addEventListener("click", refreshBusinesses);
+    if (historyButton) historyButton.addEventListener("click", async () => {
+      const businessId = selector.value;
+      if (!businessId) {
+        setStatus("Choose a business workspace first.");
+        return;
+      }
+      historyButton.disabled = true;
+      if (runButton) runButton.disabled = true;
+      const root = byId("agentFactoryResults");
+      if (root) root.replaceChildren();
+      setStatus("Loading persisted Agent Factory run history…");
+      try {
+        const { data, error } = await db.functions.invoke("ai-agent-orchestrator", {
+          body: { business_id: businessId, action: "history" }
+        });
+        if (error) throw error;
+        if (!data || data.success !== true || !Array.isArray(data.runs) || !Array.isArray(data.events)) {
+          throw new Error((data && data.error) || "Run history response was invalid.");
+        }
+        const heading = document.createElement("h3");
+        heading.textContent = "Agent Factory run history · latest 20";
+        root.append(heading);
+        const eventMap = new Map();
+        for (const event of data.events) {
+          if (!eventMap.has(event.run_id)) eventMap.set(event.run_id, []);
+          eventMap.get(event.run_id).push(event.event_type);
+        }
+        if (!data.runs.length) {
+          const empty = document.createElement("p");
+          empty.className = "small";
+          empty.textContent = "No agent executions have been recorded for this workspace.";
+          root.append(empty);
+        }
+        for (const run of data.runs) {
+          const row = document.createElement("article");
+          row.className = "stat";
+          const title = document.createElement("strong");
+          title.textContent = String(run.agent_id || "Agent") + " · " + String(run.status || "unknown");
+          const detail = document.createElement("span");
+          detail.textContent = (run.created_at ? new Date(run.created_at).toLocaleString() : "Date unavailable") +
+            " · Run ID: " + String(run.id);
+          const events = document.createElement("span");
+          events.textContent = "Events: " + ((eventMap.get(run.id) || []).join(" → ") || "No event records");
+          row.append(title, detail, events);
+          if (run.error_code) {
+            const error = document.createElement("span");
+            error.textContent = "Error code: " + String(run.error_code);
+            row.append(error);
+          }
+          root.append(row);
+        }
+        const note = document.createElement("p");
+        note.className = "small";
+        note.textContent = "History is read-only. Event payloads and business data are not exposed in this view.";
+        root.append(note);
+        setStatus("Loaded " + data.runs.length + " persisted agent run(s).");
+      } catch (error) {
+        setStatus("Could not load run history: " + String(error && error.message ? error.message : "Please retry."));
+      } finally {
+        historyButton.disabled = false;
+        if (runButton) runButton.disabled = false;
+      }
+    });
     if (modelButton) modelButton.addEventListener("click", async () => {
       const businessId = selector.value;
       const status = byId("modelFactoryStatus");
