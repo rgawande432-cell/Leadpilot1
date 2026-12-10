@@ -28,6 +28,44 @@ BEGIN
     RAISE EXCEPTION 'Wardrobe did not normalize to furniture';
   END IF;
 
+  -- Expanded Indian service and retail terminology.
+  IF public.urbanleads_normalize_category('civil contractor') <> 'construction' THEN
+    RAISE EXCEPTION 'Civil contractor did not normalize to construction';
+  END IF;
+  IF public.urbanleads_normalize_category('building construction service') <> 'construction' THEN
+    RAISE EXCEPTION 'Building construction service did not normalize to construction';
+  END IF;
+  IF public.urbanleads_normalize_category('electrician') <> 'electrical' THEN
+    RAISE EXCEPTION 'Electrician did not normalize to electrical';
+  END IF;
+  IF public.urbanleads_normalize_category('electrical wiring service') <> 'electrical' THEN
+    RAISE EXCEPTION 'Electrical wiring service did not normalize to electrical';
+  END IF;
+  IF public.urbanleads_normalize_category('plumber') <> 'plumbing' THEN
+    RAISE EXCEPTION 'Plumber did not normalize to plumbing';
+  END IF;
+  IF public.urbanleads_normalize_category('pipe fitting') <> 'plumbing' THEN
+    RAISE EXCEPTION 'Pipe fitting did not normalize to plumbing';
+  END IF;
+  IF public.urbanleads_normalize_category('fridge repair') <> 'appliances' THEN
+    RAISE EXCEPTION 'Fridge repair did not normalize to appliances';
+  END IF;
+  IF public.urbanleads_normalize_category('washing machine service') <> 'appliances' THEN
+    RAISE EXCEPTION 'Washing machine service did not normalize to appliances';
+  END IF;
+  IF public.urbanleads_normalize_category('car repair') <> 'automotive' THEN
+    RAISE EXCEPTION 'Car repair did not normalize to automotive';
+  END IF;
+  IF public.urbanleads_normalize_category('bike service') <> 'automotive' THEN
+    RAISE EXCEPTION 'Bike service did not normalize to automotive';
+  END IF;
+  IF public.urbanleads_normalize_category('apparel') <> 'clothing' THEN
+    RAISE EXCEPTION 'Apparel did not normalize to clothing';
+  END IF;
+  IF public.urbanleads_normalize_category('readymade garments') <> 'clothing' THEN
+    RAISE EXCEPTION 'Readymade garments did not normalize to clothing';
+  END IF;
+
   -- Adjacent but distinct categories must not collapse into the same group.
   IF public.urbanleads_normalize_category('interior design') =
      public.urbanleads_normalize_category('furniture') THEN
