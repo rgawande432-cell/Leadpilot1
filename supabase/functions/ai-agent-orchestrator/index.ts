@@ -35,14 +35,38 @@ Deno.serve(async (req: Request) => {
 
   const businessId = String(body.business_id || "").trim();
   const agentId = String(body.agent_id || "").trim();
+  const action = String(body.action || "run").trim();
   if (!/^[0-9a-f-]{36}$/i.test(businessId)) return respond(400, { success: false, error: "Valid business_id required" });
-  if (agentId !== "lead_quality_audit") return respond(400, { success: false, error: "This agent is not enabled for execution yet" });
+  if (action !== "run" && action !== "history") return respond(400, { success: false, error: "Unsupported action" });
+  if (action === "run" && agentId !== "lead_quality_audit") return respond(400, { success: false, error: "This agent is not enabled for execution yet" });
 
   const admin = createClient(url, serviceKey);
   const { data: business, error: businessError } = await admin
     .from("businesses").select("id, owner_user_id").eq("id", businessId).maybeSingle();
   if (businessError) return respond(500, { success: false, error: "Could not verify business access" });
   if (!business || business.owner_user_id !== user.id) return respond(403, { success: false, error: "Business access denied" });
+
+  if (action === "history") {
+    const { data: runs, error: historyError } = await admin
+      .from("urbanleads_ai_agent_runs")
+      .select("id, agent_id, status, error_code, created_at, started_at, completed_at")
+      .eq("business_id", businessId)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (historyError) return respond(500, { success: false, error: "Could not load agent run history" });
+    const runIds = (runs || []).map((row) => row.id);
+    let events: Array<{ run_id: string; event_type: string; created_at: string }> = [];
+    if (runIds.length) {
+      const { data, error } = await admin
+        .from("urbanleads_ai_agent_run_events")
+        .select("run_id, event_type, created_at")
+        .in("run_id", runIds)
+        .order("created_at", { ascending: true });
+      if (error) return respond(500, { success: false, error: "Could not load agent run events" });
+      events = data || [];
+    }
+    return respond(200, { success: true, action: "history", runs: runs || [], events });
+  }
 
   const { data: agent, error: agentError } = await admin
     .from("urbanleads_ai_agents").select("id, lifecycle_status, execution_mode").eq("id", agentId).maybeSingle();
