@@ -82,7 +82,7 @@ test("Agent Factory bounds audit execution and persisted event history", () => {
   assert.ok(orchestrator.includes("60 * 60 * 1000"));
   assert.ok(orchestrator.includes(".gte(\"created_at\", runWindowStart)"));
   assert.ok(orchestrator.includes("(recentRunCount ?? 0) >= 10"));
-  assert.ok(orchestrator.includes("status: 429"));
+  assert.ok(orchestrator.includes("respond(429,"));
   assert.ok(orchestrator.includes(".limit(100)"));
   assert.ok(orchestrator.includes(".order(\"created_at\", { ascending: false })"));
 });
