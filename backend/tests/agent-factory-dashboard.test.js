@@ -76,3 +76,16 @@ test("Lead Quality Audit distinguishes consent-based buyer-request leads from di
   assert.ok(client.includes('Consent-based buyer-request leads'));
   assert.ok(client.includes('Buyer-request business matches'));
 });
+
+
+test("Agent Factory exposes a read-only owner-verified run history action", () => {
+  assert.ok(html.includes('id="loadAgentRunHistory"'));
+  assert.ok(client.includes('action: "history"'));
+  assert.ok(client.includes('Agent Factory run history · latest 20'));
+  assert.ok(client.includes('History is read-only'));
+  assert.ok(orchestrator.includes('action === "history"'));
+  assert.ok(orchestrator.includes('.eq("business_id", businessId)'));
+  assert.ok(orchestrator.includes('.in("run_id", runIds)'));
+  assert.ok(orchestrator.includes('select("run_id, event_type, created_at")'));
+  assert.ok(!orchestrator.includes('select("run_id, event_type, detail'));
+});
