@@ -15,6 +15,8 @@
     const labels = [
       ["CRM leads · all sources", counts.crm_leads],
       ["Consent-based buyer-request leads", counts.consented_buyer_request_leads],
+      ["Buyer-request leads with follow-up", counts.buyer_request_leads_with_followup],
+      ["Buyer-request leads missing follow-up", counts.buyer_request_leads_missing_followup],
       ["Buyer-request business matches", counts.buyer_request_matches],
       ["Discovery signals", counts.discovery_signals],
       ["Research prospects", counts.research_prospects],
