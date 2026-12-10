@@ -13,7 +13,9 @@
     root.replaceChildren();
     const counts = output && output.counts ? output.counts : {};
     const labels = [
-      ["CRM leads", counts.crm_leads],
+      ["CRM leads · all sources", counts.crm_leads],
+      ["Consent-based buyer-request leads", counts.consented_buyer_request_leads],
+      ["Buyer-request business matches", counts.buyer_request_matches],
       ["Discovery signals", counts.discovery_signals],
       ["Research prospects", counts.research_prospects],
       ["Source health records", counts.source_health_records]
