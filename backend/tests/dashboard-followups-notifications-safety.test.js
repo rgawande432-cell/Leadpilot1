@@ -82,3 +82,18 @@ test("opening a linked follow-up refreshes CRM before reporting a stale enquiry"
   assert.match(followups, /if\(!leadButton\)\{await load\(\);leadButton=document\.querySelector/);
   assert.match(followups, /linked CRM enquiry is no longer available for this business/);
 });
+
+
+test("UrbanBuying digital marketing services are available in the existing dashboard", () => {
+  assert.match(html, /data-nav="marketingServices">Marketing Services/);
+  assert.match(html, /id="marketingServices"/);
+  for (const service of ["Website Development", "Facebook Ads", "Instagram Ads", "Google Ads", "Branding"]) {
+    assert.ok(html.includes(service), "missing service card: " + service);
+  }
+  assert.match(html, /Ad spend is separate and paid directly by the client to Meta/);
+  assert.match(html, /Ad spend is separate and paid directly by the client to Google/);
+  assert.match(html, /id="copyMarketingBrief"/);
+  assert.match(html, /navigator\.clipboard\.writeText\(brief\)/);
+  assert.match(html, /No request has been sent/);
+  assert.match(html, /marketing-service-grid[\s\S]*?grid-template-columns:1fr/);
+});
