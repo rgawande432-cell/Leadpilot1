@@ -111,7 +111,10 @@
       row.className = "small";
       const stages = [
         ["provider results", funnel.provider_results_returned],
-        ["rejected", funnel.qualification_rejected_candidates],
+        ["approved public-post URLs", funnel.approved_public_post_urls],
+        ["non-post results filtered", funnel.rejected_non_post_results],
+        ["customer posts reviewed", funnel.public_customer_posts],
+        ["buyer candidates rejected", funnel.qualification_rejected_candidates],
         ["qualified", funnel.qualified_candidates],
         ["signals saved", funnel.qualified_signals_upserted],
         ["new signals", funnel.new_qualified_signals],
@@ -120,8 +123,20 @@
       ].map(([label, value]) => label + ": " + (Number.isFinite(value) ? String(value) : "n/a"));
       row.textContent = (funnel.created_at ? new Date(funnel.created_at).toLocaleString() : "Date unavailable") +
         " · " + String(funnel.status || "unknown") + " · " + stages.join(" · ") +
+        (funnel.external_search_status ? " · source: " + String(funnel.external_search_status) : "") +
         (funnel.lead_generation_status ? " · " + String(funnel.lead_generation_status) : "");
       root.append(row);
+      const reasons = funnel.qualification_rejection_reasons && typeof funnel.qualification_rejection_reasons === "object"
+        ? Object.entries(funnel.qualification_rejection_reasons).filter(([key, value]) => /^[a-z0-9_]{1,64}$/i.test(key) && Number.isFinite(value) && value > 0)
+        : [];
+      if (reasons.length) {
+        const detail = document.createElement("p");
+        detail.className = "small";
+        detail.textContent = "Qualification rejection reasons: " + reasons
+          .sort((a, b) => b[1] - a[1])
+          .map(([key, value]) => String(key) + " (" + String(value) + ")").join(" · ");
+        root.append(detail);
+      }
     }
     const agentHeading = document.createElement("strong");
     agentHeading.textContent = "Agent Factory run history";
