@@ -40,6 +40,17 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
+    SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND c.relname='urbanbuying_service_admins' AND c.relrowsecurity
+  ) THEN
+    RAISE EXCEPTION 'Service admin allowlist must have RLS enabled';
+  END IF;
+  IF has_table_privilege('authenticated','public.urbanbuying_service_admins','SELECT')
+     OR has_table_privilege('anon','public.urbanbuying_service_admins','SELECT') THEN
+    RAISE EXCEPTION 'Service admin allowlist must not be readable by client roles';
+  END IF;
+
+  IF NOT EXISTS (
     SELECT 1 FROM information_schema.columns
     WHERE table_schema='public' AND table_name='urbanbuying_service_enquiries'
       AND column_name='requester_user_id' AND is_nullable='NO'
