@@ -113,11 +113,25 @@ test("Agent Factory workspace refresh handles connection errors and stale respon
   assert.ok(client.includes("connection issue. Please retry."));
 });
 
-test("Model Factory endpoint restricts CORS to UrbanBuying origins", () => {
+test("Model Factory endpoint restricts CORS to UrbanBuying and trusted project previews", () => {
   assert.ok(modelCatalog.includes('new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"])'));
   assert.ok(modelCatalog.includes("allowedOrigins.has(origin)"));
+  assert.ok(modelCatalog.includes("parsed.protocol === \"https:\" && parsed.origin === origin"));
+  assert.ok(modelCatalog.includes("/^leadpilot1-[a-z0-9-]+-rgawande432-2767\\\\.vercel\\\\.app$/"));
   assert.ok(modelCatalog.includes('"Vary": "Origin"'));
   assert.equal(modelCatalog.includes('"Access-Control-Allow-Origin": "*"'), false);
+});
+
+test("Agent Factory CORS allows only trusted UrbanLeads preview hosts and production origins", () => {
+  assert.ok(orchestrator.includes('new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"])'));
+  assert.ok(orchestrator.includes("parsed.protocol === \"https:\" && parsed.origin === origin"));
+  assert.ok(orchestrator.includes("/^leadpilot1-[a-z0-9-]+-rgawande432-2767\\\\.vercel\\\\.app$/"));
+  assert.equal(orchestrator.includes('"Access-Control-Allow-Origin": "*"'), false);
+});
+
+test("Agent Factory rejects non-object JSON request bodies", () => {
+  assert.ok(orchestrator.includes('typeof body !== "object" || Array.isArray(body)'));
+  assert.ok(orchestrator.includes('error: "JSON object required"'));
 });
 
 test("Model Factory endpoint validates canonical business UUIDs and JSON object bodies", () => {
