@@ -46,7 +46,7 @@ create policy "Users can submit own UrbanBuying service enquiries"
       business_id is null
       or exists (
         select 1 from public.businesses b
-        where b.id = business_id
+        where b.id = urbanbuying_service_enquiries.business_id
           and b.owner_user_id = (select auth.uid())
       )
     )
