@@ -8,6 +8,7 @@ const client = readFileSync(new URL("../../leadpilot/phase32-35/agent-factory.js
 const modelCatalog = readFileSync(new URL("../../supabase/functions/ai-model-catalog/index.ts", import.meta.url), "utf8");
 const orchestrator = readFileSync(new URL("../../supabase/functions/ai-agent-orchestrator/index.ts", import.meta.url), "utf8");
 const quotaMigration = readFileSync(new URL("../../supabase/migrations/20261211210000_urbanleads_agent_atomic_run_quota.sql", import.meta.url), "utf8");
+const terminalMigration = readFileSync(new URL("../../supabase/migrations/20261211220000_urbanleads_agent_atomic_terminal_state.sql", import.meta.url), "utf8");
 
 test("dashboard exposes a business-scoped Agent Factory panel", () => {
   assert.ok(html.includes('id="agentFactoryPanel"'));
