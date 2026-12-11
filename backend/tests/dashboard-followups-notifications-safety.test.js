@@ -127,7 +127,7 @@ test("Service enquiry admin inbox is hidden unless the server authorizes an allo
   assert.match(html, /action:'update',id:item\.id,status:select\.value/);
   assert.match(adminFunction, /auth\.getUser\(token\)/);
   assert.match(adminFunction, /from\("urbanbuying_service_admins"\)/);
-  assert.match(adminFunction, /if \(!adminRow\) return respond\(403/);
+  assert.match(adminFunction, /if \(!adminRow\) return respond\(req, 403/);
   assert.match(adminFunction, /const allowed = \["submitted", "reviewing", "contacted", "in_progress", "completed", "closed"\]/);
   assert.match(migration, /urbanbuying_service_admins/);
   assert.match(migration, /revoke all on public\.urbanbuying_service_admins from public, anon, authenticated/i);
