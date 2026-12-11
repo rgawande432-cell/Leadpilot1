@@ -8,9 +8,10 @@ CREATE OR REPLACE FUNCTION auth.uid()
 RETURNS uuid
 LANGUAGE sql
 STABLE
-AS 'SELECT nullif(current_setting(''request.jwt.claim.sub'', true), '''')::uuid;'
-$;
-DO $$ BEGIN
+AS $function$
+  SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
+$function$;
+DO $ BEGIN
   CREATE ROLE anon NOLOGIN;
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN
