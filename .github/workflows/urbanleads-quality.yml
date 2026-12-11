@@ -147,6 +147,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209150000_urbanleads_ai_agent_factory_foundation.sql
+      - name: Enforce immutable AI Agent Factory run events
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261211030000_urbanleads_agent_event_immutability.sql
       - name: Verify AI Agent Factory access and catalog
         env:
           PGPASSWORD: postgres
