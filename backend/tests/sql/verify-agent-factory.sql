@@ -91,4 +91,4 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Agent Factory terminal-state RPC must pin SECURITY DEFINER search_path';
   END IF;
-\nEND $;
+END $$;
