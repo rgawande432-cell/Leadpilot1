@@ -102,6 +102,19 @@ test("Agent Factory bounds audit execution and persisted event history", () => {
   assert.ok(orchestrator.includes(".order(\"created_at\", { ascending: false })"));
 });
 
+test("Model Factory endpoint restricts CORS to UrbanBuying origins", () => {
+  assert.ok(modelCatalog.includes('new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"])'));
+  assert.ok(modelCatalog.includes("allowedOrigins.has(origin)"));
+  assert.ok(modelCatalog.includes('"Vary": "Origin"'));
+  assert.equal(modelCatalog.includes('"Access-Control-Allow-Origin": "*"'), false);
+});
+
+test("Model Factory endpoint validates canonical business UUIDs and JSON object bodies", () => {
+  assert.ok(modelCatalog.includes('/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(businessId)'));
+  assert.ok(modelCatalog.includes('typeof body !== "object" || Array.isArray(body)'));
+  assert.equal(modelCatalog.includes('/^[0-9a-f-]{36}$/i.test(businessId)'), false);
+});
+
 test("Agent Factory dashboard explains rate-limit retry timing to users", () => {
   assert.ok(client.includes('response.status === 429'));
   assert.ok(client.includes('response.headers.get("Retry-After")'));
