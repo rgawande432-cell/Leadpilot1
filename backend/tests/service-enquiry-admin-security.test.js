@@ -6,7 +6,7 @@ const endpoint = readFileSync(new URL("../../supabase/functions/service-enquiry-
 const migration = readFileSync(new URL("../../supabase/migrations/20261211160000_urbanbuying_digital_service_enquiries.sql", import.meta.url), "utf8");
 
 test("service enquiry admin endpoint authenticates bearer sessions before privileged access", () => {
-  assert.match(endpoint, /Authorization.*Bearer/);
+  assert.match(endpoint, /Authorization[\\s\\S]*Bearer/);
   assert.match(endpoint, /admin\.auth\.getUser\(token\)/);
   assert.ok(endpoint.indexOf("admin.auth.getUser(token)") < endpoint.indexOf('from("urbanbuying_service_admins")'));
 });
