@@ -170,7 +170,8 @@ Deno.serve(async (req: Request) => {
         consented_buyer_request_leads: buyerRequestLeads.count ?? buyerRequestLeadIds.length,
         buyer_request_leads_with_followup: buyerRequestFollowupCount,
         buyer_request_leads_missing_followup: Math.max(0, buyerRequestLeadIds.length - buyerRequestFollowupCount),
-        buyer_request_matches: buyerRequestMatches.count ?? buyerRequestMatchLeadIds.size,
+        // Count distinct matched CRM lead IDs; raw match rows can contain duplicates.
+        buyer_request_matches: buyerRequestMatchLeadIds.size,
         buyer_request_leads_missing_match: buyerRequestLeadsMissingMatch,
         buyer_request_matches_missing_crm_lead: buyerRequestMatchesMissingLead,
         discovery_signals: signals.count ?? 0,
