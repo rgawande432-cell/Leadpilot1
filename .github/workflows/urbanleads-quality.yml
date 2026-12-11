@@ -107,6 +107,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261206120000_urbanleads_buyer_request_rate_limit_lock.sql
+      - name: Add owner column to isolated business test fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -c "ALTER TABLE public.businesses ADD COLUMN IF NOT EXISTS owner_user_id uuid"
       - name: Apply public table privilege hardening migration
         env:
           PGPASSWORD: postgres
@@ -163,6 +167,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/verify-model-factory.sql
+      - name: Apply UrbanBuying digital service enquiry inbox migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261211160000_urbanbuying_digital_service_enquiries.sql
+      - name: Verify UrbanBuying service enquiry RLS and grants
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/verify-urbanbuying-service-enquiries.sql
       - name: Verify public table privileges and future defaults
         env:
           PGPASSWORD: postgres
