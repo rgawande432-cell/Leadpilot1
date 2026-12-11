@@ -1,14 +1,15 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
+const allowedOrigins = new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"]);
+const corsHeaders = (origin: string | null) => ({
+  ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin, "Vary": "Origin" } : {}),
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
-};
-const respond = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: cors });
+});
+const respond = (req: Request, status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: corsHeaders(req.headers.get("Origin")) });
 
 const PAGE_SIZE = 1000;
 const MAX_AUDIT_ROWS = 10000;
@@ -27,40 +28,40 @@ async function readAllPages(loadPage: (from: number, to: number) => PromiseLike<
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return respond(405, { success: false, error: "POST required" });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req.headers.get("Origin")) });
+  if (req.method !== "POST") return respond(req, 405, { success: false, error: "POST required" });
 
   const url = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !anonKey || !serviceKey) return respond(500, { success: false, error: "Server configuration missing" });
+  if (!url || !anonKey || !serviceKey) return respond(req, 500, { success: false, error: "Server configuration missing" });
 
   const authorization = req.headers.get("Authorization") || "";
-  if (!authorization.startsWith("Bearer ")) return respond(401, { success: false, error: "Sign-in required" });
+  if (!authorization.startsWith("Bearer ")) return respond(req, 401, { success: false, error: "Sign-in required" });
 
   const userClient = createClient(url, anonKey, { global: { headers: { Authorization: authorization } } });
   const { data: { user }, error: authError } = await userClient.auth.getUser();
-  if (authError || !user) return respond(401, { success: false, error: "Valid sign-in required" });
+  if (authError || !user) return respond(req, 401, { success: false, error: "Valid sign-in required" });
 
   let body: Record<string, unknown>;
   try {
     body = await req.json();
   } catch {
-    return respond(400, { success: false, error: "Invalid JSON" });
+    return respond(req, 400, { success: false, error: "Invalid JSON" });
   }
 
   const businessId = String(body.business_id || "").trim();
   const agentId = String(body.agent_id || "").trim();
   const action = String(body.action || "run").trim();
-  if (!/^[0-9a-f-]{36}$/i.test(businessId)) return respond(400, { success: false, error: "Valid business_id required" });
-  if (action !== "run" && action !== "history") return respond(400, { success: false, error: "Unsupported action" });
-  if (action === "run" && agentId !== "lead_quality_audit") return respond(400, { success: false, error: "This agent is not enabled for execution yet" });
+  if (!/^[0-9a-f-]{36}$/i.test(businessId)) return respond(req, 400, { success: false, error: "Valid business_id required" });
+  if (action !== "run" && action !== "history") return respond(req, 400, { success: false, error: "Unsupported action" });
+  if (action === "run" && agentId !== "lead_quality_audit") return respond(req, 400, { success: false, error: "This agent is not enabled for execution yet" });
 
   const admin = createClient(url, serviceKey);
   const { data: business, error: businessError } = await admin
     .from("businesses").select("id, owner_user_id").eq("id", businessId).maybeSingle();
-  if (businessError) return respond(500, { success: false, error: "Could not verify business access" });
-  if (!business || business.owner_user_id !== user.id) return respond(403, { success: false, error: "Business access denied" });
+  if (businessError) return respond(req, 500, { success: false, error: "Could not verify business access" });
+  if (!business || business.owner_user_id !== user.id) return respond(req, 403, { success: false, error: "Business access denied" });
 
   if (action === "history") {
     const { data: runs, error: historyError } = await admin
@@ -69,7 +70,7 @@ Deno.serve(async (req: Request) => {
       .eq("business_id", businessId)
       .order("created_at", { ascending: false })
       .limit(20);
-    if (historyError) return respond(500, { success: false, error: "Could not load agent run history" });
+    if (historyError) return respond(req, 500, { success: false, error: "Could not load agent run history" });
     const runIds = (runs || []).map((row) => row.id);
     let events: Array<{ run_id: string; event_type: string; created_at: string }> = [];
     if (runIds.length) {
@@ -79,10 +80,10 @@ Deno.serve(async (req: Request) => {
         .in("run_id", runIds)
         .order("created_at", { ascending: false })
         .limit(100);
-      if (error) return respond(500, { success: false, error: "Could not load agent run events" });
+      if (error) return respond(req, 500, { success: false, error: "Could not load agent run events" });
       events = data || [];
     }
-    return respond(200, { success: true, action: "history", runs: runs || [], events });
+    return respond(req, 200, { success: true, action: "history", runs: runs || [], events });
   }
 
   // Bound owner-triggered audit execution to prevent accidental or abusive run creation.
@@ -92,22 +93,22 @@ Deno.serve(async (req: Request) => {
     .select("id", { count: "exact", head: true })
     .eq("business_id", businessId)
     .gte("created_at", runWindowStart);
-  if (runLimitError) return respond(500, { success: false, error: "Could not verify agent execution limit" });
+  if (runLimitError) return respond(req, 500, { success: false, error: "Could not verify agent execution limit" });
   if ((recentRunCount ?? 0) >= 10) {
-    return respond(429, { success: false, error: "Agent run limit reached. Please try again later.", retry_after: "1 hour" });
+    return respond(req, 429, { success: false, error: "Agent run limit reached. Please try again later.", retry_after: "1 hour" });
   }
 
   const { data: agent, error: agentError } = await admin
     .from("urbanleads_ai_agents").select("id, lifecycle_status, execution_mode").eq("id", agentId).maybeSingle();
   if (agentError || !agent || agent.lifecycle_status !== "available" || agent.execution_mode !== "read_only") {
-    return respond(409, { success: false, error: "Agent is not available" });
+    return respond(req, 409, { success: false, error: "Agent is not available" });
   }
 
   const { data: run, error: runError } = await admin
     .from("urbanleads_ai_agent_runs")
     .insert({ agent_id: agentId, business_id: businessId, requested_by: user.id, status: "running", input: {}, started_at: new Date().toISOString() })
     .select("id").single();
-  if (runError || !run) return respond(500, { success: false, error: "Could not create agent run" });
+  if (runError || !run) return respond(req, 500, { success: false, error: "Could not create agent run" });
 
   const event = async (event_type: string, detail: Record<string, unknown> = {}) => {
     const { error } = await admin.from("urbanleads_ai_agent_run_events").insert({ run_id: run.id, event_type, detail });
@@ -190,12 +191,12 @@ Deno.serve(async (req: Request) => {
       .update({ status: "succeeded", output, completed_at: new Date().toISOString() }).eq("id", run.id);
     if (finishError) throw new Error("AGENT_RUN_FINALIZE_FAILED");
     await event("completed", { result_type: output.audit_type });
-    return respond(200, { success: true, run_id: run.id, agent_id: agentId, output });
+    return respond(req, 200, { success: true, run_id: run.id, agent_id: agentId, output });
   } catch (error) {
     const code = error instanceof Error && /^[A-Z_]{3,80}$/.test(error.message) ? error.message : "AGENT_EXECUTION_FAILED";
     await admin.from("urbanleads_ai_agent_runs")
       .update({ status: "failed", error_code: code, completed_at: new Date().toISOString() }).eq("id", run.id);
     await admin.from("urbanleads_ai_agent_run_events").insert({ run_id: run.id, event_type: "failed", detail: { error_code: code } });
-    return respond(500, { success: false, run_id: run.id, error: "Agent execution failed", error_code: code });
+    return respond(req, 500, { success: false, run_id: run.id, error: "Agent execution failed", error_code: code });
   }
 });
