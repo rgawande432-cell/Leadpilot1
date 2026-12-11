@@ -1,41 +1,49 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
+const allowedOrigins = new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"]);
+const corsHeaders = (origin: string | null) => ({
+  ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+  "Vary": "Origin",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-const respond = (status: number, body: Record<string, unknown>) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  "Content-Type": "application/json",
+});
+const respond = (req: Request, status: number, body: Record<string, unknown>) =>
+  new Response(JSON.stringify(body), { status, headers: corsHeaders(req.headers.get("Origin")) });
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return respond(405, { success: false, error: "POST required" });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req.headers.get("Origin")) });
+  if (req.method !== "POST") return respond(req, 405, { success: false, error: "POST required" });
 
   const url = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !anonKey || !serviceKey) return respond(500, { success: false, error: "Server configuration missing" });
+  if (!url || !anonKey || !serviceKey) return respond(req, 500, { success: false, error: "Server configuration missing" });
 
   const authorization = req.headers.get("Authorization") || "";
-  if (!authorization.startsWith("Bearer ")) return respond(401, { success: false, error: "Sign-in required" });
+  if (!authorization.startsWith("Bearer ")) return respond(req, 401, { success: false, error: "Sign-in required" });
 
   const userClient = createClient(url, anonKey, { global: { headers: { Authorization: authorization } } });
   const { data: { user }, error: authError } = await userClient.auth.getUser();
-  if (authError || !user) return respond(401, { success: false, error: "Valid sign-in required" });
+  if (authError || !user) return respond(req, 401, { success: false, error: "Valid sign-in required" });
 
-  let body: Record<string, unknown>;
+  let body: unknown;
   try { body = await req.json(); }
-  catch { return respond(400, { success: false, error: "Invalid JSON" }); }
+  catch { return respond(req, 400, { success: false, error: "Invalid JSON" }); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return respond(req, 400, { success: false, error: "JSON object required" });
+  }
 
-  const businessId = String(body.business_id || "").trim();
-  if (!/^[0-9a-f-]{36}$/i.test(businessId)) return respond(400, { success: false, error: "Valid business_id required" });
+  const businessId = String((body as Record<string, unknown>).business_id || "").trim();
+  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(businessId)) {
+    return respond(req, 400, { success: false, error: "Valid business_id required" });
+  }
 
   const admin = createClient(url, serviceKey);
   const { data: business, error: businessError } = await admin
     .from("businesses").select("id, owner_user_id").eq("id", businessId).maybeSingle();
-  if (businessError) return respond(500, { success: false, error: "Could not verify business access" });
-  if (!business || business.owner_user_id !== user.id) return respond(403, { success: false, error: "Business access denied" });
+  if (businessError) return respond(req, 500, { success: false, error: "Could not verify business access" });
+  if (!business || business.owner_user_id !== user.id) return respond(req, 403, { success: false, error: "Business access denied" });
 
   const [providers, models] = await Promise.all([
     admin.from("urbanleads_ai_model_providers")
@@ -45,9 +53,9 @@ Deno.serve(async (req: Request) => {
       .select("id, provider_id, display_name, model_identifier, task_type, license_name, model_card_url, deployment_mode, lifecycle_status, execution_enabled, requires_owner_runtime, paid_api_required, notes")
       .order("display_name"),
   ]);
-  if (providers.error || models.error) return respond(500, { success: false, error: "Model catalogue is unavailable" });
+  if (providers.error || models.error) return respond(req, 500, { success: false, error: "Model catalogue is unavailable" });
 
-  return respond(200, {
+  return respond(req, 200, {
     success: true,
     business_id: businessId,
     generated_at: new Date().toISOString(),
