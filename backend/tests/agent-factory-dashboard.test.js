@@ -146,7 +146,7 @@ test("Agent Factory buyer-request match metric counts distinct lead IDs, not raw
 
 test("Agent Factory quota RPC locks the business row while validating ownership", () => {
   assert.ok(quotaMigration.includes("FROM public.businesses"));
-  assert.ok(quotaMigration.includes("WHERE id = p_business_id\\n  FOR UPDATE"));
+  assert.match(quotaMigration, /WHERE id = p_business_id\\s+FOR UPDATE/);
 });
 
 test("Agent Factory creates runs through the atomic database quota RPC", () => {
