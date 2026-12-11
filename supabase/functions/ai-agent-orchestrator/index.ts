@@ -187,19 +187,18 @@ Deno.serve(async (req: Request) => {
       interpretation: "Counts describe stored records only. Discovery signals and research prospects are not verified CRM leads.",
     };
 
-    const { error: finishError } = await admin.from("urbanleads_ai_agent_runs")
-      .update({ status: "succeeded", output, completed_at: new Date().toISOString() }).eq("id", run.id);
-    if (finishError) throw new Error("AGENT_RUN_FINALIZE_FAILED");
-    await event("completed", { result_type: output.audit_type });
+    const { data: finalized, error: finishError } = await admin.rpc("urbanleads_finalize_agent_run", {
+      p_run_id: run.id, p_status: "succeeded", p_output: output, p_error_code: null,
+    });
+    if (finishError || finalized !== true) throw new Error("AGENT_RUN_FINALIZE_FAILED");
     return respond(req, 200, { success: true, run_id: run.id, agent_id: agentId, output });
   } catch (error) {
     const code = error instanceof Error && /^[A-Z_]{3,80}$/.test(error.message) ? error.message : "AGENT_EXECUTION_FAILED";
     // Best-effort terminalization must not mask the original, safe failure response.
     await Promise.allSettled([
-      admin.from("urbanleads_ai_agent_runs")
-        .update({ status: "failed", error_code: code, completed_at: new Date().toISOString() }).eq("id", run.id),
-      admin.from("urbanleads_ai_agent_run_events")
-        .insert({ run_id: run.id, event_type: "failed", detail: { error_code: code } }),
+      admin.rpc("urbanleads_finalize_agent_run", {
+        p_run_id: run.id, p_status: "failed", p_output: null, p_error_code: code,
+      }),
     ]);
     return respond(req, 500, { success: false, run_id: run.id, error: "Agent execution failed", error_code: code });
   }
