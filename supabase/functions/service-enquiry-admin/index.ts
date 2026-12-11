@@ -13,7 +13,7 @@ const respond = (req: Request, status: number, body: unknown) =>
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req.headers.get("Origin")) });
-  if (req.method !== "POST") return respond(req, req, 405, { success: false, error: "POST required" });
+  if (req.method !== "POST") return respond(req, 405, { success: false, error: "POST required" });
 
   try {
     const authorization = req.headers.get("Authorization") || "";
