@@ -2,6 +2,7 @@ DO $$
 DECLARE
   v_count integer;
   v_available integer;
+  v_quota_definition text;
 BEGIN
   IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.urbanleads_ai_agents'::regclass) THEN
     RAISE EXCEPTION 'Agent registry RLS is not enabled';
@@ -60,5 +61,17 @@ BEGIN
       AND proconfig @> ARRAY['search_path=public, pg_temp']
   ) THEN
     RAISE EXCEPTION 'Agent Factory quota RPC must be SECURITY DEFINER with a pinned search_path';
+  END IF;
+  SELECT pg_get_functiondef('public.urbanleads_create_agent_run_with_quota(uuid,uuid,text,integer,integer)'::regprocedure)
+    INTO v_quota_definition;
+  IF position('FOR UPDATE' IN upper(v_quota_definition)) = 0 THEN
+    RAISE EXCEPTION 'Agent Factory quota RPC must lock the business ownership row';
+  END IF;
+  IF position('PG_ADVISORY_XACT_LOCK' IN upper(v_quota_definition)) = 0 THEN
+    RAISE EXCEPTION 'Agent Factory quota RPC must serialize concurrent quota checks';
+  END IF;
+  IF position('P_MAX_RUNS > 100' IN upper(v_quota_definition)) = 0
+     OR position('P_WINDOW_MINUTES > 1440' IN upper(v_quota_definition)) = 0 THEN
+    RAISE EXCEPTION 'Agent Factory quota RPC must cap caller-controlled quota bounds';
   END IF;
 END $$;
