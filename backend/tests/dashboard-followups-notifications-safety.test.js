@@ -116,3 +116,19 @@ test("Digital marketing service enquiries submit to a private authenticated inbo
   assert.match(migration, /for select to authenticated/i);
   assert.doesNotMatch(html, /service_role|SUPABASE_SERVICE_ROLE_KEY/);
 });
+
+
+test("Service enquiry admin inbox is hidden unless the server authorizes an allowlisted admin", () => {
+  const adminFunction = readFileSync(new URL("../../supabase/functions/service-enquiry-admin/index.ts", import.meta.url), "utf8");
+  const migration = readFileSync(new URL("../../supabase/migrations/20261211160000_urbanbuying_digital_service_enquiries.sql", import.meta.url), "utf8");
+  assert.match(html, /id="marketingAdminInbox" hidden/);
+  assert.match(html, /loadMarketingAdminInbox/);
+  assert.match(html, /functions\.invoke\('service-enquiry-admin'/);
+  assert.match(html, /action:'update',id:item\.id,status:select\.value/);
+  assert.match(adminFunction, /auth\.getUser\(token\)/);
+  assert.match(adminFunction, /from\("urbanbuying_service_admins"\)/);
+  assert.match(adminFunction, /if \(!adminRow\) return respond\(403/);
+  assert.match(adminFunction, /const allowed = \["submitted", "reviewing", "contacted", "in_progress", "completed", "closed"\]/);
+  assert.match(migration, /urbanbuying_service_admins/);
+  assert.match(migration, /revoke all on public\.urbanbuying_service_admins from public, anon, authenticated/i);
+});
