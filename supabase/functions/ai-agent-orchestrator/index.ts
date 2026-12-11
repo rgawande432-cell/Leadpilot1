@@ -8,8 +8,8 @@ const corsHeaders = (origin: string | null) => ({
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
 });
-const respond = (req: Request, status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: corsHeaders(req.headers.get("Origin")) });
+const respond = (req: Request, status: number, body: unknown, extraHeaders: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders(req.headers.get("Origin")), ...extraHeaders } });
 
 const PAGE_SIZE = 1000;
 const MAX_AUDIT_ROWS = 10000;
@@ -98,7 +98,7 @@ Deno.serve(async (req: Request) => {
   // A database-side atomic quota is still needed to eliminate concurrent-request races.
   if (runLimitError) return respond(req, 500, { success: false, error: "Could not verify agent execution limit" });
   if ((recentRunCount ?? 0) >= 10) {
-    return respond(req, 429, { success: false, error: "Agent run limit reached. Please try again later.", retry_after: "1 hour" });
+    return respond(req, 429, { success: false, error: "Agent run limit reached. Please try again later.", retry_after: "1 hour" }, { "Retry-After": "3600" });
   }
 
   const { data: agent, error: agentError } = await admin
