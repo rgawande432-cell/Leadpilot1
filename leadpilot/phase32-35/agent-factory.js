@@ -277,7 +277,16 @@
         renderOperationalDiagnostics(data.output);
         setStatus("Audit completed successfully · Run ID: " + String(data.run_id || "recorded"));
       } catch (error) {
-        setStatus("Audit could not complete: " + String(error && error.message ? error.message : "Please retry."));
+        const response = error && error.context;
+        const retryAfter = response && response.headers && response.headers.get
+          ? Number(response.headers.get("Retry-After")) : 0;
+        if (response && response.status === 429) {
+          const retryMinutes = Number.isFinite(retryAfter) && retryAfter > 0
+            ? Math.ceil(retryAfter / 60) : 60;
+          setStatus("Agent run limit reached. Please try again in about " + retryMinutes + " minutes.");
+        } else {
+          setStatus("Audit could not complete: " + String(error && error.message ? error.message : "Please retry."));
+        }
       } finally {
         runButton.disabled = false;
         refreshButton.disabled = false;
