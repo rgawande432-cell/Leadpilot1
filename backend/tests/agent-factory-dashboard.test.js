@@ -146,3 +146,18 @@ test("Lead Quality Audit paginates buyer-request reconciliation and fails closed
   assert.ok(orchestrator.includes("AGENT_AUDIT_ROW_LIMIT_EXCEEDED"));
   assert.ok(orchestrator.includes('count: "exact", head: true'));
 });
+
+
+test("Lead Quality Audit exposes safe discovery drop-off and qualification rejection diagnostics", () => {
+  assert.ok(orchestrator.includes('approved_public_post_urls: numeric("approved_public_post_urls")'));
+  assert.ok(orchestrator.includes('rejected_non_post_results: numeric("rejected_non_post_results")'));
+  assert.ok(orchestrator.includes('public_customer_posts: numeric("public_customer_posts")'));
+  assert.ok(orchestrator.includes('qualification_rejection_reasons: rejectionReasons'));
+  assert.ok(orchestrator.includes('typeof value === "number" && Number.isFinite(value) && value >= 0'));
+  assert.ok(orchestrator.includes('external_search_status: typeof report.external_search_status === "string"'));
+  assert.ok(client.includes("approved public-post URLs"));
+  assert.ok(client.includes("non-post results filtered"));
+  assert.ok(client.includes("Qualification rejection reasons:"));
+  assert.ok(client.includes('detail.textContent ='));
+  assert.ok(!client.includes("source.notes"));
+});
