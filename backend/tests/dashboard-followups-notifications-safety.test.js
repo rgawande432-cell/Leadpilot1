@@ -97,3 +97,22 @@ test("UrbanBuying digital marketing services are available in the existing dashb
   assert.match(html, /No request has been sent/);
   assert.match(html, /marketing-service-grid[\s\S]*?grid-template-columns:1fr/);
 });
+
+
+test("Digital marketing service enquiries submit to a private authenticated inbox", () => {
+  const migration = readFileSync(new URL("../../supabase/migrations/20261211160000_urbanbuying_digital_service_enquiries.sql", import.meta.url), "utf8");
+  assert.match(html, /id="submitMarketingEnquiry"/);
+  assert.match(html, /from\('urbanbuying_service_enquiries'\)\.insert\(payload\)/);
+  assert.match(html, /requester_user_id:auth\.data\.user\.id/);
+  assert.match(html, /async function loadMyMarketingEnquiries/);
+  assert.match(html, /eq\('requester_user_id',auth\.data\.user\.id\)/);
+  assert.match(html, /Service enquiry submitted successfully/);
+  assert.match(migration, /enable row level security/i);
+  assert.match(migration, /revoke all on public\.urbanbuying_service_enquiries from public, anon/i);
+  assert.match(migration, /grant select, insert on public\.urbanbuying_service_enquiries to authenticated/i);
+  assert.match(migration, /requester_user_id = \(select auth\.uid\(\)\)/);
+  assert.match(migration, /owner_user_id = \(select auth\.uid\(\)\)/);
+  assert.match(migration, /for insert to authenticated/i);
+  assert.match(migration, /for select to authenticated/i);
+  assert.doesNotMatch(html, /service_role|SUPABASE_SERVICE_ROLE_KEY/);
+});
