@@ -873,9 +873,16 @@ async function loadMarketingAdminInbox(){
   const feedback=document.createElement('span');feedback.className='small';feedback.setAttribute('role','status');
   save.addEventListener('click',async()=>{
    save.disabled=true;feedback.textContent='Saving…';
-   const updated=await db.functions.invoke('service-enquiry-admin',{body:{action:'update',id:item.id,status:select.value}});
-   feedback.textContent=updated.error||!updated.data?.success?'Could not update status.': 'Status updated.';
-   save.disabled=false;
+   try{
+    const updated=await db.functions.invoke('service-enquiry-admin',{body:{action:'update',id:item.id,status:select.value}});
+    if(updated.error||!updated.data?.success){feedback.textContent='Could not update status. Please retry.';return;}
+    item.status=updated.data.enquiry?.status||select.value;
+    feedback.textContent='Status updated.';
+   }catch{
+    feedback.textContent='Connection error. Please retry.';
+   }finally{
+    save.disabled=false;
+   }
   });
   controls.append(select,save,feedback);card.append(heading,details,goal,controls);root.append(card);
  });
