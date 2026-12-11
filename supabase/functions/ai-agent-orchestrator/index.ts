@@ -194,9 +194,13 @@ Deno.serve(async (req: Request) => {
     return respond(req, 200, { success: true, run_id: run.id, agent_id: agentId, output });
   } catch (error) {
     const code = error instanceof Error && /^[A-Z_]{3,80}$/.test(error.message) ? error.message : "AGENT_EXECUTION_FAILED";
-    await admin.from("urbanleads_ai_agent_runs")
-      .update({ status: "failed", error_code: code, completed_at: new Date().toISOString() }).eq("id", run.id);
-    await admin.from("urbanleads_ai_agent_run_events").insert({ run_id: run.id, event_type: "failed", detail: { error_code: code } });
+    // Best-effort terminalization must not mask the original, safe failure response.
+    await Promise.allSettled([
+      admin.from("urbanleads_ai_agent_runs")
+        .update({ status: "failed", error_code: code, completed_at: new Date().toISOString() }).eq("id", run.id),
+      admin.from("urbanleads_ai_agent_run_events")
+        .insert({ run_id: run.id, event_type: "failed", detail: { error_code: code } }),
+    ]);
     return respond(req, 500, { success: false, run_id: run.id, error: "Agent execution failed", error_code: code });
   }
 });
