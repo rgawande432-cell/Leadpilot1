@@ -53,7 +53,7 @@ Deno.serve(async (req: Request) => {
   const businessId = String(body.business_id || "").trim();
   const agentId = String(body.agent_id || "").trim();
   const action = String(body.action || "run").trim();
-  if (!/^[0-9a-f-]{36}$/i.test(businessId)) return respond(req, 400, { success: false, error: "Valid business_id required" });
+  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(businessId)) return respond(req, 400, { success: false, error: "Valid business_id required" });
   if (action !== "run" && action !== "history") return respond(req, 400, { success: false, error: "Unsupported action" });
   if (action === "run" && agentId !== "lead_quality_audit") return respond(req, 400, { success: false, error: "This agent is not enabled for execution yet" });
 
