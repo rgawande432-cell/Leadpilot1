@@ -94,6 +94,8 @@ Deno.serve(async (req: Request) => {
     .eq("business_id", businessId)
     .eq("requested_by", user.id)
     .gte("created_at", runWindowStart);
+  // Serialize the quota check and run creation for a requester/business pair.
+  // A database-side atomic quota is still needed to eliminate concurrent-request races.
   if (runLimitError) return respond(req, 500, { success: false, error: "Could not verify agent execution limit" });
   if ((recentRunCount ?? 0) >= 10) {
     return respond(req, 429, { success: false, error: "Agent run limit reached. Please try again later.", retry_after: "1 hour" });
