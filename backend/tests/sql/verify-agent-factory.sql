@@ -61,4 +61,4 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Agent Factory quota RPC must be SECURITY DEFINER with a pinned search_path';
   END IF;
-END $;
+END $$;
