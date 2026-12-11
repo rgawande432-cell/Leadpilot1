@@ -38,11 +38,10 @@ test("notification sound is opt-in and polling pauses while the page is hidden",
   assert.match(html, /setInterval\(\(\)=>\{if\(document\.visibilityState!=='hidden'\)renderNotices\(\);\},60000\)/);
 });
 
-test("Raw Searches stays collapsed by default and expands only on owner action", () => {
-  assert.match(html, /id="toggleRawSearches" type="button" aria-expanded="false"/);
-  assert.match(html, /id="rawSearchesPanel" class="hidden"/);
-  assert.match(html, /panel\.classList\.toggle\('hidden',!opening\)/);
-  assert.match(html, /if\(opening\)await loadRawSearches\(\)/);
+test("Raw Searches archive is removed from the visible dashboard", () => {
+  assert.doesNotMatch(html, /id="toggleRawSearches"/);
+  assert.doesNotMatch(html, /id="rawSearchesPanel"/);
+  assert.doesNotMatch(html, /id="rawSearchesContent"/);
 });
 
 test("Raw search cards are compact and keep long evidence inside an optional disclosure", () => {
@@ -53,20 +52,21 @@ test("Raw search cards are compact and keep long evidence inside an optional dis
   assert.doesNotMatch(html, /<p>'\+esc\(r\.snippet\|\|'No snippet available'\)\+'<\/p>/);
 });
 
-test("Raw Searches does not load automatically when the business dashboard opens", () => {
+test("research archives do not load during dashboard initialization", () => {
   const start = html.indexOf("async function load(){");
   const end = html.indexOf("const q=await db.from('leads').select(", start);
   assert.ok(start >= 0 && end > start, "dashboard loader exists");
   const loader = html.slice(start, end);
-  assert.doesNotMatch(loader, /loadRawSearches\(\)/);
-  assert.match(html, /if\(opening\)await loadRawSearches\(\)/);
+  assert.doesNotMatch(loader, /loadRawSearches\(\)|loadGrowthEngine\(\)|loadDemandIntelligence\(\)/);
+  assert.match(html, /id="aiGrowthEngine" style="display:none"/);
+  assert.match(html, /id="demandIntelligencePanel" style="display:none"/);
+  assert.doesNotMatch(loader, /loadGrowthEngine\(\)|loadDemandIntelligence\(\)/);
 });
 
-test("Demand Intelligence keeps evidence candidates collapsed and limits visible items", () => {
-  assert.match(html, /<details class="stat"><summary>View '\+report\.candidates\.length\+' evidence candidates \(showing up to 5\)<\/summary>/);
-  assert.match(html, /report\.candidates\.slice\(0,5\)/);
-  assert.match(html, /Research candidate only\. It is not a CRM enquiry/);
-  assert.doesNotMatch(html, /<small>Query: '\+esc\(x\.query\|\|'Not recorded'\)\+'<\/small>/);
+test("Demand Intelligence research results are not displayed on the dashboard", () => {
+  assert.match(html, /id="demandIntelligencePanel" style="display:none"/);
+  assert.match(html, /id="aiGrowthEngine" style="display:none"/);
+  assert.doesNotMatch(html, /loadGrowthEngine\(\);loadDemandIntelligence\(\)/);
 });
 
 test("CRM enquiries are loaded from the leads table, separately from public search research", () => {
