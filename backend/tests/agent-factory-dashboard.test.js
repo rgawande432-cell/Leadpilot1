@@ -102,6 +102,11 @@ test("Agent Factory bounds audit execution and persisted event history", () => {
   assert.ok(orchestrator.includes(".order(\"created_at\", { ascending: false })"));
 });
 
+test("Agent Factory buyer-request match metric counts distinct lead IDs, not raw rows", () => {
+  assert.ok(orchestrator.includes("buyer_request_matches: buyerRequestMatchLeadIds.size"));
+  assert.ok(orchestrator.includes("new Set(buyerRequestMatchRows.map((row) => row.lead_id))"));
+});
+
 test("Agent Factory rate-limit check explicitly documents its concurrency limitation", () => {
   assert.ok(orchestrator.includes("A database-side atomic quota is still needed to eliminate concurrent-request races."));
 });
