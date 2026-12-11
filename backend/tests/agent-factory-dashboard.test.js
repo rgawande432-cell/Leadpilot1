@@ -156,6 +156,17 @@ test("Agent Factory failure recovery cannot mask the original execution error", 
   assert.ok(orchestrator.includes("Best-effort terminalization must not mask"));
 });
 
+test("Agent Factory terminal state and terminal event are committed atomically", () => {
+  assert.ok(orchestrator.includes('admin.rpc("urbanleads_finalize_agent_run"'));
+  assert.ok(orchestrator.includes('p_status: "succeeded"'));
+  assert.ok(orchestrator.includes('p_status: "failed"'));
+  assert.equal(orchestrator.includes('.update({ status: "succeeded"'), false);
+  assert.equal(orchestrator.includes('.update({ status: "failed"'), false);
+  assert.ok(terminalMigration.includes("WHERE id = p_run_id AND status = 'running'"));
+  assert.ok(terminalMigration.includes("INSERT INTO public.urbanleads_ai_agent_run_events"));
+  assert.ok(terminalMigration.includes("RETURN false"));
+});
+
 test("Agent Factory creates its accepted audit event in the quota transaction", () => {
   assert.ok(quotaMigration.includes("INSERT INTO public.urbanleads_ai_agent_run_events"));
   assert.ok(quotaMigration.includes("VALUES (v_run_id, 'accepted'"));
