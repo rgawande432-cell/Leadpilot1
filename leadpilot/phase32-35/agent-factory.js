@@ -221,38 +221,48 @@
     const modelButton = byId("loadModelCatalog");
     if (!selector || !runButton || !refreshButton) return;
 
+    let businessLoadSequence = 0;
     async function refreshBusinesses() {
+      const requestSequence = ++businessLoadSequence;
       setStatus("Checking your signed-in business workspaces…");
       runButton.disabled = true;
-      const { data: sessionData, error: sessionError } = await db.auth.getSession();
-      const session = sessionData && sessionData.session;
-      if (sessionError || !session) {
-        selector.replaceChildren(new Option("Sign in to continue", ""));
-        setStatus("Sign in to your UrbanLeads account to use AI agents.");
-        return;
-      }
-      const { data, error } = await db.from("businesses")
-        .select("id,name")
-        .eq("owner_user_id", session.user.id);
-      if (error) {
+      try {
+        const { data: sessionData, error: sessionError } = await db.auth.getSession();
+        if (requestSequence !== businessLoadSequence) return;
+        const session = sessionData && sessionData.session;
+        if (sessionError || !session) {
+          selector.replaceChildren(new Option("Sign in to continue", ""));
+          setStatus("Sign in to your UrbanLeads account to use AI agents.");
+          return;
+        }
+        const { data, error } = await db.from("businesses")
+          .select("id,name")
+          .eq("owner_user_id", session.user.id);
+        if (requestSequence !== businessLoadSequence) return;
+        if (error) {
+          selector.replaceChildren(new Option("Workspace unavailable", ""));
+          setStatus("Could not load business workspaces. Please refresh or check account access.");
+          return;
+        }
+        selector.replaceChildren();
+        for (const business of (data || [])) {
+          const option = document.createElement("option");
+          option.value = business.id;
+          option.textContent = business.name || "Business workspace";
+          selector.append(option);
+        }
+        if (!data || data.length === 0) {
+          selector.append(new Option("Create a business profile first", ""));
+          setStatus("No business workspace found. Create your business profile before running an agent.");
+          return;
+        }
+        runButton.disabled = false;
+        setStatus("Ready. The Lead Quality Audit Agent is read-only and scoped to the selected business.");
+      } catch {
+        if (requestSequence !== businessLoadSequence) return;
         selector.replaceChildren(new Option("Workspace unavailable", ""));
-        setStatus("Could not load business workspaces. Please refresh or check account access.");
-        return;
+        setStatus("Could not load business workspaces because of a connection issue. Please retry.");
       }
-      selector.replaceChildren();
-      for (const business of (data || [])) {
-        const option = document.createElement("option");
-        option.value = business.id;
-        option.textContent = business.name || "Business workspace";
-        selector.append(option);
-      }
-      if (!data || data.length === 0) {
-        selector.append(new Option("Create a business profile first", ""));
-        setStatus("No business workspace found. Create your business profile before running an agent.");
-        return;
-      }
-      runButton.disabled = false;
-      setStatus("Ready. The Lead Quality Audit Agent is read-only and scoped to the selected business.");
     }
 
     runButton.addEventListener("click", async () => {
