@@ -76,8 +76,19 @@ test("privileged database credentials remain server-side and database errors are
   assert.equal(endpoint.includes("error: error.message"), false);
 });
 
-test("service enquiry admin CORS only permits the UrbanBuying production origins", () => {
+test("service enquiry admin CORS permits only production and exact trusted HTTPS preview origins", () => {
   assert.ok(endpoint.includes('new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"])'));
   assert.ok(endpoint.includes("allowedOrigins.has(origin)"));
+  assert.ok(endpoint.includes('parsed.protocol === "https:" && parsed.origin === origin'));
+  assert.ok(endpoint.includes("/^leadpilot1-[a-z0-9-]+-rgawande432-2767\\\\.vercel\\\\.app$/"));
+  assert.ok(endpoint.includes('"Vary": "Origin"'));
   assert.equal(endpoint.includes('"Access-Control-Allow-Origin": "*"'), false);
+});
+
+test("service enquiry admin rejects malformed and non-object JSON before reading action fields", () => {
+  assert.ok(endpoint.includes('error: "Invalid JSON"'));
+  assert.ok(endpoint.includes('typeof body !== "object" || Array.isArray(body)'));
+  assert.ok(endpoint.includes('error: "JSON object required"'));
+  assert.ok(endpoint.includes("const payload = body as Record<string, unknown>"));
+  assert.ok(endpoint.includes("String(payload.action || \"\")"));
 });
