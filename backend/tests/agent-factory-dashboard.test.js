@@ -102,6 +102,14 @@ test("Agent Factory bounds audit execution and persisted event history", () => {
   assert.ok(orchestrator.includes(".order(\"created_at\", { ascending: false })"));
 });
 
+test("Agent Factory workspace refresh handles connection errors and stale responses", () => {
+  assert.ok(client.includes("let businessLoadSequence = 0"));
+  assert.ok(client.includes("const requestSequence = ++businessLoadSequence"));
+  assert.ok(client.includes("if (requestSequence !== businessLoadSequence) return"));
+  assert.ok(client.includes("catch {"));
+  assert.ok(client.includes("connection issue. Please retry."));
+});
+
 test("Model Factory endpoint restricts CORS to UrbanBuying origins", () => {
   assert.ok(modelCatalog.includes('new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"])'));
   assert.ok(modelCatalog.includes("allowedOrigins.has(origin)"));
