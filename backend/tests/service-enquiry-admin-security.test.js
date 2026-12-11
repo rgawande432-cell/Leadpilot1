@@ -26,6 +26,19 @@ test("admin list returns only operational enquiry fields and is bounded", () => 
   assert.equal(endpoint.includes('select("*")'), false);
 });
 
+const dashboard = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+
+test("admin inbox status updates recover from network errors and always re-enable controls", () => {
+  const start = dashboard.indexOf("save.addEventListener('click',async()=>{", dashboard.indexOf("async function loadMarketingAdminInbox"));
+  const end = dashboard.indexOf("controls.append(select,save,feedback)", start);
+  const handler = dashboard.slice(start, end);
+  assert.ok(handler.includes("try{"));
+  assert.ok(handler.includes("catch{"));
+  assert.ok(handler.includes("finally{"));
+  assert.ok(handler.includes("save.disabled=false;"));
+  assert.ok(handler.includes("item.status=updated.data.enquiry?.status||select.value"));
+});
+
 test("admin status updates validate UUID and an explicit workflow status allowlist", () => {
   for (const status of ['"submitted"', '"reviewing"', '"contacted"', '"in_progress"', '"completed"', '"closed"']) {
     assert.ok(endpoint.includes(status));
