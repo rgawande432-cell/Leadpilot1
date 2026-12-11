@@ -102,6 +102,12 @@ test("Agent Factory bounds audit execution and persisted event history", () => {
   assert.ok(orchestrator.includes(".order(\"created_at\", { ascending: false })"));
 });
 
+test("Agent Factory rate limit is scoped to the authenticated requester and business", () => {
+  assert.ok(orchestrator.includes('.eq("business_id", businessId)'));
+  assert.ok(orchestrator.includes('.eq("requested_by", user.id)'));
+  assert.ok(orchestrator.includes("(recentRunCount ?? 0) >= 10"));
+});
+
 test("Agent Factory exposes a read-only owner-verified run history action", () => {
   assert.ok(html.includes('id="loadAgentRunHistory"'));
   assert.ok(client.includes('action: "history"'));
