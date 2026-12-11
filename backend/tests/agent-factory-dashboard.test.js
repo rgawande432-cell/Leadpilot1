@@ -102,6 +102,10 @@ test("Agent Factory bounds audit execution and persisted event history", () => {
   assert.ok(orchestrator.includes(".order(\"created_at\", { ascending: false })"));
 });
 
+test("Agent Factory rate-limit check explicitly documents its concurrency limitation", () => {
+  assert.ok(orchestrator.includes("A database-side atomic quota is still needed to eliminate concurrent-request races."));
+});
+
 test("Agent Factory rate limit is scoped to the authenticated requester and business", () => {
   assert.ok(orchestrator.includes('.eq("business_id", businessId)'));
   assert.ok(orchestrator.includes('.eq("requested_by", user.id)'));
