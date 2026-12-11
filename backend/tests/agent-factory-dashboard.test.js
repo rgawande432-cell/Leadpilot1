@@ -142,8 +142,13 @@ test("Agent Factory buyer-request match metric counts distinct lead IDs, not raw
   assert.ok(orchestrator.includes("new Set(buyerRequestMatchRows.map((row) => row.lead_id))"));
 });
 
-test("Agent Factory rate-limit check explicitly documents its concurrency limitation", () => {
-  assert.ok(orchestrator.includes("A database-side atomic quota is still needed to eliminate concurrent-request races."));
+test("Agent Factory creates runs through the atomic database quota RPC", () => {
+  assert.ok(orchestrator.includes('admin.rpc("urbanleads_create_agent_run_with_quota"'));
+  assert.ok(orchestrator.includes("p_max_runs: 10"));
+  assert.ok(orchestrator.includes("p_window_minutes: 60"));
+  assert.ok(orchestrator.includes("if (quota.quota_exceeded)"));
+  assert.equal(orchestrator.includes(".gte(\"created_at\", runWindowStart)"), false);
+  assert.equal(orchestrator.includes('.from("urbanleads_ai_agent_runs")\n    .insert({ agent_id:'), false);
 });
 
 test("Agent Factory rate limit is scoped to the authenticated requester and business", () => {
