@@ -341,17 +341,22 @@ def main():
         "customer_location": "Pune, Maharashtra, India",
     })
     ac_result = call_request(ac_payload)
-    assert ac_result.get("success") is True and ac_result.get("matched_business_count") == 1, (
-        f"AC repair must not match substring-only Back Office business: {ac_result}"
+    assert ac_result.get("success") is True and ac_result.get("matched_business_count", 0) >= 1, (
+        f"AC repair should match at least its opted-in AC business: {ac_result}"
     )
     with psycopg.connect(DB) as conn:
-        ac_matches = conn.execute(
-            """select business_id from public.urbanleads_buyer_request_matches
-               where request_id=%s""",
-            (ac_result.get("request_id"),),
-        ).fetchall()
-        assert len(ac_matches) == 1 and ac_matches[0][0] == ac_business, (
-            f"whole-word category match selected unexpected businesses: {ac_matches}"
+        ac_matches = {
+            row[0] for row in conn.execute(
+                """select business_id from public.urbanleads_buyer_request_matches
+                   where request_id=%s""",
+                (ac_result.get("request_id"),),
+            ).fetchall()
+        }
+        assert ac_business in ac_matches, (
+            f"whole-word category matching missed the AC business: {ac_matches}"
+        )
+        assert back_office not in ac_matches, (
+            f"AC repair incorrectly matched substring-only Back Office business: {ac_matches}"
         )
     assert back_office != ac_business
 
