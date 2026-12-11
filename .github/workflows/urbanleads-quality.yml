@@ -159,6 +159,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261211210000_urbanleads_agent_atomic_run_quota.sql
+      - name: Apply atomic AI Agent Factory terminal-state migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261211220000_urbanleads_agent_atomic_terminal_state.sql
       - name: Verify AI Agent Factory access and catalog
         env:
           PGPASSWORD: postgres
