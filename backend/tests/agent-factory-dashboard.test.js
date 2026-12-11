@@ -156,6 +156,13 @@ test("Agent Factory failure recovery cannot mask the original execution error", 
   assert.ok(orchestrator.includes("Best-effort terminalization must not mask"));
 });
 
+test("Agent Factory creates its accepted audit event in the quota transaction", () => {
+  assert.ok(quotaMigration.includes("INSERT INTO public.urbanleads_ai_agent_run_events"));
+  assert.ok(quotaMigration.includes("VALUES (v_run_id, 'accepted'"));
+  assert.ok(orchestrator.includes('await event("started")'));
+  assert.equal(orchestrator.includes('await event("accepted")'), false);
+});
+
 test("Agent Factory creates runs through the atomic database quota RPC", () => {
   assert.ok(orchestrator.includes('admin.rpc("urbanleads_create_agent_run_with_quota"'));
   assert.ok(orchestrator.includes("p_max_runs: 10"));
