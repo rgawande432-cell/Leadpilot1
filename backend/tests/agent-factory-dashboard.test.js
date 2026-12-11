@@ -161,3 +161,9 @@ test("Lead Quality Audit exposes safe discovery drop-off and qualification rejec
   assert.ok(client.includes('detail.textContent ='));
   assert.ok(!client.includes("source.notes"));
 });
+
+test("Agent Factory orchestrator restricts CORS to UrbanBuying production origins", () => {
+  assert.ok(orchestrator.includes('new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"])'));
+  assert.ok(orchestrator.includes("allowedOrigins.has(origin)"));
+  assert.equal(orchestrator.includes('"Access-Control-Allow-Origin": "*"'), false);
+});
