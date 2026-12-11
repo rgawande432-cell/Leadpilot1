@@ -30,6 +30,7 @@ test("admin status updates validate UUID and an explicit workflow status allowli
   for (const status of ['"submitted"', '"reviewing"', '"contacted"', '"in_progress"', '"completed"', '"closed"']) {
     assert.ok(endpoint.includes(status));
   }
+  assert.ok(endpoint.includes('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)'));
   assert.ok(endpoint.includes('.eq("id", id)'));
   assert.ok(endpoint.includes("if (!data)"));
   assert.ok(endpoint.includes("404"));
