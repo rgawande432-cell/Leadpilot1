@@ -74,4 +74,21 @@ BEGIN
      OR position('P_WINDOW_MINUTES > 1440' IN upper(v_quota_definition)) = 0 THEN
     RAISE EXCEPTION 'Agent Factory quota RPC must cap caller-controlled quota bounds';
   END IF;
-END $$;
+
+  IF to_regprocedure('public.urbanleads_finalize_agent_run(uuid,text,jsonb,text)') IS NULL THEN
+    RAISE EXCEPTION 'Atomic Agent Factory terminal-state RPC is missing';
+  END IF;
+  IF has_function_privilege('anon', 'public.urbanleads_finalize_agent_run(uuid,text,jsonb,text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.urbanleads_finalize_agent_run(uuid,text,jsonb,text)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.urbanleads_finalize_agent_run(uuid,text,jsonb,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Agent Factory terminal-state RPC grants are invalid';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc
+    WHERE oid = 'public.urbanleads_finalize_agent_run(uuid,text,jsonb,text)'::regprocedure
+      AND prosecdef
+      AND proconfig @> ARRAY['search_path=public, pg_temp']
+  ) THEN
+    RAISE EXCEPTION 'Agent Factory terminal-state RPC must pin SECURITY DEFINER search_path';
+  END IF;
+\nEND $;
