@@ -401,6 +401,11 @@ body.motion-override:before,body.motion-override:after{content:"";position:fixed
 <div class="grid"><div class="field"><label for="marketingServiceChoice">Service required</label><select id="marketingServiceChoice"><option>Website Development</option><option>Facebook Ads</option><option>Instagram Ads</option><option>Google Ads</option><option>Branding</option><option>Multiple services</option></select></div><div class="field"><label for="marketingBusinessName">Business name</label><input id="marketingBusinessName" maxlength="120" placeholder="Your business name"></div><div class="field"><label for="marketingLocation">Target city / area</label><input id="marketingLocation" maxlength="120" placeholder="City or service area"></div><div class="field"><label for="marketingBudget">Indicative monthly/project budget (optional)</label><select id="marketingBudget"><option value="">Not decided</option><option>Under ₹5,000</option><option>₹5,000–₹15,000</option><option>₹15,000–₹30,000</option><option>₹30,000+</option></select></div></div>
 <div class="field"><label for="marketingGoal">What would you like to achieve?</label><textarea id="marketingGoal" maxlength="1000" placeholder="Describe your goals, target customers and any current website or campaign details."></textarea></div>
 <div class="actions"><button class="btn" id="submitMarketingEnquiry" type="button">Submit Service Enquiry</button><button class="btn alt" id="copyMarketingBrief" type="button">Copy project brief</button><span id="marketingBriefStatus" class="small" role="status" aria-live="polite">No request has been sent.</span></div><div class="marketing-requests"><h4>My Service Enquiries</h4><div id="myMarketingRequests" class="small" aria-live="polite">Your submitted requests will appear here.</div></div>
+<div class="marketing-requests" id="marketingAdminInbox" hidden>
+<div class="bar"><h4>Service Enquiry Admin Inbox</h4><button class="btn alt" id="refreshMarketingAdmin" type="button">Refresh Inbox</button></div>
+<p class="small">Restricted to accounts explicitly enabled by the UrbanBuying service administrator.</p>
+<div id="marketingAdminRequests" aria-live="polite"></div>
+</div>
 </div>
 </section>
 <div class="panel" id="demandIntelligencePanel" style="display:none" aria-hidden="true"><div class="bar"><h3>📍 Demand Intelligence · Public evidence review</h3><button class="btn alt" type="button" data-demand-refresh>Refresh evidence</button></div><p class="small">Counts only dated, recent, category/location-matched public posts that contain explicit buyer-request language. These remain research candidates—not verified enquiries or guaranteed demand. Undated and stale results are excluded.</p><div id="demandIntelligenceSummary" class="cards"><div class="stat">Loading evidence review…</div></div><div id="demandIntelligenceCandidates"></div></div><div class="panel" id="salesCoachPanel" style="margin:12px 0"><div class="bar"><h3>🧭 AI Sales Coach · Practical next steps</h3><span class="pill">Evidence from your CRM</span></div><p class="small">Guidance is calculated from saved enquiries and their statuses. It will say when there is not enough data; it never estimates missing sales or customer intent.</p><div id="salesCoachSummary" class="cards"><div class="stat">Sales Coach will update after CRM loads.</div></div><div id="salesCoachActions"></div></div><div class="panel" id="growthAdvisor" style="margin:12px 0"><div class="bar"><h3>🧠 AI Growth Advisor · Next actions</h3><span class="pill">Based on your actual business data</span></div><p class="small">Recommendations update from your saved business profile and CRM. They are suggestions, not guaranteed leads.</p><div id="growthActions" class="cards"><div class="stat">Loading recommendations…</div></div></div><div class="panel" id="aiGrowthEngine" style="display:none" aria-hidden="true"><div class="bar"><h3>🚀 AI Growth Engine</h3><button class="btn alt" id="refreshGrowthEngine" type="button">Refresh</button></div><p class="small">Research topics and experiment drafts grounded in provider results. News research is not verified demand or a customer enquiry.</p><div class="grid" style="grid-template-columns:minmax(0,1fr)"><div><h4>Opportunity Radar</h4><div id="growthEngineOpportunities"><div class="stat">Loading research…</div></div></div><div><h4>Experiment drafts</h4><div id="growthEngineExperiments"><div class="stat">Loading drafts…</div></div></div></div></div>
@@ -848,6 +853,34 @@ $('copyMarketingBrief')?.addEventListener('click',async()=>{
  try{await navigator.clipboard.writeText(brief);if(status)status.textContent='Project brief copied. Share it with the UrbanBuying team through your preferred contact channel.';}
  catch{if(status)status.textContent='Clipboard access unavailable. Select and copy the project details manually.';}
 });
+async function loadMarketingAdminInbox(){
+ const panel=$('marketingAdminInbox'),root=$('marketingAdminRequests');if(!panel||!root)return;
+ const result=await db.functions.invoke('service-enquiry-admin',{body:{action:'list'}});
+ if(result.error||!result.data?.success){panel.hidden=true;return;}
+ panel.hidden=false;root.replaceChildren();
+ const items=result.data.enquiries||[];
+ if(!items.length){root.textContent='No service enquiries received yet.';return;}
+ items.forEach(item=>{
+  const card=document.createElement('article');card.className='row';
+  const heading=document.createElement('b');heading.textContent=item.service+' · '+item.business_name;
+  const details=document.createElement('p');details.className='small';details.textContent=[item.target_location||'Location not specified',item.indicative_budget||'Budget not specified',item.created_at?new Date(item.created_at).toLocaleString():'Date unavailable'].join(' · ');
+  const goal=document.createElement('p');goal.textContent=item.goal||'No project goal provided.';
+  const controls=document.createElement('div');controls.className='actions';
+  const select=document.createElement('select');
+  [['submitted','Submitted'],['reviewing','Reviewing'],['contacted','Contacted'],['in_progress','In Progress'],['completed','Completed'],['closed','Closed']].forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option);});
+  select.value=item.status||'submitted';
+  const save=document.createElement('button');save.type='button';save.className='btn alt';save.textContent='Update Status';
+  const feedback=document.createElement('span');feedback.className='small';feedback.setAttribute('role','status');
+  save.addEventListener('click',async()=>{
+   save.disabled=true;feedback.textContent='Saving…';
+   const updated=await db.functions.invoke('service-enquiry-admin',{body:{action:'update',id:item.id,status:select.value}});
+   feedback.textContent=updated.error||!updated.data?.success?'Could not update status.': 'Status updated.';
+   save.disabled=false;
+  });
+  controls.append(select,save,feedback);card.append(heading,details,goal,controls);root.append(card);
+ });
+}
+$('refreshMarketingAdmin')?.addEventListener('click',loadMarketingAdminInbox);
 async function loadMyMarketingEnquiries(){
  const root=$('myMarketingRequests');if(!root)return;
  root.textContent='Loading your service enquiries…';
@@ -886,6 +919,7 @@ $('submitMarketingEnquiry')?.addEventListener('click',async()=>{
  finally{if(button)button.disabled=false;}
 });
 function bindAddedFeatures(){
+loadMarketingAdminInbox();
 loadMyMarketingEnquiries();
 document.querySelectorAll('#dashboardNav [data-nav]').forEach(btn=>btn.onclick=()=>{if(btn.dataset.nav==='profile'){fill();show('businessModal');return;}document.getElementById(btn.dataset.nav)?.scrollIntoView({behavior:'smooth',block:'start'});});
 $('featureProfile').onclick=()=>{fill();show('businessModal')};$('featureCRM').onclick=()=>$('crm').scrollIntoView({behavior:'smooth'});$('featureContent').onclick=()=>$('contentStudio').scrollIntoView({behavior:'smooth'});['featureProfile','featureCRM','featureContent'].forEach(id=>$(id).onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$(id).click();}});$('generateFaq').onclick=()=>{const n=biz.niche||biz.business_type||'your products or services',a=biz.location||'your area',sv=(biz.services||[]).join(', ')||n;const faqs=[['What does '+biz.name+' offer?','We offer '+sv+' in '+a+'. Please contact us with your requirements.'],['How can I get details or pricing?','Share what you need and our team can provide relevant details.'],['Where are you located?','We serve customers in '+a+'.'],['How do I enquire?','Use our public enquiry form or contact '+(biz.phone||biz.email||'the business')+'.'],['Who is this service for?','We can discuss your needs around '+n+' and suggest relevant information.']];$('faqOutput').innerHTML='<h4>Generated FAQ ideas</h4>'+faqs.map(q=>'<div class=\"row\"><b>'+esc(q[0])+'</b><p>'+esc(q[1])+'</p></div>').join('')+'<button class=\"btn alt\" id=\"copyFaq\">Copy FAQ text</button>';$('copyFaq').onclick=()=>{const txt=faqs.map(q=>q[0]+'\\n'+q[1]).join('\\n\\n');copyToClipboard(txt).then(()=>alert('FAQ copied')).catch(()=>prompt('Copy FAQ',txt));};};$('exportAnalytics').onclick=()=>{const rows=[['UrbanLeads analytics report','Value'],['Total enquiries',ls.length],['Won enquiries',ls.filter(l=>l.status==='Won').length],['Enquiry-to-sale rate',ls.length?((ls.filter(l=>l.status==='Won').length/ls.length)*100).toFixed(1)+'%':'0%'],['Closed-deal win rate',(ls.filter(l=>l.status==='Won').length+ls.filter(l=>l.status==='Lost').length)?((ls.filter(l=>l.status==='Won').length/(ls.filter(l=>l.status==='Won').length+ls.filter(l=>l.status==='Lost').length))*100).toFixed(1)+'%':'0%'],['Open pipeline',ls.filter(l=>l.status!=='Won'&&l.status!=='Lost').length],['High score (70+)',ls.filter(l=>Number(l.score||0)>=70).length],['Medium score (40-69)',ls.filter(l=>Number(l.score||0)>=40&&Number(l.score||0)<70).length],['Low score (<40)',ls.filter(l=>Number(l.score||0)<40).length],[''],['Status breakdown','Count'],...['New','Qualified','Follow-up','Contacted','Won','Lost'].map(st=>[st,ls.filter(l=>l.status===st).length]),[''],['Source breakdown','Count'],...Object.entries(sourceCounts).map(([src,n])=>[src,n]),[''],['7-day trend','Count'],...trend.map(x=>[x.day,x.count])];const csv=rows.map(row=>row.map(v=>{const s=String(v??'');return '"'+s.replace(/"/g,'""')+'"';}).join(',')).join('\\r\\n');const blob=new Blob(['\\ufeff'+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='urbanleads-analytics.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
