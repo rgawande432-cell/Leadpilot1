@@ -61,6 +61,11 @@ BEGIN
   VALUES (p_agent_id, p_business_id, p_requested_by, 'running', '{}'::jsonb, now())
   RETURNING id INTO v_run_id;
 
+  -- Record acceptance in the same transaction as run creation so no run can
+  -- commit without its initial audit event.
+  INSERT INTO public.urbanleads_ai_agent_run_events (run_id, event_type, detail)
+  VALUES (v_run_id, 'accepted', jsonb_build_object('requested_by', p_requested_by));
+
   RETURN QUERY SELECT false, v_run_id, v_recent_count + 1;
 END;
 $$;
