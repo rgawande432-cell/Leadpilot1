@@ -53,5 +53,5 @@ test("privileged database credentials remain server-side and database errors are
   assert.match(endpoint, /Admin permission check failed/);
   assert.match(endpoint, /Could not load service enquiries/);
   assert.match(endpoint, /Could not update service enquiry/);
-  assert.doesNotMatch(endpoint, /respond\\(500, \\{[^}]*error\\.message/s);
+  assert.equal(endpoint.includes("error: error.message"), false);
 });
