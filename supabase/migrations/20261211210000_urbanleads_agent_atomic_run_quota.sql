@@ -25,7 +25,8 @@ BEGIN
 
   SELECT owner_user_id INTO v_owner_user_id
   FROM public.businesses
-  WHERE id = p_business_id;
+  WHERE id = p_business_id
+  FOR UPDATE;
   IF v_owner_user_id IS NULL OR v_owner_user_id <> p_requested_by THEN
     RAISE EXCEPTION 'AGENT_RUN_OWNER_MISMATCH';
   END IF;
