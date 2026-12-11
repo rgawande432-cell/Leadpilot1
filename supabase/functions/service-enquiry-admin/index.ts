@@ -52,7 +52,7 @@ Deno.serve(async (req: Request) => {
       const id = String(body.id || "");
       const status = String(body.status || "");
       const allowed = ["submitted", "reviewing", "contacted", "in_progress", "completed", "closed"];
-      if (!/^[0-9a-f-]{36}$/i.test(id) || !allowed.includes(status)) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || !allowed.includes(status)) {
         return respond(400, { success: false, error: "Valid enquiry ID and status are required" });
       }
       const { data, error } = await admin
