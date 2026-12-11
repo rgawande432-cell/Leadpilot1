@@ -102,6 +102,10 @@ test("Agent Factory bounds audit execution and persisted event history", () => {
   assert.ok(orchestrator.includes(".order(\"created_at\", { ascending: false })"));
 });
 
+test("Agent Factory CORS exposes Retry-After to browser clients", () => {
+  assert.ok(orchestrator.includes('"Access-Control-Expose-Headers": "Retry-After"'));
+});
+
 test("Agent Factory rate-limit response includes a standard Retry-After header", () => {
   assert.ok(orchestrator.includes('{ "Retry-After": "3600" }'));
 });
