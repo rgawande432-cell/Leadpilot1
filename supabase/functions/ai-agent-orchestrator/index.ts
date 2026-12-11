@@ -2,8 +2,17 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const allowedOrigins = new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"]);
+const isAllowedOrigin = (origin: string | null) => {
+  if (!origin) return false;
+  if (allowedOrigins.has(origin)) return true;
+  try {
+    const parsed = new URL(origin);
+    return parsed.protocol === "https:" && parsed.origin === origin
+      && /^leadpilot1-[a-z0-9-]+-rgawande432-2767\\.vercel\\.app$/.test(parsed.hostname);
+  } catch { return false; }
+};
 const corsHeaders = (origin: string | null) => ({
-  ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin, "Vary": "Origin" } : {}),
+  ...(isAllowedOrigin(origin) && origin ? { "Access-Control-Allow-Origin": origin, "Vary": "Origin" } : {}),
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Expose-Headers": "Retry-After",
@@ -44,16 +53,20 @@ Deno.serve(async (req: Request) => {
   const { data: { user }, error: authError } = await userClient.auth.getUser();
   if (authError || !user) return respond(req, 401, { success: false, error: "Valid sign-in required" });
 
-  let body: Record<string, unknown>;
+  let body: unknown;
   try {
     body = await req.json();
   } catch {
     return respond(req, 400, { success: false, error: "Invalid JSON" });
   }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return respond(req, 400, { success: false, error: "JSON object required" });
+  }
 
-  const businessId = String(body.business_id || "").trim();
-  const agentId = String(body.agent_id || "").trim();
-  const action = String(body.action || "run").trim();
+  const payload = body as Record<string, unknown>;
+  const businessId = String(payload.business_id || "").trim();
+  const agentId = String(payload.agent_id || "").trim();
+  const action = String(payload.action || "run").trim();
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(businessId)) return respond(req, 400, { success: false, error: "Valid business_id required" });
   if (action !== "run" && action !== "history") return respond(req, 400, { success: false, error: "Unsupported action" });
   if (action === "run" && agentId !== "lead_quality_audit") return respond(req, 400, { success: false, error: "This agent is not enabled for execution yet" });
