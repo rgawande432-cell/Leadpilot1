@@ -87,32 +87,27 @@ Deno.serve(async (req: Request) => {
     return respond(req, 200, { success: true, action: "history", runs: runs || [], events });
   }
 
-  // Bound owner-triggered audit execution to prevent accidental or abusive run creation.
-  const runWindowStart = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const { count: recentRunCount, error: runLimitError } = await admin
-    .from("urbanleads_ai_agent_runs")
-    .select("id", { count: "exact", head: true })
-    .eq("business_id", businessId)
-    .eq("requested_by", user.id)
-    .gte("created_at", runWindowStart);
-  // Serialize the quota check and run creation for a requester/business pair.
-  // A database-side atomic quota is still needed to eliminate concurrent-request races.
-  if (runLimitError) return respond(req, 500, { success: false, error: "Could not verify agent execution limit" });
-  if ((recentRunCount ?? 0) >= 10) {
-    return respond(req, 429, { success: false, error: "Agent run limit reached. Please try again later.", retry_after: "1 hour" }, { "Retry-After": "3600" });
-  }
-
+  // Quota check and run creation execute atomically under a database transaction lock.
   const { data: agent, error: agentError } = await admin
     .from("urbanleads_ai_agents").select("id, lifecycle_status, execution_mode").eq("id", agentId).maybeSingle();
   if (agentError || !agent || agent.lifecycle_status !== "available" || agent.execution_mode !== "read_only") {
     return respond(req, 409, { success: false, error: "Agent is not available" });
   }
 
-  const { data: run, error: runError } = await admin
-    .from("urbanleads_ai_agent_runs")
-    .insert({ agent_id: agentId, business_id: businessId, requested_by: user.id, status: "running", input: {}, started_at: new Date().toISOString() })
-    .select("id").single();
-  if (runError || !run) return respond(req, 500, { success: false, error: "Could not create agent run" });
+  const { data: quotaRows, error: quotaError } = await admin.rpc("urbanleads_create_agent_run_with_quota", {
+    p_business_id: businessId,
+    p_requested_by: user.id,
+    p_agent_id: agentId,
+    p_max_runs: 10,
+    p_window_minutes: 60,
+  });
+  const quota = Array.isArray(quotaRows) ? quotaRows[0] : null;
+  if (quotaError || !quota) return respond(req, 500, { success: false, error: "Could not create agent run" });
+  if (quota.quota_exceeded) {
+    return respond(req, 429, { success: false, error: "Agent run limit reached. Please try again later.", retry_after: "1 hour" }, { "Retry-After": "3600" });
+  }
+  if (!quota.run_id) return respond(req, 500, { success: false, error: "Could not create agent run" });
+  const run = { id: quota.run_id };
 
   const event = async (event_type: string, detail: Record<string, unknown> = {}) => {
     const { error } = await admin.from("urbanleads_ai_agent_run_events").insert({ run_id: run.id, event_type, detail });
