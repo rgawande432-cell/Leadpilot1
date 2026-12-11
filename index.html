@@ -400,7 +400,7 @@ body.motion-override:before,body.motion-override:after{content:"";position:fixed
 <div><h4>Prepare a project brief</h4><p class="small">Create a shareable brief for a service enquiry. This copies your details only; it does not send a request or launch an advertising campaign.</p></div>
 <div class="grid"><div class="field"><label for="marketingServiceChoice">Service required</label><select id="marketingServiceChoice"><option>Website Development</option><option>Facebook Ads</option><option>Instagram Ads</option><option>Google Ads</option><option>Branding</option><option>Multiple services</option></select></div><div class="field"><label for="marketingBusinessName">Business name</label><input id="marketingBusinessName" maxlength="120" placeholder="Your business name"></div><div class="field"><label for="marketingLocation">Target city / area</label><input id="marketingLocation" maxlength="120" placeholder="City or service area"></div><div class="field"><label for="marketingBudget">Indicative monthly/project budget (optional)</label><select id="marketingBudget"><option value="">Not decided</option><option>Under ₹5,000</option><option>₹5,000–₹15,000</option><option>₹15,000–₹30,000</option><option>₹30,000+</option></select></div></div>
 <div class="field"><label for="marketingGoal">What would you like to achieve?</label><textarea id="marketingGoal" maxlength="1000" placeholder="Describe your goals, target customers and any current website or campaign details."></textarea></div>
-<div class="actions"><button class="btn" id="copyMarketingBrief" type="button">Copy project brief</button><span id="marketingBriefStatus" class="small" role="status" aria-live="polite">No request has been sent.</span></div>
+<div class="actions"><button class="btn" id="submitMarketingEnquiry" type="button">Submit Service Enquiry</button><button class="btn alt" id="copyMarketingBrief" type="button">Copy project brief</button><span id="marketingBriefStatus" class="small" role="status" aria-live="polite">No request has been sent.</span></div><div class="marketing-requests"><h4>My Service Enquiries</h4><div id="myMarketingRequests" class="small" aria-live="polite">Your submitted requests will appear here.</div></div>
 </div>
 </section>
 <div class="panel" id="demandIntelligencePanel" style="display:none" aria-hidden="true"><div class="bar"><h3>📍 Demand Intelligence · Public evidence review</h3><button class="btn alt" type="button" data-demand-refresh>Refresh evidence</button></div><p class="small">Counts only dated, recent, category/location-matched public posts that contain explicit buyer-request language. These remain research candidates—not verified enquiries or guaranteed demand. Undated and stale results are excluded.</p><div id="demandIntelligenceSummary" class="cards"><div class="stat">Loading evidence review…</div></div><div id="demandIntelligenceCandidates"></div></div><div class="panel" id="salesCoachPanel" style="margin:12px 0"><div class="bar"><h3>🧭 AI Sales Coach · Practical next steps</h3><span class="pill">Evidence from your CRM</span></div><p class="small">Guidance is calculated from saved enquiries and their statuses. It will say when there is not enough data; it never estimates missing sales or customer intent.</p><div id="salesCoachSummary" class="cards"><div class="stat">Sales Coach will update after CRM loads.</div></div><div id="salesCoachActions"></div></div><div class="panel" id="growthAdvisor" style="margin:12px 0"><div class="bar"><h3>🧠 AI Growth Advisor · Next actions</h3><span class="pill">Based on your actual business data</span></div><p class="small">Recommendations update from your saved business profile and CRM. They are suggestions, not guaranteed leads.</p><div id="growthActions" class="cards"><div class="stat">Loading recommendations…</div></div></div><div class="panel" id="aiGrowthEngine" style="display:none" aria-hidden="true"><div class="bar"><h3>🚀 AI Growth Engine</h3><button class="btn alt" id="refreshGrowthEngine" type="button">Refresh</button></div><p class="small">Research topics and experiment drafts grounded in provider results. News research is not verified demand or a customer enquiry.</p><div class="grid" style="grid-template-columns:minmax(0,1fr)"><div><h4>Opportunity Radar</h4><div id="growthEngineOpportunities"><div class="stat">Loading research…</div></div></div><div><h4>Experiment drafts</h4><div id="growthEngineExperiments"><div class="stat">Loading drafts…</div></div></div></div></div>
@@ -847,6 +847,43 @@ $('copyMarketingBrief')?.addEventListener('click',async()=>{
  const status=$('marketingBriefStatus'),button=$('copyMarketingBrief');
  try{await navigator.clipboard.writeText(brief);if(status)status.textContent='Project brief copied. Share it with the UrbanBuying team through your preferred contact channel.';}
  catch{if(status)status.textContent='Clipboard access unavailable. Select and copy the project details manually.';}
+});
+async function loadMyMarketingEnquiries(){
+ const root=$('myMarketingRequests');if(!root)return;
+ root.textContent='Loading your service enquiries…';
+ const auth=await db.auth.getUser();if(auth.error||!auth.data.user){root.textContent='Sign in to view your submitted service enquiries.';return;}
+ const result=await db.from('urbanbuying_service_enquiries').select('id,service,business_name,target_location,status,created_at').eq('requester_user_id',auth.data.user.id).order('created_at',{ascending:false}).limit(20);
+ if(result.error){root.textContent='Service enquiry history is not available yet. Please retry after the service enquiry database migration is enabled.';return;}
+ root.replaceChildren();
+ if(!result.data?.length){root.textContent='No service enquiries submitted yet.';return;}
+ result.data.forEach(item=>{
+  const row=document.createElement('div');row.className='row';
+  const title=document.createElement('b');title.textContent=item.service+' · '+item.business_name;
+  const meta=document.createElement('p');meta.className='small';meta.textContent=[item.target_location||'Location not specified',String(item.status||'submitted').replaceAll('_',' '),item.created_at?new Date(item.created_at).toLocaleString():'Date unavailable'].join(' · ');
+  row.append(title,meta);root.append(row);
+ });
+}
+$('submitMarketingEnquiry')?.addEventListener('click',async()=>{
+ const status=$('marketingBriefStatus'),button=$('submitMarketingEnquiry');
+ const value=id=>String($(id)?.value||'').trim();
+ const businessName=value('marketingBusinessName')||(biz?.name||'');
+ const service=value('marketingServiceChoice');
+ const location=value('marketingLocation');
+ const goal=value('marketingGoal');
+ const budget=value('marketingBudget');
+ if(!businessName){if(status)status.textContent='Enter your business name before submitting.';return;}
+ if(!service){if(status)status.textContent='Choose a service before submitting.';return;}
+ if(button)button.disabled=true;
+ if(status)status.textContent='Submitting your service enquiry…';
+ try{
+  const auth=await db.auth.getUser();if(auth.error||!auth.data.user)throw new Error('Please sign in to submit a service enquiry.');
+  const payload={requester_user_id:auth.data.user.id,business_id:biz?.id||null,business_name:businessName,service,target_location:location||null,indicative_budget:budget||null,goal:goal||null};
+  const saved=await db.from('urbanbuying_service_enquiries').insert(payload).select('id').single();
+  if(saved.error)throw saved.error;
+  if(status)status.textContent='Service enquiry submitted successfully. Reference: '+saved.data.id.slice(0,8).toUpperCase();
+  await loadMyMarketingEnquiries();
+ }catch(error){if(status)status.textContent=error?.message||'Unable to submit. Please try again.';}
+ finally{if(button)button.disabled=false;}
 });
 function bindAddedFeatures(){
 document.querySelectorAll('#dashboardNav [data-nav]').forEach(btn=>btn.onclick=()=>{if(btn.dataset.nav==='profile'){fill();show('businessModal');return;}document.getElementById(btn.dataset.nav)?.scrollIntoView({behavior:'smooth',block:'start'});});
