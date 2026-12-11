@@ -126,6 +126,7 @@ test("Agent Factory CORS allows only trusted UrbanLeads preview hosts and produc
   assert.ok(orchestrator.includes('new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"])'));
   assert.ok(orchestrator.includes("parsed.protocol === \"https:\" && parsed.origin === origin"));
   assert.ok(orchestrator.includes("/^leadpilot1-[a-z0-9-]+-rgawande432-2767\\.vercel\\.app$/"));
+  assert.ok(orchestrator.includes('"Vary": "Origin"'));
   assert.equal(orchestrator.includes('"Access-Control-Allow-Origin": "*"'), false);
 });
 
