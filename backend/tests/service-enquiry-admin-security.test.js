@@ -75,3 +75,9 @@ test("privileged database credentials remain server-side and database errors are
   assert.ok(endpoint.includes("Could not update service enquiry"));
   assert.equal(endpoint.includes("error: error.message"), false);
 });
+
+test("service enquiry admin CORS only permits the UrbanBuying production origins", () => {
+  assert.ok(endpoint.includes('new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"])'));
+  assert.ok(endpoint.includes("allowedOrigins.has(origin)"));
+  assert.equal(endpoint.includes('"Access-Control-Allow-Origin": "*"'), false);
+});
