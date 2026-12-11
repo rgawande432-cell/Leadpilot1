@@ -4,6 +4,12 @@ BEGIN
   IF public.urbanleads_normalize_category('AC repair') <> 'airconditioning' THEN
     RAISE EXCEPTION 'AC repair did not normalize to airconditioning';
   END IF;
+  IF public.urbanleads_normalize_category('AC service') <> 'airconditioning' THEN
+    RAISE EXCEPTION 'AC service did not normalize to airconditioning';
+  END IF;
+  IF public.urbanleads_normalize_category('AC') <> 'airconditioning' THEN
+    RAISE EXCEPTION 'Standalone AC did not normalize to airconditioning';
+  END IF;
   IF public.urbanleads_normalize_category('Back Office Furniture') <> 'back office furniture' THEN
     RAISE EXCEPTION 'AC alias must not match the substring inside Back Office';
   END IF;
