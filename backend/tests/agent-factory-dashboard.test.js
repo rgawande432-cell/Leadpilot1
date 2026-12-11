@@ -149,6 +149,13 @@ test("Agent Factory quota RPC locks the business row while validating ownership"
   assert.match(quotaMigration, /WHERE id = p_business_id\s+FOR UPDATE/);
 });
 
+test("Agent Factory failure recovery cannot mask the original execution error", () => {
+  assert.ok(orchestrator.includes("await Promise.allSettled(["));
+  assert.ok(orchestrator.includes('event_type: "failed"'));
+  assert.ok(orchestrator.includes('error: "Agent execution failed"'));
+  assert.ok(orchestrator.includes("Best-effort terminalization must not mask"));
+});
+
 test("Agent Factory creates runs through the atomic database quota RPC", () => {
   assert.ok(orchestrator.includes('admin.rpc("urbanleads_create_agent_run_with_quota"'));
   assert.ok(orchestrator.includes("p_max_runs: 10"));
