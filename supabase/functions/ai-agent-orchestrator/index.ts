@@ -92,6 +92,7 @@ Deno.serve(async (req: Request) => {
     .from("urbanleads_ai_agent_runs")
     .select("id", { count: "exact", head: true })
     .eq("business_id", businessId)
+    .eq("requested_by", user.id)
     .gte("created_at", runWindowStart);
   if (runLimitError) return respond(req, 500, { success: false, error: "Could not verify agent execution limit" });
   if ((recentRunCount ?? 0) >= 10) {
