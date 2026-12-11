@@ -21,7 +21,7 @@ test("service enquiry inbox is allowlist-gated and denies non-admin accounts", (
 test("admin list returns only operational enquiry fields and is bounded", () => {
   assert.match(endpoint, /select\\("id,requester_user_id,business_id,business_name,service,target_location,indicative_budget,goal,status,created_at"\\)/);
   assert.match(endpoint, /\\.limit\\(100\\)/);
-  assert.doesNotMatch(endpoint, /select\\("\*"\\/);
+  assert.equal(endpoint.includes('select("*")'), false);
 });
 
 test("admin status updates validate UUID and an explicit workflow status allowlist", () => {
