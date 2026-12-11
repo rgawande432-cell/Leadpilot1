@@ -2,8 +2,18 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const allowedOrigins = new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"]);
+const isAllowedOrigin = (origin: string | null) => {
+  if (!origin) return false;
+  if (allowedOrigins.has(origin)) return true;
+  try {
+    const parsed = new URL(origin);
+    return parsed.protocol === "https:" && parsed.origin === origin
+      && /^leadpilot1-[a-z0-9-]+-rgawande432-2767\\.vercel\\.app$/.test(parsed.hostname);
+  } catch { return false; }
+};
 const corsHeaders = (origin: string | null) => ({
-  ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin, "Vary": "Origin" } : {}),
+  ...(isAllowedOrigin(origin) && origin ? { "Access-Control-Allow-Origin": origin } : {}),
+  "Vary": "Origin",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
@@ -37,8 +47,17 @@ Deno.serve(async (req: Request) => {
     if (adminError) return respond(req, 500, { success: false, error: "Admin permission check failed" });
     if (!adminRow) return respond(req, 403, { success: false, error: "Service administration is not enabled for this account" });
 
-    const body = await req.json();
-    const action = String(body.action || "");
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return respond(req, 400, { success: false, error: "Invalid JSON" });
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return respond(req, 400, { success: false, error: "JSON object required" });
+    }
+    const payload = body as Record<string, unknown>;
+    const action = String(payload.action || "");
     if (action === "list") {
       const { data, error } = await admin
         .from("urbanbuying_service_enquiries")
@@ -50,8 +69,8 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "update") {
-      const id = String(body.id || "");
-      const status = String(body.status || "");
+      const id = String(payload.id || "");
+      const status = String(payload.status || "");
       const allowed = ["submitted", "reviewing", "contacted", "in_progress", "completed", "closed"];
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || !allowed.includes(status)) {
         return respond(req, 400, { success: false, error: "Valid enquiry ID and status are required" });
