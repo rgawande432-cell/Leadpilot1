@@ -93,10 +93,11 @@ test("Lead Quality Audit distinguishes consent-based buyer-request leads from di
 });
 
 
-test("Agent Factory bounds audit execution and persisted event history", () => {
-  assert.ok(orchestrator.includes("60 * 60 * 1000"));
-  assert.ok(orchestrator.includes(".gte(\"created_at\", runWindowStart)"));
-  assert.ok(orchestrator.includes("(recentRunCount ?? 0) >= 10"));
+test("Agent Factory bounds audit execution through the atomic quota RPC and persists bounded event history", () => {
+  assert.ok(orchestrator.includes('admin.rpc("urbanleads_create_agent_run_with_quota"'));
+  assert.ok(orchestrator.includes("p_max_runs: 10"));
+  assert.ok(orchestrator.includes("p_window_minutes: 60"));
+  assert.ok(orchestrator.includes("if (quota.quota_exceeded)"));
   assert.ok(orchestrator.includes("respond(req, 429,"));
   assert.ok(orchestrator.includes(".limit(100)"));
   assert.ok(orchestrator.includes(".order(\"created_at\", { ascending: false })"));
@@ -151,10 +152,10 @@ test("Agent Factory creates runs through the atomic database quota RPC", () => {
   assert.equal(orchestrator.includes('.from("urbanleads_ai_agent_runs")\n    .insert({ agent_id:'), false);
 });
 
-test("Agent Factory rate limit is scoped to the authenticated requester and business", () => {
-  assert.ok(orchestrator.includes('.eq("business_id", businessId)'));
-  assert.ok(orchestrator.includes('.eq("requested_by", user.id)'));
-  assert.ok(orchestrator.includes("(recentRunCount ?? 0) >= 10"));
+test("Agent Factory quota RPC binds each quota to its business and authenticated requester", () => {
+  assert.ok(orchestrator.includes("p_business_id: businessId"));
+  assert.ok(orchestrator.includes("p_requested_by: user.id"));
+  assert.ok(orchestrator.includes("p_agent_id: agentId"));
 });
 
 test("Agent Factory exposes a read-only owner-verified run history action", () => {
