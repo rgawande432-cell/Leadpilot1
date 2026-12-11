@@ -48,7 +48,8 @@ test("admin endpoint rejects unsupported HTTP methods and handles preflight", ()
 
 test("privileged database credentials remain server-side and database errors are not leaked", () => {
   assert.match(endpoint, /Deno\\.env\\.get\\("SUPABASE_SERVICE_ROLE_KEY"\\)/);
-  assert.doesNotMatch(endpoint, /console\\.(log|error)\\([^)]*(serviceKey|service_role)/i);
+  assert.equal(endpoint.includes("console.log("), false);
+  assert.equal(endpoint.includes("console.error("), false);
   assert.match(endpoint, /Admin permission check failed/);
   assert.match(endpoint, /Could not load service enquiries/);
   assert.match(endpoint, /Could not update service enquiry/);
