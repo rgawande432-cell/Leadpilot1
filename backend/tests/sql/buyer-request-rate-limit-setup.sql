@@ -11,7 +11,7 @@ STABLE
 AS $function$
   SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
 $function$;
-DO $ BEGIN
+DO $$ BEGIN
   CREATE ROLE anon NOLOGIN;
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN
