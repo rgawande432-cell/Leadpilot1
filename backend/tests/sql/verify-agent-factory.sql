@@ -43,4 +43,22 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.urbanleads_ai_agents WHERE id = 'lead_quality_audit' AND execution_mode = 'read_only') THEN
     RAISE EXCEPTION 'Read-only lead quality audit agent is missing';
   END IF;
-END $$;
+  IF to_regprocedure('public.urbanleads_create_agent_run_with_quota(uuid,uuid,text,integer,integer)') IS NULL THEN
+    RAISE EXCEPTION 'Atomic Agent Factory quota RPC is missing';
+  END IF;
+  IF has_function_privilege('anon', 'public.urbanleads_create_agent_run_with_quota(uuid,uuid,text,integer,integer)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.urbanleads_create_agent_run_with_quota(uuid,uuid,text,integer,integer)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Public roles must not execute the Agent Factory quota RPC';
+  END IF;
+  IF NOT has_function_privilege('service_role', 'public.urbanleads_create_agent_run_with_quota(uuid,uuid,text,integer,integer)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'service_role must execute the Agent Factory quota RPC';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc
+    WHERE oid = 'public.urbanleads_create_agent_run_with_quota(uuid,uuid,text,integer,integer)'::regprocedure
+      AND prosecdef
+      AND proconfig @> ARRAY['search_path=public, pg_temp']
+  ) THEN
+    RAISE EXCEPTION 'Agent Factory quota RPC must be SECURITY DEFINER with a pinned search_path';
+  END IF;
+END $;
