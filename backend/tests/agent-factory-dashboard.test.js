@@ -162,6 +162,11 @@ test("Lead Quality Audit exposes safe discovery drop-off and qualification rejec
   assert.ok(!client.includes("source.notes"));
 });
 
+test("Agent Factory orchestrator validates canonical UUID business identifiers", () => {
+  assert.ok(orchestrator.includes('/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(businessId)'));
+  assert.equal(orchestrator.includes('/^[0-9a-f-]{36}$/i.test(businessId)'), false);
+});
+
 test("Agent Factory orchestrator restricts CORS to UrbanBuying production origins", () => {
   assert.ok(orchestrator.includes('new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"])'));
   assert.ok(orchestrator.includes("allowedOrigins.has(origin)"));
