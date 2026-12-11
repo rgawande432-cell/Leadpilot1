@@ -528,7 +528,7 @@ body.motion-override:before,body.motion-override:after{content:"";position:fixed
 <div class="field"><label>Business description</label><textarea name="description"></textarea></div>
 <div class="field public-profile-optin"><label><input name="public_listing_enabled" type="checkbox"> Display full business profile on the public enquiry link</label><p class="small">Optional. When enabled, your description, services and website may be shown to visitors who open your enquiry link.</p></div>
 <div class="field public-profile-optin"><label><input name="public_phone_enabled" type="checkbox" disabled> Show business phone on the public enquiry link</label><p class="small">Optional and only available when the full profile display is enabled.</p></div>
-<div class="field public-profile-optin"><label><input name="buyer_requests_enabled" type="checkbox"> Receive relevant UrbanLeads buyer requests</label><p class="small">Optional permission, separate from public profile visibility. To receive matched buyer requests, you must also enable “Display full business profile on the public enquiry link” above. You can turn either permission off at any time. Customer contact details are shared only when the customer explicitly consents.</p></div>
+<div class="field public-profile-optin"><label><input name="buyer_requests_enabled" type="checkbox" disabled> Receive relevant UrbanLeads buyer requests</label><p class="small">Optional owner permission. First enable “Display full business profile on the public enquiry link” above. This control stays disabled until then, and switching public visibility off also switches buyer-request opt-in off. Customer contact details are shared only when the customer explicitly consents.</p></div>
 <button class="btn" id="saveBtn">Save business profile</button>
 <p id="businessMsg" role="status"></p>
 </form>
@@ -631,13 +631,16 @@ f.elements.services.value=(biz?.services||[]).join(', ');
 f.elements.public_listing_enabled.checked=!!biz?.public_listing_enabled;
 f.elements.public_phone_enabled.checked=!!biz?.public_listing_enabled&&!!biz?.public_phone_enabled;
 f.elements.public_phone_enabled.disabled=!f.elements.public_listing_enabled.checked;
-f.elements.buyer_requests_enabled.checked=!!biz?.buyer_requests_enabled;
+f.elements.buyer_requests_enabled.disabled=!f.elements.public_listing_enabled.checked;
+f.elements.buyer_requests_enabled.checked=!!biz?.public_listing_enabled&&!!biz?.buyer_requests_enabled;
 }
 $('businessForm').elements.public_listing_enabled.onchange=()=>{
 const listing=$('businessForm').elements.public_listing_enabled.checked;
 const phone=$('businessForm').elements.public_phone_enabled;
+const buyerRequests=$('businessForm').elements.buyer_requests_enabled;
 phone.disabled=!listing;
-if(!listing)phone.checked=false;
+buyerRequests.disabled=!listing;
+if(!listing){phone.checked=false;buyerRequests.checked=false;}
 };
 
 
@@ -1067,7 +1070,7 @@ email:v('email')||null,
 services:v('services').split(',').map(x=>x.trim()).filter(Boolean),
 public_listing_enabled:$('businessForm').elements.public_listing_enabled.checked,
 public_phone_enabled:$('businessForm').elements.public_listing_enabled.checked&&$('businessForm').elements.public_phone_enabled.checked,
-buyer_requests_enabled:$('businessForm').elements.buyer_requests_enabled.checked,
+buyer_requests_enabled:$('businessForm').elements.public_listing_enabled.checked&&$('businessForm').elements.buyer_requests_enabled.checked,
 updated_at:new Date().toISOString()
 };
 
