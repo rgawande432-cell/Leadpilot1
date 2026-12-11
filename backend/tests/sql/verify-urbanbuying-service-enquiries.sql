@@ -6,7 +6,6 @@ DECLARE
   v_authenticated_select boolean;
   v_authenticated_insert boolean;
   v_anon_select boolean;
-  v_public_select boolean;
   v_policy_count integer;
 BEGIN
   SELECT c.relrowsecurity INTO v_rls
@@ -19,11 +18,16 @@ BEGIN
   SELECT has_table_privilege('authenticated','public.urbanbuying_service_enquiries','SELECT') INTO v_authenticated_select;
   SELECT has_table_privilege('authenticated','public.urbanbuying_service_enquiries','INSERT') INTO v_authenticated_insert;
   SELECT has_table_privilege('anon','public.urbanbuying_service_enquiries','SELECT') INTO v_anon_select;
-  SELECT has_table_privilege('public','public.urbanbuying_service_enquiries','SELECT') INTO v_public_select;
   IF NOT v_authenticated_select OR NOT v_authenticated_insert THEN
     RAISE EXCEPTION 'Authenticated users need SELECT and INSERT privileges';
   END IF;
-  IF v_anon_select OR v_public_select THEN
+  IF v_anon_select OR EXISTS (
+    SELECT 1 FROM pg_class c
+    JOIN pg_namespace n ON n.oid=c.relnamespace
+    CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) acl
+    WHERE n.nspname='public' AND c.relname='urbanbuying_service_enquiries'
+      AND acl.grantee=0 AND acl.privilege_type='SELECT'
+  ) THEN
     RAISE EXCEPTION 'Anonymous/public table access must remain revoked';
   END IF;
 
