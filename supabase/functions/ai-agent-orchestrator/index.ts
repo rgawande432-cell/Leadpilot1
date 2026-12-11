@@ -115,7 +115,7 @@ Deno.serve(async (req: Request) => {
   };
 
   try {
-    await event("accepted");
+    // The accepted event is inserted atomically by the quota RPC.
     await event("started");
     const [leads, buyerRequestLeads, buyerRequestMatches, signals, prospects, discoveryRuns, discoveryJobs, sourceHealth, agentRuns] = await Promise.all([
       admin.from("leads").select("id", { count: "exact", head: true }).eq("business_id", businessId),
