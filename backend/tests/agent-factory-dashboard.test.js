@@ -152,7 +152,7 @@ test("Agent Factory quota RPC locks the business row while validating ownership"
 
 test("Agent Factory failure recovery cannot mask the original execution error", () => {
   assert.ok(orchestrator.includes("await Promise.allSettled(["));
-  assert.ok(terminalMigration.includes("THEN 'failed'"));
+  assert.ok(terminalMigration.includes("ELSE 'failed' END"));
   assert.ok(orchestrator.includes('error: "Agent execution failed"'));
   assert.ok(orchestrator.includes("Best-effort terminalization must not mask"));
 });
