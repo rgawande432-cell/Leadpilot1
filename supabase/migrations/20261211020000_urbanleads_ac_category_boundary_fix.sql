@@ -11,7 +11,7 @@ declare
   v_value text := lower(p_value);
 begin
   -- AC and common repair/service phrases are handled with explicit non-alphanumeric boundaries.
-  v_value := regexp_replace(v_value, '(^|[^[:alnum:]])ac([ -]?(service|repair))?([^[:alnum:]]|$)', E'\\1 airconditioning \\4', 'gi');
+  v_value := regexp_replace(v_value, '(^|[^[:alnum:]])ac([ -]?(service|repair|technician|installation))?([^[:alnum:]]|$)', E'\\1 airconditioning \\4', 'gi');
 
   v_value := regexp_replace(v_value, '\m(air[ -]?conditioning([ -]?(service|repair|technician))?|air[ -]?conditioner([ -]?(service|repair))?|hvac([ -]?(service|repair))?)\M', ' airconditioning ', 'gi');
   v_value := regexp_replace(v_value, '\m(smart[ -]?phone([ -]?(repair|service))?|cell[ -]?phone([ -]?(repair|service))?|mobile([ -]?(phone|repair|service))?)\M', ' mobilephone ', 'gi');
