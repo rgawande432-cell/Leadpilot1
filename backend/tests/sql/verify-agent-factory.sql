@@ -17,6 +17,23 @@ BEGIN
      OR NOT has_table_privilege('service_role', 'public.urbanleads_ai_agent_runs', 'INSERT') THEN
     RAISE EXCEPTION 'service_role is missing required agent factory access';
   END IF;
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.urbanleads_ai_agent_run_events'::regclass) THEN
+    RAISE EXCEPTION 'Agent run event RLS is not enabled';
+  END IF;
+  IF has_table_privilege('anon', 'public.urbanleads_ai_agent_runs', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.urbanleads_ai_agent_runs', 'SELECT')
+     OR has_table_privilege('anon', 'public.urbanleads_ai_agent_run_events', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.urbanleads_ai_agent_run_events', 'SELECT') THEN
+    RAISE EXCEPTION 'Public roles must not read agent runs or events directly';
+  END IF;
+  IF has_table_privilege('service_role', 'public.urbanleads_ai_agent_run_events', 'UPDATE')
+     OR has_table_privilege('service_role', 'public.urbanleads_ai_agent_run_events', 'DELETE') THEN
+    RAISE EXCEPTION 'Agent run events must be immutable to service_role';
+  END IF;
+  IF NOT has_table_privilege('service_role', 'public.urbanleads_ai_agent_run_events', 'INSERT')
+     OR NOT has_table_privilege('service_role', 'public.urbanleads_ai_agent_run_events', 'SELECT') THEN
+    RAISE EXCEPTION 'service_role requires insert/select access to agent run events';
+  END IF;
   SELECT count(*), count(*) FILTER (WHERE lifecycle_status = 'available')
     INTO v_count, v_available
     FROM public.urbanleads_ai_agents;
