@@ -26,6 +26,15 @@ create table if not exists public.urbanbuying_service_enquiries (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.urbanbuying_service_admins (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+alter table public.urbanbuying_service_admins enable row level security;
+revoke all on public.urbanbuying_service_admins from public, anon, authenticated;
+grant all on public.urbanbuying_service_admins to service_role;
+
 create index if not exists urbanbuying_service_enquiries_owner_created_idx
   on public.urbanbuying_service_enquiries (requester_user_id, created_at desc);
 
