@@ -289,3 +289,126 @@ Deno.test("recommendation questions without locality evidence remain unqualified
  const result=classify("Any recommendations for home cleaning?",["home cleaning"],"Pune, Maharashtra, India",today(),false);
  if(result.score!==0||result.areaMatch) throw new Error("Question without locality evidence passed area gate");
 });
+
+
+// Regression coverage for recommendation phrasing across additional local service categories.
+Deno.test("recommendation wording for accounting firms", () => {
+ const result=classify("Looking for recommendations for a chartered accountant in Pune.",["chartered accountant"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Recommendation signal not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("event decorator remains a service category", () => {
+ const result=classify("Can anyone recommend an event decorator in Pune?",["event decorator"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Recommendation signal not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("event planner remains a service category", () => {
+ const result=classify("Any recommendations for an event planner in Pune?",["event planner"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Recommendation signal not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("event photographer remains a service category", () => {
+ const result=classify("Would you recommend an event photographer in Pune?",["event photographer"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Recommendation signal not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("moving service recommendation wording", () => {
+ const result=classify("Please suggest reliable packers and movers in Pune.",["packers and movers"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Recommendation signal not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("beauty salon would-you-recommend wording", () => {
+ const result=classify("Which beauty salon would you recommend in Pune?",["beauty salon"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Recommendation signal not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("home tutor recommendation wording", () => {
+ const result=classify("Would you recommend a home tutor in Pune?",["home tutor"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Recommendation signal not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("interior designer recommendation wording", () => {
+ const result=classify("Can anyone recommend an interior designer in Pune?",["interior designer"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Recommendation signal not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("AC repair recommendation wording", () => {
+ const result=classify("Please suggest a reliable AC repair service in Pune.",["AC repair"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Recommendation signal not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("car rental recommendation wording", () => {
+ const result=classify("Any recommendations for a car rental in Pune?",["car rental"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Recommendation signal not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("caterer recommendation wording", () => {
+ const result=classify("Would you recommend a caterer in Pune?",["caterer"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Recommendation signal not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("photographer recommendation wording", () => {
+ const result=classify("Please suggest a good photographer in Pune.",["photographer"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Recommendation signal not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("architect recommendation wording", () => {
+ const result=classify("Looking for recommendations for an architect in Pune.",["architect"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Recommendation signal not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("physiotherapist recommendation wording", () => {
+ const result=classify("Can anyone recommend a physiotherapist in Pune?",["physiotherapist"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Recommendation signal not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("diagnostic centre recommendation wording", () => {
+ const result=classify("Any recommendations for a diagnostic centre in Pune?",["diagnostic centre"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Recommendation signal not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("water purifier service recommendation wording", () => {
+ const result=classify("Please suggest a reliable water purifier service in Pune.",["water purifier service"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Recommendation signal not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("painter recommendation wording", () => {
+ const result=classify("Would you recommend a house painter in Pune?",["house painter"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Recommendation signal not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("security agency recommendation wording", () => {
+ const result=classify("Can anyone recommend a security agency in Pune?",["security agency"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Recommendation signal not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("web designer recommendation wording", () => {
+ const result=classify("Any recommendations for a web designer in Pune?",["web designer"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Recommendation signal not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("event decorator question is not mistaken for news", () => {
+ const result=classify("Can anyone recommend an event decorator in Pune?",["event decorator"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Recommendation signal not qualified: "+JSON.stringify(result));
+});
+
