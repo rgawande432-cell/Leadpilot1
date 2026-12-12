@@ -80,7 +80,7 @@ test("service enquiry admin CORS permits only production and exact trusted HTTPS
   assert.ok(endpoint.includes('new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"])'));
   assert.ok(endpoint.includes("allowedOrigins.has(origin)"));
   assert.ok(endpoint.includes('parsed.protocol === "https:" && parsed.origin === origin'));
-  assert.ok(endpoint.includes("/^leadpilot1-[a-z0-9-]+-rgawande432-2767\\\\.vercel\\\\.app$/"));
+  assert.ok(endpoint.includes("/^leadpilot1-[a-z0-9-]+-rgawande432-2767\\.vercel\\.app$/"));
   assert.ok(endpoint.includes('"Vary": "Origin"'));
   assert.equal(endpoint.includes('"Access-Control-Allow-Origin": "*"'), false);
 });
