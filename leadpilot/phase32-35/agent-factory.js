@@ -30,7 +30,7 @@
       const caption = document.createElement("span");
       caption.textContent = label;
       const number = document.createElement("strong");
-      number.textContent = Number.isFinite(Number(value)) ? String(Number(value)) : "Unavailable";
+      number.textContent = typeof value === "number" && Number.isFinite(value) ? String(value) : "Unavailable";
       card.append(caption, number);
       root.append(card);
     }
@@ -71,7 +71,7 @@
       const checked = source.last_checked_at ? new Date(source.last_checked_at).toLocaleString() : "Not checked";
       row.textContent = String(source.source_key || "Source") + " · " +
         String(source.status || "unknown") + " · checked " + checked +
-        " · consecutive failures: " + String(Number(source.consecutive_failures || 0));
+        " · consecutive failures: " + (typeof source.consecutive_failures === "number" && Number.isFinite(source.consecutive_failures) ? String(source.consecutive_failures) : "Unavailable");
       root.append(row);
     }
 
