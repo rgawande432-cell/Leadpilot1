@@ -42,7 +42,7 @@ test("requires a valid HTTPS endpoint, access token, and a non-empty query", asy
 
 test("reports HTTP and malformed SearXNG responses", async () => {
   await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://search.example.org", "test-token", async () => response([], 503)), /HTTP 503/);
-  await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://search.example.org", "test-token", async () => ({ ok: true, json: async () => ({}) })), /missing results/);
+  await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://search.example.org", "test-token", async () => new Response("{}", { headers: { "content-type": "application/json" } })), /missing results/);
 });
 
 test("caps long provider queries at the gateway's 450-character limit", async () => {
