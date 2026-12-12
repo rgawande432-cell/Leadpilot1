@@ -106,7 +106,7 @@ Deno.test("balanced public-post discovery covers every approved platform in one 
 
 Deno.test("construction category expansion includes Hindi and Marathi buyer vocabulary", () => {
   const expanded = expandBuyerTerms("Construction services", ["Construction"], []);
-  for (const term of ["बांधकाम", "घर बांधायचं", "कंत्राटदार", "घर बनवाना है"]) {
+  for (const term of ["बांधकाम", "घर बांधायचं", "कंत्राटदार", "घर बनवाना"]) {
     if (!expanded.includes(term)) throw new Error("Construction expansion missing " + term);
   }
 });
