@@ -6,8 +6,8 @@ const worker = readFileSync(new URL("../../supabase/functions/leadpilot-discover
 
 test("discovery reports distinguish provider results from approved public-post URLs", () => {
   assert.match(worker, /provider_results_returned:all\.length/);
-  assert.match(worker, /approved_public_post_urls:unique\.size/);
-  assert.match(worker, /rejected_non_post_results:Math\.max\(0,all\.length-unique\.size\)/);
+  assert.match(worker, /approved_public_post_urls:candidateDedupe\.items\.length/);
+  assert.match(worker, /rejected_non_post_results:Math\.max\(0,all\.length-candidateDedupe\.items\.length\)/);
 });
 
 test("non-post search results are explained without being promoted to prospects", () => {
@@ -33,7 +33,7 @@ test("SearXNG searches broadly while the strict URL allowlist still gates candid
  assert.ok(worker.includes("classification:\"research_unqualified\""));
  assert.ok(worker.includes("raw_search_results_saved:rawSearchSaved"));
  assert.ok(worker.includes("searxng_search_diagnostics:searxngStats"));
- assert.ok(worker.includes("canonicalizePublicPostUrl(item.url)"));
+ assert.ok(worker.includes("deduplicatePublicPostCandidates(all)"));
 });
 test("SearXNG and Bluesky are searched independently when both are approved",()=>{
  assert.ok(worker.includes("if(searxngApproved)"));
