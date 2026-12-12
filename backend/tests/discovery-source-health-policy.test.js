@@ -44,3 +44,16 @@ test("source run status never reports healthy when counters are malformed",()=>{
  assert.equal(sourceRunStatus(true,2,1),"degraded");
  assert.equal(sourceRunStatus(true,2,0),"healthy");
 });
+
+test("source cooldown rejects malformed counters and policy configuration without coercion",()=>{
+ const health={status:"failed",consecutive_failures:3,last_checked_at:"2026-12-02T09:55:00Z"};
+ const now=Date.parse("2026-12-02T10:00:00Z");
+ for(const value of [null,"",true,Infinity,NaN,-1])assert.equal(isSourceCoolingDown({...health,consecutive_failures:value},now),false);
+ for(const value of [null,"",true,Infinity,NaN,-1])assert.equal(isSourceCoolingDown(health,now,value,30*60*1000),false);
+ for(const value of [null,"",true,Infinity,NaN,-1])assert.equal(isSourceCoolingDown(health,now,2,value),false);
+ assert.equal(isSourceCoolingDown(health,"2026-12-02T10:00:00Z"),false);
+ assert.equal(isSourceCoolingDown(health,Infinity),false);
+ assert.equal(isSourceCoolingDown([],now),false);
+ assert.equal(isSourceCoolingDown({...health,last_checked_at:now},now),false);
+ assert.equal(isSourceCoolingDown(health,now),true);
+});
