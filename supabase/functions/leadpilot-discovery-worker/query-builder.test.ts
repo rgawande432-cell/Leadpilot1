@@ -5,6 +5,8 @@ import {
   queryCoversTargetArea,
   buildDiscoveryQueries,
   expandBuyerTerms,
+  buildTargetedPublicPostQueries,
+  selectBalancedPublicPostSearchQueries,
 } from "./query-builder.js";
 
 Deno.test("normalizes locality and city while removing state and country", () => {
@@ -88,5 +90,23 @@ Deno.test("default footwear budget lanes include common Indian price thresholds"
   const joined = queries.join(" ");
   for (const amount of ["₹500", "₹1000", "₹2000", "₹5000"]) {
     if (!joined.includes(amount)) throw new Error("Missing budget threshold " + amount);
+  }
+});
+
+Deno.test("balanced public-post discovery covers every approved platform in one scan", () => {
+  const queries = buildTargetedPublicPostQueries("Construction services", "Pune, Maharashtra", ["construction", "builder"], []);
+  const selected = selectBalancedPublicPostSearchQueries(queries, 3, 4);
+  for (const host of ["linkedin.com/posts", "x.com", "quora.com", "bsky.app/profile"]) {
+    if (!selected.some((query) => query.includes("site:" + host))) {
+      throw new Error("Balanced discovery omitted approved platform " + host);
+    }
+  }
+  if (selected.length !== 4) throw new Error("Expected one search lane per approved platform");
+});
+
+Deno.test("construction category expansion includes Hindi and Marathi buyer vocabulary", () => {
+  const expanded = expandBuyerTerms("Construction services", ["Construction"], []);
+  for (const term of ["बांधकाम", "घर बांधायचं", "कंत्राटदार", "घर बनवाना है"]) {
+    if (!expanded.includes(term)) throw new Error("Construction expansion missing " + term);
   }
 });
