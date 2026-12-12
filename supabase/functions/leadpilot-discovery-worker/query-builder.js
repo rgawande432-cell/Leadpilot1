@@ -311,6 +311,24 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  return [...new Set(queries)];
 }
 export function rotateDiscoveryQueries(queries,seed=0,limit=6){const list=[...queries];if(!list.length)return[];const start=Math.abs(Number(seed)||0)%list.length;const rotated=[...list.slice(start),...list.slice(0,start)];return rotated.slice(0,Math.max(1,Math.min(Number(limit)||6,list.length)));}
+/**
+ * Keep one query lane per approved public-post host on each run.
+ * Rotating the intent within each host prevents a run from spending all
+ * its search requests on one platform while other approved sources go untouched.
+ */
+export function selectBalancedPublicPostSearchQueries(queries, seed=0, hostsLimit=4){
+ const list=Array.isArray(queries)?queries:[];
+ const hosts=["linkedin.com/posts","x.com","quora.com","bsky.app/profile"];
+ const selected=[];
+ for(let i=0;i<Math.min(hostsLimit,hosts.length);i++){
+  const host=hosts[(i+Math.abs(Number(seed)||0))%hosts.length];
+  const matches=list.filter(query=>String(query||"").toLowerCase().includes("site:"+host));
+  if(!matches.length)continue;
+  const intentIndex=Math.floor(Math.abs(Number(seed)||0)/hosts.length)%matches.length;
+  selected.push(matches[intentIndex]);
+ }
+ return selected;
+}
 export function selectPublicPostSearchQueries(queries, seed=0, limit=2){
  const list=Array.isArray(queries)?queries:[];
  const sitePattern=/site:(?:quora\.com|linkedin\.com\/posts|x\.com|bsky\.app\/profile)/i;
