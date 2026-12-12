@@ -48,3 +48,14 @@ test("Bluesky generic queries retain a buyer request and quote context",()=>{
  assert.ok(q.some(x=>x.includes("need a plumber at home")));
  assert.ok(q.some(x=>x.includes("request a home repair quote")));
 });
+
+test("query rotation safely handles malformed seeds, limits and non-array input",()=>{
+ const queries=["first","second","third","fourth"];
+ for(const seed of [NaN,Infinity,-Infinity,null,true,"bad"])assert.deepEqual(rotateDiscoveryQueries(queries,seed,2),["first","second"]);
+ assert.deepEqual(rotateDiscoveryQueries(queries,2,Infinity),["third","fourth","first","second"]);
+ assert.deepEqual(rotateDiscoveryQueries(queries,2,NaN),["third","fourth","first","second"]);
+ assert.deepEqual(rotateDiscoveryQueries(queries,2,-4),["third"]);
+ assert.deepEqual(rotateDiscoveryQueries(null,0,6),[]);
+ assert.deepEqual(rotateDiscoveryQueries("not-an-array",0,6),[]);
+ assert.deepEqual(rotateDiscoveryQueries(queries,2.9,2),["third","fourth"]);
+});
