@@ -15,6 +15,7 @@ import { evaluateDiscoveryRetry } from "./discovery-retry-policy.js";
 import { detectExplicitContactEvidence } from "./contact-evidence-policy.js";
 import { evaluateDiscoveryProviderReadiness } from "./discovery-provider-readiness-policy.js";
 import { toSignalDate } from "./signal-date-policy.js";
+import { selectSafeDiscoveryJobBatch } from "./discovery-job-batch-policy.js";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-leadpilot-worker-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -126,8 +127,9 @@ Deno.serve(async(req)=>{
  const blueskyApproved=readiness.bluesky.ready;
  const provider: string=searxngApproved?"searxng_customer_posts":blueskyApproved?"bluesky_customer_posts":"none";
  const approved=searxngApproved||blueskyApproved;
- const claim=await admin.rpc("claim_leadpilot_discovery_jobs",{p_limit:1});if(claim.error)return json({error:claim.error.message},500);
- const jobs=claim.data||[],reports:any[]=[];
+ const claim=await admin.rpc("claim_leadpilot_discovery_jobs",{p_limit:3});if(claim.error)return json({error:claim.error.message},500);
+ const batchSelection=selectSafeDiscoveryJobBatch(claim.data,{limit:3});
+ const jobs=batchSelection.jobs,reports:any[]=[];
  await Promise.all(jobs.map(async(job:any)=>{
   const started=new Date().toISOString();let runId:string|null=null;
   try{
@@ -279,5 +281,5 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message});
   }
  }));
- return json({success:true,claimed:jobs.length,processed:reports,worker_version:"buyer-intent-engine-v30-multi-source-approved-customer-posts"});
+ return json({success:true,claimed:jobs.length,claim_rejected:batchSelection.rejectedCount,claim_diagnostics:batchSelection.rejected,processed:reports,worker_version:"buyer-intent-engine-v31-safe-multi-business-batches"});
 });
