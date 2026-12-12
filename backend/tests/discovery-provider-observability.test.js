@@ -44,6 +44,12 @@ test("provider failure is reported only when every available provider attempt fa
  assert.ok(worker.includes("allAttemptedSourcesFailed(attemptedProviders)"));
 });
 
+test("Bluesky tries the alternate public endpoint when the primary returns an empty result set",()=>{
+ const empty=worker.indexOf('if(data.posts.length===0){errors.push(host+" returned no posts; trying alternate public endpoint");continue;}');
+ const hosts=worker.indexOf('const hosts=["https://public.api.bsky.app","https://api.bsky.app"]');
+ assert.ok(hosts>=0&&empty>hosts,"empty primary response must continue to the alternate endpoint");
+});
+ 
 test("Bluesky lead freshness uses the original post creation timestamp, not index time",()=>{
  assert.match(worker,/date:post\.record\?\.createdAt\|\|""/);
  assert.doesNotMatch(worker,/date:post\.indexedAt\|\|post\.record\?\.createdAt/);
