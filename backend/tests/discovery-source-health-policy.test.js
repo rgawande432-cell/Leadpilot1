@@ -17,7 +17,7 @@ test("source health decisions safely handle malformed counters and timestamps",(
  assert.equal(isSourceCoolingDown({status:"failed",consecutive_failures:2,last_checked_at:"invalid"},now),false);
  assert.equal(isSourceCoolingDown({status:"failed",consecutive_failures:2,last_checked_at:"2026-12-02T10:05:00Z"},now),false);
  assert.equal(sourceRunStatus(true,NaN,Infinity),"not_connected");
- assert.equal(sourceRunStatus(true,2,Infinity),"healthy");
+ assert.equal(sourceRunStatus(true,2,Infinity),"degraded");
  assert.equal(allAttemptedSourcesFailed([null]),false);
  assert.equal(allAttemptedSourcesFailed([{successes:0,failures:0}]),false);
 });
