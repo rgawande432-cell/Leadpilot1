@@ -5,14 +5,25 @@ import { createBuyerRequestDedupeKey } from "./identity.ts";
 import { hasExplicitBuyerRequestConsent } from "./consent.ts";
 import { hasMeaningfulBuyerCategory } from "./validation.ts";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
+const allowedOrigins = new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"]);
+const isAllowedOrigin = (origin: string | null) => {
+  if (!origin) return false;
+  if (allowedOrigins.has(origin)) return true;
+  try {
+    const parsed = new URL(origin);
+    return parsed.protocol === "https:" && parsed.origin === origin
+      && /^leadpilot1-[a-z0-9-]+-rgawande432-2767\\.vercel\\.app$/.test(parsed.hostname);
+  } catch { return false; }
+};
+const corsHeaders = (origin: string | null) => ({
+  ...(isAllowedOrigin(origin) && origin ? { "Access-Control-Allow-Origin": origin } : {}),
+  "Vary": "Origin",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
-};
-const respond = (status: number, payload: unknown) =>
-  new Response(JSON.stringify(payload), { status, headers: cors });
+});
+const respond = (req: Request, status: number, payload: unknown) =>
+  new Response(JSON.stringify(payload), { status, headers: corsHeaders(req.headers.get("Origin")) });
 
 const clean = (value: unknown, max: number) => String(value ?? "").trim().slice(0, max);
 const digest = async (value: string) => {
@@ -21,40 +32,44 @@ const digest = async (value: string) => {
 };
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return respond(405, { success: false, error: "POST required" });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req.headers.get("Origin")) });
+  if (req.method !== "POST") return respond(req, 405, { success: false, error: "POST required" });
 
   try {
-    const body = await req.json();
-    if (clean(body.website_check || body.websiteCheck, 200)) {
-      return respond(202, { success: true, message: "Request received" });
+    const body: unknown = await req.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return respond(req, 400, { success: false, error: "JSON object required" });
+    }
+    const payload = body as Record<string, unknown>;
+    if (clean(payload.website_check || payload.websiteCheck, 200)) {
+      return respond(req, 202, { success: true, message: "Request received" });
     }
 
-    const category = clean(body.category, 120);
-    const location = clean(body.customer_location || body.location, 160);
-    const requirement = clean(body.requirement || body.message, 2000);
-    const name = clean(body.customer_name || body.name, 100);
-    const phone = clean(body.phone, 24);
-    const email = clean(body.email, 254).toLowerCase();
-    const budget = clean(body.budget, 120);
-    const timeline = clean(body.timeline, 120);
-    if (!hasExplicitBuyerRequestConsent(body.consent)) return respond(400, { success: false, error: "Please agree to share your request with relevant opted-in businesses." });
+    const category = clean(payload.category, 120);
+    const location = clean(payload.customer_location || payload.location, 160);
+    const requirement = clean(payload.requirement || payload.message, 2000);
+    const name = clean(payload.customer_name || payload.name, 100);
+    const phone = clean(payload.phone, 24);
+    const email = clean(payload.email, 254).toLowerCase();
+    const budget = clean(payload.budget, 120);
+    const timeline = clean(payload.timeline, 120);
+    if (!hasExplicitBuyerRequestConsent(payload.consent)) return respond(req, 400, { success: false, error: "Please agree to share your request with relevant opted-in businesses." });
     if (!hasMeaningfulBuyerCategory(category) || location.length < 2 || requirement.length < 15 || name.length < 2 || (!phone && !email)) {
-      return respond(400, { success: false, error: "Please provide category, location, requirement, name and phone or email." });
+      return respond(req, 400, { success: false, error: "Please provide category, location, requirement, name and phone or email." });
     }
     const phoneDigits = phone.replace(/\D/g, "");
     if (phone && (!/^[+\d\s()-]{7,24}$/.test(phone) || phoneDigits.length < 7 || phoneDigits.length > 15)) {
-      return respond(400, { success: false, error: "Please enter a valid phone number with 7 to 15 digits." });
+      return respond(req, 400, { success: false, error: "Please enter a valid phone number with 7 to 15 digits." });
     }
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return respond(400, { success: false, error: "Please enter a valid email address." });
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return respond(req, 400, { success: false, error: "Please enter a valid email address." });
     if (/^(.)\1{19,}$/.test(requirement) || (requirement.match(/https?:\/\//gi) || []).length > 2 ||
       /\b(casino|lottery|crypto giveaway|earn money fast|click here now)\b/i.test(requirement)) {
-      return respond(422, { success: false, error: "This request could not pass our spam checks." });
+      return respond(req, 422, { success: false, error: "This request could not pass our spam checks." });
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!supabaseUrl || !serviceKey) return respond(500, { success: false, error: "Buyer request service is not configured." });
+    if (!supabaseUrl || !serviceKey) return respond(req, 500, { success: false, error: "Buyer request service is not configured." });
     const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
 
     const contact = phoneDigits || email;
@@ -73,11 +88,11 @@ Deno.serve(async (req: Request) => {
     });
     if (error) {
       console.error("buyer request RPC failed", error.message);
-      return respond(500, { success: false, error: "We could not process this request right now. Please try again later." });
+      return respond(req, 500, { success: false, error: "We could not process this request right now. Please try again later." });
     }
-    if (data?.rate_limited) return respond(429, { success: false, error: "Daily request limit reached. Please try again tomorrow." });
-    if (data?.duplicate) return respond(200, { success: true, duplicate: true, matched_business_count: 0, message: "This request was already processed today. If no business matched earlier, try another area or submit again tomorrow." });
-    return respond(201, {
+    if (data?.rate_limited) return respond(req, 429, { success: false, error: "Daily request limit reached. Please try again tomorrow." });
+    if (data?.duplicate) return respond(req, 200, { success: true, duplicate: true, matched_business_count: 0, message: "This request was already processed today. If no business matched earlier, try another area or submit again tomorrow." });
+    return respond(req, 201, {
       success: true,
       matched_business_count: Number(data?.matched_business_count || 0),
       message: Number(data?.matched_business_count || 0) > 0
@@ -86,6 +101,6 @@ Deno.serve(async (req: Request) => {
       privacy: "Your contact details are shared only with the businesses matched to this request, up to five.",
     });
   } catch {
-    return respond(400, { success: false, error: "Invalid request body." });
+    return respond(req, 400, { success: false, error: "Invalid request body." });
   }
 });
