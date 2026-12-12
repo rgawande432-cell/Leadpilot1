@@ -28,6 +28,9 @@ export function evaluateProspectPromotion(input = {}) {
   const consentAt = Date.parse(String(input.consentCapturedAt ?? ""));
   const consentEvidence = input.consentEvidenceUrl;
   const channel = String(input.outreachChannel ?? "").trim().toLowerCase();
+  const consentChannel = String(input.consentChannel ?? "").trim().toLowerCase();
+  const consentPurpose = String(input.consentPurpose ?? "").trim().toLowerCase();
+  const revokedAt = input.consentRevokedAt == null || input.consentRevokedAt === "" ? NaN : Date.parse(String(input.consentRevokedAt));
 
   if (status !== "contact_verified") reasons.push("contact_not_verified");
   if (!ALLOWED_VERIFICATION_METHODS.has(method)) reasons.push("verification_method_missing_or_invalid");
@@ -36,11 +39,16 @@ export function evaluateProspectPromotion(input = {}) {
   if (!isEvidenceUrl(intentEvidence)) reasons.push("buyer_intent_evidence_url_missing_or_invalid");
   if (input.buyerIntentConfirmed !== true) reasons.push("buyer_intent_not_human_confirmed");
   if (consentStatus !== "granted") reasons.push("explicit_consent_not_granted");
+  if (Number.isFinite(revokedAt) && revokedAt <= now) reasons.push("consent_revoked");
+  if (consentStatus === "revoked") reasons.push("consent_revoked");
+  if (input.suppressed === true) reasons.push("contact_suppressed");
+  if (consentPurpose !== "buyer_enquiry_follow_up") reasons.push("consent_purpose_missing_or_invalid");
   if (!Number.isFinite(consentAt) || consentAt > now || (Number.isFinite(verifiedAt) && consentAt < verifiedAt)) {
     reasons.push("consent_timestamp_invalid_or_before_contact_verification");
   }
   if (!isEvidenceUrl(consentEvidence)) reasons.push("consent_evidence_url_missing_or_invalid");
   if (!ALLOWED_OUTREACH_CHANNELS.has(channel)) reasons.push("outreach_channel_missing_or_invalid");
+  if (consentChannel !== channel) reasons.push("consent_channel_mismatch");
 
   return {
     eligible: reasons.length === 0,
