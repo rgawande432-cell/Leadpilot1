@@ -7,14 +7,11 @@ const token = "test-token";
 const query = "Pune builder quotation";
 
 function response(status, body) {
-  return {
-    ok: status >= 200 && status < 300,
+  const payload = body instanceof Error ? "{" : JSON.stringify(body);
+  return new Response(payload, {
     status,
-    json: async () => {
-      if (body instanceof Error) throw body;
-      return body;
-    },
-  };
+    headers: { "content-type": "application/json; charset=utf-8" },
+  });
 }
 
 test("records successful non-empty provider response and latency", async () => {
