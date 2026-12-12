@@ -18,7 +18,8 @@ test("SearXNG uses concise location-first intent lanes and relies on strict URL 
   assert.ok(queries.some(q => q.includes("site:bsky.app/profile")));
   assert.ok(queries.every(q => !/site:(facebook|instagram|reddit)\.com/i.test(q)));
   assert.ok(queries.every(q => (q.match(/"/g)||[]).length === 2), "only the location phrase remains quoted; intent/category terms are unquoted");
-  assert.ok(queries.every(q => /need digital marketing|need SEO services|looking for marketing agency|need social media manager/i.test(q)));
+  for (const phrase of ["need digital marketing", "need SEO services", "looking for marketing agency", "need social media manager"]) assert.ok(queries.some(q => q.includes(phrase)), "missing English intent lane: " + phrase);
+  for (const phrase of ["मुझे digital marketing चाहिए", "मला digital marketing पाहिजे", "mujhe digital marketing chahiye", "mala digital marketing pahije"]) assert.ok(queries.some(q => q.includes(phrase)), "missing regional intent lane: " + phrase);
   assert.ok(queries.every(q => q.length <= 220), "provider queries must remain complete and under 220 characters");
   assert.ok(queries.every(q => !q.endsWith("-")), "queries must not end with a truncated exclusion");
 });
