@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { searchSearxngCustomerPosts, searchSearxngRawResults } from "../../supabase/functions/leadpilot-discovery-worker/searxng-adapter.js";
 
 function response(results, status = 200, extra = {}) {
-  return { ok: status >= 200 && status < 300, status, json: async () => ({ results, ...extra }) };
+  return new Response(JSON.stringify({ results, ...extra }), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8" },
+  });
 }
 
 test("normalizes SearXNG results and keeps only relevant supported public customer-post URLs", async () => {
