@@ -22,6 +22,6 @@ test("retry queue error message is explicit",()=>assert.match(buildDiscoveryRetr
 test("terminal error message is explicit",()=>assert.match(buildDiscoveryRetryQueuePatch({retry:false},now).update.error_message,/manual investigation/));
 test("retry decision false overrides supplied retry timestamp",()=>assert.equal(buildDiscoveryRetryQueuePatch({retry:false,retryAt:due},now).update.status,"failed"));
 test("does not mutate retry decision",()=>{const d={retry:true,retryAt:due};buildDiscoveryRetryQueuePatch(d,now);assert.deepEqual(d,{retry:true,retryAt:due});});
-test("uses only existing queue state values",()=>assert.ok(["queued","failed"].includes(buildDiscoveryRetryQueuePatch({retry:true,retryAt:due},now).status)));
+test("uses only existing queue state values",()=>assert.ok(["queued","failed"].includes(buildDiscoveryRetryQueuePatch({retry:true,retryAt:due},now).update.status)));
 test("sets completed_at null only for scheduled retry",()=>assert.equal(buildDiscoveryRetryQueuePatch({retry:true,retryAt:due},now).update.completed_at,null));
-test("preserves queue timestamp equality invariant",()=>{const p=buildDiscoveryRetryQueuePatch({retry:true,retryAt:due},now);assert.equal(p.update.scheduled_at,p.next_retry_at);});
+test("preserves queue timestamp equality invariant",()=>{const p=buildDiscoveryRetryQueuePatch({retry:true,retryAt:due},now);assert.equal(p.update.scheduled_at,p.update.next_retry_at);});
