@@ -16,10 +16,10 @@ export function isSourceCoolingDown(health,now=Date.now(),threshold=2,cooldownMs
  return elapsed>=0&&elapsed<duration;
 }
 export function sourceRunStatus(enabled,successes,failures,coolingDown=false){
- if(!enabled)return "disabled";
+ if(enabled!==true)return "disabled";
  const successful=strictCount(successes),failed=strictCount(failures);
  if(successful===null||failed===null)return successful!==null&&successful>0?"degraded":"not_connected";
- if(coolingDown&&successful===0)return "not_connected";
+ if(coolingDown===true&&successful===0)return "not_connected";
  if(successful>0)return failed>0?"degraded":"healthy";
  return failed>0?"failed":"not_connected";
 }
