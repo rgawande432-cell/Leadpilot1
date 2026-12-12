@@ -58,3 +58,32 @@ test("records transient HTTP provider failures separately", async () => {
   assert.equal(stats.transientHttpFailureCount, 1);
   assert.equal(stats.successfulResponseCount || 0, 0);
 });
+
+test("disables automatic redirects to prevent redirect-based SSRF", async () => {
+ let options;
+ const fetchImpl = async (_url, init) => { options=init; return response(200,{results:[]}); };
+ await searchSearxngRawResults(query,base,token,fetchImpl);
+ assert.equal(options.redirect,"error");
+});
+test("disables cached provider responses", async () => {
+ let options;
+ const fetchImpl = async (_url, init) => { options=init; return response(200,{results:[]}); };
+ await searchSearxngRawResults(query,base,token,fetchImpl);
+ assert.equal(options.cache,"no-store");
+});
+test("does not follow redirect responses returned by the fetch adapter", async () => {
+ const fetchImpl = async (_url, init) => { assert.equal(init.redirect,"error"); return response(302,{}); };
+ await assert.rejects(()=>searchSearxngRawResults(query,base,token,fetchImpl),/HTTP 302/);
+});
+test("keeps authorization header on the single approved endpoint request", async () => {
+ let options;
+ const fetchImpl = async (_url, init) => { options=init; return response(200,{results:[]}); };
+ await searchSearxngRawResults(query,base,token,fetchImpl);
+ assert.equal(options.headers.Authorization,"Bearer "+token);
+});
+test("does not send browser cookies to provider", async () => {
+ let options;
+ const fetchImpl = async (_url, init) => { options=init; return response(200,{results:[]}); };
+ await searchSearxngRawResults(query,base,token,fetchImpl);
+ assert.equal(Object.keys(options.headers).some((key)=>key.toLowerCase()==="cookie"),false);
+});
