@@ -68,6 +68,8 @@ test("Agent Factory exposes numeric-only discovery funnel diagnostics from worke
   assert.ok(orchestrator.includes('recent_discovery_funnels'));
   assert.ok(orchestrator.includes('provider_results_returned'));
   assert.ok(orchestrator.includes('crm_leads_created: numeric("crm_leads_created")'));
+  assert.ok(orchestrator.includes('source_health_persistence_error_count: numeric("source_health_persistence_error_count")'));
+  assert.ok(client.includes('["source-health write warnings", funnel.source_health_persistence_error_count]'));
   assert.ok(orchestrator.includes('typeof report[key] === "number" && Number.isFinite(report[key])'));
   assert.ok(!orchestrator.includes('Number(report[key])'));
   assert.ok(client.includes('Latest discovery funnel'));
