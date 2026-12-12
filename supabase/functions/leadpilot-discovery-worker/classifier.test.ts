@@ -105,3 +105,21 @@ Deno.test("location evidence requires whole-token locality match", () => {
   );
   if (!trueMatch.areaInEvidence) throw new Error("Exact Pune location evidence was missed");
 });
+
+Deno.test("Hindi and Marathi construction buyer requests are detected without weakening freshness or location gates", () => {
+  const constructionTerms = ["बांधकाम", "कंत्राटदार"];
+  const marathi = classify(
+    "पुण्यात घर बांधायचं आहे. बांधकामासाठी कंत्राटदार हवा, कृपया कोटेशन पाठवा.",
+    constructionTerms, "Pune, Maharashtra, India", today(), false,
+  );
+  if (marathi.buyerRole !== "customer_or_buyer" || marathi.intent !== "explicit" || marathi.score < 70) {
+    throw new Error("Marathi construction buyer request was not recognized");
+  }
+  const hindi = classify(
+    "पुणे में घर बनवाना है, निर्माण कार्य के लिए ठेकेदार चाहिए। कृपया कीमत बताएं।",
+    ["घर का निर्माण"], "Pune, Maharashtra, India", today(), false,
+  );
+  if (hindi.buyerRole !== "customer_or_buyer" || hindi.intent !== "explicit") {
+    throw new Error("Hindi construction buyer request was not recognized");
+  }
+});
