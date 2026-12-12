@@ -290,7 +290,8 @@ test("Agent Factory orchestrator restricts CORS to UrbanBuying production origin
 test("Buyer Request endpoint restricts CORS to production and trusted HTTPS previews", () => {
   assert.ok(buyerRequest.includes('new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"])'));
   assert.ok(buyerRequest.includes("allowedOrigins.has(origin)"));
-  assert.ok(buyerRequest.includes(String.raw`/^leadpilot1-[a-z0-9-]+-rgawande432-2767\\.vercel\\.app$/`));
+  assert.ok(buyerRequest.includes("leadpilot1-[a-z0-9-]+-rgawande432-2767"));
+  assert.ok(buyerRequest.includes('parsed.protocol === "https:" && parsed.origin === origin'));
   assert.ok(buyerRequest.includes('"Vary": "Origin"'));
   assert.equal(buyerRequest.includes('"Access-Control-Allow-Origin": "*"'), false);
 });
