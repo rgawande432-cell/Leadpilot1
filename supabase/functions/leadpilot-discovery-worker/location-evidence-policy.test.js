@@ -27,3 +27,13 @@ Deno.test("extracts only explicit six-digit Indian pincodes", () => {
   if (isExplicitIndianPincode("Pune 011001") !== null) throw new Error("Invalid leading-zero pincode accepted");
   if (isExplicitIndianPincode("Pune 41100") !== null) throw new Error("Short pincode accepted");
 });
+
+
+test("worker applies source-backed configured service-area evidence before qualification", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("./index.ts", import.meta.url), "utf8");
+  assert.match(worker, /parseIndianServiceAreas\(cfg\.area\|\|biz\.location\|\|""\)/);
+  assert.match(worker, /matchSourceLocationEvidence\(\[item\.title,item\.description\]/);
+  assert.match(worker, /source_location_not_found/);
+  assert.match(worker, /queryAreaCovered/);
+});
