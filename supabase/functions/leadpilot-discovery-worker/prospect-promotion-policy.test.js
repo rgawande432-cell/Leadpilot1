@@ -12,6 +12,8 @@ const valid = () => ({
   consentCapturedAt: "2026-12-12T10:05:00.000Z",
   consentEvidenceUrl: "https://example.com/consent-record",
   outreachChannel: "phone",
+  consentChannel: "phone",
+  consentPurpose: "buyer_enquiry_follow_up",
 });
 
 Deno.test("allows fully evidenced eligibility while keeping manual owner review mandatory", () => {
@@ -75,4 +77,25 @@ Deno.test("blocks missing channel-specific outreach authorization", () => {
   if (!evaluateProspectPromotion(input).reasons.includes("outreach_channel_missing_or_invalid")) {
     throw new Error("Missing outreach channel must block eligibility");
   }
+});
+
+Deno.test("blocks withdrawn consent and suppressed contacts", () => {
+  const withdrawn = valid();
+  withdrawn.consentStatus = "revoked";
+  if (!evaluateProspectPromotion(withdrawn).reasons.includes("consent_revoked")) throw new Error("Revoked consent must block eligibility");
+  const datedWithdrawal = valid();
+  datedWithdrawal.consentRevokedAt = "2026-12-13T00:00:00.000Z";
+  if (!evaluateProspectPromotion(datedWithdrawal).reasons.includes("consent_revoked")) throw new Error("Recorded withdrawal must block eligibility");
+  const suppressed = valid();
+  suppressed.suppressed = true;
+  if (!evaluateProspectPromotion(suppressed).reasons.includes("contact_suppressed")) throw new Error("Suppressed contact must block eligibility");
+});
+
+Deno.test("requires consent purpose and exact channel match", () => {
+  const wrongPurpose = valid();
+  wrongPurpose.consentPurpose = "general_marketing";
+  if (!evaluateProspectPromotion(wrongPurpose).reasons.includes("consent_purpose_missing_or_invalid")) throw new Error("Unrelated consent purpose must be rejected");
+  const wrongChannel = valid();
+  wrongChannel.consentChannel = "email";
+  if (!evaluateProspectPromotion(wrongChannel).reasons.includes("consent_channel_mismatch")) throw new Error("Consent for another channel must be rejected");
 });
