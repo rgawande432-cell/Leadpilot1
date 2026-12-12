@@ -76,6 +76,8 @@ async function requestSearxng(endpoint, accessToken, fetchImpl, stats = null) {
     try {
       const response = await fetchImpl(endpoint.toString(), {
         method: "GET",
+        redirect: "error",
+        cache: "no-store",
         headers: {
           Accept: "application/json",
           Authorization: "Bearer " + String(accessToken).trim(),
