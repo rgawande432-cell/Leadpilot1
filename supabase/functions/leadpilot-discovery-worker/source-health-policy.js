@@ -1,14 +1,21 @@
+const finiteCount=(value)=>{const count=Number(value);return Number.isFinite(count)&&count>=0?count:0;};
+
 export function isSourceCoolingDown(health,now=Date.now(),threshold=2,cooldownMs=30*60*1000){
- if(!health)return false;const failures=Number(health.consecutive_failures||0);if(failures<threshold||health.status!=="failed")return false;
- const checked=Date.parse(health.last_checked_at||"");if(!Number.isFinite(checked))return false;
- const elapsed=now-checked;return elapsed>=0&&elapsed<cooldownMs;
+ if(!health||typeof health!=="object")return false;
+ const failures=finiteCount(health.consecutive_failures),minimum=finiteCount(threshold),duration=finiteCount(cooldownMs);
+ if(minimum===0||duration===0||failures<minimum||health.status!=="failed")return false;
+ const checked=Date.parse(health.last_checked_at||"");if(!Number.isFinite(checked)||!Number.isFinite(now))return false;
+ const elapsed=now-checked;return elapsed>=0&&elapsed<duration;
 }
 export function sourceRunStatus(enabled,successes,failures,coolingDown=false){
- if(!enabled)return "disabled";if(coolingDown&&successes===0)return "not_connected";
- if(successes>0)return failures>0?"degraded":"healthy";return failures>0?"failed":"not_connected";
+ if(!enabled)return "disabled";
+ const successful=finiteCount(successes),failed=finiteCount(failures);
+ if(coolingDown&&successful===0)return "not_connected";
+ if(successful>0)return failed>0?"degraded":"healthy";
+ return failed>0?"failed":"not_connected";
 }
 
 export function allAttemptedSourcesFailed(attempts=[]){
  const rows=Array.isArray(attempts)?attempts:[];
- return rows.length>0&&rows.every((row)=>Number(row?.successes||0)===0&&Number(row?.failures||0)>0);
+ return rows.length>0&&rows.every((row)=>row&&typeof row==="object"&&finiteCount(row.successes)===0&&finiteCount(row.failures)>0);
 }
