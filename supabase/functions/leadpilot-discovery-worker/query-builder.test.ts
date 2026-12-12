@@ -110,3 +110,16 @@ Deno.test("construction category expansion includes Hindi and Marathi buyer voca
     if (!expanded.includes(term)) throw new Error("Construction expansion missing " + term);
   }
 });
+
+Deno.test("construction searches target direct home-build demand and suppress promotional noise", () => {
+  const queries = buildTargetedPublicPostQueries(
+    "Construction services", "Pune, Maharashtra", ["construction", "builder"], [],
+  );
+  const joined = queries.join("\n").toLowerCase();
+  for (const phrase of ["looking to build my own house", "ghar banwana hai", "मुझे घर बनवाना है", "मला घर बांधायचे आहे", "बांधकामासाठी कंत्राटदार हवा"]) {
+    if (!joined.includes(phrase.toLowerCase())) throw new Error("Missing construction buyer phrase: " + phrase);
+  }
+  if (!joined.includes("-testimonial") || !joined.includes("-completed") || !joined.includes("-portfolio")) {
+    throw new Error("Construction queries must exclude common promotional content");
+  }
+});
