@@ -9,6 +9,7 @@ const modelCatalog = readFileSync(new URL("../../supabase/functions/ai-model-cat
 const orchestrator = readFileSync(new URL("../../supabase/functions/ai-agent-orchestrator/index.ts", import.meta.url), "utf8");
 const quotaMigration = readFileSync(new URL("../../supabase/migrations/20261211210000_urbanleads_agent_atomic_run_quota.sql", import.meta.url), "utf8");
 const terminalMigration = readFileSync(new URL("../../supabase/migrations/20261211220000_urbanleads_agent_atomic_terminal_state.sql", import.meta.url), "utf8");
+const buyerRequest = readFileSync(new URL("../../supabase/functions/buyer-request/index.ts", import.meta.url), "utf8");
 
 test("dashboard exposes a business-scoped Agent Factory panel", () => {
   assert.ok(html.includes('id="agentFactoryPanel"'));
@@ -283,4 +284,20 @@ test("Agent Factory orchestrator restricts CORS to UrbanBuying production origin
   assert.ok(orchestrator.includes('new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"])'));
   assert.ok(orchestrator.includes("allowedOrigins.has(origin)"));
   assert.equal(orchestrator.includes('"Access-Control-Allow-Origin": "*"'), false);
+});
+
+
+test("Buyer Request endpoint restricts CORS to production and trusted HTTPS previews", () => {
+  assert.ok(buyerRequest.includes('new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"])'));
+  assert.ok(buyerRequest.includes("allowedOrigins.has(origin)"));
+  assert.ok(buyerRequest.includes(String.raw`/^leadpilot1-[a-z0-9-]+-rgawande432-2767\\.vercel\\.app$/`));
+  assert.ok(buyerRequest.includes('"Vary": "Origin"'));
+  assert.equal(buyerRequest.includes('"Access-Control-Allow-Origin": "*"'), false);
+});
+
+test("Buyer Request endpoint rejects malformed and non-object JSON before field access", () => {
+  assert.ok(buyerRequest.includes("const body: unknown = await req.json()"));
+  assert.ok(buyerRequest.includes('typeof body !== "object" || Array.isArray(body)'));
+  assert.ok(buyerRequest.includes('error: "JSON object required"'));
+  assert.ok(buyerRequest.includes("const payload = body as Record<string, unknown>"));
 });
