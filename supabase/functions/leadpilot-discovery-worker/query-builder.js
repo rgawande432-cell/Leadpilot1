@@ -301,7 +301,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
   intents=["looking for a doctor","need a dentist appointment","recommend a nearby clinic","looking for diagnostic tests","need a physiotherapist"];
  else if(/cleaning|housekeeping|pest control|sanitiz|deep clean/.test(text))
   intents=["need home cleaning service","looking for pest control","request a deep cleaning quote","recommend a reliable cleaning company"];
- else if(/packers|movers|relocation|搬家/.test(text))
+ else if(/packers|movers|relocation|office shifting|搬家/.test(text))
   intents=["need packers and movers","looking for home relocation service","request a moving quote","need office shifting service"];
  else if(/real estate|property|flat|apartment|rental|rent|buy a house/.test(text))
   intents=["looking to buy a flat","need a rental apartment","looking for property in my budget","request a property viewing"];
