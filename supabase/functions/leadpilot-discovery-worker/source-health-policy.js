@@ -1,4 +1,3 @@
-const finiteCount=(value)=>{const count=Number(value);return Number.isFinite(count)&&count>=0?count:0;};
 const strictCount=(value)=>{
  if(typeof value!=="number"&&!(typeof value==="string"&&value.trim()!==""))return null;
  const count=Number(value);
@@ -6,11 +5,15 @@ const strictCount=(value)=>{
 };
 
 export function isSourceCoolingDown(health,now=Date.now(),threshold=2,cooldownMs=30*60*1000){
- if(!health||typeof health!=="object")return false;
- const failures=finiteCount(health.consecutive_failures),minimum=finiteCount(threshold),duration=finiteCount(cooldownMs);
- if(minimum===0||duration===0||failures<minimum||health.status!=="failed")return false;
- const checked=Date.parse(health.last_checked_at||"");if(!Number.isFinite(checked)||!Number.isFinite(now))return false;
- const elapsed=now-checked;return elapsed>=0&&elapsed<duration;
+ if(!health||typeof health!=="object"||Array.isArray(health))return false;
+ const failures=strictCount(health.consecutive_failures),minimum=strictCount(threshold),duration=strictCount(cooldownMs);
+ if(failures===null||minimum===null||duration===null||minimum===0||duration===0||failures<minimum||health.status!=="failed")return false;
+ if(typeof now!=="number"||!Number.isFinite(now))return false;
+ if(typeof health.last_checked_at!=="string"||!health.last_checked_at.trim())return false;
+ const checked=Date.parse(health.last_checked_at);
+ if(!Number.isFinite(checked))return false;
+ const elapsed=now-checked;
+ return elapsed>=0&&elapsed<duration;
 }
 export function sourceRunStatus(enabled,successes,failures,coolingDown=false){
  if(!enabled)return "disabled";
