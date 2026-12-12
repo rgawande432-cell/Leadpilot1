@@ -57,3 +57,11 @@ test("source cooldown rejects malformed counters and policy configuration withou
  assert.equal(isSourceCoolingDown({...health,last_checked_at:now},now),false);
  assert.equal(isSourceCoolingDown(health,now),true);
 });
+
+test("source status requires explicit boolean enablement and cooldown flags",()=>{
+ assert.equal(sourceRunStatus("false",0,0),"disabled");
+ assert.equal(sourceRunStatus(1,2,0),"disabled");
+ assert.equal(sourceRunStatus(undefined,2,0),"disabled");
+ assert.equal(sourceRunStatus(true,0,1,"false"),"failed");
+ assert.equal(sourceRunStatus(true,0,1,true),"not_connected");
+});
