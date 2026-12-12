@@ -35,3 +35,12 @@ test("all-source failure aggregation rejects malformed success and failure count
  assert.equal(allAttemptedSourcesFailed([{successes:0,failures:""}]),false);
  assert.equal(allAttemptedSourcesFailed([{successes:0,failures:2}]),true);
 });
+
+test("source run status never reports healthy when counters are malformed",()=>{
+ assert.equal(sourceRunStatus(true,2,Infinity),"degraded");
+ assert.equal(sourceRunStatus(true,2,""),"degraded");
+ assert.equal(sourceRunStatus(true,NaN,0),"not_connected");
+ assert.equal(sourceRunStatus(true,0,Infinity),"not_connected");
+ assert.equal(sourceRunStatus(true,2,1),"degraded");
+ assert.equal(sourceRunStatus(true,2,0),"healthy");
+});
