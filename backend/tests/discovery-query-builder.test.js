@@ -59,3 +59,11 @@ test("query rotation safely handles malformed seeds, limits and non-array input"
  assert.deepEqual(rotateDiscoveryQueries("not-an-array",0,6),[]);
  assert.deepEqual(rotateDiscoveryQueries(queries,2.9,2),["third","fourth"]);
 });
+
+test("query rotation rejects boolean limits and accepts finite numeric strings",()=>{
+ const queries=["one","two","three"];
+ assert.deepEqual(rotateDiscoveryQueries(queries,0,true),queries);
+ assert.deepEqual(rotateDiscoveryQueries(queries,0,false),queries);
+ assert.deepEqual(rotateDiscoveryQueries(queries,0,"2"),["one","two"]);
+ assert.deepEqual(rotateDiscoveryQueries(queries,"2",2),["three","one"]);
+});
