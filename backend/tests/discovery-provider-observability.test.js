@@ -53,6 +53,7 @@ test("Bluesky lead freshness uses the original post creation timestamp, not inde
 test("source-health persistence failures are surfaced in discovery job diagnostics instead of silently swallowed",()=>{
  assert.ok(worker.includes('return saved.error?sourceKey+": health state could not be saved":null;'));
  assert.ok(worker.includes('if(previous.error)return sourceKey+": previous health state could not be read";'));
+ assert.ok(worker.includes('catch{return sourceKey+": health persistence operation threw";}'));
  assert.ok(worker.includes('sourceHealthPersistenceErrors:string[]=[]'));
  assert.ok(worker.includes('for(const result of await Promise.all(healthWrites))if(result)sourceHealthPersistenceErrors.push(result)'));
  assert.ok(worker.includes('source_health_persistence_error_count:sourceHealthPersistenceErrors.length'));
