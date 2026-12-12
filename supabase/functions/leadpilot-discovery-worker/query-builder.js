@@ -320,12 +320,18 @@ export function selectBalancedPublicPostSearchQueries(queries, seed=0, hostsLimi
  const list=Array.isArray(queries)?queries:[];
  const hosts=["linkedin.com/posts","x.com","quora.com","bsky.app/profile"];
  const selected=[];
+ const normalizedSeed=Math.abs(Number(seed)||0);
+ const locationPrefixes=[...new Set(list.map(query=>String(query||"").match(/^"([^"]+)"\\s/)?.[1]).filter(Boolean))];
+ const locationIndex=locationPrefixes.length?Math.floor(normalizedSeed/hosts.length)%locationPrefixes.length:0;
+ const selectedLocation=locationPrefixes[locationIndex]||"";
  for(let i=0;i<Math.min(hostsLimit,hosts.length);i++){
-  const host=hosts[(i+Math.abs(Number(seed)||0))%hosts.length];
-  const matches=list.filter(query=>String(query||"").toLowerCase().includes("site:"+host));
-  if(!matches.length)continue;
-  const intentIndex=Math.floor(Math.abs(Number(seed)||0)/hosts.length)%matches.length;
-  selected.push(matches[intentIndex]);
+  const host=hosts[(i+normalizedSeed)%hosts.length];
+  const hostMatches=list.filter(query=>String(query||"").toLowerCase().includes("site:"+host));
+  const matches=selectedLocation?hostMatches.filter(query=>String(query||"").startsWith('"'+selectedLocation+'" ')):hostMatches;
+  const pool=matches.length?matches:hostMatches;
+  if(!pool.length)continue;
+  const intentIndex=Math.floor(normalizedSeed/hosts.length)%pool.length;
+  selected.push(pool[intentIndex]);
  }
  return selected;
 }
