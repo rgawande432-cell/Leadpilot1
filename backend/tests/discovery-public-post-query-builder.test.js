@@ -181,3 +181,31 @@ test("regional query generation deduplicates repeated service terms", () => {
  const regional = queries.filter(query => query.includes("मुझे footwear चाहिए"));
  assert.equal(regional.length, 4);
 });
+
+test("all eight regional language variants are represented for product and service searches", () => {
+ const targeted = buildTargetedPublicPostQueries("Mobile shop", "Delhi", ["mobile"], []);
+ const bluesky = buildBlueskyPostQueries("Mobile shop", "Delhi", ["mobile"], []);
+ const expected = [
+  "मुझे mobile चाहिए",
+  "मुझे mobile के लिए कीमत बताएं",
+  "मला mobile पाहिजे",
+  "मला mobile साठी कोटेशन हवे आहे",
+  "mujhe mobile chahiye",
+  "mujhe mobile ka price chahiye",
+  "mala mobile pahije",
+  "mala mobile sathi quotation pahije"
+ ];
+ for (const phrase of expected) {
+  assert.ok(targeted.some(query => query.includes(phrase)), "targeted search missing " + phrase);
+  assert.ok(bluesky.some(query => query.includes(phrase)), "Bluesky search missing " + phrase);
+ }
+});
+test("regional buyer queries cover more than one Indian metro and tier-two city", () => {
+ const area = "Pune;Nashik;Indore;Jaipur;Guwahati";
+ const targeted = buildTargetedPublicPostQueries("Furniture", area, ["furniture"], []);
+ const bluesky = buildBlueskyPostQueries("Furniture", area, ["furniture"], []);
+ for (const city of ["Pune", "Nashik", "Indore", "Jaipur", "Guwahati"]) {
+  assert.ok(targeted.some(query => query.startsWith('"' + city + '" ')), "targeted search missing " + city);
+  assert.ok(bluesky.some(query => query.startsWith(city + " ")), "Bluesky search missing " + city);
+ }
+});
