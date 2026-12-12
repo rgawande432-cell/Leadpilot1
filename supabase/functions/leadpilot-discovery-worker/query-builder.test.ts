@@ -251,8 +251,11 @@ Deno.test("non-location query prefixes remain selectable", () => {
 Deno.test("location-aware query rotation retains buyer-only exclusions", () => {
   const queries = buildTargetedPublicPostQueries("Construction services", "Pune;Mumbai", ["builder"], []);
   const selected = selectBalancedPublicPostSearchQueries(queries, 4, 4).join(" ").toLowerCase();
-  for (const term of ["-jobs", "-hiring", "-tender", "-testimonial", "-completed", "-portfolio"]) {
-    if (!selected.includes(term)) throw new Error("Buyer-noise exclusion missing: " + term);
+  for (const term of ["-jobs", "-testimonial", "-completed", "-portfolio"]) {
+    if (!selected.includes(term)) throw new Error("Promotional/job-noise exclusion missing: " + term);
+  }
+  for (const buyerTerm of ["-hiring", "-tender", "-supplier", "-vendor", "-subcontractor"]) {
+    if (selected.includes(buyerTerm)) throw new Error("Potential buyer wording was broadly excluded: " + buyerTerm);
   }
 });
 
