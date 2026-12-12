@@ -123,3 +123,27 @@ Deno.test("Hindi and Marathi construction buyer requests are detected without we
     throw new Error("Hindi construction buyer request was not recognized");
   }
 });
+
+Deno.test("negated or already-resolved buyer requests never qualify as active demand", () => {
+  for (const text of [
+    "I am not looking for a builder in Pune.",
+    "I no longer need a contractor in Pune.",
+    "I already hired a builder in Pune.",
+    "I already purchased the material in Pune.",
+  ]) {
+    const result = classify(text, ["builder", "contractor", "material"], "Pune, Maharashtra, India", today(), false);
+    if (result.negatedOrResolved !== true || result.hasDirectIntent || result.score !== 0) {
+      throw new Error("Resolved/negated intent incorrectly qualified: " + text);
+    }
+  }
+});
+
+Deno.test("seller promotions are not buyer enquiries even when category terms match", () => {
+  const result = classify(
+    "We provide construction services in Pune. Contact us for the best price.",
+    ["construction", "builder"], "Pune, Maharashtra, India", today(), false,
+  );
+  if (result.buyerRole !== "seller_or_promotion" || result.score !== 0 || result.hasDirectIntent) {
+    throw new Error("Seller promotion was incorrectly treated as buyer demand");
+  }
+});
