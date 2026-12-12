@@ -140,10 +140,14 @@ async function requestSearxng(endpoint, accessToken, fetchImpl, stats = null) {
         }
         const retryable = status === 429 || [500, 502, 503, 504].includes(status);
         if (attempt < maxAttempts && retryable) {
-          const retryAfter = Number(response.headers?.get("retry-after") || "");
-          const retryDelay = Number.isFinite(retryAfter) && retryAfter >= 0
-            ? retryAfter * 1000
-            : status === 429 ? 1000 : 400;
+          const retryAfterHeader = String(response.headers?.get("retry-after") || "").trim();
+          const retryAfterSeconds = Number(retryAfterHeader);
+          const retryAfterDate = Date.parse(retryAfterHeader);
+          const retryDelay = retryAfterHeader && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0
+            ? retryAfterSeconds * 1000
+            : retryAfterHeader && Number.isFinite(retryAfterDate)
+              ? Math.max(0, retryAfterDate - Date.now())
+              : status === 429 ? 1000 : 400;
           // Respect the provider's backoff. Do not retry early when Retry-After
           // exceeds our bounded wait budget; the job-level queue will retry later.
           if (retryDelay <= 5000) {
