@@ -1,6 +1,7 @@
 import { evaluateProspectPromotion } from "./prospect-promotion-policy.js";
 
 const valid = () => ({
+  now: "2027-01-01T00:00:00.000Z",
   status: "contact_verified",
   contactVerificationMethod: "phone_call",
   contactVerifiedAt: "2026-12-12T10:00:00.000Z",
@@ -13,51 +14,65 @@ const valid = () => ({
   outreachChannel: "phone",
 });
 
-Deno.test("allows only a fully evidenced prospect through the eligibility gate", () => {
+Deno.test("allows fully evidenced eligibility while keeping manual owner review mandatory", () => {
   const result = evaluateProspectPromotion(valid());
   if (!result.eligible || result.reasons.length) throw new Error("Complete evidence should pass the eligibility gate");
-  if (result.createsCrmLead || result.sendsOutreach) throw new Error("Policy evaluation must not create leads or send outreach");
-});
-
-Deno.test("blocks contact verification without separately confirmed buyer intent", () => {
-  const input = valid();
-  input.buyerIntentConfirmed = false;
-  const result = evaluateProspectPromotion(input);
-  if (result.eligible || !result.reasons.includes("buyer_intent_not_human_confirmed")) throw new Error("Buyer intent must be separately human-confirmed");
-});
-
-Deno.test("blocks prospects without explicit consent and channel-specific eligibility", () => {
-  const input = valid();
-  input.consentStatus = "unknown";
-  input.outreachChannel = "";
-  const result = evaluateProspectPromotion(input);
-  if (result.eligible || !result.reasons.includes("explicit_consent_not_granted") || !result.reasons.includes("outreach_channel_missing_or_invalid")) {
-    throw new Error("Missing consent or outreach channel must block eligibility");
+  if (result.createsCrmLead || result.sendsOutreach || result.action !== "manual_owner_review_required") {
+    throw new Error("Policy evaluation must never create leads or send outreach");
   }
 });
 
-Deno.test("blocks missing evidence URLs and invalid timestamps", () => {
+Deno.test("requires separately human-confirmed buyer intent and explicit consent", () => {
+  const input = valid();
+  input.buyerIntentConfirmed = false;
+  input.consentStatus = "unknown";
+  const result = evaluateProspectPromotion(input);
+  if (!result.reasons.includes("buyer_intent_not_human_confirmed") || !result.reasons.includes("explicit_consent_not_granted")) {
+    throw new Error("Missing intent confirmation or consent must block eligibility");
+  }
+});
+
+Deno.test("rejects non-HTTPS, malformed, localhost, and credential-bearing evidence URLs", () => {
+  for (const url of ["http://example.com/evidence", "javascript:alert(1)", "https://localhost/evidence", "https://user:pass@example.com/evidence", "not-a-url"]) {
+    const input = valid();
+    input.contactEvidenceUrl = url;
+    const result = evaluateProspectPromotion(input);
+    if (result.eligible || !result.reasons.includes("contact_evidence_url_missing_or_invalid")) {
+      throw new Error("Unsafe evidence URL accepted: " + url);
+    }
+  }
+});
+
+Deno.test("rejects consent timestamps before contact verification and future timestamps", () => {
+  const earlier = valid();
+  earlier.consentCapturedAt = "2026-12-12T09:59:59.000Z";
+  if (!evaluateProspectPromotion(earlier).reasons.includes("consent_timestamp_invalid_or_before_contact_verification")) {
+    throw new Error("Consent before contact verification must be rejected");
+  }
+  const future = valid();
+  future.contactVerifiedAt = "2027-01-02T00:00:00.000Z";
+  if (!evaluateProspectPromotion(future).reasons.includes("contact_verification_timestamp_invalid")) {
+    throw new Error("Future contact verification timestamp must be rejected");
+  }
+});
+
+Deno.test("blocks missing evidence URLs, invalid timestamps, and unsupported verification methods", () => {
   const input = valid();
   input.contactEvidenceUrl = "";
   input.consentEvidenceUrl = "";
   input.contactVerifiedAt = "not-a-date";
   input.consentCapturedAt = "";
+  input.contactVerificationMethod = "ai_inferred";
   const result = evaluateProspectPromotion(input);
-  for (const reason of ["contact_evidence_url_missing", "consent_evidence_url_missing", "contact_verification_timestamp_invalid", "consent_timestamp_invalid"]) {
+  for (const reason of ["contact_evidence_url_missing_or_invalid", "consent_evidence_url_missing_or_invalid", "contact_verification_timestamp_invalid", "consent_timestamp_invalid_or_before_contact_verification", "verification_method_missing_or_invalid"]) {
     if (!result.reasons.includes(reason)) throw new Error("Missing expected rejection reason: " + reason);
   }
 });
 
-Deno.test("blocks inferred or unsupported verification methods", () => {
+Deno.test("blocks missing channel-specific outreach authorization", () => {
   const input = valid();
-  input.contactVerificationMethod = "ai_inferred";
-  const result = evaluateProspectPromotion(input);
-  if (result.eligible || !result.reasons.includes("verification_method_missing_or_invalid")) throw new Error("Unsupported verification method accepted");
-});
-
-Deno.test("never marks promotion as automatic even when all checks pass", () => {
-  const result = evaluateProspectPromotion(valid());
-  if (result.action !== "manual_owner_review_required" || result.createsCrmLead !== false || result.sendsOutreach !== false) {
-    throw new Error("Manual owner review must remain mandatory");
+  input.outreachChannel = "";
+  if (!evaluateProspectPromotion(input).reasons.includes("outreach_channel_missing_or_invalid")) {
+    throw new Error("Missing outreach channel must block eligibility");
   }
 });
