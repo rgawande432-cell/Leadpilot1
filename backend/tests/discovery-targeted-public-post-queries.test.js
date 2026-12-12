@@ -10,7 +10,7 @@ test("SearXNG uses concise location-first intent lanes and relies on strict URL 
     ["digital marketing", "marketing agency", "SEO", "social media marketing"],
     ["Google Ads"],
   );
-  assert.equal(queries.length, 16);
+  assert.equal(queries.length, 48);
   assert.ok(queries.every(q => q.startsWith('"Pune"')));
   assert.ok(queries.some(q => q.includes("site:linkedin.com/posts")));
   assert.ok(queries.some(q => q.includes("site:x.com")));
