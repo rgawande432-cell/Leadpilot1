@@ -108,7 +108,7 @@ Scope: a pure fail-closed contract between the owner-review decision and the pro
 - [ ] 101. Add CI coverage threshold for policy modules.
 
 ## Validation and boundaries
-- Added 23 Deno regression tests for positive, negative, tenant-scope, reviewer-role, consent, timestamp, side-effect, and immutability cases.
+- Added 24 Deno regression tests for positive, negative, tenant-scope, reviewer-role, consent, timestamp, side-effect, and immutability cases.
 - Batch 19 head `7e71dca4cb1772c6ff848ae807b37d9ac55becb3` passed all three GitHub Actions workflows.
 - Batch 20 CI must be checked on its own latest commit; do not infer a pass from the previous head.
 - No database migration, production deployment, or PR merge.
