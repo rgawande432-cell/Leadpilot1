@@ -92,13 +92,15 @@ async function createGrowthExperiment(admin:any,biz:any,area:string,category:str
  return "experiment-draft-created";
 }
 async function saveSourceHealth(admin:any,businessId:string,sourceKey:string,status:"healthy"|"degraded"|"failed"|"not_connected"|"disabled",notes:string):Promise<string|null>{
- const previous=await admin.from("ai_discovery_source_health").select("consecutive_failures,last_success_at").eq("business_id",businessId).eq("source_key",sourceKey).maybeSingle();
- if(previous.error)return sourceKey+": previous health state could not be read";
- const successful=status==="healthy"||status==="degraded";
- const checkedAt=new Date().toISOString();
- const payload={business_id:businessId,source_key:sourceKey,last_checked_at:checkedAt,last_success_at:successful?checkedAt:previous.data?.last_success_at||null,consecutive_failures:status==="failed"?(Number(previous.data?.consecutive_failures||0)+1):0,status,notes:notes.slice(0,1000)};
- const saved=await admin.from("ai_discovery_source_health").upsert(payload,{onConflict:"business_id,source_key"});
- return saved.error?sourceKey+": health state could not be saved":null;
+ try{
+  const previous=await admin.from("ai_discovery_source_health").select("consecutive_failures,last_success_at").eq("business_id",businessId).eq("source_key",sourceKey).maybeSingle();
+  if(previous.error)return sourceKey+": previous health state could not be read";
+  const successful=status==="healthy"||status==="degraded";
+  const checkedAt=new Date().toISOString();
+  const payload={business_id:businessId,source_key:sourceKey,last_checked_at:checkedAt,last_success_at:successful?checkedAt:previous.data?.last_success_at||null,consecutive_failures:status==="failed"?(Number(previous.data?.consecutive_failures||0)+1):0,status,notes:notes.slice(0,1000)};
+  const saved=await admin.from("ai_discovery_source_health").upsert(payload,{onConflict:"business_id,source_key"});
+  return saved.error?sourceKey+": health state could not be saved":null;
+ }catch{return sourceKey+": health persistence operation threw";}
 }
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
