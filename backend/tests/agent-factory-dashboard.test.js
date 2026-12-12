@@ -265,6 +265,15 @@ test("Lead Quality Audit exposes safe discovery drop-off and qualification rejec
   assert.ok(!client.includes("source.notes"));
 });
 
+test("Lead Quality Audit preserves unavailable count metrics instead of coercing them to zero", () => {
+  assert.ok(orchestrator.includes("crm_leads: leads.count,"));
+  assert.ok(orchestrator.includes("discovery_signals: signals.count,"));
+  assert.ok(orchestrator.includes("research_prospects: prospects.count,"));
+  assert.ok(orchestrator.includes("source_health_records: sourceHealth.count,"));
+  assert.ok(client.includes('typeof value === "number" && Number.isFinite(value) ? String(value) : "Unavailable"'));
+  assert.ok(client.includes('typeof source.consecutive_failures === "number" && Number.isFinite(source.consecutive_failures)'));
+});
+
 test("Agent Factory orchestrator validates canonical UUID business identifiers", () => {
   assert.ok(orchestrator.includes('/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(businessId)'));
   assert.equal(orchestrator.includes('/^[0-9a-f-]{36}$/i.test(businessId)'), false);
