@@ -119,7 +119,8 @@
         ["signals saved", funnel.qualified_signals_upserted],
         ["new signals", funnel.new_qualified_signals],
         ["prospects", funnel.prospect_records_created],
-        ["CRM leads", funnel.crm_leads_created]
+        ["CRM leads", funnel.crm_leads_created],
+        ["source-health write warnings", funnel.source_health_persistence_error_count]
       ].map(([label, value]) => label + ": " + (Number.isFinite(value) ? String(value) : "n/a"));
       row.textContent = (funnel.created_at ? new Date(funnel.created_at).toLocaleString() : "Date unavailable") +
         " · " + String(funnel.status || "unknown") + " · " + stages.join(" · ") +
