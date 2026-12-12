@@ -16,6 +16,7 @@ import { detectExplicitContactEvidence } from "./contact-evidence-policy.js";
 import { evaluateDiscoveryProviderReadiness } from "./discovery-provider-readiness-policy.js";
 import { toSignalDate } from "./signal-date-policy.js";
 import { selectSafeDiscoveryJobBatch } from "./discovery-job-batch-policy.js";
+import { buildDiscoveryRetryQueuePatch } from "./discovery-retry-queue-patch.js";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-leadpilot-worker-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -271,13 +272,15 @@ Deno.serve(async(req)=>{
    const failureNote=providerFailed?"Approved customer-post provider did not complete a search. No news or restricted-scraping fallback is used. "+providerErrors.join(" | "):provider==="none"?"No approved public customer-post search provider is connected. Direct enquiry forms and consent-based buyer requests remain available; no public-web prospects are fabricated.":note;
    await admin.from("ai_discovery_runs").update({status:runStatus,completed_at:now,signals_found:newCount,leads_created:0,source_name:provider==="searxng_customer_posts"?(blueskyApproved?"SearXNG + Bluesky customer-authored posts only":searxngCooldown?"SearXNG source cooldown":"SearXNG customer-authored posts only"):provider==="tavily_customer_posts"?(quotaDeferred?"Tavily free-tier search deferred":tavilyCooldown?"Tavily source cooldown":"Tavily customer-authored posts only"):provider==="bluesky_customer_posts"?(blueskyCooldown?"Bluesky source cooldown":"Bluesky customer-authored posts only"):"Scheduled discovery — approved customer-post search not connected",error_summary:providerFailed?failureNote:null}).eq("id",runId);
    const retryDecision=providerFailed?evaluateDiscoveryRetry({jobId:job.id,businessId:biz.id,attempts:Number(job.attempts||1),error:providerErrors.join(" | ")||failureNote,now:Date.now()}):null;
-   await admin.from("ai_discovery_jobs").update({status:runStatus,completed_at:now,next_retry_at:retryDecision?.retryAt||null,error_message:providerFailed?failureNote:null,metadata:{...(job.metadata||{}),report,retry_decision:retryDecision}}).eq("id",job.id);
+   const retryQueuePatch=providerFailed?buildDiscoveryRetryQueuePatch(retryDecision,now):{status:"completed",scheduled_at:null,next_retry_at:null,completed_at:now,error_message:null,retry_queue_state:"not_needed",createsCrmLead:false,sendsOutreach:false};
+   await admin.from("ai_discovery_jobs").update({...retryQueuePatch,metadata:{...(job.metadata||{}),report,retry_decision:retryDecision,retry_queue_state:retryQueuePatch.retry_queue_state}}).eq("id",job.id);
    reports.push({job_id:job.id,run_id:runId,report,status:runStatus});
   }catch(e){
    const message=e instanceof Error?e.message:String(e),now=new Date().toISOString();
    if(runId)await admin.from("ai_discovery_runs").update({status:"failed",completed_at:now,error_summary:message}).eq("id",runId);
    const retryDecision=evaluateDiscoveryRetry({jobId:job.id,businessId:job.business_id,attempts:Number(job.attempts||1),error:message,now:Date.now()});
-   await admin.from("ai_discovery_jobs").update({status:"failed",completed_at:now,next_retry_at:retryDecision.retryAt,error_message:message,metadata:{...(job.metadata||{}),retry_decision:retryDecision}}).eq("id",job.id);
+   const retryQueuePatch=buildDiscoveryRetryQueuePatch(retryDecision,now);
+   await admin.from("ai_discovery_jobs").update({...retryQueuePatch,metadata:{...(job.metadata||{}),retry_decision:retryDecision,retry_queue_state:retryQueuePatch.retry_queue_state}}).eq("id",job.id);
    reports.push({job_id:job.id,error:message});
   }
  }));
