@@ -15,13 +15,15 @@ export function qualificationRejectionReasons({ item, heuristic, score, aiItem }
   if (aiItem && aiItem.intent_type === "research") reasons.push("ai_classified_as_research");
   if (Number(score) < 70) reasons.push("score_below_70");
   if (!Array.isArray(heuristic?.matched) || heuristic.matched.length === 0) reasons.push("no_business_term_match");
-  const publicationDate = String(item?.published_at ?? item?.date ?? "").trim();
-  const publicationTime = publicationDate ? Date.parse(publicationDate) : NaN;
-  if (!publicationDate) reasons.push("missing_publication_date");
-  else if (!Number.isFinite(publicationTime)) reasons.push("invalid_publication_date");
-  else if (publicationTime > Date.now()) reasons.push("future_publication_date");
-  else if (Date.now() - publicationTime > 21 * 86400000) reasons.push("stale_publication_date");
-  if (!heuristic?.fresh && !publicationDate) reasons.push("missing_or_stale_publication_date");
+  if (!heuristic?.fresh) {
+    const publicationDate = String(item?.published_at ?? item?.date ?? "").trim();
+    const publicationTime = publicationDate ? Date.parse(publicationDate) : NaN;
+    if (!publicationDate) reasons.push("missing_publication_date");
+    else if (!Number.isFinite(publicationTime)) reasons.push("invalid_publication_date");
+    else if (publicationTime > Date.now()) reasons.push("future_publication_date");
+    else reasons.push("stale_publication_date");
+    reasons.push("missing_or_stale_publication_date");
+  }
   if (!heuristic?.areaMatch) reasons.push("target_area_not_matched");
   return [...new Set(reasons)];
 }
