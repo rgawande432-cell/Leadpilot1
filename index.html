@@ -384,7 +384,7 @@ body.motion-override:before,body.motion-override:after{content:"";position:fixed
 <div class="grid">
 <div class="panel" id="crm">
 <div class="bar"><h3>Customer enquiries</h3><div class="actions"><button class="btn alt" id="shareEnquiryBtn">Copy public enquiry link</button><button class="btn alt" id="exportLeadsBtn">Export CSV</button><button class="btn alt" id="refreshBtn">Refresh</button></div></div>
-<div class="bar" style="flex-wrap:wrap;margin:12px 0"><input id="leadSearch" placeholder="Search name, contact or message" style="flex:1;min-width:180px"><select id="leadStatusFilter" style="max-width:170px"><option value="all">All statuses</option><option>New</option><option>Qualified</option><option>Follow-up</option><option>Contacted</option><option>Won</option><option>Lost</option></select></div><div id="leadRecoveryPanel" aria-live="polite"></div><div id="leadRows">No enquiries yet.</div>
+<div class="bar" style="flex-wrap:wrap;margin:12px 0"><input id="leadSearch" placeholder="Search name, contact or message" style="flex:1;min-width:180px"><select id="leadStatusFilter" style="max-width:170px"><option value="all">All statuses</option><option>New</option><option>Qualified</option><option>Follow-up</option><option>Contacted</option><option>Won</option><option>Lost</option></select></div><div id="leadRecoveryPanel" aria-live="polite"></div><div id="leadRows">No enquiries yet.</div><section id="constructionDemoLeads" class="row" hidden aria-label="Construction CRM demonstration enquiries" style="margin-top:14px;border:2px dashed #e58a3a;background:#fff8f0"><div class="bar"><b>Construction CRM · 25 sample enquiries</b><span class="pill">DEMO ONLY</span></div><p style="font-weight:700;color:#9a4b08">DEMO DATA — NOT REAL CUSTOMER ENQUIRIES. These fictional examples are shown only to preview the CRM layout. They are not saved, not contactable, and are excluded from CRM totals, analytics, exports and follow-ups.</p><div id="constructionDemoLeadRows" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px"></div><button type="button" class="btn alt" id="hideConstructionDemo">Hide demo examples</button></section>
 </div>
 <div class="panel" id="contentStudio">
 <h3>Content Studio · Post ideas</h3>
@@ -889,11 +889,50 @@ async function loadDemandIntelligence(){
  list.innerHTML=report.candidates.length?'<details class="stat"><summary>View '+report.candidates.length+' evidence candidates (showing up to 5)</summary>'+report.candidates.slice(0,5).map(x=>{let href='';try{const u=new URL(x.url);if(u.protocol==='https:'||u.protocol==='http:')href=u.href;}catch{}return '<article class="raw-result-card" style="margin:8px 0"><b>'+esc(x.title)+'</b><small>'+esc(x.domain)+' · Published '+esc(new Date(x.publishedAt).toLocaleDateString())+'</small>'+(href?'<small><a target="_blank" rel="noopener noreferrer" href="'+esc(href)+'">Review source ↗</a></small>':'')+'<small>Research candidate only. It is not a CRM enquiry; verify the original request and consent separately.</small></article>';}).join('')+'</details>':'<div class="stat"><b>No qualifying current buyer-request evidence found</b><small>Saved results may be undated, stale, unrelated to this business, or lack explicit buyer intent. No demand trend is inferred.</small></div>';
 }
 $('demandIntelligencePanel')?.querySelector('[data-demand-refresh]')?.addEventListener('click',loadDemandIntelligence);
+function renderConstructionDemoLeads(profile){
+ const panel=$('constructionDemoLeads'),list=$('constructionDemoLeadRows');
+ if(!panel||!list)return;
+ const category=[profile?.niche,profile?.business_type,profile?.description,...(Array.isArray(profile?.services)?profile.services:[])].filter(Boolean).join(' ').toLowerCase();
+ const isConstruction=/construct|builder|civil contractor|home renovation|building contractor|house construction/.test(category);
+ panel.hidden=!isConstruction;
+ if(!isConstruction)return;
+ const examples=[
+ ['Home construction estimate','Planning a 2BHK home and comparing construction estimates.','₹18–25 lakh','Next 2–3 months'],
+ ['House renovation','Looking for a full home renovation quotation.','₹4–7 lakh','Within 30 days'],
+ ['Civil contractor enquiry','Needs a civil contractor for a small residential project.','₹8–12 lakh','This quarter'],
+ ['Bathroom renovation','Wants an estimate for two bathroom renovations.','₹1–2 lakh','Within 2 weeks'],
+ ['Painting and finishing','Comparing interior painting and finishing services.','₹60k–₹1 lakh','Within 30 days'],
+ ['Kitchen remodelling','Planning a modular kitchen and civil modifications.','₹2–4 lakh','Next month'],
+ ['Roof waterproofing','Needs terrace waterproofing and repair estimate.','₹40k–₹80k','Urgent'],
+ ['Boundary wall work','Looking for a boundary wall construction quotation.','₹1–2 lakh','Within 45 days'],
+ ['Shop fit-out','Planning a small retail shop fit-out and interiors.','₹3–5 lakh','Next month'],
+ ['Structural repair','Needs an inspection and structural repair estimate.','₹2–5 lakh','Within 30 days'],
+ ['Flooring installation','Comparing tiles and flooring installation quotes.','₹1–3 lakh','Next month'],
+ ['Compound and paving','Needs compound paving and outdoor work.','₹1–2 lakh','This quarter'],
+ ['Plastering work','Looking for plastering for a residential property.','₹80k–₹1.5 lakh','Within 30 days'],
+ ['Extension project','Considering an additional room and first-floor extension.','₹6–10 lakh','Next 3 months'],
+ ['Small office renovation','Needs an office renovation contractor.','₹3–6 lakh','Within 45 days'],
+ ['Water tank and plumbing','Wants a construction estimate for tank and plumbing work.','₹50k–₹1 lakh','Within 2 weeks'],
+ ['Residential turnkey project','Comparing turnkey construction proposals.','₹25–35 lakh','Next 3 months'],
+ ['Staircase construction','Needs a staircase construction and finishing quote.','₹1–2 lakh','Within 60 days'],
+ ['Shop shutter and frontage','Looking for shop frontage and shutter installation.','₹70k–₹1.2 lakh','Within 30 days'],
+ ['Site development','Needs levelling and basic site development estimate.','₹1–3 lakh','This quarter'],
+ ['Roof slab work','Comparing labour and material estimate for roof slab.','₹3–5 lakh','Next 45 days'],
+ ['Apartment interior work','Planning apartment interior and civil modifications.','₹5–8 lakh','Next 2 months'],
+ ['External elevation','Wants exterior elevation and facade work estimate.','₹2–4 lakh','Within 60 days'],
+ ['Small warehouse construction','Exploring a small warehouse construction quotation.','₹12–18 lakh','Next 4 months'],
+ ['General contractor consultation','Needs an initial site visit and project cost consultation.','To be discussed','Within 2 weeks']
+ ];
+ const area=String(profile?.location||'Your service area');
+ list.innerHTML=examples.map((item,index)=>'<article class="stat" style="background:#fff;border:1px solid #f0d2b3"><div class="bar"><b>Sample enquiry '+String(index+1).padStart(2,'0')+'</b><span class="pill">DEMO</span></div><b>'+esc(item[0])+'</b><p>'+esc(item[1])+'</p><small>Illustrative area: '+esc(area)+'</small><p><small>Example budget: '+esc(item[2])+' · Example timeline: '+esc(item[3])+'</small></p><small>No real buyer, phone, email, source evidence or consent.</small></article>').join('');
+ const hide=$('hideConstructionDemo');if(hide)hide.onclick=()=>{panel.hidden=true;};
+}
 async function load(){
 const p=await db.from('businesses').select('*').eq('owner_user_id',user.id).order('created_at',{ascending:false}).limit(1).maybeSingle();
 if(p.error){say('businessMsg','Profile error: '+p.error.message);return;}
 biz=p.data;
 if(!biz){fill();show('businessModal');return;}
+renderConstructionDemoLeads(biz);
 show('dashboard');$('welcome').textContent='Welcome, '+biz.name;$('heroProfile').textContent='Saved';ideas();radarSetup();activationSetup();bindAddedFeatures();loadGrowthEngine();loadDemandIntelligence();
 const q=await db.from('leads').select('id,name,email,phone,message,source,status,score,intent_level,score_breakdown,score_reasons,score_disclaimer,created_at,evidence_url,intent_summary,qualification_status,followup_at,qualification_notes,customer_location,consent_at,consent_text').eq('business_id',biz.id).order('created_at',{ascending:false});
 const crmLoadError=q.error?.message||'';if(q.error){$('leadRows').textContent='Could not load enquiries: '+q.error.message;$('leadInsights').textContent='CRM insights are unavailable until the enquiry query issue is fixed.';}
