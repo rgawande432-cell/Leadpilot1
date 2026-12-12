@@ -274,7 +274,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
   intents=["need digital marketing","need SEO services","looking for marketing agency","need social media manager"];
  else if(/construct|builder|contractor|civil|house|home building|renovat/.test(text))
-  intents=["need a builder","need a contractor","house construction quote","need home renovation"];
+  intents=["need a builder","need a contractor","house construction quote","need home renovation","looking to build my own house","looking for a contractor to build my house","ghar banwana hai","ghar banane ke liye contractor chahiye","मुझे घर बनवाना है","मकान बनवाना है","मला घर बांधायचे आहे","घर बांधायचं आहे","बांधकामासाठी कंत्राटदार हवा","घराच्या बांधकामासाठी कॉन्ट्रॅक्टर हवा"];
  else if(/shoe|footwear|sneaker|sandals|slipper/.test(text))
   intents=["looking to buy shoes","need sports shoes","where can I buy footwear","shoe shop recommendation"];
  else if(/manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(text))
@@ -303,7 +303,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
   const location='"'+target.replace(/"/g,"")+'"';
   for(const intent of intents){
    for(const host of hosts){
-    const query=location+' '+intent+' '+categoryTerm+' '+host+' -jobs -hiring -tender';
+    const query=location+' '+intent+' '+categoryTerm+' '+host+' -jobs -hiring -tender -testimonial -completed -portfolio -project-update -inauguration -supplier -subcontractor';
     if(query.length<=220)queries.push(query);
    }
   }
