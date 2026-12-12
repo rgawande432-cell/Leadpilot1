@@ -46,6 +46,37 @@ for (const [name, patch, expected] of cases) {
   });
 }
 
+
+const messageCases = [
+  ["HTTP 401 in provider error", "SearXNG HTTP 401 unauthorized", false],
+  ["HTTP 403 in provider error", "provider HTTP 403 forbidden", false],
+  ["HTTP 404 in provider error", "endpoint HTTP 404 not found", false],
+  ["HTTP 405 in provider error", "HTTP 405 unsupported method", false],
+  ["HTTP 410 in provider error", "HTTP 410 resource gone", false],
+  ["HTTP 422 in provider error", "HTTP 422 invalid request", false],
+  ["invalid API key text", "invalid API key supplied", false],
+  ["missing configuration text", "missing provider configuration", false],
+  ["unsupported provider text", "unsupported provider response", false],
+  ["HTTP 408 in provider error", "HTTP 408 request timeout", true],
+  ["HTTP 425 in provider error", "HTTP 425 too early", true],
+  ["HTTP 429 in provider error", "HTTP 429 rate limited", true],
+  ["HTTP 500 in provider error", "HTTP 500 server error", true],
+  ["HTTP 502 in provider error", "HTTP 502 bad gateway", true],
+  ["HTTP 503 in provider error", "HTTP 503 service unavailable", true],
+  ["HTTP 504 in provider error", "HTTP 504 gateway timeout", true],
+  ["status digits inside larger number", "upstream returned 1500 records", false],
+  ["unrelated digits", "job 4012 timed out", true],
+  ["unauthorized phrase", "provider unauthorized", false],
+  ["forbidden phrase", "request forbidden by provider", false],
+];
+
+for (const [name, error, expected] of messageCases) {
+  test("retry message classification: " + name, () => {
+    const result = evaluateDiscoveryRetry({ jobId: "message-case", attempts: 1, error, now });
+    assert.equal(result.retry, expected, result.reasons.join(","));
+  });
+}
+
 test("honors Retry-After seconds without exceeding maximum delay", () => {
   const result = evaluateDiscoveryRetry({ jobId: "rate", attempts: 1, httpStatus: 429, retryAfter: 120, now });
   assert.equal(result.retry, true);
