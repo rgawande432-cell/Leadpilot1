@@ -322,7 +322,7 @@ export function selectBalancedPublicPostSearchQueries(queries, seed=0, hostsLimi
  const normalizedSeed=Math.floor(Math.abs(Number(seed)||0));
  const limit=Math.max(0,Math.min(hosts.length,Math.floor(Number(hostsLimit)||0)));
  if(!list.length||!limit)return[];
- const locationPrefixes=[...new Set(list.map(query=>String(query||"").match(/^"([^"]+)"\s/)).filter(Boolean))];
+ const locationPrefixes=[...new Set(list.map(query=>String(query||"").match(/^"([^"]+)"\s/)?.[1])).filter(Boolean))];
  const locationIndex=locationPrefixes.length?Math.floor(normalizedSeed/hosts.length)%locationPrefixes.length:0;
  const selectedLocation=locationPrefixes[locationIndex]||"";
  const selected=[];
