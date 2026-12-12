@@ -48,3 +48,12 @@ test("Bluesky lead freshness uses the original post creation timestamp, not inde
  assert.match(worker,/date:post\.record\?\.createdAt\|\|""/);
  assert.doesNotMatch(worker,/date:post\.indexedAt\|\|post\.record\?\.createdAt/);
 });
+
+
+test("source-health persistence failures are surfaced in discovery job diagnostics instead of silently swallowed",()=>{
+ assert.match(worker,/async function saveSourceHealth[\\s\\S]*?return saved\\.error\\?sourceKey\\+:.*?null;/);
+ assert.match(worker,/if\\(previous\\.error\\)return sourceKey/);
+ assert.match(worker,/sourceHealthPersistenceErrors:string\\[\\]=\\[\\]/);
+ assert.match(worker,/for\\(const result of await Promise\\.all\\(healthWrites\\)\\)if\\(result\\)sourceHealthPersistenceErrors\\.push\\(result\\)/);
+ assert.match(worker,/source_health_persistence_error_count:sourceHealthPersistenceErrors\\.length/);
+});
