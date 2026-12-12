@@ -72,18 +72,36 @@ async function requestSearxng(endpoint, accessToken, fetchImpl, stats = null) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 70000);
   try {
-    const response = await fetchImpl(endpoint.toString(), {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-        Authorization: "Bearer " + String(accessToken).trim(),
-        "User-Agent": "UrbanLeadsAI/1.0 (+https://urbanbuying.com)"
-      },
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error("SearXNG HTTP " + response.status);
-    const data = await response.json();
-    if (!Array.isArray(data?.results)) throw new Error("SearXNG response missing results");
+    const startedAt = Date.now();
+    try {
+      const response = await fetchImpl(endpoint.toString(), {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+          Authorization: "Bearer " + String(accessToken).trim(),
+          "User-Agent": "UrbanLeadsAI/1.0 (+https://urbanbuying.com)"
+        },
+        signal: controller.signal,
+      });
+      if (stats) {
+        stats.requestCount = Number(stats.requestCount || 0) + 1;
+        stats.lastHttpStatus = response.status;
+      }
+      if (!response.ok) throw new Error("SearXNG HTTP " + response.status);
+      let data;
+      try { data = await response.json(); }
+      catch { if (stats) stats.malformedResponseCount = Number(stats.malformedResponseCount || 0) + 1; throw new Error("SearXNG returned invalid JSON"); }
+      if (!Array.isArray(data?.results)) {
+        if (stats) stats.malformedResponseCount = Number(stats.malformedResponseCount || 0) + 1;
+        throw new Error("SearXNG response missing results");
+      }
+      if (stats) {
+        stats.successfulResponseCount = Number(stats.successfulResponseCount || 0) + 1;
+        if (data.results.length === 0) stats.emptyResponseCount = Number(stats.emptyResponseCount || 0) + 1;
+        stats.lastSuccessAt = new Date().toISOString();
+        stats.totalLatencyMs = Number(stats.totalLatencyMs || 0) + (Date.now() - startedAt);
+        stats.maxLatencyMs = Math.max(Number(stats.maxLatencyMs || 0), Date.now() - startedAt);
+      }
     if (stats) {
       stats.enginesRequested = APPROVED_ENGINES.split(",");
       stats.safeSearchLevel = 2;
@@ -99,7 +117,18 @@ async function requestSearxng(endpoint, accessToken, fetchImpl, stats = null) {
       }) : [];
       stats.unresponsiveEngines = [...new Set([...(stats.unresponsiveEngines || []), ...unresponsive])].slice(0, 12);
     }
-    return data.results;
+      return data.results;
+    } catch (error) {
+      if (stats) {
+        stats.failedResponseCount = Number(stats.failedResponseCount || 0) + 1;
+        stats.totalLatencyMs = Number(stats.totalLatencyMs || 0) + (Date.now() - startedAt);
+        stats.maxLatencyMs = Math.max(Number(stats.maxLatencyMs || 0), Date.now() - startedAt);
+        const message = String(error?.message || error);
+        if (message.toLowerCase().includes("abort") || message.toLowerCase().includes("timeout")) stats.timeoutCount = Number(stats.timeoutCount || 0) + 1;
+        if (message.includes("HTTP 429") || message.includes("HTTP 5")) stats.transientHttpFailureCount = Number(stats.transientHttpFailureCount || 0) + 1;
+      }
+      throw error;
+    }
   } finally {
     clearTimeout(timer);
   }
