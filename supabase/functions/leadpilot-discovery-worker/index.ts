@@ -25,7 +25,7 @@ async function searchTavilyCustomerPosts(query:string){
 }
 
 async function searchBlueskyCustomerPosts(query:string){
- const hosts=["https://public.api.bsky.app","https://api.bsky.app"],errors:string[]=[];
+ const hosts=["https://public.api.bsky.app","https://api.bsky.app"],errors:string[]=[];let validEmptyResponse=false;
  for(const host of hosts){
   const endpoint=new URL(host+"/xrpc/app.bsky.feed.searchPosts");
   endpoint.searchParams.set("q",query.slice(0,300));endpoint.searchParams.set("limit","25");endpoint.searchParams.set("sort","latest");
@@ -34,7 +34,7 @@ async function searchBlueskyCustomerPosts(query:string){
    const response=await fetch(endpoint.toString(),{method:"GET",headers:{"Accept":"application/json","User-Agent":"UrbanLeadsAI/1.0 (+https://urbanbuying.com)","Origin":"https://bsky.app","Referer":"https://bsky.app/"},signal:controller.signal});
    if(!response.ok){const detail=(await response.text()).slice(0,160);errors.push(host+" HTTP "+response.status+" "+detail);continue;}
    const data=await response.json();if(!Array.isArray(data?.posts)){errors.push(host+" invalid search response");continue;}
-   if(data.posts.length===0){errors.push(host+" returned no posts; trying alternate public endpoint");continue;}
+   if(data.posts.length===0){validEmptyResponse=true;continue;}
    return data.posts.map((post:any)=>{
     const text=String(post?.record?.text||"").trim(),handle=String(post?.author?.handle||"").trim(),uri=String(post?.uri||""),rkey=uri.split("/").pop();
     if(!text||!handle||!rkey)return null;
@@ -43,6 +43,7 @@ async function searchBlueskyCustomerPosts(query:string){
   }catch(e){errors.push(host+" "+String((e as any)?.message||e));}
   finally{clearTimeout(timer);}
  }
+ if(validEmptyResponse)return [];
  throw new Error(errors.join(" | ").slice(0,700));
 }
 
