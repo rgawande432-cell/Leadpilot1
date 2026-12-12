@@ -8,3 +8,21 @@ test("all attempted sources failing marks the run failed, including an optional 
  assert.equal(allAttemptedSourcesFailed([]),false);
  assert.equal(allAttemptedSourcesFailed([{source:"cooldown",successes:0,failures:0}]),false);
 });
+
+
+test("source health decisions safely handle malformed counters and timestamps",()=>{
+ const now=Date.parse("2026-12-02T10:00:00Z");
+ assert.equal(isSourceCoolingDown(null,now),false);
+ assert.equal(isSourceCoolingDown({status:"failed",consecutive_failures:Infinity,last_checked_at:"2026-12-02T09:55:00Z"},now),false);
+ assert.equal(isSourceCoolingDown({status:"failed",consecutive_failures:2,last_checked_at:"invalid"},now),false);
+ assert.equal(isSourceCoolingDown({status:"failed",consecutive_failures:2,last_checked_at:"2026-12-02T10:05:00Z"},now),false);
+ assert.equal(sourceRunStatus(true,NaN,Infinity),"not_connected");
+ assert.equal(sourceRunStatus(true,2,Infinity),"healthy");
+ assert.equal(allAttemptedSourcesFailed([null]),false);
+ assert.equal(allAttemptedSourcesFailed([{successes:0,failures:0}]),false);
+});
+
+test("source cooldown respects exact expiration boundary",()=>{
+ const checked=Date.parse("2026-12-02T09:30:00Z"),now=Date.parse("2026-12-02T10:00:00Z");
+ assert.equal(isSourceCoolingDown({status:"failed",consecutive_failures:2,last_checked_at:new Date(checked).toISOString()},now),false);
+});
