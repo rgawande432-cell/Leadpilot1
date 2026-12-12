@@ -158,7 +158,6 @@ async function requestSearxng(endpoint, accessToken, fetchImpl, stats = null) {
       if (!Array.isArray(data?.results)) {
         if (stats) {
           stats.malformedResponseCount = Number(stats.malformedResponseCount || 0) + 1;
-          stats.failedResponseCount = Number(stats.failedResponseCount || 0) + 1;
         }
         throw new Error("SearXNG response missing results");
       }
