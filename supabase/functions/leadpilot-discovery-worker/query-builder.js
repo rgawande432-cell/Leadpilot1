@@ -8,7 +8,7 @@ export function expandBuyerTerms(category,terms=[],services=[]){
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
   add("digital marketing","marketing agency","SEO","search engine optimization","social media marketing","social media manager","Google Ads","PPC","lead generation","branding","online marketing");
  if(/construct|builder|contractor|civil|house|home building|renovat|flat development/.test(text))
-  add("builder","contractor","civil contractor","house construction","home construction","home builder","renovation","ghar banwana","ghar banane ke liye","मकान बनवाना","घर बनवाना");
+  add("builder","contractor","civil contractor","house construction","home construction","home builder","renovation","ghar banwana","ghar banane ke liye","मकान बनवाना","घर बनवाना","बांधकाम","घर बांधायचं","घर बांधायचे","बांधकामासाठी कॉन्ट्रॅक्टर","कंत्राटदार","बिल्डर","घर दुरुस्ती","नूतनीकरण","घर का निर्माण","मकान बनवाना है","निर्माण कार्य");
  if(/shoe|footwear|sneaker|sandals|slipper|जूता|चप्पल/.test(text))
   add("shoes","footwear","sneakers","sports shoes","running shoes","formal shoes","sandals","slippers","जूते","चप्पल");
  if(/fashion|apparel|clothing|garment|boutique|dress|साड़ी|कपड़े/.test(text))
