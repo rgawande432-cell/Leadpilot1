@@ -147,3 +147,145 @@ Deno.test("seller promotions are not buyer enquiries even when category terms ma
     throw new Error("Seller promotion was incorrectly treated as buyer demand");
   }
 });
+
+
+// Recommendation-seeking questions are genuine buyer signals when category, date and locality evidence match.
+Deno.test("recommendation request is recognized as buyer intent", () => {
+ const result=classify("Any recommendations for home cleaning in Pune?",["home cleaning"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Buyer recommendation question was not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("where-can-I-find question is recognized as buyer intent", () => {
+ const result=classify("Where can I find home cleaning services in Pune?",["home cleaning"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Buyer recommendation question was not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("which-provider question is recognized as buyer intent", () => {
+ const result=classify("Which service provider can handle home cleaning in Pune?",["home cleaning"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Buyer recommendation question was not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("shop recommendation question is recognized as buyer intent", () => {
+ const result=classify("Can anyone recommend a reliable furniture shop in Pune?",["furniture"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Buyer recommendation question was not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("local clinic question is recognized as buyer intent", () => {
+ const result=classify("Does anyone know a good dental clinic in Pune?",["dental clinic"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Buyer recommendation question was not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("doctor recommendation question is recognized as buyer intent", () => {
+ const result=classify("Please recommend a doctor in Pune for a consultation.",["doctor"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Buyer recommendation question was not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("rental property question is recognized as buyer intent", () => {
+ const result=classify("Any recommendations for a rental apartment in Pune?",["rental apartment"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Buyer recommendation question was not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("lawyer recommendation question is recognized as buyer intent", () => {
+ const result=classify("Can anyone recommend a lawyer in Pune?",["lawyer"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Buyer recommendation question was not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("accountant recommendation question is recognized as buyer intent", () => {
+ const result=classify("Looking for recommendations for a chartered accountant in Pune.",["chartered accountant"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Buyer recommendation question was not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("tax consultant discovery question is recognized as buyer intent", () => {
+ const result=classify("Where can I find a tax consultant in Pune?",["tax consultant"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Buyer recommendation question was not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("pest-control provider question is recognized as buyer intent", () => {
+ const result=classify("Any recommendations for pest control in Pune?",["pest control"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Buyer recommendation question was not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("electrician recommendation question is recognized as buyer intent", () => {
+ const result=classify("Can anyone suggest an electrician in Pune?",["electrician"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Buyer recommendation question was not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("plumber discovery question is recognized as buyer intent", () => {
+ const result=classify("Where to find a plumber in Pune?",["plumber"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Buyer recommendation question was not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("wedding photographer recommendation is recognized as buyer intent", () => {
+ const result=classify("Any recommendations for a wedding photographer in Pune?",["wedding photographer"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Buyer recommendation question was not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("event decorator recommendation is recognized as buyer intent", () => {
+ const result=classify("Can anyone recommend an event decorator in Pune?",["event decorator"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Buyer recommendation question was not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("packers and movers recommendation is recognized as buyer intent", () => {
+ const result=classify("Please suggest reliable packers and movers in Pune.",["packers and movers"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Buyer recommendation question was not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("car mechanic discovery question is recognized as buyer intent", () => {
+ const result=classify("Where can I find a car mechanic in Pune?",["car mechanic"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Buyer recommendation question was not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("solar installer recommendation is recognized as buyer intent", () => {
+ const result=classify("Anyone know a rooftop solar installer in Pune?",["solar installer"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Buyer recommendation question was not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("beauty salon recommendation is recognized as buyer intent", () => {
+ const result=classify("Which beauty salon would you recommend in Pune?",["beauty salon"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Buyer recommendation question was not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("restaurant recommendation remains a buyer question", () => {
+ const result=classify("Any recommendations for a family restaurant in Pune?",["family restaurant"],"Pune, Maharashtra, India",today(),false);
+ if(result.buyerRole!=="customer_or_buyer"||result.intent!=="question"||!result.questionIntent||result.score<60)
+  throw new Error("Buyer recommendation question was not qualified: "+JSON.stringify(result));
+});
+
+Deno.test("recommendation questions do not override seller promotion rejection", () => {
+ const result=classify("Any recommendations? We provide home cleaning services in Pune. Contact us for best price.",["home cleaning"],"Pune, Maharashtra, India",today(),false);
+ if(result.score!==0||result.buyerRole!=="seller_or_promotion") throw new Error("Seller promotion passed question intent gate");
+});
+
+Deno.test("recommendation questions do not override competitor directory rejection", () => {
+ const result=classify("Any recommendations? Top 10 digital marketing agencies in Pune directory.",["digital marketing"],"Pune, Maharashtra, India",today(),false);
+ if(result.score!==0||result.buyerRole!=="competitor_or_directory") throw new Error("Competitor directory passed question intent gate");
+});
+
+Deno.test("recommendation questions without source date remain unqualified", () => {
+ const result=classify("Any recommendations for home cleaning in Pune?",["home cleaning"],"Pune, Maharashtra, India","",false);
+ if(result.score!==0||result.fresh) throw new Error("Undated recommendation question passed freshness gate");
+});
+
+Deno.test("recommendation questions without locality evidence remain unqualified", () => {
+ const result=classify("Any recommendations for home cleaning?",["home cleaning"],"Pune, Maharashtra, India",today(),false);
+ if(result.score!==0||result.areaMatch) throw new Error("Question without locality evidence passed area gate");
+});
