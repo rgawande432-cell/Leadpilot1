@@ -28,7 +28,7 @@ export function classify(text,terms,area,dateValue="",queryAreaContext=false){
  const areaInEvidence=areaTargets.some(target=>{const phrase=target.replace(/[^a-z0-9]+/g," ").trim();return !!phrase&&containsWholePhrase(evidenceAreaText,phrase);});
  const areaMatch=areaInEvidence||(areaTargets.length>0&&queryAreaContext);
  const parsedSourceDate=dateValue?Date.parse(dateValue):NaN;const sourceAgeMs=Date.now()-parsedSourceDate;const fresh=Number.isFinite(parsedSourceDate)&&sourceAgeMs>=0&&sourceAgeMs<=21*86400000;
- const hasBusinessMatch=matched.length>0,hasDirectIntent=(explicit||buyerSupply||buyerProcurement)&&!editorial&&!competitor&&!sellerPromotion&&!procurement;
+ const hasBusinessMatch=matched.length>0,hasDirectIntent=(explicit||question||buyerSupply||buyerProcurement)&&!editorial&&!competitor&&!sellerPromotion&&!procurement;
  const explicitIntent=hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch,questionIntent=question&&hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch;
  const intent=explicitIntent?(question&&!/(looking for|need|want to buy|want to purchase|want to hire|request|quote|quotation|budget|under (?:₹|rs.?\s*)?\d)/i.test(normalized)?"question":"explicit"):"research";
  let score=intent==="explicit"?75:intent==="question"?68:0;

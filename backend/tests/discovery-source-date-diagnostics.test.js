@@ -33,3 +33,24 @@ test("empty or malformed input returns zeroed diagnostics", () => {
     total: 0, fresh: 0, missing: 0, invalid: 0, future: 0, stale: 0, by_provider: {}
   });
 });
+
+
+test("provider names cannot corrupt diagnostics object properties", () => {
+  const result = summarizeSourceDates([
+    { provider: "__proto__", date: "" },
+    { provider: "constructor", date: "not-a-date" },
+    { provider: "toString", date: "2026-12-06T23:00:00.000Z" },
+    { provider: "searxng_self_hosted", date: "2026-12-06T23:00:00.000Z" }
+  ], now);
+  assert.equal(result.total, 4);
+  assert.equal(Object.hasOwn(result.by_provider, "__proto__"), true);
+  assert.equal(result.by_provider["__proto__"].missing, 1);
+  assert.equal(result.by_provider.constructor.invalid, 1);
+  assert.equal(result.by_provider.toString.fresh, 1);
+  assert.deepEqual(Object.keys(result.by_provider), ["__proto__", "constructor", "searxng_self_hosted", "toString"]);
+});
+
+test("provider labels are normalized and bounded", () => {
+  const result = summarizeSourceDates([{ provider: "  " + "x".repeat(100), date: "" }], now);
+  assert.equal(Object.keys(result.by_provider)[0], "x".repeat(80));
+});

@@ -1,4 +1,16 @@
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE SCHEMA IF NOT EXISTS auth;
+CREATE TABLE IF NOT EXISTS auth.users (id uuid PRIMARY KEY);
+
+-- Supabase auth.uid() shim for isolated PostgreSQL integration tests.
+-- Mirrors the JWT subject lookup used by Supabase without requiring GoTrue.
+CREATE OR REPLACE FUNCTION auth.uid()
+RETURNS uuid
+LANGUAGE sql
+STABLE
+AS $function$
+  SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
+$function$;
 DO $$ BEGIN
   CREATE ROLE anon NOLOGIN;
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;

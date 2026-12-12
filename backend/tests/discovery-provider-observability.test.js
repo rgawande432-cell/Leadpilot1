@@ -41,10 +41,29 @@ test("SearXNG and Bluesky are searched independently when both are approved",()=
  assert.ok(!worker.includes('else if(provider==="bluesky_customer_posts")'));
 });
 test("provider failure is reported only when every available provider attempt fails",()=>{
- assert.ok(worker.includes("attemptedProviderSuccesses.every((count)=>count===0)"));
+ assert.ok(worker.includes("allAttemptedSourcesFailed(attemptedProviders)"));
 });
 
+test("Bluesky tries the alternate public endpoint when the primary returns an empty result set",()=>{
+ const empty=worker.indexOf('if(data.posts.length===0){validEmptyResponse=true;continue;}');
+ const hosts=worker.indexOf('const hosts=["https://public.api.bsky.app","https://api.bsky.app"]');
+ const healthyEmpty=worker.indexOf('if(validEmptyResponse&&errors.length===0)return [];');
+ assert.ok(hosts>=0&&empty>hosts,"empty primary response must continue to the alternate endpoint");
+ assert.ok(healthyEmpty>empty,"valid empty responses must not be recorded as provider failures");
+ assert.ok(worker.includes('if(validEmptyResponse&&errors.length===0)return [];'),"empty results are healthy only when every attempted endpoint responded successfully");
+});
+ 
 test("Bluesky lead freshness uses the original post creation timestamp, not index time",()=>{
  assert.match(worker,/date:post\.record\?\.createdAt\|\|""/);
  assert.doesNotMatch(worker,/date:post\.indexedAt\|\|post\.record\?\.createdAt/);
+});
+
+
+test("source-health persistence failures are surfaced in discovery job diagnostics instead of silently swallowed",()=>{
+ assert.ok(worker.includes('return saved.error?sourceKey+": health state could not be saved":null;'));
+ assert.ok(worker.includes('if(previous.error)return sourceKey+": previous health state could not be read";'));
+ assert.ok(worker.includes('catch{return sourceKey+": health persistence operation threw";}'));
+ assert.ok(worker.includes('sourceHealthPersistenceErrors:string[]=[]'));
+ assert.ok(worker.includes('for(const result of await Promise.all(healthWrites))if(result)sourceHealthPersistenceErrors.push(result)'));
+ assert.ok(worker.includes('source_health_persistence_error_count:sourceHealthPersistenceErrors.length'));
 });

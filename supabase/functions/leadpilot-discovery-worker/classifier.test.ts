@@ -105,3 +105,24 @@ Deno.test("location evidence requires whole-token locality match", () => {
   );
   if (!trueMatch.areaInEvidence) throw new Error("Exact Pune location evidence was missed");
 });
+
+Deno.test("recommendation questions are qualified as buyer-intent questions", () => {
+  const result = classify(
+    "Can anyone recommend a reliable industrial valves supplier in Pune?",
+    terms, area, today(), false,
+  );
+  if (result.buyerRole !== "customer_or_buyer" || result.intent !== "question" || !result.questionIntent) {
+    throw new Error("Direct recommendation request was incorrectly left as research");
+  }
+  if (result.score < 70) throw new Error("Qualified recommendation request did not meet the candidate threshold");
+});
+
+Deno.test("informational questions without purchase intent remain research", () => {
+  const result = classify(
+    "What is an industrial valve and how does it work in Pune?",
+    terms, area, today(), false,
+  );
+  if (result.intent !== "research" || result.score !== 0) {
+    throw new Error("Informational question was incorrectly promoted to buyer demand");
+  }
+});
