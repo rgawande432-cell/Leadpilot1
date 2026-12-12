@@ -147,6 +147,7 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  } else if (/jewell|gold|diamond|silver/.test(context)) {
   intents = ["looking to buy gold jewellery","need a jeweller recommendation","looking for a diamond ring","request a jewellery price quote"];
  }
+ intents = [...intents, ...regionalBuyerIntents(subject)];
  const queries = [];
  for (const target of targets) {
   for (const intent of intents) {
@@ -265,6 +266,20 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  * Each configured target area receives a lane on every approved public-post domain.
  * URL policy, freshness and buyer-intent checks still gate prospect qualification.
  */
+function regionalBuyerIntents(subject) {
+ const value=String(subject||"local service").trim().slice(0,48);
+ return [
+  "मुझे "+value+" चाहिए",
+  "मुझे "+value+" के लिए कीमत बताएं",
+  "मला "+value+" पाहिजे",
+  "मला "+value+" साठी कोटेशन हवे आहे",
+  "mujhe "+value+" chahiye",
+  "mujhe "+value+" ka price chahiye",
+  "mala "+value+" pahije",
+  "mala "+value+" sathi quotation pahije"
+ ];
+}
+
 export function buildTargetedPublicPostQueries(category, area, terms = [], services = []) {
  const targets=String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean);
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
@@ -309,6 +324,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
   intents=["looking for a lawyer","need a chartered accountant","looking for a tax consultant","request a professional service consultation"];
  else if(/event|wedding|photograph|cameraman|decorator|party planner/.test(text))
   intents=["looking for a wedding photographer","need an event decorator","request an event planning quote","looking for a caterer for an event"];
+ intents=[...intents,...regionalBuyerIntents(categoryTerm)];
  const exclusions="-jobs -careers -vacancies -recruitment -testimonial -completed -portfolio -project-update -inauguration";
  const queries=[];
  const hosts=["site:linkedin.com/posts","site:x.com","site:quora.com","site:bsky.app/profile"];
