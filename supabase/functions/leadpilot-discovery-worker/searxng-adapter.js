@@ -109,9 +109,10 @@ async function readBoundedJson(response, stats = null) {
 
 async function requestSearxng(endpoint, accessToken, fetchImpl, stats = null) {
   if (!String(accessToken || "").trim()) throw new Error("SEARXNG_ACCESS_TOKEN missing");
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 70000);
-  try {
+  const maxAttempts = 2;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 70000);
     const startedAt = Date.now();
     try {
       const response = await fetchImpl(endpoint.toString(), {
@@ -129,10 +130,36 @@ async function requestSearxng(endpoint, accessToken, fetchImpl, stats = null) {
         stats.requestCount = Number(stats.requestCount || 0) + 1;
         stats.lastHttpStatus = response.status;
       }
-      if (!response.ok) throw new Error("SearXNG HTTP " + response.status);
+      if (!response.ok) {
+        const status = Number(response.status);
+        if (stats) {
+          stats.failedResponseCount = Number(stats.failedResponseCount || 0) + 1;
+          stats.totalLatencyMs = Number(stats.totalLatencyMs || 0) + (Date.now() - startedAt);
+          stats.maxLatencyMs = Math.max(Number(stats.maxLatencyMs || 0), Date.now() - startedAt);
+          if (status === 429 || status >= 500 && status <= 599) stats.transientHttpFailureCount = Number(stats.transientHttpFailureCount || 0) + 1;
+        }
+        const retryable = status === 429 || [500, 502, 503, 504].includes(status);
+        if (attempt < maxAttempts && retryable) {
+          const retryAfter = Number(response.headers?.get("retry-after") || "");
+          const retryDelay = Number.isFinite(retryAfter) && retryAfter >= 0
+            ? retryAfter * 1000
+            : status === 429 ? 1000 : 400;
+          // Respect the provider's backoff. Do not retry early when Retry-After
+          // exceeds our bounded wait budget; the job-level queue will retry later.
+          if (retryDelay <= 5000) {
+            if (stats) stats.retryCount = Number(stats.retryCount || 0) + 1;
+            await new Promise((resolve) => setTimeout(resolve, retryDelay));
+            continue;
+          }
+        }
+        throw new Error("SearXNG HTTP " + status);
+      }
       const data = await readBoundedJson(response, stats);
       if (!Array.isArray(data?.results)) {
-        if (stats) stats.malformedResponseCount = Number(stats.malformedResponseCount || 0) + 1;
+        if (stats) {
+          stats.malformedResponseCount = Number(stats.malformedResponseCount || 0) + 1;
+          stats.failedResponseCount = Number(stats.failedResponseCount || 0) + 1;
+        }
         throw new Error("SearXNG response missing results");
       }
       if (stats) {
@@ -141,37 +168,41 @@ async function requestSearxng(endpoint, accessToken, fetchImpl, stats = null) {
         stats.lastSuccessAt = new Date().toISOString();
         stats.totalLatencyMs = Number(stats.totalLatencyMs || 0) + (Date.now() - startedAt);
         stats.maxLatencyMs = Math.max(Number(stats.maxLatencyMs || 0), Date.now() - startedAt);
+        stats.enginesRequested = APPROVED_ENGINES.split(",");
+        stats.safeSearchLevel = 2;
+        stats.engineCounts = stats.engineCounts || {};
+        for (const item of data.results) {
+          const engine = String(item?.engine || "unknown").toLowerCase();
+          stats.engineCounts[engine] = Number(stats.engineCounts[engine] || 0) + 1;
+        }
+        const unresponsive = Array.isArray(data?.unresponsive_engines) ? data.unresponsive_engines.map((item) => {
+          if (Array.isArray(item)) return String(item[0] || "unknown") + ": " + String(item[1] || "unresponsive");
+          if (item && typeof item === "object") return String(item.name || item.engine || "unknown") + ": " + String(item.error || item.message || "unresponsive");
+          return String(item);
+        }) : [];
+        stats.unresponsiveEngines = [...new Set([...(stats.unresponsiveEngines || []), ...unresponsive])].slice(0, 12);
       }
-    if (stats) {
-      stats.enginesRequested = APPROVED_ENGINES.split(",");
-      stats.safeSearchLevel = 2;
-      stats.engineCounts = stats.engineCounts || {};
-      for (const item of data.results) {
-        const engine = String(item?.engine || "unknown").toLowerCase();
-        stats.engineCounts[engine] = Number(stats.engineCounts[engine] || 0) + 1;
-      }
-      const unresponsive = Array.isArray(data?.unresponsive_engines) ? data.unresponsive_engines.map((item) => {
-        if (Array.isArray(item)) return String(item[0] || "unknown") + ": " + String(item[1] || "unresponsive");
-        if (item && typeof item === "object") return String(item.name || item.engine || "unknown") + ": " + String(item.error || item.message || "unresponsive");
-        return String(item);
-      }) : [];
-      stats.unresponsiveEngines = [...new Set([...(stats.unresponsiveEngines || []), ...unresponsive])].slice(0, 12);
-    }
       return data.results;
     } catch (error) {
-      if (stats) {
+      const message = String(error?.message || error);
+      const networkFailure = /fetch failed|network|connection reset|connection refused|socket/i.test(message);
+      if (stats && !message.startsWith("SearXNG HTTP ")) {
         stats.failedResponseCount = Number(stats.failedResponseCount || 0) + 1;
         stats.totalLatencyMs = Number(stats.totalLatencyMs || 0) + (Date.now() - startedAt);
         stats.maxLatencyMs = Math.max(Number(stats.maxLatencyMs || 0), Date.now() - startedAt);
-        const message = String(error?.message || error);
         if (message.toLowerCase().includes("abort") || message.toLowerCase().includes("timeout")) stats.timeoutCount = Number(stats.timeoutCount || 0) + 1;
-        if (message.includes("HTTP 429") || message.includes("HTTP 5")) stats.transientHttpFailureCount = Number(stats.transientHttpFailureCount || 0) + 1;
+      }
+      if (attempt < maxAttempts && networkFailure) {
+        if (stats) stats.retryCount = Number(stats.retryCount || 0) + 1;
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        continue;
       }
       throw error;
+    } finally {
+      clearTimeout(timer);
     }
-  } finally {
-    clearTimeout(timer);
   }
+  throw new Error("SearXNG request attempts exhausted");
 }
 
 /**
