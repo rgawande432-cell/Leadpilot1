@@ -43,7 +43,7 @@ async function searchBlueskyCustomerPosts(query:string){
   }catch(e){errors.push(host+" "+String((e as any)?.message||e));}
   finally{clearTimeout(timer);}
  }
- if(validEmptyResponse)return [];
+ if(validEmptyResponse&&errors.length===0)return [];
  throw new Error(errors.join(" | ").slice(0,700));
 }
 
