@@ -4,11 +4,14 @@ export function summarizeSourceDates(items = [], now = Date.now(), freshnessWind
   const providerCounts = new Map();
 
   for (const item of Array.isArray(items) ? items : []) {
-    const provider = String(item?.provider || "unknown").trim().slice(0, 80);
+    const provider = String(item?.provider || "unknown").trim().slice(0, 80) || "unknown";
     const dateValue = String(item?.date || "").trim();
     const parsed = dateValue ? Date.parse(dateValue) : NaN;
     let counts = providerCounts.get(provider);
-    if (!counts) { counts = makeCounts(); providerCounts.set(provider, counts); }
+    if (!counts) {
+      counts = makeCounts();
+      providerCounts.set(provider, counts);
+    }
     totals.total += 1;
     counts.total += 1;
 
@@ -23,5 +26,9 @@ export function summarizeSourceDates(items = [], now = Date.now(), freshnessWind
     counts[bucket] += 1;
   }
 
-  // Object.fromEntries creates safe own-properties even for provider names such as "__proto__".\n  const by_provider = Object.fromEntries([...providerCounts.entries()].sort(([a], [b]) => a.localeCompare(b)));\n  return { ...totals, by_provider };
+  // Object.fromEntries safely preserves special provider names as own properties.
+  const by_provider = Object.fromEntries(
+    [...providerCounts.entries()].sort(([a], [b]) => a.localeCompare(b))
+  );
+  return { ...totals, by_provider };
 }
