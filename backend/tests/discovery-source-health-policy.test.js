@@ -26,3 +26,12 @@ test("source cooldown respects exact expiration boundary",()=>{
  const checked=Date.parse("2026-12-02T09:30:00Z"),now=Date.parse("2026-12-02T10:00:00Z");
  assert.equal(isSourceCoolingDown({status:"failed",consecutive_failures:2,last_checked_at:new Date(checked).toISOString()},now),false);
 });
+
+test("all-source failure aggregation rejects malformed success and failure counters",()=>{
+ assert.equal(allAttemptedSourcesFailed([{successes:Infinity,failures:2}]),false);
+ assert.equal(allAttemptedSourcesFailed([{successes:NaN,failures:2}]),false);
+ assert.equal(allAttemptedSourcesFailed([{successes:"",failures:2}]),false);
+ assert.equal(allAttemptedSourcesFailed([{successes:0,failures:Infinity}]),false);
+ assert.equal(allAttemptedSourcesFailed([{successes:0,failures:""}]),false);
+ assert.equal(allAttemptedSourcesFailed([{successes:0,failures:2}]),true);
+});
