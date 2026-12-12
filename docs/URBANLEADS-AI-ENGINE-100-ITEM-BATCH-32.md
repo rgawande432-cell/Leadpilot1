@@ -33,3 +33,8 @@ The classifier already detected recommendation and provider-discovery questions,
 - This is a classifier eligibility fix, not lead creation.
 - Recommendation questions remain potential buyer signals, not verified enquiries.
 - No name/contact inference, CRM write, outreach, paid API activation, database migration, merge, or production deployment.
+
+
+## CI follow-up correction
+
+The first CI run exposed four edge cases in the recommendation-question coverage. The classifier was updated to recognize “looking for recommendations”, “please suggest reliable …”, and “would you recommend …” phrasing; service categories containing “event” (such as event decorator/planner/photographer) are no longer rejected as editorial solely because of that word. Question classification now preserves recommendation intent unless the text contains transactional request/quote/budget wording. Added 20 additional local-service regression scenarios. These changes remain potential-signal classification only; they do not create CRM leads or prove live source ingestion. CI must be rerun on the updated head before marking this correction verified.
