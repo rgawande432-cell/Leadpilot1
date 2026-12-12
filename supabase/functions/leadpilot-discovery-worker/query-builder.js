@@ -275,10 +275,10 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
   intents=["need digital marketing","need SEO services","looking for marketing agency","need social media manager"];
  else if(/construct|builder|contractor|civil|house|home building|renovat/.test(text))
   intents=["need a builder","need a contractor","house construction quote","need home renovation","looking to build my own house","looking for a contractor to build my house","ghar banwana hai","ghar banane ke liye contractor chahiye","मुझे घर बनवाना है","मकान बनवाना है","मला घर बांधायचे आहे","घर बांधायचं आहे","बांधकामासाठी कंत्राटदार हवा","घराच्या बांधकामासाठी कॉन्ट्रॅक्टर हवा"];
+ else if(/manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(text))
+  intents=["need a supplier","looking for a manufacturer","need a wholesale supplier","request a bulk quotation","looking for a distributor","need a vendor for bulk supply"];
  else if(/shoe|footwear|sneaker|sandals|slipper/.test(text))
   intents=["looking to buy shoes","need sports shoes","where can I buy footwear","shoe shop recommendation"];
- else if(/manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(text))
-  intents=["need a supplier","looking for a manufacturer","need a wholesale supplier","request a bulk quotation"];
  else if(/mobile|smartphone|phone|laptop|computer|electronics|gadget/.test(text))
   intents=["looking to buy a smartphone","need a laptop within my budget","recommend an electronics shop","request an electronics price quote"];
  else if(/furniture|sofa|bed|wardrobe|interior/.test(text))
@@ -297,13 +297,26 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
   intents=["looking for rooftop solar installation","need a solar panel installer","request a solar installation quote","recommend a solar company"];
  else if(/jewell|gold|diamond|silver/.test(text))
   intents=["looking to buy gold jewellery","need a jeweller recommendation","looking for a diamond ring","request a jewellery price quote"];
+ else if(/doctor|clinic|dentist|dental|hospital|diagnostic|physiotherap|healthcare|medical/.test(text))
+  intents=["looking for a doctor","need a dentist appointment","recommend a nearby clinic","looking for diagnostic tests","need a physiotherapist"];
+ else if(/cleaning|housekeeping|pest control|sanitiz|deep clean/.test(text))
+  intents=["need home cleaning service","looking for pest control","request a deep cleaning quote","recommend a reliable cleaning company"];
+ else if(/packers|movers|relocation|搬家/.test(text))
+  intents=["need packers and movers","looking for home relocation service","request a moving quote","need office shifting service"];
+ else if(/real estate|property|flat|apartment|rental|rent|buy a house/.test(text))
+  intents=["looking to buy a flat","need a rental apartment","looking for property in my budget","request a property viewing"];
+ else if(/lawyer|legal|chartered accountant|accountant|tax consultant|consultant|professional service/.test(text))
+  intents=["looking for a lawyer","need a chartered accountant","looking for a tax consultant","request a professional service consultation"];
+ else if(/event|wedding|photograph|cameraman|decorator|party planner/.test(text))
+  intents=["looking for a wedding photographer","need an event decorator","request an event planning quote","looking for a caterer for an event"];
+ const exclusions="-jobs -careers -vacancies -recruitment -testimonial -completed -portfolio -project-update -inauguration";
  const queries=[];
  const hosts=["site:linkedin.com/posts","site:x.com","site:quora.com","site:bsky.app/profile"];
  for(const target of targets){
   const location='"'+target.replace(/"/g,"")+'"';
   for(const intent of intents){
    for(const host of hosts){
-    const query=location+' '+intent+' '+categoryTerm+' '+host+' -jobs -hiring -tender -testimonial -completed -portfolio -project-update -inauguration -supplier -subcontractor';
+    const query=location+' '+intent+' '+categoryTerm+' '+host+' '+exclusions;
     if(query.length<=220)queries.push(query);
    }
   }
