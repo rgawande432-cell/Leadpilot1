@@ -8,7 +8,7 @@ export function expandBuyerTerms(category,terms=[],services=[]){
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
   add("digital marketing","marketing agency","SEO","search engine optimization","social media marketing","social media manager","Google Ads","PPC","lead generation","branding","online marketing");
  if(/construct|builder|contractor|civil|house|home building|renovat|flat development/.test(text))
-  add("builder","contractor","civil contractor","house construction","home construction","home builder","renovation","ghar banwana","ghar banane ke liye","मकान बनवाना","घर बनवाना");
+  add("builder","contractor","civil contractor","house construction","home construction","home builder","renovation","ghar banwana","ghar banane ke liye","मकान बनवाना","घर बनवाना","बांधकाम","घर बांधायचं","घर बांधायचे","बांधकामासाठी कॉन्ट्रॅक्टर","कंत्राटदार","बिल्डर","घर दुरुस्ती","नूतनीकरण","घर का निर्माण","मकान बनवाना है","निर्माण कार्य");
  if(/shoe|footwear|sneaker|sandals|slipper|जूता|चप्पल/.test(text))
   add("shoes","footwear","sneakers","sports shoes","running shoes","formal shoes","sandals","slippers","जूते","चप्पल");
  if(/fashion|apparel|clothing|garment|boutique|dress|साड़ी|कपड़े/.test(text))
@@ -274,7 +274,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
   intents=["need digital marketing","need SEO services","looking for marketing agency","need social media manager"];
  else if(/construct|builder|contractor|civil|house|home building|renovat/.test(text))
-  intents=["need a builder","need a contractor","house construction quote","need home renovation"];
+  intents=["need a builder","need a contractor","house construction quote","need home renovation","looking to build my own house","looking for a contractor to build my house","ghar banwana hai","ghar banane ke liye contractor chahiye","मुझे घर बनवाना है","मकान बनवाना है","मला घर बांधायचे आहे","घर बांधायचं आहे","बांधकामासाठी कंत्राटदार हवा","घराच्या बांधकामासाठी कॉन्ट्रॅक्टर हवा"];
  else if(/shoe|footwear|sneaker|sandals|slipper/.test(text))
   intents=["looking to buy shoes","need sports shoes","where can I buy footwear","shoe shop recommendation"];
  else if(/manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(text))
@@ -303,7 +303,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
   const location='"'+target.replace(/"/g,"")+'"';
   for(const intent of intents){
    for(const host of hosts){
-    const query=location+' '+intent+' '+categoryTerm+' '+host+' -jobs -hiring -tender';
+    const query=location+' '+intent+' '+categoryTerm+' '+host+' -jobs -hiring -tender -testimonial -completed -portfolio -project-update -inauguration -supplier -subcontractor';
     if(query.length<=220)queries.push(query);
    }
   }
@@ -311,6 +311,24 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  return [...new Set(queries)];
 }
 export function rotateDiscoveryQueries(queries,seed=0,limit=6){const list=[...queries];if(!list.length)return[];const start=Math.abs(Number(seed)||0)%list.length;const rotated=[...list.slice(start),...list.slice(0,start)];return rotated.slice(0,Math.max(1,Math.min(Number(limit)||6,list.length)));}
+/**
+ * Keep one query lane per approved public-post host on each run.
+ * Rotating the intent within each host prevents a run from spending all
+ * its search requests on one platform while other approved sources go untouched.
+ */
+export function selectBalancedPublicPostSearchQueries(queries, seed=0, hostsLimit=4){
+ const list=Array.isArray(queries)?queries:[];
+ const hosts=["linkedin.com/posts","x.com","quora.com","bsky.app/profile"];
+ const selected=[];
+ for(let i=0;i<Math.min(hostsLimit,hosts.length);i++){
+  const host=hosts[(i+Math.abs(Number(seed)||0))%hosts.length];
+  const matches=list.filter(query=>String(query||"").toLowerCase().includes("site:"+host));
+  if(!matches.length)continue;
+  const intentIndex=Math.floor(Math.abs(Number(seed)||0)/hosts.length)%matches.length;
+  selected.push(matches[intentIndex]);
+ }
+ return selected;
+}
 export function selectPublicPostSearchQueries(queries, seed=0, limit=2){
  const list=Array.isArray(queries)?queries:[];
  const sitePattern=/site:(?:quora\.com|linkedin\.com\/posts|x\.com|bsky\.app\/profile)/i;

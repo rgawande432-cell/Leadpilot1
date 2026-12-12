@@ -1,0 +1,115 @@
+# UrbanLeads AI Engine — 100-item Batch 20
+
+Scope: a pure fail-closed contract between the owner-review decision and the prospect-promotion eligibility result. It is a policy helper only; it is not connected to an authenticated endpoint, database transaction, CRM insertion, or outreach sender.
+
+## Implemented
+- [x] Define a dedicated owner-review handoff contract.
+- [x] Require valid owner-review result.
+- [x] Require explicit approve decision.
+- [x] Require canonical owner-approved review status.
+- [x] Require eligible prospect-promotion result.
+- [x] Require manual-review promotion action.
+- [x] Reject promotion objects that enable CRM creation.
+- [x] Reject promotion objects that enable outreach.
+- [x] Require reviewer identity.
+- [x] Allow only owner, admin, and lead_manager reviewer roles.
+- [x] Enforce business ID equality between review and prospect.
+- [x] Enforce prospect ID equality between review and prospect.
+- [x] Require review timestamp.
+- [x] Reject malformed review timestamps.
+- [x] Reject future review timestamps.
+- [x] Block revoked consent.
+- [x] Block suppressed prospects.
+- [x] Require verified contact evidence state.
+- [x] Require human-confirmed buyer intent.
+- [x] Require explicit consent and source evidence review.
+
+## Planned — not implemented in this batch
+- [ ] 21. Connect handoff evaluation to authenticated owner-review endpoint.
+- [ ] 22. Derive reviewer identity from verified session claims.
+- [ ] 23. Derive tenant scope from server-side membership.
+- [ ] 24. Load prospect by tenant-scoped primary key.
+- [ ] 25. Load owner-review record from append-only audit storage.
+- [ ] 26. Re-read consent state inside the final transaction.
+- [ ] 27. Re-read suppression state inside the final transaction.
+- [ ] 28. Require idempotency key for CRM action request.
+- [ ] 29. Add database unique constraint for action idempotency.
+- [ ] 30. Use transaction lock to prevent concurrent promotion.
+- [ ] 31. Record a durable handoff decision audit event.
+- [ ] 32. Record policy version on each handoff decision.
+- [ ] 33. Record evidence hashes rather than raw contact data.
+- [ ] 34. Validate evidence ownership and source provenance.
+- [ ] 35. Prevent reviewer from approving own prospect identity.
+- [ ] 36. Require separate CRM action permission.
+- [ ] 37. Add role-specific authorization tests.
+- [ ] 38. Add cross-tenant integration tests.
+- [ ] 39. Add revoked-consent race-condition tests.
+- [ ] 40. Add suppression race-condition tests.
+- [ ] 41. Add duplicate action replay tests.
+- [ ] 42. Add concurrent approval tests.
+- [ ] 43. Add transaction rollback tests.
+- [ ] 44. Add audit append-only database enforcement.
+- [ ] 45. Add immutable reviewer identity constraints.
+- [ ] 46. Add immutable prospect/business linkage constraints.
+- [ ] 47. Add policy version migration strategy.
+- [ ] 48. Add server-side structured rejection telemetry.
+- [ ] 49. Add safe operational metrics without PII.
+- [ ] 50. Add review queue visibility for authorized owners.
+- [ ] 51. Add owner-facing explanation for blocked reviews.
+- [ ] 52. Add audit history view for reviewers.
+- [ ] 53. Add reviewer permission management flow.
+- [ ] 54. Add reviewer session expiry handling.
+- [ ] 55. Add request signature and CSRF protection where applicable.
+- [ ] 56. Add strict input schema validation.
+- [ ] 57. Add payload size limits.
+- [ ] 58. Add malformed JSON handling tests.
+- [ ] 59. Add timestamp timezone normalization tests.
+- [ ] 60. Add clock-skew tolerance policy.
+- [ ] 61. Add business deletion and archival handling.
+- [ ] 62. Add prospect deletion and retention handling.
+- [ ] 63. Add consent expiry policy.
+- [ ] 64. Add channel-specific consent validation.
+- [ ] 65. Add purpose-limitation checks.
+- [ ] 66. Add contact data minimization at rest.
+- [ ] 67. Add encryption-at-rest verification.
+- [ ] 68. Add restricted log redaction tests.
+- [ ] 69. Add analytics exclusion for direct identifiers.
+- [ ] 70. Add security event alerting.
+- [ ] 71. Add abuse-rate monitoring.
+- [ ] 72. Add owner-review API contract documentation.
+- [ ] 73. Add CRM action API contract documentation.
+- [ ] 74. Add explicit user confirmation before CRM creation.
+- [ ] 75. Keep outreach disabled until separate authorization.
+- [ ] 76. Add manual rollback procedure.
+- [ ] 77. Add safe replay procedure.
+- [ ] 78. Add operator runbook.
+- [ ] 79. Add incident response notes.
+- [ ] 80. Add data subject request handling.
+- [ ] 81. Add consent withdrawal propagation tests.
+- [ ] 82. Add tenant export isolation tests.
+- [ ] 83. Add retention schedule verification.
+- [ ] 84. Add staging-only end-to-end test.
+- [ ] 85. Add production readiness checklist.
+- [ ] 86. Add accessibility for review workflow UI.
+- [ ] 87. Add responsive review workflow UI.
+- [ ] 88. Add English-only review UI copy.
+- [ ] 89. Add clear potential-vs-verified prospect labels.
+- [ ] 90. Add evidence freshness warning.
+- [ ] 91. Add stale evidence re-review rule.
+- [ ] 92. Add evidence URL reachability policy.
+- [ ] 93. Add evidence source-type allowlist.
+- [ ] 94. Add public-post context snapshot policy.
+- [ ] 95. Add human decision reason taxonomy.
+- [ ] 96. Add rejection reason capture without PII.
+- [ ] 97. Add review SLA metrics.
+- [ ] 98. Add reviewer workload metrics.
+- [ ] 99. Add false-positive feedback loop.
+- [ ] 100. Add policy regression corpus from anonymized examples.
+- [ ] 101. Add CI coverage threshold for policy modules.
+
+## Validation and boundaries
+- Added 24 Deno regression tests for positive, negative, tenant-scope, reviewer-role, consent, timestamp, side-effect, and immutability cases.
+- Batch 19 head `7e71dca4cb1772c6ff848ae807b37d9ac55becb3` passed all three GitHub Actions workflows.
+- Batch 20 CI must be checked on its own latest commit; do not infer a pass from the previous head.
+- No database migration, production deployment, or PR merge.
+- No CRM lead was created and no outreach was sent.

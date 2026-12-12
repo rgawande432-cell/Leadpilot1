@@ -105,3 +105,45 @@ Deno.test("location evidence requires whole-token locality match", () => {
   );
   if (!trueMatch.areaInEvidence) throw new Error("Exact Pune location evidence was missed");
 });
+
+Deno.test("Hindi and Marathi construction buyer requests are detected without weakening freshness or location gates", () => {
+  const constructionTerms = ["बांधकाम", "कंत्राटदार"];
+  const marathi = classify(
+    "Pune मध्ये घर बांधायचं आहे. बांधकामासाठी कंत्राटदार हवा, कृपया कोटेशन पाठवा.",
+    constructionTerms, "Pune, Maharashtra, India", today(), false,
+  );
+  if (marathi.buyerRole !== "customer_or_buyer" || marathi.intent !== "explicit" || marathi.score < 70) {
+    throw new Error("Marathi construction buyer request was not recognized");
+  }
+  const hindi = classify(
+    "Pune में घर बनवाना है, निर्माण कार्य के लिए ठेकेदार चाहिए। कृपया कीमत बताएं।",
+    ["निर्माण कार्य"], "Pune, Maharashtra, India", today(), false,
+  );
+  if (hindi.buyerRole !== "customer_or_buyer" || hindi.intent !== "explicit") {
+    throw new Error("Hindi construction buyer request was not recognized");
+  }
+});
+
+Deno.test("negated or already-resolved buyer requests never qualify as active demand", () => {
+  for (const text of [
+    "I am not looking for a builder in Pune.",
+    "I no longer need a contractor in Pune.",
+    "I already hired a builder in Pune.",
+    "I already purchased the material in Pune.",
+  ]) {
+    const result = classify(text, ["builder", "contractor", "material"], "Pune, Maharashtra, India", today(), false);
+    if (result.negatedOrResolved !== true || result.hasDirectIntent || result.score !== 0) {
+      throw new Error("Resolved/negated intent incorrectly qualified: " + text);
+    }
+  }
+});
+
+Deno.test("seller promotions are not buyer enquiries even when category terms match", () => {
+  const result = classify(
+    "We provide construction services in Pune. Contact us for the best price.",
+    ["construction", "builder"], "Pune, Maharashtra, India", today(), false,
+  );
+  if (result.buyerRole !== "seller_or_promotion" || result.score !== 0 || result.hasDirectIntent) {
+    throw new Error("Seller promotion was incorrectly treated as buyer demand");
+  }
+});
