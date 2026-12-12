@@ -157,3 +157,71 @@ test("retries a transient network failure once", async () => {
   assert.equal(stats.failedResponseCount, 1);
   assert.equal(stats.successfulResponseCount, 1);
 });
+
+for (const status of [500, 502, 504]) {
+  test("retries transient HTTP " + status + " once", async () => {
+    let calls = 0;
+    const stats = {};
+    await searchSearxngRawResults(query, base, token, async () => {
+      calls++;
+      return calls === 1 ? response(status, {}) : response(200, { results: [] });
+    }, stats);
+    assert.equal(calls, 2);
+    assert.equal(stats.retryCount, 1);
+    assert.equal(stats.successfulResponseCount, 1);
+  });
+}
+for (const status of [400, 401, 403, 404, 405, 410, 422]) {
+  test("does not retry permanent HTTP " + status, async () => {
+    let calls = 0;
+    const stats = {};
+    await assert.rejects(() => searchSearxngRawResults(query, base, token, async () => {
+      calls++;
+      return response(status, {});
+    }, stats), new RegExp("HTTP " + status));
+    assert.equal(calls, 1);
+    assert.equal(stats.retryCount || 0, 0);
+  });
+}
+test("does not retry malformed JSON responses", async () => {
+  let calls = 0;
+  const stats = {};
+  await assert.rejects(() => searchSearxngRawResults(query, base, token, async () => {
+    calls++;
+    return response(200, new Error("malformed"));
+  }, stats), /invalid JSON/);
+  assert.equal(calls, 1);
+  assert.equal(stats.malformedResponseCount, 1);
+});
+test("does not retry JSON payloads missing the results array", async () => {
+  let calls = 0;
+  const stats = {};
+  await assert.rejects(() => searchSearxngRawResults(query, base, token, async () => {
+    calls++;
+    return response(200, { results_missing: [] });
+  }, stats), /missing results/);
+  assert.equal(calls, 1);
+  assert.equal(stats.failedResponseCount, 1);
+});
+test("does not retry HTTP-date Retry-After values beyond the wait budget", async () => {
+  let calls = 0;
+  const future = new Date(Date.now() + 60_000).toUTCString();
+  const stats = {};
+  await assert.rejects(() => searchSearxngRawResults(query, base, token, async () => {
+    calls++;
+    return new Response("{}", { status: 429, headers: { "content-type": "application/json", "retry-after": future } });
+  }, stats), /HTTP 429/);
+  assert.equal(calls, 1);
+  assert.equal(stats.retryCount || 0, 0);
+});
+test("does not retry provider timeouts immediately", async () => {
+  let calls = 0;
+  const stats = {};
+  await assert.rejects(() => searchSearxngRawResults(query, base, token, async () => {
+    calls++;
+    throw new Error("AbortError: timeout");
+  }, stats), /timeout/);
+  assert.equal(calls, 1);
+  assert.equal(stats.timeoutCount, 1);
+  assert.equal(stats.retryCount || 0, 0);
+});
