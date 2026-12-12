@@ -136,3 +136,48 @@ test("Bluesky discovery covers universal product and local-service buyer categor
   assert.ok(queries.every(query=>query.includes("Pune")),category+" lost location scope");
  }
 });
+
+test("targeted public-post search includes Hindi Marathi and Hinglish buyer phrasing", () => {
+ const queries = buildTargetedPublicPostQueries("Footwear", "Pune", ["footwear"], []);
+ for (const phrase of ["मुझे footwear चाहिए", "मला footwear पाहिजे", "mujhe footwear chahiye", "mala footwear pahije"]) {
+  assert.ok(queries.some(query => query.includes(phrase)), "missing " + phrase);
+ }
+ assert.ok(queries.every(query => query.includes('"Pune"')));
+ assert.ok(queries.every(query => query.length <= 220));
+});
+test("Bluesky search includes regional first-person purchase and quotation phrases", () => {
+ const queries = buildBlueskyPostQueries("Electronics", "Pune", ["electronics"], []);
+ for (const phrase of ["मुझे electronics चाहिए", "मला electronics पाहिजे", "mujhe electronics chahiye", "mala electronics pahije"]) {
+  assert.ok(queries.some(query => query.includes(phrase)), "missing " + phrase);
+ }
+ assert.ok(queries.every(query => query.startsWith("Pune ")));
+ assert.ok(queries.every(query => query.length <= 180));
+ assert.ok(queries.every(query => !/\\bOR\\b/i.test(query) && !/\\bsite:/i.test(query)));
+});
+test("regional buyer phrasing is available across local service categories", () => {
+ const cases = [
+  ["Plumbing service", "plumbing", "मला plumbing पाहिजे"],
+  ["Tuition classes", "tuition", "मला tuition पाहिजे"],
+  ["Furniture", "furniture", "मला furniture पाहिजे"],
+  ["Beauty salon", "beauty salon", "मला beauty salon पाहिजे"],
+  ["Solar installation", "solar", "मला solar पाहिजे"],
+  ["Construction services", "construction", "मला construction पाहिजे"]
+ ];
+ for (const [category, term, phrase] of cases) {
+  const queries = buildBlueskyPostQueries(category, "Nashik", [term], []);
+  assert.ok(queries.some(query => query.includes(phrase)), category + " missing Marathi buyer intent");
+  assert.ok(queries.every(query => query.startsWith("Nashik ")), category + " lost location");
+  assert.ok(queries.every(query => query.length <= 180), category + " exceeded provider limit");
+ }
+});
+test("regional search lanes remain separate for multiple target cities", () => {
+ const queries = buildBlueskyPostQueries("Footwear", "Pune;Mumbai;Nagpur", ["footwear"], []);
+ for (const city of ["Pune", "Mumbai", "Nagpur"]) {
+  assert.ok(queries.some(query => query.startsWith(city + " ") && query.includes("mujhe footwear chahiye")), city + " missing Hinglish lane");
+ }
+});
+test("regional query generation deduplicates repeated service terms", () => {
+ const queries = buildTargetedPublicPostQueries("Footwear", "Pune", ["footwear", "footwear"], ["footwear"]);
+ const regional = queries.filter(query => query.includes("मुझे footwear चाहिए"));
+ assert.equal(regional.length, 4);
+});
