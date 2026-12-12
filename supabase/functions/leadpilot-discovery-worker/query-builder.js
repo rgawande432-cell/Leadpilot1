@@ -310,7 +310,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  }
  return [...new Set(queries)];
 }
-export function rotateDiscoveryQueries(queries,seed=0,limit=6){const list=Array.isArray(queries)?[...queries]:[];if(!list.length)return[];const numericSeed=Number(seed),safeSeed=Number.isFinite(numericSeed)?Math.trunc(Math.abs(numericSeed)):0;const numericLimit=Number(limit),safeLimit=Number.isFinite(numericLimit)&&numericLimit>0?Math.trunc(numericLimit):6;const start=safeSeed%list.length;const rotated=[...list.slice(start),...list.slice(0,start)];return rotated.slice(0,Math.max(1,Math.min(safeLimit,list.length)));}
+export function rotateDiscoveryQueries(queries,seed=0,limit=6){const list=Array.isArray(queries)?[...queries]:[];if(!list.length)return[];const numericSeed=Number(seed),safeSeed=Number.isFinite(numericSeed)?Math.trunc(Math.abs(numericSeed)):0;const numericLimit=Number(limit),safeLimit=Number.isFinite(numericLimit)&&numericLimit!==0?Math.max(1,Math.trunc(numericLimit)):6;const start=safeSeed%list.length;const rotated=[...list.slice(start),...list.slice(0,start)];return rotated.slice(0,Math.max(1,Math.min(safeLimit,list.length)));}
 export function selectPublicPostSearchQueries(queries, seed=0, limit=2){
  const list=Array.isArray(queries)?queries:[];
  const sitePattern=/site:(?:quora\.com|linkedin\.com\/posts|x\.com|bsky\.app\/profile)/i;
