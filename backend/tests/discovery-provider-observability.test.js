@@ -50,6 +50,7 @@ test("Bluesky tries the alternate public endpoint when the primary returns an em
  const healthyEmpty=worker.indexOf('if(validEmptyResponse)return [];');
  assert.ok(hosts>=0&&empty>hosts,"empty primary response must continue to the alternate endpoint");
  assert.ok(healthyEmpty>empty,"valid empty responses must not be recorded as provider failures");
+ assert.ok(worker.includes('if(validEmptyResponse&&errors.length===0)return [];'),"empty results are healthy only when every attempted endpoint responded successfully");
 });
  
 test("Bluesky lead freshness uses the original post creation timestamp, not index time",()=>{
