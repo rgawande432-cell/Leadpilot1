@@ -4,7 +4,7 @@ export function summarizeSourceDates(items = [], now = Date.now(), freshnessWind
   const providerCounts = new Map();
 
   for (const item of Array.isArray(items) ? items : []) {
-    const provider = String(item?.provider || "unknown").slice(0, 80);
+    const provider = String(item?.provider || "unknown").trim().slice(0, 80);
     const dateValue = String(item?.date || "").trim();
     const parsed = dateValue ? Date.parse(dateValue) : NaN;
     let counts = providerCounts.get(provider);\n    if (!counts) { counts = makeCounts(); providerCounts.set(provider, counts); }
