@@ -18,7 +18,7 @@ const supplierIdentityPattern=/(?:we are|we're|we manufacture|we supply|we distr
 const buyerSupplyPattern=/(?:looking for|need|seeking|require|requiring|want|request(?:ing)?|searching for)\s+(?:(?:a|an|some|reliable|trusted|local|bulk|wholesale)\s+)*(?:suppliers?|vendors?|manufacturers?|wholesalers?|distributors?|dealers?|stockists?)/i;
 const buyerProcurementPattern=/(?:\b(?:rfq|request for quotation|request for quote|eoi)\b.{0,80}\b(?:for|of)\b|\b(?:seeking|requesting|need|require)\b.{0,80}\b(?:quotations?|proposals?|bids?)\b|\bpurchase order\b.{0,60}\b(?:for|to buy|to procure)\b)/i;
 const procurementPattern=/(subcontractors?|labou?rs?|manpower|workforce|tender(?: notice)?)/i;
-const negatedOrResolvedIntentPattern=/(\\bnot looking for\\b|\\bno longer need\\b|\\bdon.t need\\b|\\bdo not need\\b|\\balready (?:purchased|bought|hired|booked)\\b|\\bfound (?:a|the) (?:builder|contractor|supplier|vendor)\\b|\\bneed(?:s)? (?:are|is) already met\\b)/i;
+const negatedOrResolvedIntentPattern=/(\bnot looking for\b|\bno longer need\b|\bdon.t need\b|\bdo not need\b|\balready (?:purchased|bought|hired|booked)\b|\bfound (?:a|the) (?:builder|contractor|supplier|vendor)\b|\bneed(?:s)? (?:are|is) already met\b)/i;
 export function classify(text,terms,area,dateValue="",queryAreaContext=false){
  const normalized=norm(text),matched=(terms||[]).filter(t=>t&&norm(t).length>=3&&!generic.has(norm(t))&&containsWholePhrase(normalized,norm(t))).slice(0,8);
  const competitor=competitorPattern.test(normalized),editorial=newsOrEditorial.test(normalized),explicit=intentPattern.test(normalized),question=questionPattern.test(normalized),negatedOrResolved=negatedOrResolvedIntentPattern.test(normalized);
