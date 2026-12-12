@@ -47,7 +47,7 @@ test("provider failure is reported only when every available provider attempt fa
 test("Bluesky tries the alternate public endpoint when the primary returns an empty result set",()=>{
  const empty=worker.indexOf('if(data.posts.length===0){validEmptyResponse=true;continue;}');
  const hosts=worker.indexOf('const hosts=["https://public.api.bsky.app","https://api.bsky.app"]');
- const healthyEmpty=worker.indexOf('if(validEmptyResponse)return [];');
+ const healthyEmpty=worker.indexOf('if(validEmptyResponse&&errors.length===0)return [];');
  assert.ok(hosts>=0&&empty>hosts,"empty primary response must continue to the alternate endpoint");
  assert.ok(healthyEmpty>empty,"valid empty responses must not be recorded as provider failures");
  assert.ok(worker.includes('if(validEmptyResponse&&errors.length===0)return [];'),"empty results are healthy only when every attempted endpoint responded successfully");
