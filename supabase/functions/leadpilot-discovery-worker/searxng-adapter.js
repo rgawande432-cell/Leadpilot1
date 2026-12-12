@@ -67,6 +67,46 @@ function createSearchEndpoint(baseUrl, query) {
   return endpoint;
 }
 
+const MAX_SEARXNG_RESPONSE_BYTES = 1024 * 1024;
+
+async function readBoundedJson(response, stats = null) {
+  const contentType = String(response.headers?.get("content-type") || "").toLowerCase();
+  if (!contentType.includes("application/json") && !contentType.includes("+json")) {
+    throw new Error("SearXNG response content type is not JSON");
+  }
+  const declaredLength = Number(response.headers?.get("content-length") || 0);
+  if (declaredLength > MAX_SEARXNG_RESPONSE_BYTES) {
+    if (stats) stats.oversizedResponseCount = Number(stats.oversizedResponseCount || 0) + 1;
+    throw new Error("SearXNG response exceeds 1 MiB limit");
+  }
+  if (!response.body || typeof response.body.getReader !== "function") {
+    throw new Error("SearXNG response body is unavailable");
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_SEARXNG_RESPONSE_BYTES) {
+        if (stats) stats.oversizedResponseCount = Number(stats.oversizedResponseCount || 0) + 1;
+        try { await reader.cancel(); } catch {}
+        throw new Error("SearXNG response exceeds 1 MiB limit");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    try { reader.releaseLock(); } catch {}
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try { return JSON.parse(new TextDecoder().decode(bytes)); }
+  catch { if (stats) stats.malformedResponseCount = Number(stats.malformedResponseCount || 0) + 1; throw new Error("SearXNG returned invalid JSON"); }
+}
+
 async function requestSearxng(endpoint, accessToken, fetchImpl, stats = null) {
   if (!String(accessToken || "").trim()) throw new Error("SEARXNG_ACCESS_TOKEN missing");
   const controller = new AbortController();
@@ -90,9 +130,7 @@ async function requestSearxng(endpoint, accessToken, fetchImpl, stats = null) {
         stats.lastHttpStatus = response.status;
       }
       if (!response.ok) throw new Error("SearXNG HTTP " + response.status);
-      let data;
-      try { data = await response.json(); }
-      catch { if (stats) stats.malformedResponseCount = Number(stats.malformedResponseCount || 0) + 1; throw new Error("SearXNG returned invalid JSON"); }
+      const data = await readBoundedJson(response, stats);
       if (!Array.isArray(data?.results)) {
         if (stats) stats.malformedResponseCount = Number(stats.malformedResponseCount || 0) + 1;
         throw new Error("SearXNG response missing results");
