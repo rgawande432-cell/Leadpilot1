@@ -52,5 +52,5 @@ test("provider names cannot corrupt diagnostics object properties", () => {
 
 test("provider labels are normalized and bounded", () => {
   const result = summarizeSourceDates([{ provider: "  " + "x".repeat(100), date: "" }], now);
-  assert.equal(Object.keys(result.by_provider)[0].length, 80);
+  assert.equal(Object.keys(result.by_provider)[0], "x".repeat(80));
 });
