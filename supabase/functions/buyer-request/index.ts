@@ -12,7 +12,7 @@ const isAllowedOrigin = (origin: string | null) => {
   try {
     const parsed = new URL(origin);
     return parsed.protocol === "https:" && parsed.origin === origin
-      && /^leadpilot1-[a-z0-9-]+-rgawande432-2767\\.vercel\\.app$/.test(parsed.hostname);
+      && /^leadpilot1-[a-z0-9-]+-rgawande432-2767\.vercel\.app$/.test(parsed.hostname);
   } catch { return false; }
 };
 const corsHeaders = (origin: string | null) => ({
