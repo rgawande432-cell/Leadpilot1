@@ -5,28 +5,28 @@ const HOSTS = ["linkedin.com/posts", "x.com", "quora.com", "bsky.app/profile"];
 const PACKS = [
   {
     match: /water purifier|water filter|ro purifier|ro service|water treatment/i,
-    web: ["need an RO water purifier for my home", "looking for water purifier installation", "request a water purifier service quote", "need RO filter replacement at home"],
-    bluesky: ["need an RO water purifier for my home", "looking for water purifier installation", "request a water purifier service quote", "need RO filter replacement at home"],
+    web: ["need an RO water purifier for my home", "looking for water purifier installation", "request a water purifier service quote", "need RO filter replacement at home", "मुझे घर के लिए RO purifier चाहिए", "ghar ke liye RO chahiye", "मला RO water purifier पाहिजे", "RO installation ka quotation chahiye"],
+    bluesky: ["need an RO water purifier for my home", "looking for water purifier installation", "request a water purifier service quote", "need RO filter replacement at home", "मुझे घर के लिए RO purifier चाहिए", "ghar ke liye RO chahiye", "मला RO water purifier पाहिजे", "RO installation ka quotation chahiye"],
   },
   {
     match: /cctv|security camera|surveillance|access control|security system/i,
-    web: ["need CCTV cameras for my home", "looking for CCTV installation service", "request a security camera quotation", "need CCTV maintenance for my office"],
-    bluesky: ["need CCTV cameras for my home", "looking for CCTV installation service", "request a security camera quotation", "need CCTV maintenance for my office"],
+    web: ["need CCTV cameras for my home", "looking for CCTV installation service", "request a security camera quotation", "need CCTV maintenance for my office", "घर के लिए CCTV लगवाना है", "CCTV installation ka rate chahiye", "मला CCTV camera बसवायचे आहेत", "office CCTV quotation pahije"],
+    bluesky: ["need CCTV cameras for my home", "looking for CCTV installation service", "request a security camera quotation", "need CCTV maintenance for my office", "घर के लिए CCTV लगवाना है", "CCTV installation ka rate chahiye", "मला CCTV camera बसवायचे आहेत", "office CCTV quotation pahije"],
   },
   {
     match: /broadband|internet service|wifi|wi-fi|fiber internet/i,
-    web: ["need a broadband connection at home", "looking for fiber internet in my area", "compare home Wi-Fi installation plans", "request an office internet connection quote"],
-    bluesky: ["need a broadband connection at home", "looking for fiber internet in my area", "compare home Wi-Fi installation plans", "request an office internet connection quote"],
+    web: ["need a broadband connection at home", "looking for fiber internet in my area", "compare home Wi-Fi installation plans", "request an office internet connection quote", "घर पर broadband connection चाहिए", "mere area mein fiber internet chahiye", "मला नवीन broadband connection पाहिजे", "office internet connection quotation pahije"],
+    bluesky: ["need a broadband connection at home", "looking for fiber internet in my area", "compare home Wi-Fi installation plans", "request an office internet connection quote", "घर पर broadband connection चाहिए", "mere area mein fiber internet chahiye", "मला नवीन broadband connection पाहिजे", "office internet connection quotation pahije"],
   },
   {
     match: /interior design|interior designer|modular kitchen|home interiors/i,
-    web: ["looking for an interior designer for my home", "need a modular kitchen quotation", "planning home interiors and need an estimate", "looking for an interior design consultation"],
-    bluesky: ["looking for an interior designer for my home", "need a modular kitchen quotation", "planning home interiors and need an estimate", "looking for an interior design consultation"],
+    web: ["looking for an interior designer for my home", "need a modular kitchen quotation", "planning home interiors and need an estimate", "looking for an interior design consultation", "मुझे घर का interior करवाना है", "modular kitchen ka estimate chahiye", "मला घराचे interior design करून पाहिजे", "home interior quotation pahije"],
+    bluesky: ["looking for an interior designer for my home", "need a modular kitchen quotation", "planning home interiors and need an estimate", "looking for an interior design consultation", "मुझे घर का interior करवाना है", "modular kitchen ka estimate chahiye", "मला घराचे interior design करून पाहिजे", "home interior quotation pahije"],
   },
   {
     match: /appliance repair|washing machine repair|refrigerator repair|ac repair|air conditioner repair/i,
-    web: ["need washing machine repair at home", "looking for refrigerator repair service", "need AC repair technician this week", "request a home appliance repair quote"],
-    bluesky: ["need washing machine repair at home", "looking for refrigerator repair service", "need AC repair technician this week", "request a home appliance repair quote"],
+    web: ["need washing machine repair at home", "looking for refrigerator repair service", "need AC repair technician this week", "request a home appliance repair quote", "घर पर washing machine repair करवाना है", "fridge repair karwana hai", "मला AC repair service पाहिजे", "washing machine repair quotation pahije"],
+    bluesky: ["need washing machine repair at home", "looking for refrigerator repair service", "need AC repair technician this week", "request a home appliance repair quote", "घर पर washing machine repair करवाना है", "fridge repair karwana hai", "मला AC repair service पाहिजे", "washing machine repair quotation pahije"],
   },
 ];
 
