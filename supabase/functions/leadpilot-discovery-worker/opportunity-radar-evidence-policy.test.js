@@ -12,7 +12,7 @@ test("radar admits source posts with exact configured city evidence", () => {
   for (const city of cities) {
     const result = filterOpportunityRadarEvidence(
       [{ title: "Need a local provider in " + city, description: "Please share a quotation." }],
-      ["${city}, Maharashtra"],
+      [city + ", Maharashtra"],
     );
     assert.equal(result.length, 1, city + " source evidence should be retained");
   }
