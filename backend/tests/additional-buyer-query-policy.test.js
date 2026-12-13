@@ -79,7 +79,7 @@ test("supports pipe-separated areas and removes duplicate normalized locations",
   );
   assert.ok(queries.some((query) => query.startsWith('"Pune" ')));
   assert.ok(queries.some((query) => query.startsWith('"Nashik" ')));
-  assert.equal(queries.filter((query) => query.startsWith('"Pune" ')).length, 16);
+  assert.equal(queries.filter((query) => query.startsWith('"Pune" ')).length, 32);
 });
 
 test("Bluesky location and phrase whitespace is normalized", () => {
@@ -91,4 +91,30 @@ test("Bluesky location and phrase whitespace is normalized", () => {
 test("state and country suffixes do not become false city targets", () => {
   const queries = buildAdditionalBuyerQueries("interior design", "Pune, Maharashtra, India;Mumbai, Maharashtra, India");
   assert.ok(queries.every((query) => !query.startsWith('"Maharashtra"') && !query.startsWith('"India"')));
+});
+
+
+test("regional category phrases include Hindi Marathi and Hinglish buyer requests", () => {
+  const regional = [
+    ["water purifier", "मुझे घर के लिए RO purifier चाहिए", "मला RO water purifier पाहिजे"],
+    ["CCTV security camera", "घर के लिए CCTV लगवाना है", "मला CCTV camera बसवायचे आहेत"],
+    ["broadband internet service", "घर पर broadband connection चाहिए", "मला नवीन broadband connection पाहिजे"],
+    ["interior design", "मुझे घर का interior करवाना है", "मला घराचे interior design करून पाहिजे"],
+    ["appliance repair", "घर पर washing machine repair करवाना है", "मला AC repair service पाहिजे"],
+  ];
+  for (const [category, hindi, marathi] of regional) {
+    const queries = buildAdditionalBuyerQueries(category, "Pune, Maharashtra", "bluesky");
+    assert.ok(queries.some((query) => query.includes(hindi)), category + " Hindi phrase missing");
+    assert.ok(queries.some((query) => query.includes(marathi)), category + " Marathi phrase missing");
+  }
+});
+
+test("localized search phrases remain within provider query length limits", () => {
+  const categories = cases.map(([category]) => category);
+  for (const category of categories) {
+    const web = buildAdditionalBuyerQueries(category, "Visakhapatnam, Andhra Pradesh");
+    const bluesky = buildAdditionalBuyerQueries(category, "Visakhapatnam, Andhra Pradesh", "bluesky");
+    assert.ok(web.every((query) => query.length <= 220), category + " web query too long");
+    assert.ok(bluesky.every((query) => query.length <= 180), category + " Bluesky query too long");
+  }
 });
