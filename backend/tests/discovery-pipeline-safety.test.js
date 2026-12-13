@@ -70,3 +70,10 @@ test("free-first worker keeps paid Tavily disabled while approved Bluesky and Se
   assert.match(worker, /if\(blueskyApproved\)/);
   assert.doesNotMatch(worker, /if\(searxngApproved\s*&&\s*blueskyApproved\)\s*\{[\s\S]{0,500}searchBlueskyCustomerPosts/);
 });
+
+
+test("raw search duplicate merge preserves valid publication dates from either provider result", () => {
+  assert.match(worker, /validRawPublicationDate=\(value:any\)=>\{for\(const candidate of \[value\?\.date,value\?\.published_at,value\?\.publishedDate\]/);
+  assert.match(worker, /const date=validRawPublicationDate\(winner\)\|\|validRawPublicationDate\(other\)/);
+  assert.match(worker, /rawUnique\.set\(u\.href,\{\.\.\.winner,url:u\.href,\.\.\.\(date\?\{date\}:\{\}\)\}\)/);
+});
