@@ -16,8 +16,8 @@ export function sanitizeProviderDiagnostics({ searxngStats = {}, queryDiagnostic
     const safe = {};
     if (!counts || typeof counts !== "object" || Array.isArray(counts)) return safe;
     for (const [domain, value] of Object.entries(counts).slice(0, 30)) {
-      const normalized = String(domain || "").toLowerCase().replace(/^www\\./, "");
-      if (normalized.length <= 253 && /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/.test(normalized)) {
+      const normalized = String(domain || "").toLowerCase().replace(/^www\./, "");
+      if (normalized.length <= 253 && /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/.test(normalized)) {
         safe[normalized] = safeCount(value);
       }
     }
