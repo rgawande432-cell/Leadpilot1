@@ -400,3 +400,35 @@ test("interior design expansion does not get routed through generic furniture ma
  assert.ok(terms.includes("home interior design"));
  assert.ok(terms.includes("modular kitchen design"));
 });
+
+
+test("public-web discovery uses dedicated buyer lanes for five underserved service categories", () => {
+ const cases = [
+  ["RO water purifier", ["need RO water purifier installation", "looking for water purifier repair", "water purifier installation cost"]],
+  ["CCTV security cameras", ["need CCTV camera installation", "looking for CCTV repair service", "security camera quotation"]],
+  ["Broadband internet", ["need a new broadband connection", "looking for fiber internet provider", "broadband plan price"]],
+  ["Interior design", ["looking for a home interior designer", "need modular kitchen quotation", "modular kitchen cost"]],
+  ["Appliance repair", ["need refrigerator repair technician", "looking for washing machine repair", "AC service quotation"]]
+ ];
+ for (const [category, phrases] of cases) {
+  const queries = buildPublicPostQueries(category, "Pune, Maharashtra, India", [category], []);
+  assert.equal(queries.length, 6, category + " should produce six bounded query lanes");
+  assert.ok(queries.every(query => query.startsWith("Pune ")), category + " lost city targeting");
+  for (const phrase of phrases) assert.ok(queries.some(query => query.includes(phrase)), category + " missing " + phrase);
+  assert.ok(queries.every(query => query.length <= 500), category + " produced an unbounded query");
+ }
+});
+
+test("public-web local-service queries keep Hindi and Marathi demand variants", () => {
+ const cases = [
+  ["RO water purifier", ["मुझे RO चाहिए", "मला water purifier पाहिजे"]],
+  ["CCTV security cameras", ["मुझे CCTV लगवाना है", "मला CCTV installation पाहिजे"]],
+  ["Broadband internet", ["मुझे broadband चाहिए", "मला internet connection पाहिजे"]],
+  ["Interior design", ["मुझे interior designer चाहिए", "मला modular kitchen पाहिजे"]],
+  ["Appliance repair", ["मुझे fridge repair चाहिए", "मला washing machine repair पाहिजे"]]
+ ];
+ for (const [category, phrases] of cases) {
+  const queries = buildPublicPostQueries(category, "Nashik", [category], []);
+  for (const phrase of phrases) assert.ok(queries.some(query => query.includes(phrase)), category + " missing regional phrase " + phrase);
+ }
+});
