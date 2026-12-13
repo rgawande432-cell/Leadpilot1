@@ -84,7 +84,7 @@ test("supports pipe-separated areas and removes duplicate normalized locations",
 
 test("Bluesky location and phrase whitespace is normalized", () => {
   const queries = buildAdditionalBuyerQueries("appliance repair", "Pune, Maharashtra;Nashik, Maharashtra", "bluesky");
-  assert.ok(queries.every((query) => !/\\s{2,}/.test(query)));
+  assert.ok(queries.every((query) => !/\s{2,}/.test(query)));
   assert.ok(queries.every((query) => query.length <= 180));
 });
 
