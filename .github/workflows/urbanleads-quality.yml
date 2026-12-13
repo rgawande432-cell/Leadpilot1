@@ -73,6 +73,8 @@ jobs:
         run: deno test supabase/functions/submit-lead/buyer-intent-scoring.test.ts supabase/functions/buyer-request/scoring.test.ts supabase/functions/buyer-request/validation.test.ts supabase/functions/buyer-request/identity.test.ts supabase/functions/buyer-request/consent.test.ts supabase/functions/leadpilot-discovery-worker/classifier.test.ts supabase/functions/leadpilot-discovery-worker/query-builder.test.ts supabase/functions/leadpilot-discovery-worker/lead-priority-score.test.ts
       - name: Run discovery worker operational policy tests
         run: node --test supabase/functions/leadpilot-discovery-worker/discovery-run-observability-policy.test.js
+      - name: Run provider diagnostics privacy tests
+        run: node --test supabase/functions/leadpilot-discovery-worker/provider-diagnostics-policy.test.js
       - name: Run provider health cooldown regression tests
         run: node --test supabase/functions/leadpilot-discovery-worker/source-health-policy.test.js
       - name: Run opportunity radar locality evidence tests
