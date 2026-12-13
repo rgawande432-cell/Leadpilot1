@@ -129,3 +129,6 @@ Deno.test("normalizes publishedDate when the winning duplicate has an empty date
   ]);
   if (result.items[0].date !== published) throw new Error("Valid publishedDate was not normalized to date");
 });
+
+Deno.test("single unique candidate normalizes published_at into canonical date",()=>{const result=deduplicatePublicPostCandidates([{url:"https://bsky.app/profile/example/post/123",provider:"bluesky",published_at:"2026-12-11T10:00:00Z",description:"Need a water purifier installation in Pune"}]);if(result.items.length!==1||result.items[0].date!=="2026-12-11T10:00:00Z")throw new Error("unique candidate date was not normalized");});
+Deno.test("single unique candidate normalizes publishedDate into canonical date",()=>{const result=deduplicatePublicPostCandidates([{url:"https://bsky.app/profile/example/post/124",provider:"bluesky",publishedDate:"2026-12-11T10:00:00Z",description:"Need CCTV installation in Pune"}]);if(result.items.length!==1||result.items[0].date!=="2026-12-11T10:00:00Z")throw new Error("unique candidate alternate date was not normalized");});
