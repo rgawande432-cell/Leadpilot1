@@ -42,3 +42,33 @@ Deno.test("rejects unsupported and malformed post URLs from candidate dedupe", (
     throw new Error("Unsupported URLs should be counted and excluded");
   }
 });
+
+Deno.test("preserves a valid publication date when richer duplicate evidence has no date", () => {
+  const published = "2026-12-13T10:15:00.000Z";
+  const result = deduplicatePublicPostCandidates([
+    { url: "https://bsky.app/profile/example.com/post/abc", title: "Need a purifier", description: "Need a water purifier in Pune.", date: published, provider: "bluesky_public_search" },
+    { url: "https://bsky.app/profile/example.com/post/abc?utm_source=search", title: "Need a purifier urgently", description: "Need a water purifier urgently in Pune. Please share price and installation details.", date: "", provider: "searxng_self_hosted" },
+  ]);
+  if (result.items.length !== 1) throw new Error("Expected one canonical post");
+  if (result.items[0].description.includes("installation details") !== true) throw new Error("Richer evidence was not retained");
+  if (result.items[0].date !== published) throw new Error("Valid publication date was lost during dedupe");
+});
+
+Deno.test("preserves publication date when the earlier duplicate has richer text", () => {
+  const published = "2026-12-13T10:15:00.000Z";
+  const result = deduplicatePublicPostCandidates([
+    { url: "https://x.com/user/status/123", title: "Need a builder urgently", description: "Need a builder urgently in Pune. Please send quotation, price, and timeline.", date: "", provider: "searxng_self_hosted" },
+    { url: "https://x.com/user/status/123?ref=share", title: "Need a builder", description: "Need a builder in Pune.", date: published, provider: "x_search" },
+  ]);
+  if (!result.items[0].description.includes("quotation")) throw new Error("Richer evidence was not retained");
+  if (result.items[0].date !== published) throw new Error("Date from duplicate provider was not retained");
+});
+
+Deno.test("does not replace a valid publication date with an invalid duplicate date", () => {
+  const published = "2026-12-13T10:15:00.000Z";
+  const result = deduplicatePublicPostCandidates([
+    { url: "https://x.com/user/status/123", title: "Need a builder", description: "Need a builder.", date: published },
+    { url: "https://x.com/user/status/123", title: "Need a builder urgently", description: "Need a builder urgently in Pune with a quotation.", date: "not-a-date" },
+  ]);
+  if (result.items[0].date !== published) throw new Error("Valid date was replaced by invalid date");
+});
