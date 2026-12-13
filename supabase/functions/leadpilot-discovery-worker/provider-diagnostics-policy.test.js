@@ -28,7 +28,8 @@ test("sanitizes SearXNG domain yield maps and drops malformed host keys", () => 
  assert.deepEqual(out.searxng.resultDomainCounts,{"linkedin.com":4,"example.org":9});
  assert.deepEqual(out.searxng.publicPostDomainCounts,{"bsky.app":2});
  assert.deepEqual(out.searxng.nonPostResearchDomainCounts,{"example.org":9});
- assert.equal(JSON.stringify(out).includes("bad host"),false);\n assert.equal(JSON.stringify(out).includes("https://evil.example"),false);
+ assert.equal(JSON.stringify(out).includes("bad host"),false);
+ assert.equal(JSON.stringify(out).includes("https://evil.example"),false);
 });
 
 test("100-case diagnostic domain matrix is bounded and count-preserving", () => {
