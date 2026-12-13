@@ -74,3 +74,5 @@ Deno.test("100-case qualification rejection matrix keeps buyer, source, freshnes
  }
  if(checks!==100)throw new Error("Expected 100 qualification assertions, got "+checks);
 });
+
+Deno.test("qualification diagnostics recognize publishedDate fallback",()=>{const reasons=qualificationRejectionReasons({...base,item:{publishedDate:"2026-12-11"},now:Date.parse("2026-12-12T12:00:00Z")});if(reasons.includes("missing_publication_date")||reasons.includes("invalid_publication_date"))throw Error("publishedDate fallback not recognized");});
