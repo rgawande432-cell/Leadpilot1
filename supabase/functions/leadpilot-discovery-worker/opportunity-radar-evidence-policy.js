@@ -6,7 +6,9 @@ import { matchSourceLocationEvidence } from "./location-evidence-policy.js";
  */
 export function filterOpportunityRadarEvidence(items = [], configuredServiceAreas = []) {
   const rows = Array.isArray(items) ? items : [];
-  const areas = Array.isArray(configuredServiceAreas) ? configuredServiceAreas : [];
+  const areas = Array.isArray(configuredServiceAreas)
+    ? configuredServiceAreas.map((area) => typeof area === "string" ? area : [area?.city, area?.state].filter(Boolean).join(", ")).filter(Boolean)
+    : [];
   if (!areas.length) return rows;
   return rows.filter((item) => {
     const sourceText = [item?.title, item?.description].filter(Boolean).join(" ");
