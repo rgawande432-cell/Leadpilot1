@@ -49,3 +49,6 @@ test("Bluesky lead freshness uses the original post creation timestamp, not inde
  assert.match(worker,/date:post\.record\?\.createdAt\|\|""/);
  assert.doesNotMatch(worker,/date:post\.indexedAt\|\|post\.record\?\.createdAt/);
 });
+
+
+test("worker persists only sanitized provider diagnostics and generic failure summaries",()=>{ assert.ok(worker.includes("search_query_diagnostics:safeDiagnostics.queries")); assert.ok(worker.includes("error_summary:\"Discovery worker failed. Sanitized operational diagnostics recorded.\"")); assert.ok(!worker.includes("error_summary:message")); assert.ok(worker.includes("Worker processing failed; sanitized diagnostics recorded.")); });
