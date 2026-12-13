@@ -352,9 +352,9 @@ const DIRECT_BUYER_QUERY_SIGNALS = [
  ["urgent",3],["today",3],["this week",3],["asap",3],
  ["availability",3],["booking",3],["appointment",3],["installation",3],
  ["repair",3],["hire",4],["supplier",3],["manufacturer",3],
- ["bulk quotation",5],["मुझे चाहिए",6],["खरीदना है",6],
- ["कीमत",4],["बजट",3],["पाहिजे",6],["कोटेशन",5],
- ["chahiye",6],["kharidna hai",6],["price chahiye",5],["quotation pahije",6]
+ ["bulk quotation",5],["मुझे",3],["चाहिए",4],["खरीदना है",6],
+ ["कीमत",4],["बजट",3],["मला",3],["पाहिजे",4],["कोटेशन",5],
+ ["mujhe",3],["chahiye",4],["kharidna hai",6],["price chahiye",5],["quotation pahije",6]
 ];
 const WEAK_OR_NOISY_QUERY_SIGNALS = [
  ["recommend",-2],["suggest",-2],["best place",-2],["which shop",-2],
