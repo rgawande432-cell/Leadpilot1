@@ -55,3 +55,18 @@ test("Tavily results append to shared discovery results instead of overwriting e
   assert.match(aggregation, /all\.push\(\.\.\.results\)/);
   assert.doesNotMatch(aggregation, /all\s*=\s*results/);
 });
+
+
+test("worker executes one rotating category-specific public-web buyer lane within its four-query SearXNG budget", () => {
+  assert.match(worker, /buildPublicPostQueries\(category,area,terms,biz\.services\|\|\[\]\)/);
+  assert.match(worker, /selectBalancedPublicPostSearchQueries\(targetedQueries,rotationSeed,3\)/);
+  assert.match(worker, /rotateLocationCoverageQueries\(categoryBuyerQueries,area,rotationSeed,1\)/);
+  assert.match(worker, /searxngQueries=\[\.\.\.balancedHostQueries,\.\.\.categoryBuyerLane\]\.slice\(0,4\)/);
+});
+
+test("free-first worker keeps paid Tavily disabled while approved Bluesky and SearXNG execute independently", () => {
+  assert.match(worker, /const tavilyApproved=false/);
+  assert.match(worker, /if\(searxngApproved\)/);
+  assert.match(worker, /if\(blueskyApproved\)/);
+  assert.doesNotMatch(worker, /if\(searxngApproved\s*&&\s*blueskyApproved\)\s*\{[\s\S]{0,500}searchBlueskyCustomerPosts/);
+});
