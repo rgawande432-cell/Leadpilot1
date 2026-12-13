@@ -28,3 +28,43 @@ test("does not expose token in errors", async () => { const secret = "secret-tok
 test("records request count on HTTP response", async () => { const s = {}; await assert.rejects(() => call(new Response("x", { status: 502, headers: { "content-type": "text/plain" } }), s)); assert.equal(s.requestCount, 2); assert.equal(s.lastHttpStatus, 502); assert.equal(s.retryCount, 1); });
 test("does not count rejected content type as success", async () => { const s = {}; await assert.rejects(() => call(new Response("{}", { headers: { "content-type": "text/plain" } }), s)); assert.equal(s.successfulResponseCount || 0, 0); });
 test("keeps successful empty-result counter", async () => { const s = {}; await call(valid(), s); assert.equal(s.successfulResponseCount, 1); assert.equal(s.emptyResponseCount, 1); });
+
+
+test("records bounded domain yield without storing raw URLs", async () => {
+ const stats = {};
+ const response = new Response(JSON.stringify({results:[
+  {url:"https://example.com/pune-contractor",title:"Pune contractor",content:"Looking for a Pune contractor quote",engine:"bing"},
+  {url:"https://linkedin.com/posts/person-123",title:"Pune contractor",content:"Looking for a Pune contractor quote",engine:"yahoo"}
+ ]}), {status:200,headers:{"content-type":"application/json"}});
+ const results = await searchSearxngRawResults("Pune looking for contractor",base,token,async()=>response,stats);
+ assert.equal(results.length,2);
+ assert.deepEqual(stats.resultDomainCounts,{"example.com":1,"linkedin.com":1});
+ assert.deepEqual(stats.publicPostDomainCounts,{"linkedin.com":1});
+ assert.deepEqual(stats.nonPostResearchDomainCounts,{"example.com":1});
+ assert.equal(JSON.stringify(stats).includes("/pune-contractor"),false);
+});
+
+test("100-result domain matrix classifies approved post hosts separately from research hosts", async () => {
+ const postHosts=["bsky.app","linkedin.com","x.com","twitter.com","quora.com"];
+ const researchHosts=["example.org","news.example","directory.example","blog.example","catalog.example"];
+ const hosts=[...postHosts,...researchHosts];
+ const resultsInput=[];
+ for (const host of hosts) {
+  for (let sample=0;sample<10;sample++) {
+   const url=host==="bsky.app" ? "https://bsky.app/profile/user.test/post/"+host.replace(/\\W/g,"")+sample
+    : host==="linkedin.com" ? "https://linkedin.com/posts/user-"+sample
+    : host==="x.com"||host==="twitter.com" ? "https://"+host+"/user/status/"+(1000+sample)
+    : host==="quora.com" ? "https://quora.com/topic/pune-contractor-"+sample
+    : "https://"+host+"/pune-contractor-"+sample;
+   resultsInput.push({url,title:"Pune contractor",content:"Looking for a Pune contractor quote",engine:"bing"});
+  }
+ }
+ const response=new Response(JSON.stringify({results:resultsInput}),{status:200,headers:{"content-type":"application/json"}});
+ const stats={};
+ const output=await searchSearxngRawResults("Pune looking for contractor",base,token,async()=>response,stats);
+ assert.equal(output.length,100);
+ assert.equal(stats.publicPostResultCount,50);
+ assert.equal(stats.nonPostResearchResultCount,50);
+ assert.equal(Object.values(stats.publicPostDomainCounts).reduce((a,b)=>a+b,0),50);
+ assert.equal(Object.values(stats.nonPostResearchDomainCounts).reduce((a,b)=>a+b,0),50);
+});
