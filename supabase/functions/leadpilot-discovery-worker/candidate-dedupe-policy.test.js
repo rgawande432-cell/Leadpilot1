@@ -110,3 +110,22 @@ Deno.test("dedupe falls back to published_at when date is empty", () => {
   ]);
   if (result.items[0].date !== published) throw new Error("published_at fallback was not preserved");
 });
+
+
+Deno.test("normalizes a valid published_at when the winning duplicate has an invalid date field", () => {
+  const published = "2026-12-13T10:15:00.000Z";
+  const result = deduplicatePublicPostCandidates([
+    { url: "https://x.com/user/status/789", title: "Need a plumber urgently", description: "Need a plumber urgently in Pune with quotation and availability.", date: "invalid", published_at: published },
+    { url: "https://x.com/user/status/789?ref=share", title: "Need a plumber", description: "Need a plumber in Pune.", date: "" }
+  ]);
+  if (result.items[0].date !== published) throw new Error("Valid published_at was not normalized to date");
+});
+
+Deno.test("normalizes publishedDate when the winning duplicate has an empty date field", () => {
+  const published = "2026-12-13T10:15:00.000Z";
+  const result = deduplicatePublicPostCandidates([
+    { url: "https://x.com/user/status/790", title: "Need CCTV installation urgently", description: "Need CCTV installation urgently in Pune. Please share quotation and installation availability.", date: "", publishedDate: published },
+    { url: "https://x.com/user/status/790?ref=share", title: "Need CCTV", description: "Need CCTV in Pune.", date: "" }
+  ]);
+  if (result.items[0].date !== published) throw new Error("Valid publishedDate was not normalized to date");
+});
