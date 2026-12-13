@@ -1,4 +1,5 @@
 const safeCount = (value) => Math.max(0, Math.min(10000, Math.floor(Number.isFinite(Number(value)) ? Number(value) : 0)));
+/** @param {{searxngStats?: Record<string, any>, queryDiagnostics?: Array<Record<string, any>>}} [input] */
 export function sanitizeProviderDiagnostics({ searxngStats = {}, queryDiagnostics = [] } = {}) {
   const engineCounts = {};
   if (searxngStats.engineCounts && typeof searxngStats.engineCounts === "object" && !Array.isArray(searxngStats.engineCounts)) {
