@@ -225,11 +225,10 @@ Deno.serve(async(req)=>{
    const eligible:any[]=[];
    const qualificationRejectionCounts:Record<string,number>={};
    for(let i=0;i<candidates.length;i++){
-    const item=candidates[i],evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000),heur=classify(evidence,terms,area,item.date,queryCoversTargetArea(item.query,area)),aiItem=ai?.find((x:any)=>Number(x.id)===i);
+    const item=candidates[i],evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000),heur=classify(evidence,terms,area,item.date,false),aiItem=ai?.find((x:any)=>Number(x.id)===i);
     const intent=heur.intent,heuristicScore=Math.round(Math.max(0,Math.min(100,heur.score))),matched=heur.matched;
     const locationEvidence=matchSourceLocationEvidence([item.title,item.description].filter(Boolean).join(" "),configuredServiceAreas);
-    const queryAreaCovered=queryCoversTargetArea(item.query,area);
-    if(configuredServiceAreas.length&&!locationEvidence.matched&&!queryAreaCovered){qualificationRejectionCounts.source_location_not_found=(qualificationRejectionCounts.source_location_not_found||0)+1;continue;}
+    if(configuredServiceAreas.length&&!locationEvidence.matched){qualificationRejectionCounts.source_location_not_found=(qualificationRejectionCounts.source_location_not_found||0)+1;continue;}
     // AI enrichment is conservative: it may lower a heuristic score, never promote a weak signal.
     const aiRelevance=Number(aiItem?.relevance_score);
     const qualificationScore=Number.isFinite(aiRelevance)?Math.min(heuristicScore,Math.max(0,Math.min(100,Math.round(aiRelevance)))):heuristicScore;
@@ -240,7 +239,7 @@ Deno.serve(async(req)=>{
     const priority=calculateLeadPriorityScore({text:evidence,baseScore:qualificationScore});
     const score=priority.priorityScore;
     const priorityEvidence=priority.signals.length?priority.signals.map(x=>x.label).join(", "):"No additional urgency, budget, timeline or quantity stated";
-    const summary=String(aiItem?.summary||item.title||"Public web intent signal").slice(0,500),reason=("Matched business terms: "+matched.join(", ")+"; buyer role: "+heur.buyerRole+"; location evidence: "+(heur.areaInEvidence?"present in post text":"matched configured query area")+"; source publication date: "+item.date+"; review priority: "+score+"/100; explicit buying signals: "+priorityEvidence).slice(0,650),dedupe=publicPostDedupeKey(item.url);
+    const summary=String(aiItem?.summary||item.title||"Public web intent signal").slice(0,500),reason=("Matched business terms: "+matched.join(", ")+"; buyer role: "+heur.buyerRole+"; location evidence: "+(locationEvidence.matched?"present in source post text":"not applicable for nationwide scope")+"; source publication date: "+item.date+"; review priority: "+score+"/100; explicit buying signals: "+priorityEvidence).slice(0,650),dedupe=publicPostDedupeKey(item.url);
     eligible.push({item,evidence,intent,score,qualificationScore,prioritySignals:priority.signalKeys,summary,reason,dedupe});
    }
    for(let start=0;start<eligible.length;start+=20){
