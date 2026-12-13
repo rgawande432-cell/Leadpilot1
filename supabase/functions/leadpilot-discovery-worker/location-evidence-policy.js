@@ -2,7 +2,7 @@ const INDIA_STATES = new Set(["andhra pradesh","arunachal pradesh","assam","biha
 const normalize = (value) => String(value ?? "").normalize("NFKC").toLocaleLowerCase("en-IN").replace(/[.,;|]/g," ").replace(/\s+/g," ").trim();
 export function parseIndianServiceAreas(input) {
  const entries=Array.isArray(input)?input:String(input??"").split(/[;|]/); const areas=[];
- for(const entry of entries){ const parts=String(entry??"").split(",").map(x=>x.trim()).filter(Boolean); const local=parts.filter(x=>!["india","bharat"].includes(normalize(x))&&!INDIA_STATES.has(normalize(x))); const city=local[0]||parts[0]||""; const state=parts.find(x=>INDIA_STATES.has(normalize(x)))||""; if(!city)continue; const key=normalize(city); if(!areas.some(x=>x.key===key))areas.push({city,state,key}); }
+ for(const entry of entries){ const parts=String(entry??"").split(",").map(x=>x.trim()).filter(Boolean); const local=parts.filter(x=>!["india","bharat"].includes(normalize(x))&&!INDIA_STATES.has(normalize(x))); const city=local[0]||""; const state=parts.find(x=>INDIA_STATES.has(normalize(x)))||""; if(!city)continue; const key=normalize(city); if(!areas.some(x=>x.key===key))areas.push({city,state,key}); }
  return areas;
 }
 export function matchSourceLocationEvidence(sourceText,serviceAreas=[]) {
