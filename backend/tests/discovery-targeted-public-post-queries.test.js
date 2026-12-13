@@ -39,7 +39,10 @@ test("production discovery worker actually uses the targeted query builder", () 
     "utf8",
   );
   assert.match(source, /buildTargetedPublicPostQueries/);
-  assert.match(source, /selectBalancedPublicPostSearchQueries\(targetedQueries,rotationSeed,4\)/);
+  assert.match(source, /selectBalancedPublicPostSearchQueries\\(targetedQueries,rotationSeed,3\\)/);
+  assert.match(source, /buildPublicPostQueries\\(category,area,terms,biz\\.services\\|\\|\\[\\]\\)/);
+  assert.match(source, /rotateLocationCoverageQueries\\(categoryBuyerQueries,area,rotationSeed,1\\)/);
+  assert.match(source, /searxngQueries=\\[\\.\\.\\.balancedHostQueries,\\.\\.\\.categoryBuyerLane\\]\\.slice\\(0,4\\)/);
   assert.match(source, /provider_queries:\[\.\.\.searxngQueries,\.\.\.blueskyQueries\]/);
 });
 
