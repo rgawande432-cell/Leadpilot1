@@ -14,8 +14,7 @@ export function sanitizeProviderDiagnostics({ searxngStats = {}, queryDiagnostic
   const queries = Array.isArray(queryDiagnostics) ? queryDiagnostics.slice(0, 100).map((item) => ({
     provider: /^[a-z0-9_]{2,64}$/.test(String(item?.provider || "")) ? String(item.provider) : "unknown",
     returned: safeCount(item?.returned),
-    status: ["success","failed","skipped","cooldown"].includes(item?.status) ? item.status : "unknown",
-    query: String(item?.query || "").slice(0, 220)
+    status: ["success","failed","skipped","cooldown"].includes(item?.status) ? item.status : "unknown"
   })) : [];
   return { searxng, queries };
 }
