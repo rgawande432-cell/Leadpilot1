@@ -45,6 +45,16 @@ export function buildDiscoveryRunObservability(input = {}) {
     if (status === "success" && count === 0) { bucket.empty++; empty++; }
     bucket.status = bucket.succeeded && bucket.failed ? "degraded" : bucket.succeeded ? "healthy" : bucket.failed ? "failed" : status === "cooldown" ? "cooldown" : status === "skipped" ? "skipped" : "not_attempted";
   }
+  const searxng = input.searchDiagnostics || {};
+  if (searxng.requestCount || searxng.retryCount || searxng.successfulResponseCount || searxng.failedResponseCount || searxng.emptyResponseCount) {
+    const bucket = byProvider.searxng_self_hosted || (byProvider.searxng_self_hosted = { attempted: 0, succeeded: 0, failed: 0, empty: 0, results: 0, status: "not_attempted" });
+    bucket.request_count = safeCount(searxng.requestCount);
+    bucket.retry_count = safeCount(searxng.retryCount);
+    bucket.http_successes = safeCount(searxng.successfulResponseCount);
+    bucket.http_failures = safeCount(searxng.failedResponseCount);
+    bucket.empty_responses = safeCount(searxng.emptyResponseCount);
+    if (!bucket.attempted && bucket.request_count) bucket.status = bucket.http_failures && !bucket.http_successes ? "failed" : bucket.http_failures ? "degraded" : "healthy";
+  }
   const started = validTime(input.startedAt), completed = validTime(input.completedAt);
   const durationMs = started !== null && completed !== null && completed >= started ? completed - started : null;
   const retryScheduled = input.retryDecision?.retry === true && input.queueState === "scheduled";
