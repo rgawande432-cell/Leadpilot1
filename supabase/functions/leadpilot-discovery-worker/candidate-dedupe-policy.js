@@ -1,8 +1,12 @@
 import { canonicalizePublicPostUrl } from "./public-customer-post-policy.js";
 
-const hasValidPublicationDate = (value) => {
-  const raw = String(value?.date ?? value?.published_at ?? value?.publishedDate ?? "").trim();
-  return !!raw && Number.isFinite(Date.parse(raw));
+const publicationDate = (value) => {
+  for (const candidate of [value?.date, value?.published_at, value?.publishedDate]) {
+    if (typeof candidate !== "string") continue;
+    const raw = candidate.trim();
+    if (raw && Number.isFinite(Date.parse(raw))) return raw;
+  }
+  return "";
 };
 
 /**
@@ -35,8 +39,8 @@ export function deduplicatePublicPostCandidates(items = []) {
         titleLength(normalized) > titleLength(previous));
     const winner = normalizedWins ? normalized : previous;
     const other = normalizedWins ? previous : normalized;
-    if (!hasValidPublicationDate(winner) && hasValidPublicationDate(other)) {
-      winner.date = String(other.date ?? other.published_at ?? other.publishedDate).trim();
+    if (!publicationDate(winner) && publicationDate(other)) {
+      winner.date = publicationDate(other);
     }
     byUrl.set(canonicalUrl, winner);
   }
