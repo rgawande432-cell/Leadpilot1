@@ -1,3 +1,5 @@
+import { normalizeSearchArea } from "./query-builder.js";
+
 const HOSTS = ["linkedin.com/posts", "x.com", "quora.com", "bsky.app/profile"];
 
 const PACKS = [
@@ -29,11 +31,12 @@ const PACKS = [
 ];
 
 function areasOf(value) {
-  return String(value || "India").split(/[;|]/).map((part) => part.trim()).filter(Boolean).map((part) => {
-    const pieces = part.split(",").map((piece) => piece.trim()).filter(Boolean);
-    const ignored = new Set(["india", "bharat", "maharashtra", "gujarat", "karnataka", "delhi", "tamil nadu", "telangana", "uttar pradesh", "rajasthan", "west bengal"]);
-    return pieces.filter((piece) => !ignored.has(piece.toLowerCase())).slice(0, 2).join(" ") || pieces[0] || "India";
-  });
+  return [...new Set(
+    String(value || "India")
+      .split(/[;|]/)
+      .map((part) => normalizeSearchArea(part))
+      .filter(Boolean),
+  )];
 }
 
 /** Add high-intent service request phrases only for matching categories and approved public-post hosts. */
@@ -46,7 +49,7 @@ export function buildAdditionalBuyerQueries(category, area, platform = "web") {
   for (const location of locations) {
     for (const phrase of phrases) {
       if (platform === "bluesky") {
-        const query = (location + " " + phrase).replace(/\\s+/g, " ").trim();
+        const query = (location + " " + phrase).replace(/\s+/g, " ").trim();
         if (query.length <= 180) queries.push(query);
       } else {
         for (const host of HOSTS) {
