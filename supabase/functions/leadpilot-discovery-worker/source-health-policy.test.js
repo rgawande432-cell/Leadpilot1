@@ -38,3 +38,29 @@ test("health diagnostics do not return negative remaining cooldown", () => {
   const result = evaluateSourceHealth(health({ last_checked_at: new Date(NOW - 60 * 60_000).toISOString() }), NOW);
   assert.equal(result.remainingCooldownMs, 0);
 });
+
+
+test("100-case provider recovery matrix respects cooldown boundaries and eventual retry", () => {
+  let checks = 0;
+  for (let failures = 2; failures < 12; failures++) {
+    const duration = sourceCooldownMs(failures);
+    for (let sample = 0; sample < 10; sample++) {
+      const elapsed = Math.floor(duration * sample / 10);
+      const record = health({
+        consecutive_failures: failures,
+        last_checked_at: new Date(NOW - elapsed).toISOString(),
+      });
+      assert.equal(isSourceCoolingDown(record, NOW), true, "must cool down before expiry: " + failures + "/" + sample);
+      checks++;
+    }
+  }
+  assert.equal(checks, 100);
+  for (let failures = 2; failures < 12; failures++) {
+    const duration = sourceCooldownMs(failures);
+    const record = health({
+      consecutive_failures: failures,
+      last_checked_at: new Date(NOW - duration).toISOString(),
+    });
+    assert.equal(isSourceCoolingDown(record, NOW), false, "must recover at expiry: " + failures);
+  }
+});
