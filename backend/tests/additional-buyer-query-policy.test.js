@@ -51,3 +51,44 @@ test("Bluesky queries use plain text without web search operators", () => {
 test("unmatched categories do not receive irrelevant category phrases", () => {
   assert.deepEqual(buildAdditionalBuyerQueries("footwear", "Pune"), []);
 });
+
+
+test("normalizes configured locations across all Indian states and union territories", () => {
+  const stateTargets = [
+    "Ahmedabad, Gujarat", "Patna, Bihar", "Jaipur, Rajasthan", "Lucknow, Uttar Pradesh",
+    "Bhopal, Madhya Pradesh", "Chandigarh, Punjab", "Kochi, Kerala", "Bengaluru, Karnataka",
+    "Chennai, Tamil Nadu", "Hyderabad, Telangana", "Kolkata, West Bengal", "Bhubaneswar, Odisha",
+    "Ranchi, Jharkhand", "Raipur, Chhattisgarh", "Panaji, Goa", "Shimla, Himachal Pradesh",
+    "Dehradun, Uttarakhand", "Gurugram, Haryana", "Itanagar, Arunachal Pradesh", "Dispur, Assam",
+    "Imphal, Manipur", "Shillong, Meghalaya", "Aizawl, Mizoram", "Kohima, Nagaland",
+    "Gangtok, Sikkim", "Agartala, Tripura", "Jammu, Jammu and Kashmir", "Leh, Ladakh",
+    "Puducherry, Puducherry", "New Delhi, Delhi", "Amaravati, Andhra Pradesh",
+  ];
+  for (const target of stateTargets) {
+    const queries = buildAdditionalBuyerQueries("CCTV security camera", target);
+    const city = target.split(",")[0];
+    assert.ok(queries.some((query) => query.startsWith('"' + city + '" ')), "missing city " + city);
+    assert.ok(queries.every((query) => !query.startsWith('"' + city + " " + target.split(",")[1].trim() + '"')), "state leaked into location for " + target);
+  }
+});
+
+test("supports pipe-separated areas and removes duplicate normalized locations", () => {
+  const queries = buildAdditionalBuyerQueries(
+    "water purifier",
+    "Pune, Maharashtra, India|Pune, Maharashtra|Nashik, Maharashtra, India",
+  );
+  assert.ok(queries.some((query) => query.startsWith('"Pune" ')));
+  assert.ok(queries.some((query) => query.startsWith('"Nashik" ')));
+  assert.equal(queries.filter((query) => query.startsWith('"Pune" ')).length, 16);
+});
+
+test("Bluesky location and phrase whitespace is normalized", () => {
+  const queries = buildAdditionalBuyerQueries("appliance repair", "Pune, Maharashtra;Nashik, Maharashtra", "bluesky");
+  assert.ok(queries.every((query) => !/\\s{2,}/.test(query)));
+  assert.ok(queries.every((query) => query.length <= 180));
+});
+
+test("state and country suffixes do not become false city targets", () => {
+  const queries = buildAdditionalBuyerQueries("interior design", "Pune, Maharashtra, India;Mumbai, Maharashtra, India");
+  assert.ok(queries.every((query) => !query.startsWith('"Maharashtra"') && !query.startsWith('"India"')));
+});
