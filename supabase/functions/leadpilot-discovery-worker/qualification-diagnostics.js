@@ -16,7 +16,7 @@ export function qualificationRejectionReasons({ item, heuristic, score, aiItem, 
   if (!Number.isFinite(Number(score)) || Number(score) < 70) reasons.push("score_below_70");
   if (!Array.isArray(heuristic?.matched) || heuristic.matched.length === 0) reasons.push("no_business_term_match");
   if (!heuristic?.fresh) {
-    const rawDate = item?.published_at ?? item?.date;
+    const rawDate = item?.published_at ?? item?.publishedDate ?? item?.date;
     const publicationDate = typeof rawDate === "string" ? rawDate.trim() : "";
     const publicationTime = publicationDate ? Date.parse(publicationDate) : NaN;
     if (!publicationDate) reasons.push("missing_publication_date");
