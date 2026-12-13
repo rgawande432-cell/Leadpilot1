@@ -38,3 +38,16 @@ The classifier already detected recommendation and provider-discovery questions,
 ## CI follow-up correction
 
 The first CI run exposed four edge cases in the recommendation-question coverage. The classifier was updated to recognize “looking for recommendations”, “please suggest reliable …”, and “would you recommend …” phrasing; service categories containing “event” (such as event decorator/planner/photographer) are no longer rejected as editorial solely because of that word. Question classification now preserves recommendation intent unless the text contains transactional request/quote/budget wording. Added 20 additional local-service regression scenarios. These changes remain potential-signal classification only; they do not create CRM leads or prove live source ingestion. CI must be rerun on the updated head before marking this correction verified.
+
+
+# Batch 33 — Source-backed locality qualification
+
+- Local prospect qualification no longer accepts a matching search-query area as a substitute for locality evidence in the public post.
+- The worker's qualification classifier now receives no query-area override.
+- For configured city service areas, the post title/description must contain an exact whole-city match before it can enter the potential-prospect qualification path.
+- Raw search results and unqualified public posts remain stored in their separate research surfaces; this change does not delete them.
+- Country-only and state-only entries no longer parse as fake city names.
+- Added 26 locality regression cases covering 20 Indian cities, four substring false-positive cases, and country/state-only scope parsing.
+- No phone/email/person is inferred. This is still potential-buyer classification, not verified contact or a confirmed enquiry.
+
+Boundaries: no paid provider, outreach, CRM lead fabrication, database migration, production deployment, or PR merge. CI verification and approved deployment remain pending.
