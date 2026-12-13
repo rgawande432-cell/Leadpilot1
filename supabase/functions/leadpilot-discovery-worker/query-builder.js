@@ -15,7 +15,7 @@ export function expandBuyerTerms(category,terms=[],services=[]){
   add("clothing","garments","fashion wear","women's clothing","men's clothing","kids clothing","boutique","saree","dress material","कपड़े","साड़ी");
  if(/mobile|smartphone|phone|laptop|computer|electronics|gadget/.test(text))
   add("mobile phone","smartphone","laptop","computer","electronics","mobile shop","phone repair","मोबाइल","लैपटॉप");
- if(/furniture|sofa|bed|wardrobe|interior/.test(text))
+ if(/furniture|sofa|bed|wardrobe/.test(text))
   add("furniture","sofa","bed","wardrobe","modular kitchen","home furniture","interior design","फर्नीचर","सोफा");
  if(/appliance|refrigerator|fridge|washing machine|air conditioner|ac repair/.test(text))
   add("home appliances","refrigerator","washing machine","air conditioner","AC repair","appliance repair");
@@ -140,7 +140,17 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
   ];
  } else if (/mobile|smartphone|phone|laptop|computer|electronics|gadget/.test(context)) {
   intents = ["looking to buy a smartphone","need a laptop within my budget","recommend an electronics shop","request an electronics price quote"];
- } else if (/furniture|sofa|bed|wardrobe|interior/.test(context)) {
+ } else if (/water purifier|ro purifier|water filter|water treatment/.test(context)) {
+  intents = ["need RO water purifier installation", "looking for water purifier repair", "need water filter service", "request water purifier AMC quotation"];
+ } else if (/cctv|surveillance|security camera|video camera/.test(context)) {
+  intents = ["need CCTV camera installation", "looking for CCTV repair service", "request security camera installation quote", "need a home surveillance system"];
+ } else if (/broadband|internet service|wifi|wi-fi|fiber internet/.test(context)) {
+  intents = ["need a new broadband connection", "looking for fiber internet provider", "request home WiFi installation", "need internet connection in my area"];
+ } else if (/interior design|interior designer|modular kitchen|home decor/.test(context)) {
+  intents = ["looking for a home interior designer", "need modular kitchen quotation", "request home renovation estimate", "need wardrobe and living room design"];
+ } else if (/appliance repair|refrigerator|fridge|washing machine|air conditioner|ac repair/.test(context)) {
+  intents = ["need refrigerator repair technician", "looking for washing machine repair", "need AC repair service at home", "request home appliance repair"];
+ } else if (/furniture|sofa|bed|wardrobe/.test(context)) {
   intents = ["looking to buy a sofa","need home furniture","recommend a furniture shop","request a furniture quotation"];
  } else if (/plumb|electrician|electrical|wiring|home service/.test(context)) {
   intents = ["need a plumber at home","looking for an electrician","request a home repair quote","recommend a reliable home service"];
