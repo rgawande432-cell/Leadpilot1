@@ -213,8 +213,25 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
   intents = ["looking to buy gold jewellery","need a jeweller recommendation","looking for a diamond ring","request a jewellery price quote"];
  }
  intents = [...intents, ...regionalBuyerIntents(subject)];
+ // Bluesky search is an AND-style keyword search. Long natural-language prompts
+ // over-constrain it, especially when a public post omits the city or helper words.
+ // Put compact city + category + intent lanes first; qualification still checks
+ // explicit location, freshness, customer intent and consent downstream.
+ const shortSubjects = cleanBusinessTerms([...(terms || []), ...(services || []), category]).slice(0, 3);
+ if (!shortSubjects.includes(subject)) shortSubjects.unshift(subject);
  const queries = [];
  for (const target of targets) {
+  for (const value of shortSubjects) {
+   for (const query of [
+    target + " " + value,
+    target + " need " + value,
+    target + " looking " + value,
+    target + " quote " + value
+   ]) {
+    const normalized = query.replace(/\s+/g, " ").trim();
+    if (normalized.length <= 180 && !/[()]/.test(normalized) && !/\bOR\b/i.test(normalized) && !/\bsite:/i.test(normalized)) queries.push(normalized);
+   }
+  }
   for (const intent of intents) {
    const normalizedIntent = intent.toLowerCase();
    const alreadyContainsSubject = subject.length >= 3 && normalizedIntent.includes(subject.toLowerCase());
