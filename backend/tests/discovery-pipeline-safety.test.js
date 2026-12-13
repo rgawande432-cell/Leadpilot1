@@ -77,3 +77,7 @@ test("raw search duplicate merge preserves valid publication dates from either p
   assert.match(worker, /const date=validRawPublicationDate\(winner\)\|\|validRawPublicationDate\(other\)/);
   assert.match(worker, /rawUnique\.set\(u\.href,\{\.\.\.winner,url:u\.href,\.\.\.\(date\?\{date\}:\{\}\)\}\)/);
 });
+
+test("raw search persistence normalizes provider alternate publication date fields", () => {
+  assert.match(worker, /published_at:String\(validRawPublicationDate\(item\)\)\.slice\(0,100\),classification:"research_unqualified"/);
+});
