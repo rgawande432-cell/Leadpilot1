@@ -33,6 +33,16 @@ export function expandBuyerTerms(category,terms=[],services=[]){
   add("catering service","food order","restaurant","bakery","custom cake");
  if(/car repair|automobile|garage|vehicle service|bike repair/.test(text))
   add("car repair","bike repair","vehicle servicing","garage","mechanic");
+ if(/water purifier|ro purifier|water filter|water treatment/.test(text))
+  add("RO water purifier","water purifier installation","water filter","RO service","water purifier repair","AMC for water purifier");
+ if(/cctv|surveillance|security camera|video camera/.test(text))
+  add("CCTV camera","CCTV installation","security camera installation","surveillance system","CCTV repair","home security camera");
+ if(/broadband|internet service|wifi|wi-fi|fiber internet/.test(text))
+  add("broadband connection","fiber internet","WiFi installation","internet service provider","new internet connection","broadband plan");
+ if(/interior design|interior designer|modular kitchen|home decor/.test(text))
+  add("interior designer","home interior design","modular kitchen design","wardrobe design","living room interior","interior renovation");
+ if(/appliance repair|refrigerator|fridge|washing machine|air conditioner|ac repair/.test(text))
+  add("refrigerator repair","washing machine repair","AC repair service","appliance technician","home appliance service","appliance installation");
  return cleanBusinessTerms([...(terms||[]),...(services||[]),...extras]);
 }
 export function normalizeSearchArea(area){
