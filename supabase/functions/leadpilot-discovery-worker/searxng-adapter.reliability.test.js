@@ -225,3 +225,56 @@ test("does not retry provider timeouts immediately", async () => {
   assert.equal(stats.timeoutCount, 1);
   assert.equal(stats.retryCount || 0, 0);
 });
+
+test("retries a transient 503 once and records the retry", async () => {
+ const stats={}; let calls=0;
+ const results=await searchSearxngRawResults(query,base,token,async()=>{calls++;return calls===1?response(503,{}):response(200,{results:[]});},stats);
+ assert.deepEqual(results,[]); assert.equal(calls,2); assert.equal(stats.retryCount,1);
+ assert.equal(stats.failedResponseCount,1); assert.equal(stats.successfulResponseCount,1);
+});
+test("retries a 429 when Retry-After permits a short wait", async () => {
+ const stats={}; let calls=0;
+ const fetchImpl=async()=>{calls++;return calls===1?new Response("{}",{status:429,headers:{"content-type":"application/json","retry-after":"0"}}):response(200,{results:[]});};
+ await searchSearxngRawResults(query,base,token,fetchImpl,stats);
+ assert.equal(calls,2); assert.equal(stats.retryCount,1); assert.equal(stats.transientHttpFailureCount,1);
+});
+test("does not retry a 429 with a long Retry-After", async () => {
+ const stats={}; let calls=0;
+ const fetchImpl=async()=>{calls++;return new Response("{}",{status:429,headers:{"content-type":"application/json","retry-after":"60"}});};
+ await assert.rejects(()=>searchSearxngRawResults(query,base,token,fetchImpl,stats),/HTTP 429/);
+ assert.equal(calls,1); assert.equal(stats.retryCount||0,0);
+});
+test("does not retry authentication failures", async () => {
+ const stats={}; let calls=0;
+ await assert.rejects(()=>searchSearxngRawResults(query,base,token,async()=>{calls++;return response(401,{});},stats),/HTTP 401/);
+ assert.equal(calls,1); assert.equal(stats.retryCount||0,0);
+});
+test("does not retry permanent client errors", async () => {
+ const stats={}; let calls=0;
+ await assert.rejects(()=>searchSearxngRawResults(query,base,token,async()=>{calls++;return response(400,{});},stats),/HTTP 400/);
+ assert.equal(calls,1);
+});
+test("retries a transient network failure once", async () => {
+ const stats={}; let calls=0;
+ await searchSearxngRawResults(query,base,token,async()=>{calls++;if(calls===1)throw new Error("fetch failed: network connection reset");return response(200,{results:[]});},stats);
+ assert.equal(calls,2); assert.equal(stats.retryCount,1); assert.equal(stats.successfulResponseCount,1);
+});
+test("stops after the bounded number of attempts", async () => {
+ const stats={}; let calls=0;
+ await assert.rejects(()=>searchSearxngRawResults(query,base,token,async()=>{calls++;return response(503,{});},stats),/HTTP 503/);
+ assert.equal(calls,2); assert.equal(stats.retryCount,1); assert.equal(stats.failedResponseCount,2);
+});
+test("does not retry malformed successful responses", async () => {
+ const stats={}; let calls=0;
+ await assert.rejects(()=>searchSearxngRawResults(query,base,token,async()=>{calls++;return response(200,{unexpected:[]});},stats),/missing results/);
+ assert.equal(calls,1); assert.equal(stats.retryCount||0,0);
+});
+test("reports retry count without storing raw query or authorization values", async () => {
+ const stats={}; let options;
+ let calls=0;
+ await searchSearxngRawResults(query,base,token,async(_url,init)=>{options=init;calls++;return calls===1?response(503,{}):response(200,{results:[]});},stats);
+ assert.equal(stats.retryCount,1);
+ assert.equal(JSON.stringify(stats).includes(token),false);
+ assert.equal(JSON.stringify(stats).includes(query),false);
+ assert.equal(options.headers.Authorization,"Bearer "+token);
+});
