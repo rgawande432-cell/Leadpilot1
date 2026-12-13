@@ -278,3 +278,18 @@ test("reports retry count without storing raw query or authorization values", as
  assert.equal(JSON.stringify(stats).includes(query),false);
  assert.equal(options.headers.Authorization,"Bearer "+token);
 });
+
+test("parses HTTP-date Retry-After values and waits until the date", async () => {
+ const stats={}; let calls=0;
+ const pastDate=new Date(Date.now()-1000).toUTCString();
+ const fetchImpl=async()=>{calls++;return calls===1?new Response("{}",{status:429,headers:{"content-type":"application/json","retry-after":pastDate}}):response(200,{results:[]});};
+ await searchSearxngRawResults(query,base,token,fetchImpl,stats);
+ assert.equal(calls,2); assert.equal(stats.retryCount,1);
+});
+test("does not retry early for a future HTTP-date Retry-After", async () => {
+ const stats={}; let calls=0;
+ const futureDate=new Date(Date.now()+60_000).toUTCString();
+ const fetchImpl=async()=>{calls++;return new Response("{}",{status:429,headers:{"content-type":"application/json","retry-after":futureDate}});};
+ await assert.rejects(()=>searchSearxngRawResults(query,base,token,fetchImpl,stats),/HTTP 429/);
+ assert.equal(calls,1); assert.equal(stats.retryCount||0,0);
+});
