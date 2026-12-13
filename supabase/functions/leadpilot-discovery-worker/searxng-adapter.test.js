@@ -62,7 +62,7 @@ test("100-result domain matrix classifies approved post hosts separately from re
  const response=new Response(JSON.stringify({results:resultsInput}),{status:200,headers:{"content-type":"application/json"}});
  const stats={};
  const output=await searchSearxngRawResults("Pune looking for contractor",base,token,async()=>response,stats);
- assert.equal(output.length,100);
+ assert.equal(output.length,20); // Adapter output remains capped; diagnostics still count all 100 raw results.
  assert.equal(stats.publicPostResultCount,50);
  assert.equal(stats.nonPostResearchResultCount,50);
  assert.equal(Object.values(stats.publicPostDomainCounts).reduce((a,b)=>a+b,0),50);
