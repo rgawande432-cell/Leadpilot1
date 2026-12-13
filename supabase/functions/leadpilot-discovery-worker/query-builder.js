@@ -352,7 +352,7 @@ const DIRECT_BUYER_QUERY_SIGNALS = [
  ["urgent",3],["today",3],["this week",3],["asap",3],
  ["availability",3],["booking",3],["appointment",3],["installation",3],
  ["repair",3],["hire",4],["supplier",3],["manufacturer",3],
- ["bulk quotation",5],["मुझे",3],["चाहिए",4],["खरीदना है",6],
+ ["bulk quotation",5],["service required",5],["quotation required",6],["anyone have",3],["where to get",4],["where can i get",4],["can someone do",4],["need someone",5],["मुझे",3],["चाहिए",4],["खरीदना है",6],
  ["कीमत",4],["बजट",3],["मला",3],["पाहिजे",4],["कोटेशन",5],
  ["mujhe",3],["chahiye",4],["kharidna hai",6],["price chahiye",5],["quotation pahije",6]
 ];
@@ -360,7 +360,7 @@ const WEAK_OR_NOISY_QUERY_SIGNALS = [
  ["recommend",-2],["suggest",-2],["best place",-2],["which shop",-2],
  ["review",-4],["guide",-4],["market report",-8],["directory",-8],
  ["job",-8],["career",-8],["vacancy",-8],["testimonial",-5],
- ["portfolio",-5],["project update",-5],["inauguration",-5]
+ ["portfolio",-5],["project update",-5],["inauguration",-5],["we offer",-7],["our services",-7],["our company",-6],["contact us",-5],["dm to order",-7],["available now",-4],["limited offer",-6],["special discount",-6],["promotional offer",-7],["call now",-5],["book now",-3]
 ];
 export function scorePublicPostQueryIntent(query){
  const value=String(query||"").toLowerCase();
