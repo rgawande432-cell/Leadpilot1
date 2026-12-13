@@ -350,3 +350,28 @@ test("new local-service synonym packs remain deduplicated and safe for buyer que
     assert.ok(terms.every(term => typeof term === "string" && term.length >= 3), category + " has malformed terms");
   }
 });
+
+test("targeted public-post queries use direct service-specific buyer intents", () => {
+ const cases = [
+  ["RO water purifier", ["need RO water purifier installation", "looking for water purifier repair"]],
+  ["CCTV security cameras", ["need CCTV camera installation", "looking for CCTV repair service"]],
+  ["Broadband internet", ["need a new broadband connection", "looking for fiber internet provider"]],
+  ["Interior design", ["looking for a home interior designer", "need modular kitchen quotation"]],
+  ["Appliance repair", ["need refrigerator repair technician", "looking for washing machine repair"]]
+ ];
+ for (const [category, expected] of cases) {
+  const queries = buildTargetedPublicPostQueries(category, "Pune", [category], []);
+  for (const phrase of expected) assert.ok(queries.some(query => query.includes(phrase)), category + " missing intent: " + phrase);
+ }
+});
+
+test("targeted category intents retain location and approved host restrictions", () => {
+ const categories = ["RO water purifier", "CCTV security cameras", "Broadband internet", "Interior design", "Appliance repair"];
+ for (const category of categories) {
+  const queries = buildTargetedPublicPostQueries(category, "Pune", [category], []);
+  assert.ok(queries.length > 0, category + " produced no queries");
+  assert.ok(queries.every(query => query.includes('"Pune"')), category + " lost location");
+  assert.ok(queries.every(query => /site:(linkedin\\.com\\/posts|x\\.com|quora\\.com|bsky\\.app\\/profile)/.test(query)), category + " lost host restriction");
+  assert.ok(queries.every(query => query.length <= 220), category + " query exceeded provider length cap");
+ }
+});
