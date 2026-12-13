@@ -71,6 +71,18 @@ jobs:
           deno-version: v2.x
       - name: Run buyer-intent scoring regression tests
         run: deno test supabase/functions/submit-lead/buyer-intent-scoring.test.ts supabase/functions/buyer-request/scoring.test.ts supabase/functions/buyer-request/validation.test.ts supabase/functions/buyer-request/identity.test.ts supabase/functions/buyer-request/consent.test.ts supabase/functions/leadpilot-discovery-worker/classifier.test.ts supabase/functions/leadpilot-discovery-worker/query-builder.test.ts supabase/functions/leadpilot-discovery-worker/lead-priority-score.test.ts
+      - name: Run discovery worker operational policy tests
+        run: node --test supabase/functions/leadpilot-discovery-worker/discovery-run-observability-policy.test.js
+      - name: Run provider diagnostics privacy tests
+        run: node --test supabase/functions/leadpilot-discovery-worker/provider-diagnostics-policy.test.js
+      - name: Run provider health cooldown regression tests
+        run: node --test supabase/functions/leadpilot-discovery-worker/source-health-policy.test.js
+      - name: Run opportunity radar locality evidence tests
+        run: node --test supabase/functions/leadpilot-discovery-worker/opportunity-radar-evidence-policy.test.js
+      - name: Run additional buyer query coverage tests
+        run: node --test backend/tests/additional-buyer-query-policy.test.js
+      - name: Run SearXNG provider reliability and retry tests
+        run: node --test supabase/functions/leadpilot-discovery-worker/searxng-adapter.test.js supabase/functions/leadpilot-discovery-worker/searxng-adapter.reliability.test.js
       - name: Type-check Edge Functions
         run: deno check supabase/functions/content-generation/index.ts supabase/functions/public-intent-search/index.ts supabase/functions/provider-status/index.ts supabase/functions/leadpilot-discovery-worker/index.ts supabase/functions/process-discovery-scan/index.ts supabase/functions/submit-lead/index.ts supabase/functions/buyer-request/index.ts
 

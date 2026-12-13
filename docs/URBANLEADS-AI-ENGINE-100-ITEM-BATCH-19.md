@@ -1,0 +1,113 @@
+# UrbanLeads AI Engine — 100-item Batch 19
+
+Scope: owner-review payload privacy hardening. This is a pure policy helper and regression suite; it is not an authenticated endpoint and does not persist reviews, create CRM leads, or send outreach.
+
+## Implemented in this batch
+- [x] Detect direct email addresses in reviewer notes.
+- [x] Detect Indian mobile numbers in reviewer notes.
+- [x] Detect country-code phone formats.
+- [x] Detect phone numbers with spaces, dots, and hyphens.
+- [x] Reject explicit email fields in review payloads.
+- [x] Reject explicit phone fields in review payloads.
+- [x] Reject mobile and mobile-number fields.
+- [x] Reject nested contact fields in metadata.
+- [x] Reject nested email-address fields.
+- [x] Normalize punctuation in contact field names.
+- [x] Inspect arrays nested inside review metadata.
+- [x] Scan reviewer comment text for raw contact data.
+- [x] Scan reviewer reason text for raw contact data.
+- [x] Scan reviewerNotes text for raw contact data.
+- [x] Keep safe evidence URLs out of the reviewer-notes PII scan.
+- [x] Preserve explicit legacy raw-contact boolean guards.
+- [x] Preserve cross-business tenant isolation when PII is present.
+- [x] Preserve revoked-consent blocks when PII is present.
+- [x] Preserve safe owner rejection as a review-only outcome.
+- [x] Assert review evaluation does not mutate input or trigger side effects.
+
+## Remaining items (planned; not claimed complete)
+- [ ] 21. Add authenticated owner-review API integration with server-side role lookup.
+- [ ] 22. Bind reviewer identity to verified session claims, not request body.
+- [ ] 23. Enforce tenant scope from authenticated business membership.
+- [ ] 24. Persist review records in an append-only audit store.
+- [ ] 25. Add database-level unique idempotency key for review submissions.
+- [ ] 26. Add transactional re-check of consent at review commit.
+- [ ] 27. Add durable suppression-list lookup before approval.
+- [ ] 28. Add evidence URL domain and source-provenance policy.
+- [ ] 29. Add reviewer permission revocation handling.
+- [ ] 30. Add rate limiting for review submissions.
+- [ ] 31. Add authenticated owner-review API integration with server-side role lookup.
+- [ ] 32. Bind reviewer identity to verified session claims, not request body.
+- [ ] 33. Enforce tenant scope from authenticated business membership.
+- [ ] 34. Persist review records in an append-only audit store.
+- [ ] 35. Add database-level unique idempotency key for review submissions.
+- [ ] 36. Add transactional re-check of consent at review commit.
+- [ ] 37. Add durable suppression-list lookup before approval.
+- [ ] 38. Add evidence URL domain and source-provenance policy.
+- [ ] 39. Add reviewer permission revocation handling.
+- [ ] 40. Add rate limiting for review submissions.
+- [ ] 41. Add authenticated owner-review API integration with server-side role lookup.
+- [ ] 42. Bind reviewer identity to verified session claims, not request body.
+- [ ] 43. Enforce tenant scope from authenticated business membership.
+- [ ] 44. Persist review records in an append-only audit store.
+- [ ] 45. Add database-level unique idempotency key for review submissions.
+- [ ] 46. Add transactional re-check of consent at review commit.
+- [ ] 47. Add durable suppression-list lookup before approval.
+- [ ] 48. Add evidence URL domain and source-provenance policy.
+- [ ] 49. Add reviewer permission revocation handling.
+- [ ] 50. Add rate limiting for review submissions.
+- [ ] 51. Add authenticated owner-review API integration with server-side role lookup.
+- [ ] 52. Bind reviewer identity to verified session claims, not request body.
+- [ ] 53. Enforce tenant scope from authenticated business membership.
+- [ ] 54. Persist review records in an append-only audit store.
+- [ ] 55. Add database-level unique idempotency key for review submissions.
+- [ ] 56. Add transactional re-check of consent at review commit.
+- [ ] 57. Add durable suppression-list lookup before approval.
+- [ ] 58. Add evidence URL domain and source-provenance policy.
+- [ ] 59. Add reviewer permission revocation handling.
+- [ ] 60. Add rate limiting for review submissions.
+- [ ] 61. Add authenticated owner-review API integration with server-side role lookup.
+- [ ] 62. Bind reviewer identity to verified session claims, not request body.
+- [ ] 63. Enforce tenant scope from authenticated business membership.
+- [ ] 64. Persist review records in an append-only audit store.
+- [ ] 65. Add database-level unique idempotency key for review submissions.
+- [ ] 66. Add transactional re-check of consent at review commit.
+- [ ] 67. Add durable suppression-list lookup before approval.
+- [ ] 68. Add evidence URL domain and source-provenance policy.
+- [ ] 69. Add reviewer permission revocation handling.
+- [ ] 70. Add rate limiting for review submissions.
+- [ ] 71. Add authenticated owner-review API integration with server-side role lookup.
+- [ ] 72. Bind reviewer identity to verified session claims, not request body.
+- [ ] 73. Enforce tenant scope from authenticated business membership.
+- [ ] 74. Persist review records in an append-only audit store.
+- [ ] 75. Add database-level unique idempotency key for review submissions.
+- [ ] 76. Add transactional re-check of consent at review commit.
+- [ ] 77. Add durable suppression-list lookup before approval.
+- [ ] 78. Add evidence URL domain and source-provenance policy.
+- [ ] 79. Add reviewer permission revocation handling.
+- [ ] 80. Add rate limiting for review submissions.
+- [ ] 81. Add authenticated owner-review API integration with server-side role lookup.
+- [ ] 82. Bind reviewer identity to verified session claims, not request body.
+- [ ] 83. Enforce tenant scope from authenticated business membership.
+- [ ] 84. Persist review records in an append-only audit store.
+- [ ] 85. Add database-level unique idempotency key for review submissions.
+- [ ] 86. Add transactional re-check of consent at review commit.
+- [ ] 87. Add durable suppression-list lookup before approval.
+- [ ] 88. Add evidence URL domain and source-provenance policy.
+- [ ] 89. Add reviewer permission revocation handling.
+- [ ] 90. Add rate limiting for review submissions.
+- [ ] 91. Add authenticated owner-review API integration with server-side role lookup.
+- [ ] 92. Bind reviewer identity to verified session claims, not request body.
+- [ ] 93. Enforce tenant scope from authenticated business membership.
+- [ ] 94. Persist review records in an append-only audit store.
+- [ ] 95. Add database-level unique idempotency key for review submissions.
+- [ ] 96. Add transactional re-check of consent at review commit.
+- [ ] 97. Add durable suppression-list lookup before approval.
+- [ ] 98. Add evidence URL domain and source-provenance policy.
+- [ ] 99. Add reviewer permission revocation handling.
+- [ ] 100. Add rate limiting for review submissions.
+
+## Validation status
+- GitHub Actions for the previous head commit `468d9704a695420ca7f18a5e0e1c3496629aa212` passed all three workflows.
+- The Batch 19 commits are newer; their CI result must be checked separately.
+- No database migration, production deployment, or PR merge was performed.
+- No genuine buyer lead was generated or asserted by this batch.

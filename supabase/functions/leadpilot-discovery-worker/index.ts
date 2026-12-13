@@ -1,14 +1,26 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classify, norm } from "./classifier.js";
-import { buildDiscoveryQueries, buildBlueskyPostQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, queryCoversTargetArea, rotateLocationCoverageQueries, chooseBusinessCategory, cleanBusinessTerms, expandBuyerTerms, rotateDiscoveryQueries } from "./query-builder.js";
+import { buildDiscoveryQueries, buildBlueskyPostQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, queryCoversTargetArea, rotateLocationCoverageQueries, chooseBusinessCategory, cleanBusinessTerms, expandBuyerTerms, rotateDiscoveryQueries, selectBalancedPublicPostSearchQueries } from "./query-builder.js";
 import { buildOpportunityRadar, buildMarketingExperiment, weeklyOpportunityFingerprint } from "./growth-intelligence.js";
 import { isSourceCoolingDown, sourceRunStatus } from "./source-health-policy.js";
-import { isPublicCustomerPostUrl, canonicalizePublicPostUrl, publicPostDedupeKey } from "./public-customer-post-policy.js";
+import { isPublicCustomerPostUrl, publicPostDedupeKey } from "./public-customer-post-policy.js";
 import { isSafeRawSearchUrl } from "./raw-search-policy.js";
 import { qualificationRejectionReasons } from "./qualification-diagnostics.js";
 import { calculateLeadPriorityScore } from "./lead-priority-score.js";
 import { summarizeSourceDates } from "./source-date-diagnostics.js";
+import { deduplicatePublicPostCandidates } from "./candidate-dedupe-policy.js";
 import { searchSearxngRawResults } from "./searxng-adapter.js";
+import { parseIndianServiceAreas, matchSourceLocationEvidence } from "./location-evidence-policy.js";
+import { evaluateDiscoveryRetry } from "./discovery-retry-policy.js";
+import { detectExplicitContactEvidence } from "./contact-evidence-policy.js";
+import { evaluateDiscoveryProviderReadiness } from "./discovery-provider-readiness-policy.js";
+import { toSignalDate } from "./signal-date-policy.js";
+import { selectSafeDiscoveryJobBatch } from "./discovery-job-batch-policy.js";
+import { buildDiscoveryRetryQueuePatch } from "./discovery-retry-queue-patch.js";
+import { buildDiscoveryRunObservability } from "./discovery-run-observability-policy.js";
+import { sanitizeProviderDiagnostics } from "./provider-diagnostics-policy.js";
+import { buildAdditionalBuyerQueries } from "./additional-buyer-query-policy.js";
+import { filterOpportunityRadarEvidence } from "./opportunity-radar-evidence-policy.js";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-leadpilot-worker-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -112,15 +124,17 @@ Deno.serve(async(req)=>{
  const {data:sources}=await admin.from("ai_discovery_sources").select("source_key,enabled,terms_reviewed").in("source_key",["searxng_self_hosted","bluesky_public_search"]);
  const searxngSource=(sources||[]).find((x:any)=>x.source_key==="searxng_self_hosted");
  const searxngEndpoint=Deno.env.get("SEARXNG_SEARCH_URL")||"https://urbanleads-searxng-gateway-ww4n.onrender.com/search";
- const searxngApproved=!!searxngSource?.enabled&&!!searxngSource?.terms_reviewed&&!searxngKeyError&&typeof searxngApiKey==="string"&&searxngApiKey.length>=32;
+ const blueskySource=(sources||[]).find((x:any)=>x.source_key==="bluesky_public_search");
+ const readiness=evaluateDiscoveryProviderReadiness({searxng:{enabled:searxngSource?.enabled===true,termsReviewed:searxngSource?.terms_reviewed===true,vaultError:!!searxngKeyError,apiKey:searxngApiKey,endpoint:searxngEndpoint},bluesky:{enabled:blueskySource?.enabled===true,termsReviewed:blueskySource?.terms_reviewed===true}});
+ const searxngApproved=readiness.searxng.ready;
  // Paid Tavily search is intentionally excluded from the free-first discovery engine.
  const tavilyApproved=false;
- const blueskySource=(sources||[]).find((x:any)=>x.source_key==="bluesky_public_search");
- const blueskyApproved=!!blueskySource?.enabled&&!!blueskySource?.terms_reviewed;
+ const blueskyApproved=readiness.bluesky.ready;
  const provider: string=searxngApproved?"searxng_customer_posts":blueskyApproved?"bluesky_customer_posts":"none";
  const approved=searxngApproved||blueskyApproved;
- const claim=await admin.rpc("claim_leadpilot_discovery_jobs",{p_limit:1});if(claim.error)return json({error:claim.error.message},500);
- const jobs=claim.data||[],reports:any[]=[];
+ const claim=await admin.rpc("claim_leadpilot_discovery_jobs",{p_limit:3});if(claim.error)return json({error:claim.error.message},500);
+ const batchSelection=selectSafeDiscoveryJobBatch(claim.data,{limit:3});
+ const jobs=batchSelection.jobs,reports:any[]=[];
  await Promise.all(jobs.map(async(job:any)=>{
   const started=new Date().toISOString();let runId:string|null=null;
   try{
@@ -132,6 +146,7 @@ Deno.serve(async(req)=>{
    const run=await admin.from("ai_discovery_runs").insert({business_id:biz.id,config_id:cfg.id,status:"running",started_at:started,source_name:searxngApproved&&blueskyApproved?"SearXNG + Bluesky public customer-post discovery":provider==="searxng_customer_posts"?"SearXNG public customer-post discovery":provider==="tavily_customer_posts"?"Tavily public customer-post discovery":provider==="bluesky_customer_posts"?"Bluesky public customer-post discovery":"Scheduled scan — approved customer-post search not connected"}).select("id").single();
    if(run.error)throw run.error;runId=run.data.id;
    const category=chooseBusinessCategory(biz.niche,biz.business_type,biz.services||[]),area=cfg.area||biz.location||"India";
+   const configuredServiceAreas=parseIndianServiceAreas(cfg.area||biz.location||"");
    const rawTerms=[biz.niche,biz.business_type,...(biz.services||[]),...(cfg.keywords||[])].filter(Boolean).map((t:string)=>String(t).trim().toLowerCase());
    const terms=expandBuyerTerms(category,cleanBusinessTerms(rawTerms),biz.services||[]);
    const allQueries=buildDiscoveryQueries(category,area,terms,{description:biz.description||"",audience:biz.audience||"",priceRanges:cfg.price_ranges||[],budget:cfg.budget||"",price:cfg.price||""});
@@ -143,48 +158,50 @@ Deno.serve(async(req)=>{
     if(searxngApproved){
      const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","searxng_self_hosted").maybeSingle();
      searxngCooldown=isSourceCoolingDown(healthRes.data);
-     if(!searxngCooldown){
-      searxngQueries=rotateLocationCoverageQueries(buildTargetedPublicPostQueries(category,area,terms,biz.services||[]),area,rotationSeed,4);
+     if(searxngCooldown){queryDiagnostics.push({provider:"searxng_self_hosted",status:"cooldown",returned:0});}else{
+      const targetedQueries=[...buildTargetedPublicPostQueries(category,area,terms,biz.services||[]),...buildAdditionalBuyerQueries(category,area,"web")];const categoryBuyerQueries=buildPublicPostQueries(category,area,terms,biz.services||[]);const balancedHostQueries=selectBalancedPublicPostSearchQueries(targetedQueries,rotationSeed,3);const categoryBuyerLane=rotateLocationCoverageQueries(categoryBuyerQueries,area,rotationSeed,1);searxngQueries=[...balancedHostQueries,...categoryBuyerLane].slice(0,4);if(!searxngQueries.length)searxngQueries=rotateLocationCoverageQueries(targetedQueries,area,rotationSeed,4);
       for(const query of searxngQueries){try{const results=await searchSearxngRawResults(query,searxngEndpoint,searxngApiKey,fetch,searxngStats);all.push(...results);searxngSuccess++;queryDiagnostics.push({provider:"searxng_self_hosted",query,returned:results.length,status:"success"});}catch(e){searxngFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"searxng_self_hosted",query,returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("searxng_self_hosted: "+message);}}
      }
-    }else if(provider==="tavily_customer_posts"){
+    }else{queryDiagnostics.push({provider:"searxng_self_hosted",status:"skipped",returned:0});}
+    if(provider==="tavily_customer_posts"){
      const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","tavily_search").maybeSingle();
      tavilyCooldown=isSourceCoolingDown(healthRes.data);
      const globalHealth=await admin.from("ai_discovery_source_health").select("last_success_at").eq("source_key","tavily_search").not("last_success_at","is",null).order("last_success_at",{ascending:false}).limit(1).maybeSingle();
      const lastGlobalSuccess=globalHealth.data?.last_success_at?Date.parse(globalHealth.data.last_success_at):0;
      quotaDeferred=!!globalHealth.error||(!!lastGlobalSuccess&&Date.now()-lastGlobalSuccess<60*60*1000);
      if(globalHealth.error)quotaDeferredReason="Shared free-tier usage check unavailable; search paused to protect quota.";else if(quotaDeferred)quotaDeferredReason="Shared free-tier hourly limit reached; no search credits spent this run.";
-     if(tavilyApproved&&!tavilyCooldown&&!quotaDeferred){const platformQuery="(site:facebook.com/groups/ OR site:linkedin.com/posts/ OR site:x.com/ OR site:instagram.com/p/ OR site:quora.com/) ";try{all=await searchTavilyCustomerPosts(platformQuery+queries[0]);tavilySuccess++;}catch(e){tavilyFailure++;providerErrors.push("tavily_search: "+String((e as any)?.message||e));}}
+     if(tavilyApproved&&!tavilyCooldown&&!quotaDeferred){const platformQuery="(site:facebook.com/groups/ OR site:linkedin.com/posts/ OR site:x.com/ OR site:instagram.com/p/ OR site:quora.com/) ";try{const results=await searchTavilyCustomerPosts(platformQuery+queries[0]);all.push(...results);tavilySuccess++;queryDiagnostics.push({provider:"tavily_search",query:queries[0],returned:results.length,status:"success"});}catch(e){tavilyFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"tavily_search",query:queries[0],returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("tavily_search: "+message);}}else{queryDiagnostics.push({provider:"tavily_search",status:tavilyCooldown?"cooldown":"skipped",returned:0});}
     }
     if(blueskyApproved){
      const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","bluesky_public_search").maybeSingle();
      blueskyCooldown=isSourceCoolingDown(healthRes.data);
-     if(!blueskyCooldown){
-      blueskyQueries=rotateLocationCoverageQueries(buildBlueskyPostQueries(category,area,terms,biz.services||[]),area,rotationSeed,3);
+     if(blueskyCooldown){queryDiagnostics.push({provider:"bluesky_public_search",status:"cooldown",returned:0});}else{
+      blueskyQueries=rotateLocationCoverageQueries([...buildBlueskyPostQueries(category,area,terms,biz.services||[]),...buildAdditionalBuyerQueries(category,area,"bluesky")],area,rotationSeed,3);
       for(const query of blueskyQueries){try{const results=await searchBlueskyCustomerPosts(query);all.push(...results);blueskySuccess++;queryDiagnostics.push({provider:"bluesky_public_search",query,returned:results.length,status:"success"});}catch(e){blueskyFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"bluesky_public_search",query,returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("bluesky_public_search: "+message);}}
      }
-    }
+    }else{queryDiagnostics.push({provider:"bluesky_public_search",status:"skipped",returned:0});}
     if(all.length===0&&providerErrors.length===0&&!quotaDeferred&&!searxngCooldown&&!tavilyCooldown&&!blueskyCooldown)providerErrors.push("No matching customer-authored public posts returned. News and article sources are disabled.");
     // Save every safe, in-scope public web result to Raw Searches as research only.
    // These rows are not buyer signals; only the strict public-post policy below can
    // promote a result into the customer-post candidate pipeline.
    const sourceDateDiagnostics = summarizeSourceDates(all);
    const rawUnique=new Map<string,any>();
-   for(const item of all){try{const u=new URL(item.url);if(!isSafeRawSearchUrl(u.href))continue;const rawHost=u.hostname.toLowerCase();const host=rawHost.startsWith("www.")?rawHost.slice(4):rawHost;if(host==="facebook.com"||host.endsWith(".facebook.com")||host==="instagram.com"||host.endsWith(".instagram.com"))continue;const prior=rawUnique.get(u.href);if(!prior||String(item.description||"").length>String(prior.description||"").length)rawUnique.set(u.href,{...item,url:u.href});}catch{}}
-   const rawRows=[...rawUnique.values()].slice(0,100).map((item:any)=>({business_id:biz.id,job_id:job.id,run_id:runId,provider:String(item.provider||provider),query:String(item.query||queries[0]||"").slice(0,450),title:String(item.title||item.description||item.domain||"Untitled search result").slice(0,500),url:item.url,snippet:String(item.description||"").slice(0,4000),domain:String(item.domain||"").slice(0,250),published_at:String(item.date||"").slice(0,100),classification:"research_unqualified"}));
+   const validRawPublicationDate=(value:any)=>{for(const candidate of [value?.date,value?.published_at,value?.publishedDate]){if(typeof candidate==="string"&&candidate.trim()&&Number.isFinite(Date.parse(candidate.trim())))return candidate.trim();}return "";};
+   for(const item of all){try{const u=new URL(item.url);if(!isSafeRawSearchUrl(u.href))continue;const rawHost=u.hostname.toLowerCase();const host=rawHost.startsWith("www.")?rawHost.slice(4):rawHost;if(host==="facebook.com"||host.endsWith(".facebook.com")||host==="instagram.com"||host.endsWith(".instagram.com"))continue;const prior=rawUnique.get(u.href);if(!prior){rawUnique.set(u.href,{...item,url:u.href});continue;}const itemWins=String(item.description||"").length>String(prior.description||"").length;const winner=itemWins?item:prior;const other=itemWins?prior:item;const date=validRawPublicationDate(winner)||validRawPublicationDate(other);rawUnique.set(u.href,{...winner,url:u.href,...(date?{date}:{})});}catch{}}
+   const rawRows=[...rawUnique.values()].slice(0,100).map((item:any)=>({business_id:biz.id,job_id:job.id,run_id:runId,provider:String(item.provider||provider),query:String(item.query||queries[0]||"").slice(0,450),title:String(item.title||item.description||item.domain||"Untitled search result").slice(0,500),url:item.url,snippet:String(item.description||"").slice(0,4000),domain:String(item.domain||"").slice(0,250),published_at:validRawPublicationDate(item).slice(0,100),classification:"research_unqualified"}));
    let rawSearchSaved=0;
    if(rawRows.length){const rawSave=await admin.from("ai_discovery_search_results").upsert(rawRows,{onConflict:"business_id,url,job_id"});if(rawSave.error)providerErrors.push("raw search save failed: "+rawSave.error.message);else rawSearchSaved=rawRows.length;}
-   const unique=new Map<string,any>();
-   for(const item of all){const key=canonicalizePublicPostUrl(item.url);if(!key)continue;const prev=unique.get(key);if(!prev||String(item.description||"").length>String(prev.description||"").length)unique.set(key,{...item,url:key});}
-   const candidates=[...unique.values()].slice(0,60);
+   const candidateDedupe=deduplicatePublicPostCandidates(all);
+   const candidates=candidateDedupe.items.slice(0,60);
    // Persist only public social/community post candidates separately from qualified buyer signals.
-   if(candidates.length){const researchRows=candidates.map((item:any)=>({business_id:biz.id,job_id:job.id,run_id:runId,provider:String(item.provider||provider),query:String(item.query||queries[0]||""),title:String(item.title||"").slice(0,500),url:item.url,snippet:String(item.description||"").slice(0,4000),domain:String(item.domain||"").slice(0,250),published_at:String(item.date||"").slice(0,100),classification:"research_unqualified"}));
+   if(candidates.length){const researchRows=candidates.map((item:any)=>({business_id:biz.id,job_id:job.id,run_id:runId,provider:String(item.provider||provider),query:String(item.query||queries[0]||""),title:String(item.title||"").slice(0,500),url:item.url,snippet:String(item.description||"").slice(0,4000),domain:String(item.domain||"").slice(0,250),published_at:validRawPublicationDate(item).slice(0,100),classification:"research_unqualified"}));
     const storedResearch=await admin.from("ai_discovery_search_results").upsert(researchRows,{onConflict:"business_id,url,job_id"});
     if(storedResearch.error)providerErrors.push("raw research save failed: "+storedResearch.error.message);
    }
    const [ai,contentDraftStatus]=await Promise.all([approved?aiAnalyze(candidates,biz,area):Promise.resolve(null),createDailyDraft(admin,biz,area,category,candidates)]);
    // Opportunity Radar: cluster buyer-intent evidence, persist grounded research themes, and create one owner-review experiment draft/day.
-   const radarInput=candidates.map(item=>{const evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000);const h=classify(evidence,terms,area,item.date,queryCoversTargetArea(item.query,area));return {title:item.title,description:item.description||"",url:item.url,domain:item.domain,intent:h.intent,matchedTerms:h.matched,areaMatch:h.areaMatch,fresh:h.fresh};});
+   const radarCandidates=filterOpportunityRadarEvidence(candidates,configuredServiceAreas);
+   const radarInput=radarCandidates.map(item=>{const evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000);const h=classify(evidence,terms,area,item.date,false);return {title:item.title,description:item.description||"",url:item.url,domain:item.domain,intent:h.intent,matchedTerms:h.matched,areaMatch:h.areaMatch,fresh:h.fresh};});
    const radar=buildOpportunityRadar(radarInput,category,area);
    // GDELT news is not buyer intent. When intent radar is empty, surface low-confidence research topics separately.
    const growthRadar=radar.slice(0,4);
@@ -208,13 +225,16 @@ Deno.serve(async(req)=>{
    if(searxngApproved&&!searxngCooldown)await saveSourceHealth(admin,biz.id,"searxng_self_hosted",searxngSourceStatus,"Self-hosted SearXNG JSON search. Only public customer-post URLs are retained; buyer intent is separately classified and CRM consent rules remain unchanged. "+providerErrors.slice(0,5).join(" | "));
    if(tavilyApproved&&!quotaDeferred&&!tavilyCooldown)await saveSourceHealth(admin,biz.id,"tavily_search",tavilySourceStatus,"Tavily basic search for public customer-authored posts only. News/article URLs are discarded. "+providerErrors.slice(0,5).join(" | "));
     if(blueskyApproved&&!blueskyCooldown)await saveSourceHealth(admin,biz.id,"bluesky_public_search",blueskySourceStatus,"Official public Bluesky search API. Only public post text and post URLs are processed; no contact details are inferred. "+providerErrors.slice(0,5).join(" | "));
+   const contactEvidenceDiagnostics=candidates.reduce((acc:any,item:any)=>{const evidence=detectExplicitContactEvidence([item.title,item.description].filter(Boolean).join(" "));if(evidence.hasEmail)acc.emailPresenceCount++;if(evidence.hasIndianPhone)acc.indianPhonePresenceCount++;if(evidence.hasAnyContact)acc.anyContactPresenceCount++;return acc;},{emailPresenceCount:0,indianPhonePresenceCount:0,anyContactPresenceCount:0});
    let savedCount=0,explicitCount=0,questionCount=0,newCount=0,prospectsCreated=0;
    // Prepare eligible records, then duplicate-check and write in batches instead of serial DB round-trips.
    const eligible:any[]=[];
    const qualificationRejectionCounts:Record<string,number>={};
    for(let i=0;i<candidates.length;i++){
-    const item=candidates[i],evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000),heur=classify(evidence,terms,area,item.date,queryCoversTargetArea(item.query,area)),aiItem=ai?.find((x:any)=>Number(x.id)===i);
+    const item=candidates[i],evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000),heur=classify(evidence,terms,area,item.date,false),aiItem=ai?.find((x:any)=>Number(x.id)===i);
     const intent=heur.intent,heuristicScore=Math.round(Math.max(0,Math.min(100,heur.score))),matched=heur.matched;
+    const locationEvidence=matchSourceLocationEvidence([item.title,item.description].filter(Boolean).join(" "),configuredServiceAreas);
+    if(configuredServiceAreas.length&&!locationEvidence.matched){qualificationRejectionCounts.source_location_not_found=(qualificationRejectionCounts.source_location_not_found||0)+1;continue;}
     // AI enrichment is conservative: it may lower a heuristic score, never promote a weak signal.
     const aiRelevance=Number(aiItem?.relevance_score);
     const qualificationScore=Number.isFinite(aiRelevance)?Math.min(heuristicScore,Math.max(0,Math.min(100,Math.round(aiRelevance)))):heuristicScore;
@@ -225,7 +245,7 @@ Deno.serve(async(req)=>{
     const priority=calculateLeadPriorityScore({text:evidence,baseScore:qualificationScore});
     const score=priority.priorityScore;
     const priorityEvidence=priority.signals.length?priority.signals.map(x=>x.label).join(", "):"No additional urgency, budget, timeline or quantity stated";
-    const summary=String(aiItem?.summary||item.title||"Public web intent signal").slice(0,500),reason=("Matched business terms: "+matched.join(", ")+"; buyer role: "+heur.buyerRole+"; location evidence: "+(heur.areaInEvidence?"present in post text":"matched configured query area")+"; source publication date: "+item.date+"; review priority: "+score+"/100; explicit buying signals: "+priorityEvidence).slice(0,650),dedupe=publicPostDedupeKey(item.url);
+    const summary=String(aiItem?.summary||item.title||"Public web intent signal").slice(0,500),reason=("Matched business terms: "+matched.join(", ")+"; buyer role: "+heur.buyerRole+"; location evidence: "+(locationEvidence.matched?"present in source post text":"not applicable for nationwide scope")+"; source publication date: "+item.date+"; review priority: "+score+"/100; explicit buying signals: "+priorityEvidence).slice(0,650),dedupe=publicPostDedupeKey(item.url);
     eligible.push({item,evidence,intent,score,qualificationScore,prioritySignals:priority.signalKeys,summary,reason,dedupe});
    }
    for(let start=0;start<eligible.length;start+=20){
@@ -233,7 +253,7 @@ Deno.serve(async(req)=>{
     const existingRes=await admin.from("ai_discovery_signals").select("dedupe_key,verification_status").eq("business_id",biz.id).in("dedupe_key",keys);
     if(existingRes.error)throw existingRes.error;
     const existingByKey=new Map((existingRes.data||[]).map((x:any)=>[x.dedupe_key,x.verification_status]));
-    const payloads=batch.map(x=>({business_id:biz.id,run_id:runId,source_name:(x.item.domain||"Public search")+" (automatic discovery)",source_url:x.item.url,evidence:(x.summary+" — "+x.reason+" — "+x.evidence).slice(0,2000),intent_type:x.intent,signal_date:new Date(x.item.date).toISOString().slice(0,10),score:x.score,verification_status:existingByKey.get(x.dedupe)||"pending",dedupe_key:x.dedupe}));
+    const payloads=batch.map(x=>({business_id:biz.id,run_id:runId,source_name:(x.item.domain||"Public search")+" (automatic discovery)",source_url:x.item.url,evidence:(x.summary+" — "+x.reason+" — "+x.evidence).slice(0,2000),intent_type:x.intent,signal_date:toSignalDate(x.item.date),score:x.score,verification_status:existingByKey.get(x.dedupe)||"pending",dedupe_key:x.dedupe}));
     const saved=await admin.from("ai_discovery_signals").upsert(payloads,{onConflict:"business_id,dedupe_key"}).select("id,dedupe_key");
     if(saved.error)throw saved.error;
     savedCount+=saved.data?.length||0;newCount+=batch.filter(x=>!existingByKey.has(x.dedupe)).length;explicitCount+=batch.filter(x=>x.intent==="explicit").length;questionCount+=batch.filter(x=>x.intent==="question").length;
@@ -248,7 +268,8 @@ Deno.serve(async(req)=>{
     }
    }
    const note=provider==="none"?"Approved customer-post search is not connected. News and article sources are disabled.":quotaDeferred?quotaDeferredReason:searxngCooldown?"SearXNG source is cooling down after repeated provider failures; no search request was made.":tavilyCooldown?"Tavily source is cooling down after repeated provider failures; no search request was made.":blueskyCooldown?"Bluesky source is cooling down after repeated provider failures; no search request was made.":candidates.length>0?"Only public community/social post URLs are retained. A post becomes a potential buyer signal only after customer-intent checks; no contact is inferred and no lead is confirmed automatically.":all.length>0?`Search providers returned ${all.length} result(s), but none matched the approved public-post URL policy. No raw result was promoted to a prospect or lead.`:"No matching public customer-authored posts were returned by the approved providers. News, articles, ads, and generic pages were not used as leads.";
-   const report={business_name:biz.name,area,niche:category,queries,provider_queries:[...searxngQueries,...blueskyQueries],search_query_diagnostics:queryDiagnostics,searxng_search_diagnostics:searxngStats,source_date_diagnostics:sourceDateDiagnostics,provider:provider==="searxng_customer_posts"?(blueskyApproved?"SearXNG + Bluesky public customer-post search":"SearXNG public customer-post search"):provider==="tavily_customer_posts"?"Tavily public customer-post search":provider==="bluesky_customer_posts"?"Bluesky public customer-post search":"No approved customer-post source",provider_results_returned:all.length,qualification_rejection_reasons:qualificationRejectionCounts,raw_search_results_saved:rawSearchSaved,approved_public_post_urls:unique.size,rejected_non_post_results:Math.max(0,all.length-unique.size),public_customer_posts:candidates.length,raw_customer_posts_saved:candidates.length,verified_leads_created:0,lead_generation_status:provider==="none"?"external_search_not_connected":quotaDeferred?"search_deferred_by_shared_free_quota":(searxngCooldown||tavilyCooldown||blueskyCooldown)?"source_cooldown":(explicitCount+questionCount)>0?"potential_buyer_prospects_pending_contact_verification":candidates.length>0?"customer_posts_found_no_qualified_buyers":"no_customer_posts_found",pending_search_candidates:savedCount,prospects_created:prospectsCreated,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v7_category_synonyms",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,news_research_themes:0,marketing_experiment_status:experimentStatus,external_search_status:provider==="none"?"not_connected":quotaDeferred?"shared_free_tier_hourly_limit":"customer_authored_posts_only",source_health:{searxng:searxngCooldown?"cooldown":searxngSourceStatus,searxng_success:searxngSuccess,searxng_failure:searxngFailure,tavily:quotaDeferred?"deferred_by_shared_free_quota":tavilyCooldown?"cooldown":tavilySourceStatus,tavily_success:tavilySuccess,tavily_failure:tavilyFailure,bluesky:blueskyCooldown?"cooldown":blueskySourceStatus,bluesky_success:blueskySuccess,bluesky_failure:blueskyFailure,news_sources:"disabled",duckduckgo:"disabled",reddit:"disabled_terms_review"},external_search_errors:providerErrors.slice(0,8),note};
+   const safeDiagnostics=sanitizeProviderDiagnostics({searxngStats,queryDiagnostics});
+   const report:any={business_name:biz.name,area,niche:category,queries,provider_queries:[...searxngQueries,...blueskyQueries],search_query_diagnostics:safeDiagnostics.queries,searxng_search_diagnostics:safeDiagnostics.searxng,source_date_diagnostics:sourceDateDiagnostics,provider:provider==="searxng_customer_posts"?(blueskyApproved?"SearXNG + Bluesky public customer-post search":"SearXNG public customer-post search"):provider==="tavily_customer_posts"?"Tavily public customer-post search":provider==="bluesky_customer_posts"?"Bluesky public customer-post search":"No approved customer-post source",provider_results_returned:all.length,public_post_contact_evidence:contactEvidenceDiagnostics,contact_verification_status:"manual_verification_required",qualification_rejection_reasons:qualificationRejectionCounts,raw_search_results_saved:rawSearchSaved,approved_public_post_urls:candidateDedupe.items.length,rejected_non_post_results:Math.max(0,all.length-candidateDedupe.items.length),duplicate_public_post_urls:candidateDedupe.duplicateUrlCount,rejected_public_post_urls:candidateDedupe.rejectedUrlCount,public_customer_posts:candidates.length,raw_customer_posts_saved:candidates.length,verified_leads_created:0,lead_generation_status:provider==="none"?"external_search_not_connected":quotaDeferred?"search_deferred_by_shared_free_quota":(searxngCooldown||tavilyCooldown||blueskyCooldown)?"source_cooldown":(explicitCount+questionCount)>0?"potential_buyer_prospects_pending_contact_verification":candidates.length>0?"customer_posts_found_no_qualified_buyers":"no_customer_posts_found",pending_search_candidates:savedCount,prospects_created:prospectsCreated,new_candidates:newCount,explicit_intent_candidates:explicitCount,question_candidates:questionCount,ai_classification:ai?"optional_llm_enrichment":"enhanced_free_rules_v7_category_synonyms",automatic_content_draft:contentDraftStatus,opportunity_radar_themes:radarSaved.length,news_research_themes:0,marketing_experiment_status:experimentStatus,external_search_status:provider==="none"?"not_connected":quotaDeferred?"shared_free_tier_hourly_limit":"customer_authored_posts_only",provider_readiness:readiness,source_health:{searxng:searxngCooldown?"cooldown":searxngSourceStatus,searxng_success:searxngSuccess,searxng_failure:searxngFailure,tavily:quotaDeferred?"deferred_by_shared_free_quota":tavilyCooldown?"cooldown":tavilySourceStatus,tavily_success:tavilySuccess,tavily_failure:tavilyFailure,bluesky:blueskyCooldown?"cooldown":blueskySourceStatus,bluesky_success:blueskySuccess,bluesky_failure:blueskyFailure,news_sources:"disabled",duckduckgo:"disabled",reddit:"disabled_terms_review"},external_search_error_count:providerErrors.length,note};
    const now=new Date().toISOString();
    const attemptedProviderSuccesses:number[]=[];
    if(searxngApproved&&!searxngCooldown)attemptedProviderSuccesses.push(searxngSuccess);
@@ -257,14 +278,21 @@ Deno.serve(async(req)=>{
    const runStatus=providerFailed?"failed":"completed";
    const failureNote=providerFailed?"Approved customer-post provider did not complete a search. No news or restricted-scraping fallback is used. "+providerErrors.join(" | "):provider==="none"?"No approved public customer-post search provider is connected. Direct enquiry forms and consent-based buyer requests remain available; no public-web prospects are fabricated.":note;
    await admin.from("ai_discovery_runs").update({status:runStatus,completed_at:now,signals_found:newCount,leads_created:0,source_name:provider==="searxng_customer_posts"?(blueskyApproved?"SearXNG + Bluesky customer-authored posts only":searxngCooldown?"SearXNG source cooldown":"SearXNG customer-authored posts only"):provider==="tavily_customer_posts"?(quotaDeferred?"Tavily free-tier search deferred":tavilyCooldown?"Tavily source cooldown":"Tavily customer-authored posts only"):provider==="bluesky_customer_posts"?(blueskyCooldown?"Bluesky source cooldown":"Bluesky customer-authored posts only"):"Scheduled discovery — approved customer-post search not connected",error_summary:providerFailed?failureNote:null}).eq("id",runId);
-   await admin.from("ai_discovery_jobs").update({status:runStatus,completed_at:now,next_retry_at:providerFailed?new Date(Date.now()+30*60*1000).toISOString():null,error_message:providerFailed?failureNote:null,metadata:{...(job.metadata||{}),report}}).eq("id",job.id);
+   const retryDecision=providerFailed?evaluateDiscoveryRetry({jobId:job.id,businessId:biz.id,attempts:Number(job.attempts||1),error:providerErrors.join(" | ")||failureNote,now:Date.now()}):null;
+   const retryQueuePatch=providerFailed?buildDiscoveryRetryQueuePatch(retryDecision,now):{update:{status:"completed",scheduled_at:null,next_retry_at:null,completed_at:now,error_message:null},queueState:"not_needed",createsCrmLead:false,sendsOutreach:false};
+   const observability=buildDiscoveryRunObservability({startedAt:started,completedAt:now,attempt:Number(job.attempts||0),queryDiagnostics,providerResults:all.length,publicPosts:candidates.length,qualifiedCandidates:eligible.length,prospectsCreated,providerError:providerErrors.join(" | "),retryDecision,queueState:retryQueuePatch.queueState,searchDiagnostics:searxngStats,sourceDateDiagnostics,qualificationRejectionCounts,duplicatePublicPosts:candidateDedupe.duplicateUrlCount,rejectedPublicPostUrls:candidateDedupe.rejectedUrlCount,locationRejected:qualificationRejectionCounts.source_location_not_found||0});
+   report.observability=observability;
+   await admin.from("ai_discovery_jobs").update({...retryQueuePatch.update,metadata:{...(job.metadata||{}),report,observability,retry_decision:retryDecision,retry_queue_state:retryQueuePatch.queueState}}).eq("id",job.id);
    reports.push({job_id:job.id,run_id:runId,report,status:runStatus});
   }catch(e){
    const message=e instanceof Error?e.message:String(e),now=new Date().toISOString();
    if(runId)await admin.from("ai_discovery_runs").update({status:"failed",completed_at:now,error_summary:message}).eq("id",runId);
-   await admin.from("ai_discovery_jobs").update({status:"failed",completed_at:now,next_retry_at:new Date(Date.now()+Math.min(60,10*(job.attempts||1))*60000).toISOString(),error_message:message}).eq("id",job.id);
-   reports.push({job_id:job.id,error:message});
+   const retryDecision=evaluateDiscoveryRetry({jobId:job.id,businessId:job.business_id,attempts:Number(job.attempts||1),error:message,now:Date.now()});
+   const retryQueuePatch=buildDiscoveryRetryQueuePatch(retryDecision,now);
+   const observability=buildDiscoveryRunObservability({startedAt:started,completedAt:now,attempt:Number(job.attempts||0),providerError:message,errorKind:"worker_exception",retryDecision,queueState:retryQueuePatch.queueState});
+   await admin.from("ai_discovery_jobs").update({...retryQueuePatch.update,metadata:{...(job.metadata||{}),observability,retry_decision:retryDecision,retry_queue_state:retryQueuePatch.queueState}}).eq("id",job.id);
+   reports.push({job_id:job.id,error:message,observability});
   }
  }));
- return json({success:true,claimed:jobs.length,processed:reports,worker_version:"buyer-intent-engine-v30-multi-source-approved-customer-posts"});
+ return json({success:true,claimed:jobs.length,claim_rejected:batchSelection.rejectedCount,claim_diagnostics:batchSelection.rejected,processed:reports,worker_version:"buyer-intent-engine-v31-safe-multi-business-batches"});
 });

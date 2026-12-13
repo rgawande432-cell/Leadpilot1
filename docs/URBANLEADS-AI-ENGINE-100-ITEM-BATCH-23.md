@@ -1,0 +1,109 @@
+# UrbanLeads AI Engine — 100-item Batch 23
+
+Scope: harden the SearXNG endpoint readiness gate against unsafe URL destinations and malformed credentials. This is input validation only; DNS resolution, redirect controls and network egress enforcement remain pending.
+
+## Implemented
+- [x] Validate search provider endpoint with URL parsing before enabling it.
+- [x] Require HTTPS for SearXNG endpoint.
+- [x] Reject localhost endpoints.
+- [x] Reject localhost subdomains.
+- [x] Reject .local hostnames.
+- [x] Reject .internal hostnames.
+- [x] Reject IPv4 literal endpoints.
+- [x] Reject loopback IPv4 endpoints.
+- [x] Reject IPv6 literal endpoints.
+- [x] Reject cloud metadata link-local destinations.
+- [x] Reject embedded URL username/password credentials.
+- [x] Reject query-bearing endpoint URLs.
+- [x] Reject fragment-bearing endpoint URLs.
+- [x] Reject non-standard endpoint ports.
+- [x] Reject single-label hostnames.
+- [x] Reject malformed and blank endpoint values.
+- [x] Trim API key before validating minimum length.
+- [x] Reject whitespace-only API keys.
+- [x] Keep strict boolean checks for source enablement and terms review.
+- [x] Preserve Bluesky fallback when SearXNG endpoint fails safety validation.
+
+## Planned — not implemented
+- [ ] 21. Resolve DNS and reject private, loopback, link-local and reserved IPv4/IPv6 addresses.
+- [ ] 22. Pin provider endpoint hostnames to an explicit owner-approved allowlist.
+- [ ] 23. Revalidate redirect targets before following redirects.
+- [ ] 24. Force redirect mode to error for provider requests.
+- [ ] 25. Add outbound network egress restrictions at infrastructure layer.
+- [ ] 26. Add endpoint configuration audit trail.
+- [ ] 27. Add owner confirmation for endpoint changes.
+- [ ] 28. Add provider endpoint change notification.
+- [ ] 29. Add bounded health probe with timeout.
+- [ ] 30. Add TLS certificate and hostname verification checks.
+- [ ] 31. Add provider response content-type validation.
+- [ ] 32. Add response size limits.
+- [ ] 33. Add per-request timeout and abort handling tests.
+- [ ] 34. Add per-business provider request budgets.
+- [ ] 35. Add global provider concurrency ceiling.
+- [ ] 36. Add retry-after and backoff policy.
+- [ ] 37. Add circuit breaker and half-open recovery.
+- [ ] 38. Add source freshness SLA monitoring.
+- [ ] 39. Add provider outage alerting.
+- [ ] 40. Add per-query zero-result diagnostics.
+- [ ] 41. Add per-query duplicate-result diagnostics.
+- [ ] 42. Add qualified buyer-signal yield metrics.
+- [ ] 43. Add India state coverage metrics.
+- [ ] 44. Add PIN-code coverage metrics.
+- [ ] 45. Add category coverage metrics.
+- [ ] 46. Add language coverage metrics.
+- [ ] 47. Add public post recency distribution.
+- [ ] 48. Add evidence-quality review dashboard.
+- [ ] 49. Add owner feedback on false-positive candidates.
+- [ ] 50. Add owner feedback on missed buyer intent.
+- [ ] 51. Add synthetic provider fixture suite.
+- [ ] 52. Add mock SearXNG integration test.
+- [ ] 53. Add Bluesky contract fixture test.
+- [ ] 54. Add CI test preventing unsafe endpoint changes.
+- [ ] 55. Add CI test preventing paid provider activation.
+- [ ] 56. Add CI test preventing credential logging.
+- [ ] 57. Add CI test preventing raw contact leakage.
+- [ ] 58. Add CI test preventing unverified lead creation.
+- [ ] 59. Add staging-only provider connectivity check.
+- [ ] 60. Add provider setup health panel.
+- [ ] 61. Add clear owner-facing provider blocker descriptions.
+- [ ] 62. Add source terms-review renewal workflow.
+- [ ] 63. Add Vault key rotation workflow.
+- [ ] 64. Add Vault access audit.
+- [ ] 65. Add provider config tenant isolation tests.
+- [ ] 66. Add row-level security verification for source settings.
+- [ ] 67. Add provider disablement propagation.
+- [ ] 68. Add discovery run failure runbook.
+- [ ] 69. Add endpoint misconfiguration runbook.
+- [ ] 70. Add credential lookup failure runbook.
+- [ ] 71. Add provider quota exhaustion runbook.
+- [ ] 72. Add weekly coverage summary by state.
+- [ ] 73. Add weekly qualified-intent summary by category.
+- [ ] 74. Add conversion attribution for genuine enquiries.
+- [ ] 75. Add contact verification completion metrics.
+- [ ] 76. Add consented buyer request intake path.
+- [ ] 77. Add manual CRM creation action with explicit owner approval.
+- [ ] 78. Add database transactional idempotency for CRM creation.
+- [ ] 79. Add append-only promotion audit trail.
+- [ ] 80. Add cross-tenant promotion isolation tests.
+- [ ] 81. Add concurrency race tests for promotion.
+- [ ] 82. Add consent withdrawal race tests.
+- [ ] 83. Add suppression race tests.
+- [ ] 84. Add reviewer role revocation tests.
+- [ ] 85. Add review expiry enforcement at transaction time.
+- [ ] 86. Add data retention and deletion policy enforcement.
+- [ ] 87. Add evidence source provenance snapshots.
+- [ ] 88. Add evidence hash verification.
+- [ ] 89. Add source URL safety checks for outbound preview.
+- [ ] 90. Add operational PII redaction tests.
+- [ ] 91. Add bounded diagnostic retention.
+- [ ] 92. Add alerts for repeated endpoint validation failures.
+- [ ] 93. Add provider readiness history in owner dashboard.
+- [ ] 94. Add recovery recommendations per readiness blocker.
+- [ ] 95. Add final production-readiness checklist.
+
+## Verification and boundaries
+- Replaced permissive HTTPS-prefix validation with URL parsing and hostname/port/credential/query/fragment checks.
+- Added 23 Deno regression tests.
+- Batch 22 CI had backend success; inline JavaScript and final quality checks were still in progress when last inspected. Batch 23 CI must be checked separately.
+- No live provider endpoint was called; no DNS/redirect/egress guarantees are claimed.
+- No database migration, provider activation, paid API usage, CRM write, outreach, production deployment or PR merge.

@@ -5,6 +5,8 @@ import {
   queryCoversTargetArea,
   buildDiscoveryQueries,
   expandBuyerTerms,
+  buildTargetedPublicPostQueries,
+  selectBalancedPublicPostSearchQueries,
 } from "./query-builder.js";
 
 Deno.test("normalizes locality and city while removing state and country", () => {
@@ -89,4 +91,283 @@ Deno.test("default footwear budget lanes include common Indian price thresholds"
   for (const amount of ["₹500", "₹1000", "₹2000", "₹5000"]) {
     if (!joined.includes(amount)) throw new Error("Missing budget threshold " + amount);
   }
+});
+
+Deno.test("balanced public-post discovery covers every approved platform in one scan", () => {
+  const queries = buildTargetedPublicPostQueries("Construction services", "Pune, Maharashtra", ["construction", "builder"], []);
+  const selected = selectBalancedPublicPostSearchQueries(queries, 3, 4);
+  for (const host of ["linkedin.com/posts", "x.com", "quora.com", "bsky.app/profile"]) {
+    if (!selected.some((query) => query.includes("site:" + host))) {
+      throw new Error("Balanced discovery omitted approved platform " + host);
+    }
+  }
+  if (selected.length !== 4) throw new Error("Expected one search lane per approved platform");
+});
+
+Deno.test("construction category expansion includes Hindi and Marathi buyer vocabulary", () => {
+  const expanded = expandBuyerTerms("Construction services", ["Construction"], []);
+  for (const term of ["बांधकाम", "घर बांधायचं", "कंत्राटदार", "घर बनवाना"]) {
+    if (!expanded.includes(term)) throw new Error("Construction expansion missing " + term);
+  }
+});
+
+Deno.test("construction searches target direct home-build demand and suppress promotional noise", () => {
+  const queries = buildTargetedPublicPostQueries(
+    "Construction services", "Pune, Maharashtra", ["construction", "builder"], [],
+  );
+  const joined = queries.join("\n").toLowerCase();
+  for (const phrase of ["looking to build my own house", "ghar banwana hai", "मुझे घर बनवाना है", "मला घर बांधायचे आहे", "बांधकामासाठी कंत्राटदार हवा"]) {
+    if (!joined.includes(phrase.toLowerCase())) throw new Error("Missing construction buyer phrase: " + phrase);
+  }
+  if (!joined.includes("-testimonial") || !joined.includes("-completed") || !joined.includes("-portfolio")) {
+    throw new Error("Construction queries must exclude common promotional content");
+  }
+});
+
+
+Deno.test("balanced platform selection keeps one location across all platform lanes", () => {
+  const areas = "Baner, Pune, Maharashtra;Wakad, Pune, Maharashtra;Andheri, Mumbai, Maharashtra";
+  const queries = buildTargetedPublicPostQueries("Construction services", areas, ["builder"], []);
+  const selected = selectBalancedPublicPostSearchQueries(queries, 0, 4);
+  const prefixes = new Set(selected.map(query => query.match(/^"([^"]+)"/)?.[1]));
+  if (prefixes.size !== 1) throw new Error("A scan mixed different location targets");
+});
+
+Deno.test("balanced platform selection rotates to the next configured location", () => {
+  const areas = "Baner, Pune, Maharashtra;Wakad, Pune, Maharashtra;Andheri, Mumbai, Maharashtra";
+  const queries = buildTargetedPublicPostQueries("Construction services", areas, ["builder"], []);
+  const first = selectBalancedPublicPostSearchQueries(queries, 0, 4);
+  const second = selectBalancedPublicPostSearchQueries(queries, 4, 4);
+  if (first[0] === second[0]) throw new Error("Location rotation did not change the selected query");
+  if (!second.some(query => query.startsWith('"Wakad Pune" '))) throw new Error("Second scan did not include Wakad Pune");
+});
+
+Deno.test("balanced platform selection eventually covers every configured target", () => {
+  const areas = "Baner, Pune, Maharashtra;Wakad, Pune, Maharashtra;Andheri, Mumbai, Maharashtra";
+  const queries = buildTargetedPublicPostQueries("Construction services", areas, ["builder"], []);
+  const observed = new Set();
+  for (let seed = 0; seed < 12; seed += 4) {
+    for (const query of selectBalancedPublicPostSearchQueries(queries, seed, 4)) observed.add(query.match(/^"([^"]+)"/)?.[1]);
+  }
+  for (const location of ["Baner Pune", "Wakad Pune", "Andheri Mumbai"]) {
+    if (!observed.has(location)) throw new Error("Location rotation never selected " + location);
+  }
+});
+
+Deno.test("balanced platform selection remains capped at requested host count", () => {
+  const queries = buildTargetedPublicPostQueries("AC repair", "Pune", ["AC repair"], []);
+  if (selectBalancedPublicPostSearchQueries(queries, 0, 2).length !== 2) throw new Error("Host limit was ignored");
+});
+
+Deno.test("balanced platform selection handles empty query list", () => {
+  if (selectBalancedPublicPostSearchQueries([], 1, 4).length !== 0) throw new Error("Empty input produced queries");
+});
+
+Deno.test("balanced platform selection tolerates non-array input", () => {
+  if (selectBalancedPublicPostSearchQueries(null, 1, 4).length !== 0) throw new Error("Invalid input produced queries");
+});
+
+Deno.test("balanced platform selection never emits duplicate queries", () => {
+  const queries = buildTargetedPublicPostQueries("Construction services", "Pune", ["builder"], []);
+  const selected = selectBalancedPublicPostSearchQueries(queries, 7, 4);
+  if (new Set(selected).size !== selected.length) throw new Error("Duplicate query selected");
+});
+
+Deno.test("balanced platform selection preserves site restrictions", () => {
+  const queries = buildTargetedPublicPostQueries("Construction services", "Pune", ["builder"], []);
+  const selected = selectBalancedPublicPostSearchQueries(queries, 0, 4);
+  if (selected.some(query => !/site:(linkedin\.com\/posts|x\.com|quora\.com|bsky\.app\/profile)/.test(query))) throw new Error("Unrestricted query selected");
+});
+
+Deno.test("location rotation is deterministic for the same seed", () => {
+  const queries = buildTargetedPublicPostQueries("Construction services", "Pune;Mumbai", ["builder"], []);
+  const a = selectBalancedPublicPostSearchQueries(queries, 13, 4);
+  const b = selectBalancedPublicPostSearchQueries(queries, 13, 4);
+  if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error("Same seed produced different selection");
+});
+
+Deno.test("location rotation changes deterministically with seed", () => {
+  const queries = buildTargetedPublicPostQueries("Construction services", "Pune;Mumbai", ["builder"], []);
+  const a = selectBalancedPublicPostSearchQueries(queries, 0, 4);
+  const b = selectBalancedPublicPostSearchQueries(queries, 4, 4);
+  if (JSON.stringify(a) === JSON.stringify(b)) throw new Error("Different location seed produced identical selection");
+});
+
+Deno.test("single-location selection does not invent another target", () => {
+  const queries = buildTargetedPublicPostQueries("Construction services", "Pune, Maharashtra", ["builder"], []);
+  const selected = selectBalancedPublicPostSearchQueries(queries, 15, 4);
+  if (selected.some(query => !query.startsWith('"Pune" '))) throw new Error("Unexpected location in selected queries");
+});
+
+Deno.test("location selection cycles back after all configured targets", () => {
+  const queries = buildTargetedPublicPostQueries("Construction services", "Pune;Mumbai", ["builder"], []);
+  const first = selectBalancedPublicPostSearchQueries(queries, 0, 4);
+  const cycle = selectBalancedPublicPostSearchQueries(queries, 8, 4);
+  if (!cycle.every(query => query.startsWith('"Pune" '))) throw new Error("Location cycle did not wrap to Pune");
+});
+
+Deno.test("rotating locations does not remove Hindi construction intent", () => {
+  const queries = buildTargetedPublicPostQueries("Construction services", "Pune;Mumbai", ["builder"], []);
+  const selected = selectBalancedPublicPostSearchQueries(queries, 8, 4);
+  if (!queries.some(query => /घर बनवाना|मकान बनवाना|मला घर बांधायचे/.test(query))) throw new Error("Hindi/Marathi buyer intent missing from query pool");
+});
+
+Deno.test("rotating locations does not remove Marathi construction intent", () => {
+  const queries = buildTargetedPublicPostQueries("Construction services", "Pune;Mumbai", ["builder"], []);
+  const selected = selectBalancedPublicPostSearchQueries(queries, 12, 4);
+  if (!queries.some(query => /मला घर बांधायचे|घर बांधायचं/.test(query))) throw new Error("Marathi buyer intent missing from query pool");
+});
+
+Deno.test("all four approved social hosts remain represented after location rotation", () => {
+  const queries = buildTargetedPublicPostQueries("AC repair", "Pune;Mumbai", ["AC repair"], []);
+  const selected = selectBalancedPublicPostSearchQueries(queries, 5, 4);
+  for (const host of ["linkedin.com/posts", "x.com", "quora.com", "bsky.app/profile"]) {
+    if (!selected.some(query => query.includes("site:" + host))) throw new Error("Host missing after rotation: " + host);
+  }
+});
+
+Deno.test("location rotation works with a zero host limit safely", () => {
+  const queries = buildTargetedPublicPostQueries("AC repair", "Pune", ["AC repair"], []);
+  if (selectBalancedPublicPostSearchQueries(queries, 0, 0).length !== 0) throw new Error("Zero host limit not respected");
+});
+
+Deno.test("location rotation accepts negative seeds deterministically", () => {
+  const queries = buildTargetedPublicPostQueries("AC repair", "Pune;Mumbai", ["AC repair"], []);
+  const selected = selectBalancedPublicPostSearchQueries(queries, -4, 4);
+  if (selected.length !== 4) throw new Error("Negative seed broke selection");
+});
+
+Deno.test("location rotation handles decimal seeds", () => {
+  const queries = buildTargetedPublicPostQueries("AC repair", "Pune;Mumbai", ["AC repair"], []);
+  if (selectBalancedPublicPostSearchQueries(queries, 3.5, 4).length !== 4) throw new Error("Decimal seed broke selection");
+});
+
+Deno.test("non-location query prefixes remain selectable", () => {
+  const queries = ["site:x.com need builder", "site:quora.com need builder"];
+  const selected = selectBalancedPublicPostSearchQueries(queries, 0, 2);
+  if (selected.length !== 2) throw new Error("Queries without location prefix were dropped");
+});
+
+Deno.test("location-aware query rotation retains buyer-only exclusions", () => {
+  const queries = buildTargetedPublicPostQueries("Construction services", "Pune;Mumbai", ["builder"], []);
+  const selected = selectBalancedPublicPostSearchQueries(queries, 4, 4).join(" ").toLowerCase();
+  for (const term of ["-jobs", "-testimonial", "-completed", "-portfolio"]) {
+    if (!selected.includes(term)) throw new Error("Promotional/job-noise exclusion missing: " + term);
+  }
+  for (const buyerTerm of ["-hiring", "-tender", "-supplier", "-vendor", "-subcontractor"]) {
+    if (selected.includes(buyerTerm)) throw new Error("Potential buyer wording was broadly excluded: " + buyerTerm);
+  }
+});
+
+
+Deno.test("targeted buyer queries do not exclude supplier-seeking demand", () => {
+ const queries=buildTargetedPublicPostQueries("industrial supplier", "Pune", ["industrial valves"], []);
+ const joined=queries.join(" ").toLowerCase();
+ for(const phrase of ["need a supplier","looking for a manufacturer","need a wholesale supplier","looking for a distributor","need a vendor for bulk supply"]) {
+  if(!joined.includes(phrase)) throw new Error("Missing procurement buyer phrase: "+phrase);
+ }
+ if(joined.includes("-supplier")||joined.includes("-vendor")) throw new Error("Procurement demand is excluded by a negative term");
+});
+
+Deno.test("targeted buyer queries do not exclude contractor-hiring demand", () => {
+ const joined=buildTargetedPublicPostQueries("construction services","Pune",["builder"],[]).join(" ").toLowerCase();
+ if(!joined.includes("need a contractor")) throw new Error("Contractor demand phrase missing");
+ if(joined.includes("-hiring")) throw new Error("Broad hiring exclusion may hide buyer requests");
+});
+
+Deno.test("targeted searches retain valid procurement tender wording", () => {
+ const joined=buildTargetedPublicPostQueries("industrial equipment","Pune",["industrial equipment"],[]).join(" ").toLowerCase();
+ if(joined.includes("-tender")) throw new Error("Procurement tender demand was broadly excluded");
+});
+
+Deno.test("targeted queries still suppress job and recruitment noise", () => {
+ const joined=buildTargetedPublicPostQueries("home services","Pune",["plumbing"],[]).join(" ").toLowerCase();
+ for(const noise of ["-jobs","-careers","-vacancies","-recruitment"]) if(!joined.includes(noise)) throw new Error("Missing noise exclusion "+noise);
+});
+
+Deno.test("healthcare query pack covers doctor and clinic demand", () => {
+ const joined=buildTargetedPublicPostQueries("healthcare clinic","Pune",["healthcare"],[]).join(" ").toLowerCase();
+ for(const phrase of ["looking for a doctor","recommend a nearby clinic","need a dentist appointment"]) if(!joined.includes(phrase)) throw new Error("Missing healthcare intent "+phrase);
+});
+
+Deno.test("medical query pack covers diagnostic and physiotherapy demand", () => {
+ const joined=buildTargetedPublicPostQueries("medical diagnostic centre","Pune",["diagnostic"],[]).join(" ").toLowerCase();
+ for(const phrase of ["looking for diagnostic tests","need a physiotherapist"]) if(!joined.includes(phrase)) throw new Error("Missing medical intent "+phrase);
+});
+
+Deno.test("cleaning query pack covers home and deep-clean demand", () => {
+ const joined=buildTargetedPublicPostQueries("home cleaning","Pune",["cleaning"],[]).join(" ").toLowerCase();
+ for(const phrase of ["need home cleaning service","request a deep cleaning quote"]) if(!joined.includes(phrase)) throw new Error("Missing cleaning intent "+phrase);
+});
+
+Deno.test("pest-control query pack covers explicit service requests", () => {
+ const joined=buildTargetedPublicPostQueries("pest control","Pune",["pest control"],[]).join(" ").toLowerCase();
+ if(!joined.includes("looking for pest control")) throw new Error("Pest-control intent missing");
+});
+
+Deno.test("real-estate query pack covers purchase and rental demand", () => {
+ const joined=buildTargetedPublicPostQueries("real estate","Pune",["property"],[]).join(" ").toLowerCase();
+ for(const phrase of ["looking to buy a flat","need a rental apartment","request a property viewing"]) if(!joined.includes(phrase)) throw new Error("Missing real-estate intent "+phrase);
+});
+
+Deno.test("property query pack covers budget-qualified demand", () => {
+ const joined=buildTargetedPublicPostQueries("property consultant","Pune",["property"],[]).join(" ").toLowerCase();
+ if(!joined.includes("looking for property in my budget")) throw new Error("Budget-qualified property intent missing");
+});
+
+Deno.test("legal services query pack covers lawyer demand", () => {
+ const joined=buildTargetedPublicPostQueries("legal services","Pune",["lawyer"],[]).join(" ").toLowerCase();
+ if(!joined.includes("looking for a lawyer")) throw new Error("Lawyer intent missing");
+});
+
+Deno.test("accounting query pack covers CA and tax consultant demand", () => {
+ const joined=buildTargetedPublicPostQueries("chartered accountant","Pune",["accountant"],[]).join(" ").toLowerCase();
+ for(const phrase of ["need a chartered accountant","looking for a tax consultant"]) if(!joined.includes(phrase)) throw new Error("Missing accounting intent "+phrase);
+});
+
+Deno.test("event services query pack covers photography and decoration", () => {
+ const joined=buildTargetedPublicPostQueries("event services","Pune",["event"],[]).join(" ").toLowerCase();
+ for(const phrase of ["looking for a wedding photographer","need an event decorator"]) if(!joined.includes(phrase)) throw new Error("Missing event intent "+phrase);
+});
+
+Deno.test("wedding query pack covers event-planning quote requests", () => {
+ const joined=buildTargetedPublicPostQueries("wedding planner","Pune",["wedding"],[]).join(" ").toLowerCase();
+ if(!joined.includes("request an event planning quote")) throw new Error("Event quote intent missing");
+});
+
+Deno.test("packers and movers query pack covers household relocation", () => {
+ const joined=buildTargetedPublicPostQueries("packers and movers","Pune",["packers"],[]).join(" ").toLowerCase();
+ for(const phrase of ["need packers and movers","looking for home relocation service"]) if(!joined.includes(phrase)) throw new Error("Missing relocation intent "+phrase);
+});
+
+Deno.test("office relocation query pack covers commercial moving demand", () => {
+ const joined=buildTargetedPublicPostQueries("office shifting services","Pune",["relocation"],[]).join(" ").toLowerCase();
+ if(!joined.includes("need office shifting service")) throw new Error("Office shifting intent missing");
+});
+
+Deno.test("professional services query pack covers consultation requests", () => {
+ const joined=buildTargetedPublicPostQueries("professional services","Pune",["professional service"],[]).join(" ").toLowerCase();
+ if(!joined.includes("request a professional service consultation")) throw new Error("Consultation intent missing");
+});
+
+Deno.test("all newly added category packs preserve the requested locality", () => {
+ const categories=["healthcare clinic","home cleaning","real estate","legal services","event services","packers and movers"];
+ for(const category of categories) {
+  const queries=buildTargetedPublicPostQueries(category,"Baner, Pune, Maharashtra",[category],[]);
+  if(!queries.length||queries.some(query=>!query.startsWith('"Baner Pune" '))) throw new Error("Location scope drift for "+category);
+ }
+});
+
+Deno.test("all targeted buyer queries remain within provider query length cap", () => {
+ const categories=["healthcare clinic","home cleaning","real estate","legal services","event services","packers and movers","industrial supplier","construction services"];
+ for(const category of categories) {
+  const queries=buildTargetedPublicPostQueries(category,"Baner, Pune, Maharashtra",[category],[]);
+  if(queries.some(query=>query.length>220)) throw new Error("Query exceeds provider limit for "+category);
+ }
+});
+
+Deno.test("targeted category search remains balanced across all approved public-post hosts", () => {
+ const queries=buildTargetedPublicPostQueries("healthcare clinic","Pune",["healthcare"],[]);
+ const selected=selectBalancedPublicPostSearchQueries(queries,5,4);
+ for(const host of ["linkedin.com/posts","x.com","quora.com","bsky.app/profile"]) if(!selected.some(query=>query.includes("site:"+host))) throw new Error("Missing host "+host);
 });

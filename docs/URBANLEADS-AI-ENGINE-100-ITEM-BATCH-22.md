@@ -1,0 +1,112 @@
+# UrbanLeads AI Engine — 100-item Batch 22
+
+Scope: provider-readiness transparency for the existing free-first public customer-post discovery worker. This batch does not create leads or activate providers; it reports why SearXNG/Bluesky are or are not approved for use.
+
+## Implemented
+- [x] Create a dedicated provider-readiness policy for free public-post sources.
+- [x] Require explicit SearXNG source enablement.
+- [x] Require SearXNG terms review.
+- [x] Require successful Vault credential lookup.
+- [x] Require a non-empty SearXNG credential of minimum length.
+- [x] Require HTTPS for the configured SearXNG endpoint.
+- [x] Require explicit Bluesky source enablement.
+- [x] Require Bluesky terms review.
+- [x] Aggregate independent blockers instead of hiding the first failure.
+- [x] Expose provider readiness per source in discovery run reports.
+- [x] Expose the selected primary provider in diagnostics.
+- [x] Prefer SearXNG when both approved providers are ready.
+- [x] Fall back to Bluesky when SearXNG is not ready.
+- [x] Keep discovery disabled when no approved source is ready.
+- [x] Keep Tavily disabled under the free-first policy.
+- [x] Never return provider credentials in diagnostics.
+- [x] Preserve independent readiness when one provider fails.
+- [x] Reject non-string and malformed credential inputs.
+- [x] Require strict boolean approval flags.
+- [x] Add regression coverage for readiness, blockers, ordering, fallback, secrecy and immutability.
+
+## Planned — not implemented in this batch
+- [ ] 21. Add a provider setup health panel for business owners.
+- [ ] 22. Show actionable missing-configuration reasons in the admin console.
+- [ ] 23. Add an authenticated provider connection test endpoint.
+- [ ] 24. Add a bounded provider latency probe.
+- [ ] 25. Add provider response-shape contract tests.
+- [ ] 26. Add provider URL allowlist validation.
+- [ ] 27. Add endpoint redirect restrictions.
+- [ ] 28. Add SSRF protection for configurable search endpoints.
+- [ ] 29. Add request timeout policy per provider.
+- [ ] 30. Add response body size limits.
+- [ ] 31. Add provider concurrency limits.
+- [ ] 32. Add per-business query budgets.
+- [ ] 33. Add shared free-tier request accounting.
+- [ ] 34. Add provider retry-after parsing.
+- [ ] 35. Add provider circuit-breaker recovery checks.
+- [ ] 36. Add source freshness SLA metrics.
+- [ ] 37. Add daily source availability summaries.
+- [ ] 38. Add alerts when all approved sources are unavailable.
+- [ ] 39. Add source enablement audit history.
+- [ ] 40. Add terms-review expiry policy.
+- [ ] 41. Add owner confirmation before source enablement.
+- [ ] 42. Add secure Vault credential rotation workflow.
+- [ ] 43. Add credential last-rotated timestamp.
+- [ ] 44. Add provider credential permission audit.
+- [ ] 45. Add test fixtures for provider outage modes.
+- [ ] 46. Add integration tests against a mock SearXNG server.
+- [ ] 47. Add integration tests against Bluesky response fixtures.
+- [ ] 48. Add per-query empty-result diagnostics.
+- [ ] 49. Add per-query duplicate-result diagnostics.
+- [ ] 50. Add provider-specific qualified-signal conversion metrics.
+- [ ] 51. Add search coverage rotation metrics by Indian state.
+- [ ] 52. Add coverage gaps dashboard.
+- [ ] 53. Add city and PIN-code coverage validation.
+- [ ] 54. Add language-aware query coverage metrics.
+- [ ] 55. Add category-level query coverage metrics.
+- [ ] 56. Add source publication-date quality metrics.
+- [ ] 57. Add malformed URL rejection counters.
+- [ ] 58. Add post-author identity uncertainty indicator.
+- [ ] 59. Add buyer-intent false-positive feedback loop.
+- [ ] 60. Add owner review queue SLA tracking.
+- [ ] 61. Add verified-contact conversion tracking.
+- [ ] 62. Add genuine enquiry attribution.
+- [ ] 63. Add conversion outcome capture.
+- [ ] 64. Add CRM creation only after separate explicit owner action.
+- [ ] 65. Add transactional idempotency in the database.
+- [ ] 66. Add duplicate event unique constraints.
+- [ ] 67. Add tenant-isolated provider configuration.
+- [ ] 68. Add row-level security tests for source settings.
+- [ ] 69. Add provider access revocation propagation.
+- [ ] 70. Add audit events for provider enable/disable.
+- [ ] 71. Add CI test preventing paid provider activation.
+- [ ] 72. Add CI test preventing credential logging.
+- [ ] 73. Add CI test preventing raw contact leakage.
+- [ ] 74. Add CI test preventing unverified lead creation.
+- [ ] 75. Add synthetic end-to-end discovery pipeline tests.
+- [ ] 76. Add staging-only provider smoke tests.
+- [ ] 77. Add production readiness gate for provider connectivity.
+- [ ] 78. Add runbook for SearXNG outages.
+- [ ] 79. Add runbook for Bluesky API outages.
+- [ ] 80. Add runbook for credential lookup failure.
+- [ ] 81. Add runbook for terms-review expiry.
+- [ ] 82. Add provider-specific recovery recommendations.
+- [ ] 83. Add source-health trend charts.
+- [ ] 84. Add weekly coverage report by state.
+- [ ] 85. Add category-level demand discovery report.
+- [ ] 86. Add free-source cost and quota reporting.
+- [ ] 87. Add provider error taxonomy.
+- [ ] 88. Add alert suppression for transient failures.
+- [ ] 89. Add bounded diagnostic retention.
+- [ ] 90. Add PII-safe structured logging.
+- [ ] 91. Add API-level authorization tests for admin diagnostics.
+- [ ] 92. Add rate limiting for provider probes.
+- [ ] 93. Add replay protection for provider test endpoint.
+- [ ] 94. Add deployment health check for required env vars.
+- [ ] 95. Add migration plan for provider configuration normalization.
+- [ ] 96. Add backward-compatibility tests for existing source rows.
+- [ ] 97. Add operator checklist for activating a new free provider.
+- [ ] 98. Add owner-facing explanation of why no leads were produced.
+
+## Validation and boundaries
+- Added 22 Deno regression tests in `discovery-provider-readiness-policy.test.js`.
+- Worker now includes `provider_readiness` in the run report; this reveals configuration blockers without exposing secrets.
+- CI must be checked on the latest Batch 22 commit before claiming success.
+- No Supabase database changes, provider activation, paid API usage, CRM writes, outreach, merge, or production deployment.
+- Provider diagnostics are code-level only; no live external provider test was run in this batch.

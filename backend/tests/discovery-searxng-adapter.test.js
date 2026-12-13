@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { searchSearxngCustomerPosts, searchSearxngRawResults } from "../../supabase/functions/leadpilot-discovery-worker/searxng-adapter.js";
 
 function response(results, status = 200, extra = {}) {
-  return { ok: status >= 200 && status < 300, status, json: async () => ({ results, ...extra }) };
+  return new Response(JSON.stringify({ results, ...extra }), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8" },
+  });
 }
 
 test("normalizes SearXNG results and keeps only relevant supported public customer-post URLs", async () => {
@@ -39,7 +42,7 @@ test("requires a valid HTTPS endpoint, access token, and a non-empty query", asy
 
 test("reports HTTP and malformed SearXNG responses", async () => {
   await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://search.example.org", "test-token", async () => response([], 503)), /HTTP 503/);
-  await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://search.example.org", "test-token", async () => ({ ok: true, json: async () => ({}) })), /missing results/);
+  await assert.rejects(() => searchSearxngCustomerPosts("builder", "https://search.example.org", "test-token", async () => new Response("{}", { headers: { "content-type": "application/json" } })), /missing results/);
 });
 
 test("caps long provider queries at the gateway's 450-character limit", async () => {

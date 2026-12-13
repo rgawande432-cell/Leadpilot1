@@ -8,14 +8,14 @@ export function expandBuyerTerms(category,terms=[],services=[]){
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
   add("digital marketing","marketing agency","SEO","search engine optimization","social media marketing","social media manager","Google Ads","PPC","lead generation","branding","online marketing");
  if(/construct|builder|contractor|civil|house|home building|renovat|flat development/.test(text))
-  add("builder","contractor","civil contractor","house construction","home construction","home builder","renovation","ghar banwana","ghar banane ke liye","मकान बनवाना","घर बनवाना");
+  add("builder","contractor","civil contractor","house construction","home construction","home builder","renovation","ghar banwana","ghar banane ke liye","मकान बनवाना","घर बनवाना","बांधकाम","घर बांधायचं","घर बांधायचे","बांधकामासाठी कॉन्ट्रॅक्टर","कंत्राटदार","बिल्डर","घर दुरुस्ती","नूतनीकरण","घर का निर्माण","मकान बनवाना है","निर्माण कार्य");
  if(/shoe|footwear|sneaker|sandals|slipper|जूता|चप्पल/.test(text))
   add("shoes","footwear","sneakers","sports shoes","running shoes","formal shoes","sandals","slippers","जूते","चप्पल");
  if(/fashion|apparel|clothing|garment|boutique|dress|साड़ी|कपड़े/.test(text))
   add("clothing","garments","fashion wear","women's clothing","men's clothing","kids clothing","boutique","saree","dress material","कपड़े","साड़ी");
  if(/mobile|smartphone|phone|laptop|computer|electronics|gadget/.test(text))
   add("mobile phone","smartphone","laptop","computer","electronics","mobile shop","phone repair","मोबाइल","लैपटॉप");
- if(/furniture|sofa|bed|wardrobe|interior/.test(text))
+ if(/furniture|sofa|bed|wardrobe/.test(text))
   add("furniture","sofa","bed","wardrobe","modular kitchen","home furniture","interior design","फर्नीचर","सोफा");
  if(/appliance|refrigerator|fridge|washing machine|air conditioner|ac repair/.test(text))
   add("home appliances","refrigerator","washing machine","air conditioner","AC repair","appliance repair");
@@ -33,6 +33,16 @@ export function expandBuyerTerms(category,terms=[],services=[]){
   add("catering service","food order","restaurant","bakery","custom cake");
  if(/car repair|automobile|garage|vehicle service|bike repair/.test(text))
   add("car repair","bike repair","vehicle servicing","garage","mechanic");
+ if(/water purifier|ro purifier|water filter|water treatment/.test(text))
+  add("RO water purifier","water purifier installation","water filter","RO service","water purifier repair","AMC for water purifier");
+ if(/cctv|surveillance|security camera|video camera/.test(text))
+  add("CCTV camera","CCTV installation","security camera installation","surveillance system","CCTV repair","home security camera");
+ if(/broadband|internet service|wifi|wi-fi|fiber internet/.test(text))
+  add("broadband connection","fiber internet","WiFi installation","internet service provider","new internet connection","broadband plan");
+ if(/interior design|interior designer|modular kitchen|home decor/.test(text))
+  add("interior designer","home interior design","modular kitchen design","wardrobe design","living room interior","interior renovation");
+ if(/appliance repair|refrigerator|fridge|washing machine|air conditioner|ac repair/.test(text))
+  add("refrigerator repair","washing machine repair","AC repair service","appliance technician","home appliance service","appliance installation");
  return cleanBusinessTerms([...(terms||[]),...(services||[]),...extras]);
 }
 export function normalizeSearchArea(area){
@@ -67,6 +77,51 @@ function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
    `${a} ("looking for a civil contractor" OR "need home renovation" OR "renovation contractor")`,
    `${a} ("planning to build my house" OR "want to construct my home")`,
    `${a} ("need a builder" OR "construction work") (recommend OR suggest OR quote)`
+  ]);
+ if(/water purifier|ro purifier|water filter|water treatment/.test(text))
+  return clean([
+   `${a} ("need RO water purifier installation" OR "looking for water purifier repair")`,
+   `${a} ("need water filter service" OR "request water purifier AMC quotation")`,
+   `${a} ("RO purifier price" OR "water purifier installation cost")`,
+   `${a} ("मुझे RO चाहिए" OR "मला water purifier पाहिजे")`,
+   `${a} ("water purifier service required" OR "need RO technician")`,
+   `${a} ("looking to buy water purifier" OR "need a water filter")`
+  ]);
+ if(/cctv|surveillance|security camera|video camera/.test(text))
+  return clean([
+   `${a} ("need CCTV camera installation" OR "looking for CCTV repair service")`,
+   `${a} ("request security camera installation quote" OR "need home surveillance")`,
+   `${a} ("CCTV installation cost" OR "security camera quotation")`,
+   `${a} ("मुझे CCTV लगवाना है" OR "मला CCTV installation पाहिजे")`,
+   `${a} ("CCTV technician required" OR "need camera repair")`,
+   `${a} ("looking to install CCTV at home" OR "need office CCTV")`
+  ]);
+ if(/broadband|internet service|wifi|wi-fi|fiber internet/.test(text))
+  return clean([
+   `${a} ("need a new broadband connection" OR "looking for fiber internet provider")`,
+   `${a} ("request home WiFi installation" OR "need internet connection in my area")`,
+   `${a} ("broadband plan price" OR "fiber connection quotation")`,
+   `${a} ("मुझे broadband चाहिए" OR "मला internet connection पाहिजे")`,
+   `${a} ("internet service required" OR "need WiFi technician")`,
+   `${a} ("looking for broadband installation" OR "need a new fiber connection")`
+  ]);
+ if(/interior design|interior designer|modular kitchen|home decor/.test(text))
+  return clean([
+   `${a} ("looking for a home interior designer" OR "need modular kitchen quotation")`,
+   `${a} ("request home renovation estimate" OR "need wardrobe design")`,
+   `${a} ("interior design budget" OR "modular kitchen cost")`,
+   `${a} ("मुझे interior designer चाहिए" OR "मला modular kitchen पाहिजे")`,
+   `${a} ("interior designer required" OR "need home renovation quote")`,
+   `${a} ("looking to redesign my home" OR "need living room interior")`
+  ]);
+ if(/appliance repair|refrigerator|fridge|washing machine|air conditioner|ac repair/.test(text))
+  return clean([
+   `${a} ("need refrigerator repair technician" OR "looking for washing machine repair")`,
+   `${a} ("need AC repair service at home" OR "request home appliance repair")`,
+   `${a} ("appliance repair cost" OR "AC service quotation")`,
+   `${a} ("मुझे fridge repair चाहिए" OR "मला washing machine repair पाहिजे")`,
+   `${a} ("appliance technician required" OR "need refrigerator service")`,
+   `${a} ("looking for home appliance repair" OR "need AC technician")`
   ]);
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
   return clean([
@@ -130,7 +185,17 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
   ];
  } else if (/mobile|smartphone|phone|laptop|computer|electronics|gadget/.test(context)) {
   intents = ["looking to buy a smartphone","need a laptop within my budget","recommend an electronics shop","request an electronics price quote"];
- } else if (/furniture|sofa|bed|wardrobe|interior/.test(context)) {
+ } else if (/water purifier|ro purifier|water filter|water treatment/.test(context)) {
+  intents = ["need RO water purifier installation", "looking for water purifier repair", "need water filter service", "request water purifier AMC quotation"];
+ } else if (/cctv|surveillance|security camera|video camera/.test(context)) {
+  intents = ["need CCTV camera installation", "looking for CCTV repair service", "request security camera installation quote", "need a home surveillance system"];
+ } else if (/broadband|internet service|wifi|wi-fi|fiber internet/.test(context)) {
+  intents = ["need a new broadband connection", "looking for fiber internet provider", "request home WiFi installation", "need internet connection in my area"];
+ } else if (/interior design|interior designer|modular kitchen|home decor/.test(context)) {
+  intents = ["looking for a home interior designer", "need modular kitchen quotation", "request home renovation estimate", "need wardrobe and living room design"];
+ } else if (/appliance repair|refrigerator|fridge|washing machine|air conditioner|ac repair/.test(context)) {
+  intents = ["need refrigerator repair technician", "looking for washing machine repair", "need AC repair service at home", "request home appliance repair"];
+ } else if (/furniture|sofa|bed|wardrobe/.test(context)) {
   intents = ["looking to buy a sofa","need home furniture","recommend a furniture shop","request a furniture quotation"];
  } else if (/plumb|electrician|electrical|wiring|home service/.test(context)) {
   intents = ["need a plumber at home","looking for an electrician","request a home repair quote","recommend a reliable home service"];
@@ -147,6 +212,7 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  } else if (/jewell|gold|diamond|silver/.test(context)) {
   intents = ["looking to buy gold jewellery","need a jeweller recommendation","looking for a diamond ring","request a jewellery price quote"];
  }
+ intents = [...intents, ...regionalBuyerIntents(subject)];
  const queries = [];
  for (const target of targets) {
   for (const intent of intents) {
@@ -258,13 +324,27 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  }
  const constructionCategory=/construction|builder|contractor|house|home building|renovat/i.test(safeCategory+" "+main.join(" "));
  const finalLanes=constructionCategory?lanes:[...lanes.slice(0,1),supplierBuyerLane,...lanes.slice(1)];
- return [...new Set(finalLanes.map(q=>(q+exclude+(q===supplierBuyerLane?" -subcontractor -labour -tender":" -subcontractor -supplier -vendor -labour -tender")).replace(/\\s+/g," ").trim()))].slice(0,25);
+ return [...new Set(finalLanes.map(q=>(q+exclude+(q===supplierBuyerLane?" -subcontractor -labour -tender":" -subcontractor -supplier -vendor -labour -tender")).replace(/\s+/g," ").trim()))].slice(0,25);
 }
 /**
  * Build source-specific search-engine queries for public customer-authored posts.
  * Each configured target area receives a lane on every approved public-post domain.
  * URL policy, freshness and buyer-intent checks still gate prospect qualification.
  */
+function regionalBuyerIntents(subject) {
+ const value=String(subject||"local service").trim().slice(0,48);
+ return [
+  "मुझे "+value+" चाहिए",
+  "मुझे "+value+" के लिए कीमत बताएं",
+  "मला "+value+" पाहिजे",
+  "मला "+value+" साठी कोटेशन हवे आहे",
+  "mujhe "+value+" chahiye",
+  "mujhe "+value+" ka price chahiye",
+  "mala "+value+" pahije",
+  "mala "+value+" sathi quotation pahije"
+ ];
+}
+
 export function buildTargetedPublicPostQueries(category, area, terms = [], services = []) {
  const targets=String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean);
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
@@ -274,14 +354,14 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
   intents=["need digital marketing","need SEO services","looking for marketing agency","need social media manager"];
  else if(/construct|builder|contractor|civil|house|home building|renovat/.test(text))
-  intents=["need a builder","need a contractor","house construction quote","need home renovation"];
+  intents=["need a builder","need a contractor","house construction quote","need home renovation","looking to build my own house","looking for a contractor to build my house","ghar banwana hai","ghar banane ke liye contractor chahiye","मुझे घर बनवाना है","मकान बनवाना है","मला घर बांधायचे आहे","घर बांधायचं आहे","बांधकामासाठी कंत्राटदार हवा","घराच्या बांधकामासाठी कॉन्ट्रॅक्टर हवा"];
+ else if(/manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(text))
+  intents=["need a supplier","looking for a manufacturer","need a wholesale supplier","request a bulk quotation","looking for a distributor","need a vendor for bulk supply"];
  else if(/shoe|footwear|sneaker|sandals|slipper/.test(text))
   intents=["looking to buy shoes","need sports shoes","where can I buy footwear","shoe shop recommendation"];
- else if(/manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(text))
-  intents=["need a supplier","looking for a manufacturer","need a wholesale supplier","request a bulk quotation"];
  else if(/mobile|smartphone|phone|laptop|computer|electronics|gadget/.test(text))
   intents=["looking to buy a smartphone","need a laptop within my budget","recommend an electronics shop","request an electronics price quote"];
- else if(/furniture|sofa|bed|wardrobe|interior/.test(text))
+ else if(/furniture|sofa|bed|wardrobe/.test(text))
   intents=["looking to buy a sofa","need home furniture","recommend a furniture shop","request a furniture quotation"];
  else if(/plumb|electrician|electrical|wiring|home service/.test(text))
   intents=["need a plumber at home","looking for an electrician","request a home repair quote","recommend a reliable home service"];
@@ -293,17 +373,41 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
   intents=["looking for a caterer","need a bakery for a custom cake","recommend a restaurant","request a catering quote"];
  else if(/car repair|automobile|garage|vehicle service|bike repair/.test(text))
   intents=["need a car mechanic","looking for bike repair","recommend a vehicle service centre","request a car repair quote"];
+ else if(/water purifier|ro purifier|water filter|water treatment/.test(text))
+  intents=["need RO water purifier installation","looking for water purifier repair","need water filter service","request water purifier AMC quotation"];
+ else if(/cctv|surveillance|security camera|video camera/.test(text))
+  intents=["need CCTV camera installation","looking for CCTV repair service","request security camera installation quote","need a home surveillance system"];
+ else if(/broadband|internet service|wifi|wi-fi|fiber internet/.test(text))
+  intents=["need a new broadband connection","looking for fiber internet provider","request home WiFi installation","need internet connection in my area"];
+ else if(/interior design|interior designer|modular kitchen|home decor/.test(text))
+  intents=["looking for a home interior designer","need modular kitchen quotation","request home renovation estimate","need wardrobe and living room design"];
+ else if(/appliance repair|refrigerator|fridge|washing machine|air conditioner|ac repair/.test(text))
+  intents=["need refrigerator repair technician","looking for washing machine repair","need AC repair service at home","request home appliance repair"];
  else if(/solar|solar panel|inverter/.test(text))
   intents=["looking for rooftop solar installation","need a solar panel installer","request a solar installation quote","recommend a solar company"];
  else if(/jewell|gold|diamond|silver/.test(text))
   intents=["looking to buy gold jewellery","need a jeweller recommendation","looking for a diamond ring","request a jewellery price quote"];
+ else if(/doctor|clinic|dentist|dental|hospital|diagnostic|physiotherap|healthcare|medical/.test(text))
+  intents=["looking for a doctor","need a dentist appointment","recommend a nearby clinic","looking for diagnostic tests","need a physiotherapist"];
+ else if(/cleaning|housekeeping|pest control|sanitiz|deep clean/.test(text))
+  intents=["need home cleaning service","looking for pest control","request a deep cleaning quote","recommend a reliable cleaning company"];
+ else if(/packers|movers|relocation|office shifting|搬家/.test(text))
+  intents=["need packers and movers","looking for home relocation service","request a moving quote","need office shifting service"];
+ else if(/real estate|property|flat|apartment|rental|rent|buy a house/.test(text))
+  intents=["looking to buy a flat","need a rental apartment","looking for property in my budget","request a property viewing"];
+ else if(/lawyer|legal|chartered accountant|accountant|tax consultant|consultant|professional service/.test(text))
+  intents=["looking for a lawyer","need a chartered accountant","looking for a tax consultant","request a professional service consultation"];
+ else if(/event|wedding|photograph|cameraman|decorator|party planner/.test(text))
+  intents=["looking for a wedding photographer","need an event decorator","request an event planning quote","looking for a caterer for an event"];
+ intents=[...intents,...regionalBuyerIntents(categoryTerm)];
+ const exclusions="-jobs -careers -vacancies -recruitment -testimonial -completed -portfolio -project-update -inauguration";
  const queries=[];
  const hosts=["site:linkedin.com/posts","site:x.com","site:quora.com","site:bsky.app/profile"];
  for(const target of targets){
   const location='"'+target.replace(/"/g,"")+'"';
   for(const intent of intents){
    for(const host of hosts){
-    const query=location+' '+intent+' '+categoryTerm+' '+host+' -jobs -hiring -tender';
+    const query=location+' '+intent+' '+categoryTerm+' '+host+' '+exclusions;
     if(query.length<=220)queries.push(query);
    }
   }
@@ -311,6 +415,58 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  return [...new Set(queries)];
 }
 export function rotateDiscoveryQueries(queries,seed=0,limit=6){const list=[...queries];if(!list.length)return[];const start=Math.abs(Number(seed)||0)%list.length;const rotated=[...list.slice(start),...list.slice(0,start)];return rotated.slice(0,Math.max(1,Math.min(Number(limit)||6,list.length)));}
+/**
+ * Keep one query lane per approved public-post host on each run.
+ * Rotating the intent within each host prevents a run from spending all
+ * its search requests on one platform while other approved sources go untouched.
+ */
+const DIRECT_BUYER_QUERY_SIGNALS = [
+ ["need",5],["looking for",4],["want to buy",6],["looking to buy",6],
+ ["looking to purchase",6],["want to purchase",6],["request a quote",6],
+ ["quotation",5],["quote",4],["price",4],["budget",3],
+ ["urgent",3],["today",3],["this week",3],["asap",3],
+ ["availability",3],["booking",3],["appointment",3],["installation",3],
+ ["repair",3],["hire",4],["supplier",3],["manufacturer",3],
+ ["bulk quotation",5],["service required",5],["quotation required",6],["anyone have",3],["where to get",4],["where can i get",4],["can someone do",4],["need someone",5],["require a",4],["need it installed",5],["looking for someone",5],["looking for a provider",5],["मुझे",3],["चाहिए",4],["खरीदना है",6],
+ ["कीमत",4],["बजट",3],["मला",3],["पाहिजे",4],["कोटेशन",5],
+ ["mujhe",3],["chahiye",4],["kharidna hai",6],["price chahiye",5],["quotation pahije",6]
+];
+const WEAK_OR_NOISY_QUERY_SIGNALS = [
+ ["recommend",-2],["suggest",-2],["best place",-2],["which shop",-2],
+ ["review",-4],["guide",-4],["market report",-8],["directory",-8],
+ ["job",-8],["career",-8],["vacancy",-8],["testimonial",-5],
+ ["portfolio",-5],["project update",-5],["inauguration",-5],["we offer",-7],["our services",-7],["our company",-6],["contact us",-5],["dm to order",-7],["available now",-4],["limited offer",-6],["special discount",-6],["promotional offer",-7],["call now",-5],["book now",-3],["we are a supplier",-7],["our latest project",-6],["now selling",-6],["promote our",-7]
+];
+export function scorePublicPostQueryIntent(query){
+ const value=String(query||"").toLowerCase();
+ let score=0;
+ for(const [signal,weight] of DIRECT_BUYER_QUERY_SIGNALS)if(value.includes(signal))score+=weight;
+ for(const [signal,weight] of WEAK_OR_NOISY_QUERY_SIGNALS)if(value.includes(signal))score+=weight;
+ return score;
+}
+export function selectBalancedPublicPostSearchQueries(queries,seed=0,hostsLimit=4){
+ const list=Array.isArray(queries)?queries.filter(query=>typeof query==="string"&&query.trim()):[];
+ const hosts=["linkedin.com/posts","x.com","quora.com","bsky.app/profile"];
+ const normalizedSeed=Math.floor(Math.abs(Number(seed)||0));
+ const limit=Math.max(0,Math.min(hosts.length,Math.floor(Number(hostsLimit)||0)));
+ if(!list.length||!limit)return[];
+ const locationPrefixes=[...new Set(list.map(query=>String(query||"").match(/^"([^"]+)"\s/)?.[1]).filter(Boolean))];
+ const locationIndex=locationPrefixes.length?Math.floor(normalizedSeed/hosts.length)%locationPrefixes.length:0;
+ const selectedLocation=locationPrefixes[locationIndex]||"";
+ const selected=[];
+ for(let offset=0;offset<hosts.length&&selected.length<limit;offset++){
+  const host=hosts[(offset+normalizedSeed)%hosts.length];
+  const hostMatches=list.filter(query=>String(query||"").toLowerCase().includes("site:"+host));
+  const matches=selectedLocation?hostMatches.filter(query=>String(query||"").startsWith('"'+selectedLocation+'" ')):hostMatches;
+  const pool=matches.length?matches:hostMatches;
+  if(!pool.length)continue;
+  const ranked=pool.map(query=>({query,score:scorePublicPostQueryIntent(query)}));
+  const bestScore=Math.max(...ranked.map(item=>item.score));
+  const best=ranked.filter(item=>item.score===bestScore).map(item=>item.query);
+  selected.push(best[Math.floor(normalizedSeed/hosts.length)%best.length]);
+ }
+ return selected;
+}
 export function selectPublicPostSearchQueries(queries, seed=0, limit=2){
  const list=Array.isArray(queries)?queries:[];
  const sitePattern=/site:(?:quora\.com|linkedin\.com\/posts|x\.com|bsky\.app\/profile)/i;
