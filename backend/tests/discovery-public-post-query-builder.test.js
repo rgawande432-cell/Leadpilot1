@@ -375,3 +375,28 @@ test("targeted category intents retain location and approved host restrictions",
   assert.ok(queries.every(query => query.length <= 220), category + " query exceeded provider length cap");
  }
 });
+
+
+test("Bluesky routes newer local-service categories to their own buyer intents", () => {
+ const cases = [
+  ["RO water purifier", "need RO water purifier installation"],
+  ["CCTV security cameras", "need CCTV camera installation"],
+  ["Broadband internet", "need a new broadband connection"],
+  ["Interior design", "looking for a home interior designer"],
+  ["Appliance repair", "need refrigerator repair technician"]
+ ];
+ for (const [category, phrase] of cases) {
+  const queries = buildBlueskyPostQueries(category, "Pune", [category], []);
+  assert.ok(queries.some(query => query.includes(phrase)), category + " did not use its dedicated Bluesky intent");
+  assert.ok(queries.every(query => query.startsWith("Pune ")), category + " lost location scope");
+  assert.ok(queries.every(query => query.length <= 180), category + " exceeded provider length limit");
+  assert.ok(queries.every(query => !/[()]/.test(query) && !/\\bOR\\b/i.test(query) && !/\\bsite:/i.test(query)), category + " contains web-only operators");
+ }
+});
+
+test("interior design expansion does not get routed through generic furniture matching", () => {
+ const terms = expandBuyerTerms("Interior design", ["interior design"], []);
+ assert.ok(terms.includes("interior designer"));
+ assert.ok(terms.includes("home interior design"));
+ assert.ok(terms.includes("modular kitchen design"));
+});
