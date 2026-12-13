@@ -318,6 +318,16 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
   intents=["looking for a caterer","need a bakery for a custom cake","recommend a restaurant","request a catering quote"];
  else if(/car repair|automobile|garage|vehicle service|bike repair/.test(text))
   intents=["need a car mechanic","looking for bike repair","recommend a vehicle service centre","request a car repair quote"];
+ else if(/water purifier|ro purifier|water filter|water treatment/.test(text))
+  intents=["need RO water purifier installation","looking for water purifier repair","need water filter service","request water purifier AMC quotation"];
+ else if(/cctv|surveillance|security camera|video camera/.test(text))
+  intents=["need CCTV camera installation","looking for CCTV repair service","request security camera installation quote","need a home surveillance system"];
+ else if(/broadband|internet service|wifi|wi-fi|fiber internet/.test(text))
+  intents=["need a new broadband connection","looking for fiber internet provider","request home WiFi installation","need internet connection in my area"];
+ else if(/interior design|interior designer|modular kitchen|home decor/.test(text))
+  intents=["looking for a home interior designer","need modular kitchen quotation","request home renovation estimate","need wardrobe and living room design"];
+ else if(/appliance repair|refrigerator|fridge|washing machine|air conditioner|ac repair/.test(text))
+  intents=["need refrigerator repair technician","looking for washing machine repair","need AC repair service at home","request home appliance repair"];
  else if(/solar|solar panel|inverter/.test(text))
   intents=["looking for rooftop solar installation","need a solar panel installer","request a solar installation quote","recommend a solar company"];
  else if(/jewell|gold|diamond|silver/.test(text))
