@@ -27,3 +27,6 @@ test("scan queue exposes per-query provider counts and failures", () => {
   assert.match(html, /q\.returned/);
   assert.match(html, /q\.error/);
 });
+
+
+test("scan history renders safe stage-level rejection breakdown", () => { assert.match(html, /rejection_stages/); assert.match(html, /Search and rejection breakdown/); assert.match(html, /qualification_reasons/); assert.match(html, /stageDiagnostics/); });
