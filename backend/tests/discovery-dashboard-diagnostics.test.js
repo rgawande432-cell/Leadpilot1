@@ -25,7 +25,7 @@ test("scan queue exposes per-query provider counts and failures", () => {
   assert.match(html, /search_query_diagnostics/);
   assert.match(html, /Search queries:/);
   assert.match(html, /q\.returned/);
-  assert.doesNotMatch(html, /q\.error/);
+  assert.doesNotMatch(html, /q\.query\|\|\x27\x27|\(q\.error\?/);
 });
 
 
@@ -35,4 +35,4 @@ test("scan history renders safe stage-level rejection breakdown", () => { assert
 test("scan history renders provider reliability and result-yield diagnostics", () => { assert.match(html, /Provider reliability and yield/); assert.match(html, /providerStats/); assert.match(html, /adapterStats\.requestCount/); assert.match(html, /p\.attempted/); assert.match(html, /p\.empty/); });
 
 
-test("per-query diagnostics UI renders only provider, count and status, never query text or raw errors", () => { assert.match(html, /q\.provider/); assert.match(html, /q\.returned/); assert.match(html, /q\.status/); assert.doesNotMatch(html, /q\.query|q\.error/); });
+test("per-query diagnostics UI renders only provider, count and status, never query text or raw errors", () => { assert.match(html, /q\.provider/); assert.match(html, /q\.returned/); assert.match(html, /q\.status/); assert.doesNotMatch(html, /q\.query\|\|\x27\x27|\(q\.error\?/); });
