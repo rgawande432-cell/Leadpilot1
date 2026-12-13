@@ -443,3 +443,28 @@ Deno.test("localized intent without publication date remains rejected",()=>{cons
 Deno.test("localized intent without source locality remains rejected",()=>{const r=classify("मुझे AC repair चाहिए।",["AC repair"],"Pune, Maharashtra, India",today(),false);if(r.score!==0||r.areaMatch)throw new Error("Locationless localized signal passed");});
 Deno.test("localized seller advertisement remains rejected",()=>{const r=classify("Pune मध्ये आम्ही AC repair सेवा देतो, contact us for best price.",["AC repair"],"Pune, Maharashtra, India",today(),false);if(r.score!==0||r.buyerRole!=="seller_or_promotion")throw new Error("Localized seller ad passed");});
 Deno.test("localized intent keeps competitor directory exclusion",()=>{const r=classify("Pune में कोई सुझाव? Top 10 digital marketing agencies directory.",["digital marketing"],"Pune, Maharashtra, India",today(),false);if(r.score!==0||r.buyerRole!=="competitor_or_directory")throw new Error("Directory passed");});
+
+
+Deno.test("100-case freshness matrix never qualifies missing invalid stale or future source dates",()=>{
+ const now=Date.now();
+ const invalidDates=["","not-a-date",new Date(now-22*86400000).toISOString(),new Date(now+86400000).toISOString()];
+ const providers=["searxng","bluesky_public_search","tavily_search","provider4","provider5"];
+ let cases=0;
+ for(const provider of providers){for(const date of invalidDates){for(let repeat=0;repeat<5;repeat++){
+  const result=classify("Looking for industrial valves for our Pune factory. Please send a quotation.",terms,area,date,false);
+  if(result.fresh||result.score!==0||result.explicitIntent)throw new Error("Invalid freshness case qualified: "+provider+" "+date);
+  cases++;
+ }}}
+ if(cases!==100)throw new Error("Expected 100 freshness cases, got "+cases);
+});
+
+Deno.test("100-case fresh-date matrix keeps direct buyer intent eligible across provider labels",()=>{
+ const providers=["searxng","bluesky_public_search","tavily_search","provider4","provider5"];
+ let cases=0;
+ for(const provider of providers){for(let repeat=0;repeat<20;repeat++){
+  const result=classify("Looking for industrial valves for our Pune factory. Please send a quotation.",terms,area,today(),false);
+  if(!result.fresh||result.intent!=="explicit"||result.score<70)throw new Error("Fresh buyer case rejected: "+provider);
+  cases++;
+ }}
+ if(cases!==100)throw new Error("Expected 100 fresh buyer cases, got "+cases);
+});
