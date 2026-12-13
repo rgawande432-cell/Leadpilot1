@@ -1,8 +1,14 @@
 import { canonicalizePublicPostUrl } from "./public-customer-post-policy.js";
 
+const hasValidPublicationDate = (value) => {
+  const raw = String(value?.date ?? value?.published_at ?? value?.publishedDate ?? "").trim();
+  return !!raw && Number.isFinite(Date.parse(raw));
+};
+
 /**
  * Deduplicate candidate posts by canonical public-post URL.
- * Keep distinct URLs distinct; when a URL repeats, retain the richest source evidence.
+ * Keep the richest evidence without discarding a valid publication date
+ * supplied by another provider for the same canonical post.
  */
 export function deduplicatePublicPostCandidates(items = []) {
   const byUrl = new Map();
@@ -23,13 +29,16 @@ export function deduplicatePublicPostCandidates(items = []) {
     duplicateUrlCount++;
     const evidenceLength = (value) => String(value?.description || "").trim().length;
     const titleLength = (value) => String(value?.title || "").trim().length;
-    if (
+    const normalizedWins =
       evidenceLength(normalized) > evidenceLength(previous) ||
       (evidenceLength(normalized) === evidenceLength(previous) &&
-        titleLength(normalized) > titleLength(previous))
-    ) {
-      byUrl.set(canonicalUrl, normalized);
+        titleLength(normalized) > titleLength(previous));
+    const winner = normalizedWins ? normalized : previous;
+    const other = normalizedWins ? previous : normalized;
+    if (!hasValidPublicationDate(winner) && hasValidPublicationDate(other)) {
+      winner.date = String(other.date ?? other.published_at ?? other.publishedDate).trim();
     }
+    byUrl.set(canonicalUrl, winner);
   }
   return {
     items: [...byUrl.values()],
