@@ -115,6 +115,7 @@ async function requestSearxng(endpoint, accessToken, fetchImpl, stats = null) {
     const timer = setTimeout(() => controller.abort(), 70000);
     const startedAt = Date.now();
     try {
+      if (stats) stats.requestCount = Number(stats.requestCount || 0) + 1;
       const response = await fetchImpl(endpoint.toString(), {
         method: "GET",
         redirect: "error",
@@ -126,10 +127,7 @@ async function requestSearxng(endpoint, accessToken, fetchImpl, stats = null) {
         },
         signal: controller.signal,
       });
-      if (stats) {
-        stats.requestCount = Number(stats.requestCount || 0) + 1;
-        stats.lastHttpStatus = response.status;
-      }
+      if (stats) stats.lastHttpStatus = response.status;
       if (!response.ok) {
         const status = Number(response.status);
         if (stats) {
