@@ -25,6 +25,8 @@ export function deduplicatePublicPostCandidates(items = []) {
       continue;
     }
     const normalized = { ...item, url: canonicalUrl };
+    const normalizedDate = publicationDate(normalized);
+    if (normalizedDate) normalized.date = normalizedDate;
     const previous = byUrl.get(canonicalUrl);
     if (!previous) {
       byUrl.set(canonicalUrl, normalized);
