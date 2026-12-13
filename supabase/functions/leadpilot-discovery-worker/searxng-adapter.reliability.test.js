@@ -258,6 +258,7 @@ test("retries a transient network failure once", async () => {
  const stats={}; let calls=0;
  await searchSearxngRawResults(query,base,token,async()=>{calls++;if(calls===1)throw new Error("fetch failed: network connection reset");return response(200,{results:[]});},stats);
  assert.equal(calls,2); assert.equal(stats.retryCount,1); assert.equal(stats.successfulResponseCount,1);
+ assert.equal(stats.requestCount,2);
 });
 test("stops after the bounded number of attempts", async () => {
  const stats={}; let calls=0;
