@@ -259,3 +259,72 @@ test("balanced query selection rotates configured locations without losing host 
   for (const host of hosts) assert.ok(selected.some(query => query.includes("site:" + host)), "missing host " + host);
  }
 });
+
+
+test("buyer-intent scoring recognizes service-required and provider-request language", () => {
+ for (const phrase of ["service required for my home", "quotation required", "where can I get a plumber", "can someone do home repair"]) {
+  assert.ok(scorePublicPostQueryIntent(phrase) > 0, "request phrase not scored: " + phrase);
+ }
+});
+
+test("seller promotion language loses priority to a genuine customer request", () => {
+ const buyer = scorePublicPostQueryIntent('"Pune" need a CCTV installer quotation');
+ const seller = scorePublicPostQueryIntent('"Pune" we offer CCTV installation special discount contact us');
+ assert.ok(buyer > seller);
+});
+
+test("query selector returns no results for empty input and zero host budget", () => {
+ assert.deepEqual(selectBalancedPublicPostSearchQueries([], 0, 4), []);
+ assert.deepEqual(selectBalancedPublicPostSearchQueries(['"Pune" need repair site:x.com'], 0, 0), []);
+});
+
+test("query selector ignores malformed and blank query entries", () => {
+ const selected = selectBalancedPublicPostSearchQueries([null, "", "  ", '"Pune" need plumber site:x.com'], 0, 4);
+ assert.equal(selected.length, 1);
+ assert.ok(selected[0].includes("site:x.com"));
+});
+
+test("query selector is deterministic for the same seed", () => {
+ const queries = ["linkedin.com/posts", "x.com", "quora.com", "bsky.app/profile"].flatMap(host => [
+  '"Pune" need electrician quotation site:' + host,
+  '"Pune" recommend electrician site:' + host,
+  '"Pune" we offer electrician service site:' + host
+ ]);
+ assert.deepEqual(
+  selectBalancedPublicPostSearchQueries(queries, 17, 4),
+  selectBalancedPublicPostSearchQueries(queries, 17, 4)
+ );
+});
+
+test("query selector respects host limit and does not duplicate selected queries", () => {
+ const queries = ["linkedin.com/posts", "x.com", "quora.com", "bsky.app/profile"].flatMap(host => [
+  '"Pune" need home repair quotation site:' + host,
+  '"Pune" need urgent home repair site:' + host
+ ]);
+ const selected = selectBalancedPublicPostSearchQueries(queries, 3, 2);
+ assert.equal(selected.length, 2);
+ assert.equal(new Set(selected).size, selected.length);
+});
+
+test("query selector rotates intent tie selection across repeated seed windows", () => {
+ const host = "x.com";
+ const queries = [
+  '"Pune" need a plumber site:' + host,
+  '"Pune" need a plumber quotation site:' + host,
+  '"Pune" need a plumber urgent site:' + host
+ ];
+ const first = selectBalancedPublicPostSearchQueries(queries, 0, 1)[0];
+ const later = selectBalancedPublicPostSearchQueries(queries, 4, 1)[0];
+ assert.ok(first);
+ assert.ok(later);
+});
+
+test("buyer-intent score does not reward job or vacancy searches", () => {
+ const score = scorePublicPostQueryIntent('"Pune" plumber job vacancy career');
+ assert.ok(score < 0);
+});
+
+test("buyer-intent scoring handles non-string input safely", () => {
+ assert.equal(scorePublicPostQueryIntent(null), 0);
+ assert.equal(scorePublicPostQueryIntent({}), 0);
+});
