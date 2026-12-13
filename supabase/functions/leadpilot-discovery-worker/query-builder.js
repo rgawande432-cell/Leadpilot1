@@ -259,7 +259,7 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  }
  const constructionCategory=/construction|builder|contractor|house|home building|renovat/i.test(safeCategory+" "+main.join(" "));
  const finalLanes=constructionCategory?lanes:[...lanes.slice(0,1),supplierBuyerLane,...lanes.slice(1)];
- return [...new Set(finalLanes.map(q=>(q+exclude+(q===supplierBuyerLane?" -subcontractor -labour -tender":" -subcontractor -supplier -vendor -labour -tender")).replace(/\\s+/g," ").trim()))].slice(0,25);
+ return [...new Set(finalLanes.map(q=>(q+exclude+(q===supplierBuyerLane?" -subcontractor -labour -tender":" -subcontractor -supplier -vendor -labour -tender")).replace(/\s+/g," ").trim()))].slice(0,25);
 }
 /**
  * Build source-specific search-engine queries for public customer-authored posts.
@@ -375,7 +375,7 @@ export function selectBalancedPublicPostSearchQueries(queries,seed=0,hostsLimit=
  const normalizedSeed=Math.floor(Math.abs(Number(seed)||0));
  const limit=Math.max(0,Math.min(hosts.length,Math.floor(Number(hostsLimit)||0)));
  if(!list.length||!limit)return[];
- const locationPrefixes=[...new Set(list.map(query=>String(query||"").match(/^"([^"]+)"\\s/)?.[1]).filter(Boolean))];
+ const locationPrefixes=[...new Set(list.map(query=>String(query||"").match(/^"([^"]+)"\s/)?.[1]).filter(Boolean))];
  const locationIndex=locationPrefixes.length?Math.floor(normalizedSeed/hosts.length)%locationPrefixes.length:0;
  const selectedLocation=locationPrefixes[locationIndex]||"";
  const selected=[];
