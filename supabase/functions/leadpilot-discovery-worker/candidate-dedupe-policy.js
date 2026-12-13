@@ -39,7 +39,11 @@ export function deduplicatePublicPostCandidates(items = []) {
         titleLength(normalized) > titleLength(previous));
     const winner = normalizedWins ? normalized : previous;
     const other = normalizedWins ? previous : normalized;
-    if (!publicationDate(winner) && publicationDate(other)) {
+    const winnerDate = publicationDate(winner);
+    if (winnerDate) {
+      // Normalize alternate provider date fields into the worker's canonical date field.
+      winner.date = winnerDate;
+    } else if (publicationDate(other)) {
       winner.date = publicationDate(other);
     }
     byUrl.set(canonicalUrl, winner);
