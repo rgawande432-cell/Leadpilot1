@@ -72,3 +72,41 @@ Deno.test("does not replace a valid publication date with an invalid duplicate d
   ]);
   if (result.items[0].date !== published) throw new Error("Valid date was replaced by invalid date");
 });
+
+Deno.test("100-case matrix preserves valid dates across duplicate provider evidence", () => {
+  const dates = [
+    "2026-12-13T00:00:00.000Z",
+    "2026-12-13T01:00:00.000Z",
+    "2026-12-13T02:00:00.000Z",
+    "2026-12-13T03:00:00.000Z",
+    "2026-12-13T04:00:00.000Z",
+    "2026-12-13T05:00:00.000Z",
+    "2026-12-13T06:00:00.000Z",
+    "2026-12-13T07:00:00.000Z",
+    "2026-12-13T08:00:00.000Z",
+    "2026-12-13T09:00:00.000Z"
+  ];
+  let assertions = 0;
+  for (let i = 0; i < dates.length; i++) {
+    for (let j = 0; j < 10; j++) {
+      const url = "https://bsky.app/profile/example.com/post/matrix" + i + "-" + j;
+      const short = { url, title: "Need service", description: "Need service in Pune.", date: dates[i] };
+      const rich = { url: url + "?utm_source=feed", title: "Need service urgently", description: "Need service urgently in Pune. Please share quotation and availability.", date: "" };
+      const result = deduplicatePublicPostCandidates([short, rich]);
+      if (result.items.length !== 1) throw new Error("Duplicate URL not collapsed at case " + assertions);
+      if (result.items[0].date !== dates[i]) throw new Error("Publication date lost at case " + assertions);
+      if (!result.items[0].description.includes("quotation")) throw new Error("Richer evidence lost at case " + assertions);
+      assertions++;
+    }
+  }
+  if (assertions !== 100) throw new Error("Expected 100 assertions, got " + assertions);
+});
+
+Deno.test("dedupe falls back to published_at when date is empty", () => {
+  const published = "2026-12-13T10:15:00.000Z";
+  const result = deduplicatePublicPostCandidates([
+    { url: "https://x.com/user/status/456", title: "Need a plumber", description: "Need a plumber in Pune.", date: "", published_at: published },
+    { url: "https://x.com/user/status/456?ref=share", title: "Need plumber urgently", description: "Need plumber urgently in Pune with quotation.", date: "invalid" }
+  ]);
+  if (result.items[0].date !== published) throw new Error("published_at fallback was not preserved");
+});
