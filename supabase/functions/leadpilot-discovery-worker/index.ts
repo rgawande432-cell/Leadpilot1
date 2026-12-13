@@ -161,7 +161,8 @@ Deno.serve(async(req)=>{
       const targetedQueries=[...buildTargetedPublicPostQueries(category,area,terms,biz.services||[]),...buildAdditionalBuyerQueries(category,area,"web")];searxngQueries=selectBalancedPublicPostSearchQueries(targetedQueries,rotationSeed,4);if(!searxngQueries.length)searxngQueries=rotateLocationCoverageQueries(targetedQueries,area,rotationSeed,4);
       for(const query of searxngQueries){try{const results=await searchSearxngRawResults(query,searxngEndpoint,searxngApiKey,fetch,searxngStats);all.push(...results);searxngSuccess++;queryDiagnostics.push({provider:"searxng_self_hosted",query,returned:results.length,status:"success"});}catch(e){searxngFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"searxng_self_hosted",query,returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("searxng_self_hosted: "+message);}}
      }
-    }else if(provider==="tavily_customer_posts"){
+    }else{queryDiagnostics.push({provider:"searxng_self_hosted",status:"skipped",returned:0});}
+    if(provider==="tavily_customer_posts"){
      const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","tavily_search").maybeSingle();
      tavilyCooldown=isSourceCoolingDown(healthRes.data);
      const globalHealth=await admin.from("ai_discovery_source_health").select("last_success_at").eq("source_key","tavily_search").not("last_success_at","is",null).order("last_success_at",{ascending:false}).limit(1).maybeSingle();
@@ -177,7 +178,7 @@ Deno.serve(async(req)=>{
       blueskyQueries=rotateLocationCoverageQueries([...buildBlueskyPostQueries(category,area,terms,biz.services||[]),...buildAdditionalBuyerQueries(category,area,"bluesky")],area,rotationSeed,3);
       for(const query of blueskyQueries){try{const results=await searchBlueskyCustomerPosts(query);all.push(...results);blueskySuccess++;queryDiagnostics.push({provider:"bluesky_public_search",query,returned:results.length,status:"success"});}catch(e){blueskyFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"bluesky_public_search",query,returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("bluesky_public_search: "+message);}}
      }
-    }
+    }else{queryDiagnostics.push({provider:"bluesky_public_search",status:"skipped",returned:0});}
     if(all.length===0&&providerErrors.length===0&&!quotaDeferred&&!searxngCooldown&&!tavilyCooldown&&!blueskyCooldown)providerErrors.push("No matching customer-authored public posts returned. News and article sources are disabled.");
     // Save every safe, in-scope public web result to Raw Searches as research only.
    // These rows are not buyer signals; only the strict public-post policy below can
