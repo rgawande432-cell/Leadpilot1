@@ -16,11 +16,13 @@ export function qualificationRejectionReasons({ item, heuristic, score, aiItem, 
   if (!Number.isFinite(Number(score)) || Number(score) < 70) reasons.push("score_below_70");
   if (!Array.isArray(heuristic?.matched) || heuristic.matched.length === 0) reasons.push("no_business_term_match");
   if (!heuristic?.fresh) {
-    const rawDate = item?.published_at ?? item?.publishedDate ?? item?.date;
-    const publicationDate = typeof rawDate === "string" ? rawDate.trim() : "";
+    const dateValues = [item?.published_at, item?.publishedDate, item?.date];
+    const suppliedDates = dateValues.filter((value) => value !== null && value !== undefined && value !== "");
+    const validDate = dateValues.find((value) => typeof value === "string" && value.trim() && Number.isFinite(Date.parse(value.trim())));
+    const publicationDate = typeof validDate === "string" ? validDate.trim() : "";
     const publicationTime = publicationDate ? Date.parse(publicationDate) : NaN;
-    if (!publicationDate) reasons.push("missing_publication_date");
-    else if (!Number.isFinite(publicationTime)) reasons.push("invalid_publication_date");
+    if (!suppliedDates.length) reasons.push("missing_publication_date");
+    else if (!publicationDate) reasons.push("invalid_publication_date");
     else if (publicationTime > now) reasons.push("future_publication_date");
     else reasons.push("stale_publication_date");
     reasons.push("missing_or_stale_publication_date");
