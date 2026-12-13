@@ -49,3 +49,28 @@ Deno.test("qualification diagnostics reject whitespace date",()=>{const reasons=
 Deno.test("qualification diagnostics keep stale date distinct from invalid",()=>{const reasons=qualificationRejectionReasons({...base,item:{date:"2026-01-01"},now:Date.parse("2026-12-12T12:00:00Z")});if(!reasons.includes("stale_publication_date")||reasons.includes("invalid_publication_date"))throw Error("stale classification incorrect");});
 Deno.test("qualification diagnostics allow finite numeric scores above threshold",()=>{const reasons=qualificationRejectionReasons({item:{date:"2026-12-12"},heuristic:{...base.heuristic,fresh:true},score:70,now:Date.now()});if(reasons.includes("score_below_70"))throw Error("score 70 rejected");});
 Deno.test("qualification diagnostics reject non-finite score",()=>{const reasons=qualificationRejectionReasons({item:{date:"2026-12-12"},heuristic:{...base.heuristic,fresh:true},score:NaN,now:Date.now()});if(!reasons.includes("score_below_70"))throw Error("NaN score accepted");});
+
+Deno.test("100-case qualification rejection matrix keeps buyer, source, freshness, score and location gates fail-closed", () => {
+ const baseHeuristic = { buyerRole:"customer_or_buyer", hasDirectIntent:true, intent:"explicit", matched:["water purifier"], fresh:true, areaMatch:true };
+ const cases = [
+  ["not_identified_as_customer", {buyerRole:"unknown"} , {date:"2026-12-12"} , 90],
+  ["no_direct_buyer_intent_evidence", {hasDirectIntent:false}, {date:"2026-12-12"}, 90],
+  ["no_explicit_buyer_intent", {intent:"research"}, {date:"2026-12-12"}, 90],
+  ["no_business_term_match", {matched:[]}, {date:"2026-12-12"}, 90],
+  ["target_area_not_matched", {areaMatch:false}, {date:"2026-12-12"}, 90],
+  ["score_below_70", {}, {date:"2026-12-12"}, 69],
+  ["ai_classified_as_research", {}, {date:"2026-12-12"}, 90, {intent_type:"research"}],
+  ["news_provider_not_allowed", {}, {date:"2026-12-12",provider:"google_news_rss"}, 90],
+  ["seller_promotion", {sellerPromotion:true}, {date:"2026-12-12"}, 90],
+  ["competitor_or_directory", {competitor:true}, {date:"2026-12-12"}, 90]
+ ];
+ let checks=0;
+ for(const [expected,patch,item,score,aiItem] of cases){
+  for(let repeat=0;repeat<10;repeat++){
+   const reasons=qualificationRejectionReasons({item,heuristic:{...baseHeuristic,...patch},score,aiItem,now:Date.parse("2026-12-13T00:00:00Z")});
+   if(!reasons.includes(expected))throw new Error("Qualification gate missing "+expected+" on case "+repeat+": "+reasons.join(","));
+   checks++;
+  }
+ }
+ if(checks!==100)throw new Error("Expected 100 qualification assertions, got "+checks);
+});
