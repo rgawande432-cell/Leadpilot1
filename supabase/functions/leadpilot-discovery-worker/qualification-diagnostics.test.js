@@ -76,3 +76,6 @@ Deno.test("100-case qualification rejection matrix keeps buyer, source, freshnes
 });
 
 Deno.test("qualification diagnostics recognize publishedDate fallback",()=>{const reasons=qualificationRejectionReasons({...base,item:{publishedDate:"2026-12-11"},now:Date.parse("2026-12-12T12:00:00Z")});if(reasons.includes("missing_publication_date")||reasons.includes("invalid_publication_date"))throw Error("publishedDate fallback not recognized");});
+
+Deno.test("qualification diagnostics skip invalid preferred date and use a valid alternate provider date",()=>{const reasons=qualificationRejectionReasons({...base,item:{published_at:"not-a-date",publishedDate:"2026-12-11T10:00:00Z",date:"2026-10-01"},now:Date.parse("2026-12-12T12:00:00Z")});if(reasons.includes("invalid_publication_date")||reasons.includes("missing_publication_date")||!reasons.includes("stale_publication_date"))throw Error("valid alternate date was not selected");});
+Deno.test("qualification diagnostics report invalid only when all supplied date fields are invalid",()=>{const reasons=qualificationRejectionReasons({...base,item:{published_at:"bad",publishedDate:"also-bad",date:0},now:Date.now()});if(!reasons.includes("invalid_publication_date"))throw Error("invalid date classification missing");});
