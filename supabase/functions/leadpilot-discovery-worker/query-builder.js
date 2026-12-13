@@ -306,7 +306,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
   intents=["looking to buy shoes","need sports shoes","where can I buy footwear","shoe shop recommendation"];
  else if(/mobile|smartphone|phone|laptop|computer|electronics|gadget/.test(text))
   intents=["looking to buy a smartphone","need a laptop within my budget","recommend an electronics shop","request an electronics price quote"];
- else if(/furniture|sofa|bed|wardrobe|interior/.test(text))
+ else if(/furniture|sofa|bed|wardrobe/.test(text))
   intents=["looking to buy a sofa","need home furniture","recommend a furniture shop","request a furniture quotation"];
  else if(/plumb|electrician|electrical|wiring|home service/.test(text))
   intents=["need a plumber at home","looking for an electrician","request a home repair quote","recommend a reliable home service"];
