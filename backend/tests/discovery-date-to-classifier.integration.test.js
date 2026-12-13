@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { deduplicatePublicPostCandidates } from "../../supabase/functions/leadpilot-discovery-worker/candidate-dedupe-policy.js";
 import { classify } from "../../supabase/functions/leadpilot-discovery-worker/classifier.js";
+import { qualificationRejectionReasons } from "../../supabase/functions/leadpilot-discovery-worker/qualification-diagnostics.js";
 
 for (const field of ["published_at", "publishedDate"]) {
   test(`provider ${field} survives candidate dedupe and reaches buyer freshness classification`, () => {
@@ -41,7 +42,6 @@ test("fresh dated buyer post passes the final fail-closed qualification gate", (
   const [item] = deduplicatePublicPostCandidates(input).items;
   const evidence = [item.title, item.description, item.domain, item.date].join(" — ");
   const heuristic = classify(evidence, ["RO", "water purifier"], "Pune", item.date, false);
-  const { qualificationRejectionReasons } = require("../../supabase/functions/leadpilot-discovery-worker/qualification-diagnostics.js");
   const reasons = qualificationRejectionReasons({ item, heuristic, score: heuristic.score, now: Date.now() });
   assert.equal(heuristic.fresh, true);
   assert.equal(heuristic.intent, "explicit");
