@@ -7,7 +7,7 @@ export function parseIndianServiceAreas(input) {
 }
 export function matchSourceLocationEvidence(sourceText,serviceAreas=[]) {
  const text=normalize(sourceText); const areas=parseIndianServiceAreas(serviceAreas); const matches=[];
- for(const area of areas){ const city=normalize(area.city); const index=text.indexOf(city); if(index<0)continue; const before=index===0?"":Array.from(text.slice(0,index)).at(-1); const after=Array.from(text.slice(index+city.length))[0]||""; const isWord=(ch)=>!!ch&&/[\\p{L}\\p{N}]/u.test(ch); if(isWord(before)||isWord(after))continue; matches.push({city:area.city,state:area.state,evidence:"source_text_exact_city"}); }
+ for(const area of areas){ const city=normalize(area.city); const index=text.indexOf(city); if(index<0)continue; const before=index===0?"":Array.from(text.slice(0,index)).at(-1); const after=Array.from(text.slice(index+city.length))[0]||""; const isWord=(ch)=>!!ch&&/[\p{L}\p{N}]/u.test(ch); if(isWord(before)||isWord(after))continue; matches.push({city:area.city,state:area.state,evidence:"source_text_exact_city"}); }
  return {matched:matches.length>0,matches,reason:matches.length?"source_location_matched":"source_location_not_found"};
 }
-export function isExplicitIndianPincode(value){ const match=String(value??"").match(/(?:^|\\D)([1-9]\\d{5})(?:$|\\D)/); return match?match[1]:null; }
+export function isExplicitIndianPincode(value){ const match=String(value??"").match(/(?:^|\D)([1-9]\d{5})(?:$|\D)/); return match?match[1]:null; }
