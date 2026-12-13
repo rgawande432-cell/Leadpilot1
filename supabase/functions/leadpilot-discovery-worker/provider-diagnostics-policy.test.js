@@ -19,7 +19,7 @@ test("sanitizes SearXNG domain yield maps and drops malformed host keys", () => 
  const out=sanitizeProviderDiagnostics({searxngStats:{
   publicPostResultCount:4,
   nonPostResearchResultCount:9,
-  resultDomainCounts:{"linkedin.com":4,"example.org":9,"bad host":100,"https://evil.example":500,"x".repeat(260):2},
+  resultDomainCounts:Object.fromEntries([["linkedin.com",4],["example.org",9],["bad host",100],["https://evil.example",500],["x".repeat(260),2]]),
   publicPostDomainCounts:{"bsky.app":2},
   nonPostResearchDomainCounts:{"example.org":9}
  }});
