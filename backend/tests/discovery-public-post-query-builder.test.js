@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildBlueskyPostQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, expandBuyerTerms, normalizeSearchArea, queryCoversTargetArea, rotateLocationCoverageQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
+import { buildBlueskyPostQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, expandBuyerTerms, normalizeSearchArea, queryCoversTargetArea, rotateLocationCoverageQueries, scorePublicPostQueryIntent } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 
 test("digital marketing scans include local buyer phrases and service synonyms",()=>{
  const terms=expandBuyerTerms("Digital Marketing",["digital marketing","lead generation"],["social media marketing"]);
@@ -207,5 +207,55 @@ test("regional buyer queries cover more than one Indian metro and tier-two city"
  for (const city of ["Pune", "Nashik", "Indore", "Jaipur", "Guwahati"]) {
   assert.ok(targeted.some(query => query.startsWith('"' + city + '" ')), "targeted search missing " + city);
   assert.ok(bluesky.some(query => query.startsWith(city + " ")), "Bluesky search missing " + city);
+ }
+});
+
+
+test("buyer-intent scoring ranks direct requests and quotations above recommendation-only searches", () => {
+ const direct = scorePublicPostQueryIntent('"Pune" need a CCTV installation quotation site:x.com');
+ const recommendation = scorePublicPostQueryIntent('"Pune" can anyone recommend a CCTV shop site:x.com');
+ assert.ok(direct > recommendation);
+});
+
+test("buyer-intent scoring recognizes Hindi Marathi and Hinglish purchase language", () => {
+ for (const phrase of ["मुझे mobile चाहिए", "मला mobile पाहिजे", "mujhe mobile chahiye", "mala quotation pahije"]) {
+  assert.ok(scorePublicPostQueryIntent(phrase) > 0, "regional intent not scored: " + phrase);
+ }
+});
+
+test("buyer-intent scoring penalizes jobs directories and informational noise", () => {
+ const buyer = scorePublicPostQueryIntent('"Pune" need a plumber at home site:quora.com');
+ const noisy = scorePublicPostQueryIntent('"Pune" plumber job vacancy directory review guide site:quora.com');
+ assert.ok(buyer > noisy);
+});
+
+test("balanced query selection keeps one query per approved host and chooses the strongest buyer intent", () => {
+ const hosts = ["linkedin.com/posts", "x.com", "quora.com", "bsky.app/profile"];
+ const queries = hosts.flatMap(host => [
+  '"Pune" can anyone recommend a CCTV shop site:' + host,
+  '"Pune" need CCTV installation quotation site:' + host
+ ]);
+ const selected = selectBalancedPublicPostSearchQueries(queries, 0, 4);
+ assert.equal(selected.length, 4);
+ for (const host of hosts) {
+  const match = selected.find(query => query.includes("site:" + host));
+  assert.ok(match, "missing balanced host " + host);
+  assert.ok(match.includes("need CCTV installation quotation"), "did not select direct buyer intent for " + host);
+ }
+});
+
+test("balanced query selection rotates configured locations without losing host coverage", () => {
+ const hosts = ["linkedin.com/posts", "x.com", "quora.com", "bsky.app/profile"];
+ const cities = ["Pune", "Nashik"];
+ const queries = cities.flatMap(city => hosts.flatMap(host => [
+  '"' + city + '" need a home repair quotation site:' + host,
+  '"' + city + '" recommend a home repair provider site:' + host
+ ]));
+ for (const seed of [0, 4]) {
+  const selected = selectBalancedPublicPostSearchQueries(queries, seed, 4);
+  assert.equal(selected.length, 4);
+  const expectedCity = seed === 0 ? "Pune" : "Nashik";
+  assert.ok(selected.every(query => query.startsWith('"' + expectedCity + '" ')));
+  for (const host of hosts) assert.ok(selected.some(query => query.includes("site:" + host)), "missing host " + host);
  }
 });
