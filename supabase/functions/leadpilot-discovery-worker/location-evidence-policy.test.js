@@ -35,5 +35,140 @@ test("worker applies source-backed configured service-area evidence before quali
   assert.match(worker, /parseIndianServiceAreas\(cfg\.area\|\|biz\.location\|\|""\)/);
   assert.match(worker, /matchSourceLocationEvidence\(\[item\.title,item\.description\]/);
   assert.match(worker, /source_location_not_found/);
-  assert.match(worker, /queryAreaCovered/);
+  assert.match(worker, /heur=classify\(evidence,terms,area,item\.date,false\)/);
+  assert.match(worker, /if\(configuredServiceAreas\.length&&!locationEvidence\.matched\)/);
+  assert.doesNotMatch(worker, /const queryAreaCovered=queryCoversTargetArea\(item\.query,area\)/);
 });
+
+
+// City-level source evidence coverage for Indian service-area qualification.
+Deno.test("matches source locality evidence for Mumbai", () => {
+ const result=matchSourceLocationEvidence("Need a plumber in Mumbai.",["Mumbai, India"]);
+ if(!result.matched||result.matches[0]?.city!=="Mumbai") throw new Error("Source locality not detected for Mumbai: "+JSON.stringify(result));
+});
+
+Deno.test("matches source locality evidence for Delhi", () => {
+ const result=matchSourceLocationEvidence("Looking for a dentist in Delhi.",["Delhi, India"]);
+ if(!result.matched||result.matches[0]?.city!=="Delhi") throw new Error("Source locality not detected for Delhi: "+JSON.stringify(result));
+});
+
+Deno.test("matches source locality evidence for Bengaluru", () => {
+ const result=matchSourceLocationEvidence("Need an electrician in Bengaluru.",["Bengaluru, India"]);
+ if(!result.matched||result.matches[0]?.city!=="Bengaluru") throw new Error("Source locality not detected for Bengaluru: "+JSON.stringify(result));
+});
+
+Deno.test("matches source locality evidence for Chennai", () => {
+ const result=matchSourceLocationEvidence("Searching for a photographer in Chennai.",["Chennai, India"]);
+ if(!result.matched||result.matches[0]?.city!=="Chennai") throw new Error("Source locality not detected for Chennai: "+JSON.stringify(result));
+});
+
+Deno.test("matches source locality evidence for Hyderabad", () => {
+ const result=matchSourceLocationEvidence("Need a home cleaner in Hyderabad.",["Hyderabad, India"]);
+ if(!result.matched||result.matches[0]?.city!=="Hyderabad") throw new Error("Source locality not detected for Hyderabad: "+JSON.stringify(result));
+});
+
+Deno.test("matches source locality evidence for Kolkata", () => {
+ const result=matchSourceLocationEvidence("Looking for a car mechanic in Kolkata.",["Kolkata, India"]);
+ if(!result.matched||result.matches[0]?.city!=="Kolkata") throw new Error("Source locality not detected for Kolkata: "+JSON.stringify(result));
+});
+
+Deno.test("matches source locality evidence for Ahmedabad", () => {
+ const result=matchSourceLocationEvidence("Need an architect in Ahmedabad.",["Ahmedabad, India"]);
+ if(!result.matched||result.matches[0]?.city!=="Ahmedabad") throw new Error("Source locality not detected for Ahmedabad: "+JSON.stringify(result));
+});
+
+Deno.test("matches source locality evidence for Jaipur", () => {
+ const result=matchSourceLocationEvidence("Looking for an event planner in Jaipur.",["Jaipur, India"]);
+ if(!result.matched||result.matches[0]?.city!=="Jaipur") throw new Error("Source locality not detected for Jaipur: "+JSON.stringify(result));
+});
+
+Deno.test("matches source locality evidence for Lucknow", () => {
+ const result=matchSourceLocationEvidence("Need a tax consultant in Lucknow.",["Lucknow, India"]);
+ if(!result.matched||result.matches[0]?.city!=="Lucknow") throw new Error("Source locality not detected for Lucknow: "+JSON.stringify(result));
+});
+
+Deno.test("matches source locality evidence for Nagpur", () => {
+ const result=matchSourceLocationEvidence("Looking for AC repair in Nagpur.",["Nagpur, India"]);
+ if(!result.matched||result.matches[0]?.city!=="Nagpur") throw new Error("Source locality not detected for Nagpur: "+JSON.stringify(result));
+});
+
+Deno.test("matches source locality evidence for Nashik", () => {
+ const result=matchSourceLocationEvidence("Need a wedding photographer in Nashik.",["Nashik, India"]);
+ if(!result.matched||result.matches[0]?.city!=="Nashik") throw new Error("Source locality not detected for Nashik: "+JSON.stringify(result));
+});
+
+Deno.test("matches source locality evidence for Thane", () => {
+ const result=matchSourceLocationEvidence("Looking for a tutor in Thane.",["Thane, India"]);
+ if(!result.matched||result.matches[0]?.city!=="Thane") throw new Error("Source locality not detected for Thane: "+JSON.stringify(result));
+});
+
+Deno.test("matches source locality evidence for Pimpri-Chinchwad", () => {
+ const result=matchSourceLocationEvidence("Need a packers and movers service in Pimpri-Chinchwad.",["Pimpri-Chinchwad, India"]);
+ if(!result.matched||result.matches[0]?.city!=="Pimpri-Chinchwad") throw new Error("Source locality not detected for Pimpri-Chinchwad: "+JSON.stringify(result));
+});
+
+Deno.test("matches source locality evidence for Surat", () => {
+ const result=matchSourceLocationEvidence("Looking for a furniture shop in Surat.",["Surat, India"]);
+ if(!result.matched||result.matches[0]?.city!=="Surat") throw new Error("Source locality not detected for Surat: "+JSON.stringify(result));
+});
+
+Deno.test("matches source locality evidence for Indore", () => {
+ const result=matchSourceLocationEvidence("Need a pest control service in Indore.",["Indore, India"]);
+ if(!result.matched||result.matches[0]?.city!=="Indore") throw new Error("Source locality not detected for Indore: "+JSON.stringify(result));
+});
+
+Deno.test("matches source locality evidence for Bhopal", () => {
+ const result=matchSourceLocationEvidence("Looking for a solar installer in Bhopal.",["Bhopal, India"]);
+ if(!result.matched||result.matches[0]?.city!=="Bhopal") throw new Error("Source locality not detected for Bhopal: "+JSON.stringify(result));
+});
+
+Deno.test("matches source locality evidence for Kochi", () => {
+ const result=matchSourceLocationEvidence("Need a physiotherapist in Kochi.",["Kochi, India"]);
+ if(!result.matched||result.matches[0]?.city!=="Kochi") throw new Error("Source locality not detected for Kochi: "+JSON.stringify(result));
+});
+
+Deno.test("matches source locality evidence for Coimbatore", () => {
+ const result=matchSourceLocationEvidence("Looking for a diagnostic centre in Coimbatore.",["Coimbatore, India"]);
+ if(!result.matched||result.matches[0]?.city!=="Coimbatore") throw new Error("Source locality not detected for Coimbatore: "+JSON.stringify(result));
+});
+
+Deno.test("matches source locality evidence for Vadodara", () => {
+ const result=matchSourceLocationEvidence("Need a caterer in Vadodara.",["Vadodara, India"]);
+ if(!result.matched||result.matches[0]?.city!=="Vadodara") throw new Error("Source locality not detected for Vadodara: "+JSON.stringify(result));
+});
+
+Deno.test("matches source locality evidence for Visakhapatnam", () => {
+ const result=matchSourceLocationEvidence("Looking for an interior designer in Visakhapatnam.",["Visakhapatnam, India"]);
+ if(!result.matched||result.matches[0]?.city!=="Visakhapatnam") throw new Error("Source locality not detected for Visakhapatnam: "+JSON.stringify(result));
+});
+
+Deno.test("rejects locality substring Puneville", () => {
+ const result=matchSourceLocationEvidence("Need a service in "+"Puneville"+".",["Pune, India"]);
+ if(result.matched) throw new Error("Substring was incorrectly accepted as a city: "+JSON.stringify(result));
+});
+
+Deno.test("rejects locality substring Puneet", () => {
+ const result=matchSourceLocationEvidence("Need a service in "+"Puneet"+".",["Pune, India"]);
+ if(result.matched) throw new Error("Substring was incorrectly accepted as a city: "+JSON.stringify(result));
+});
+
+Deno.test("rejects locality substring Mumbaiya", () => {
+ const result=matchSourceLocationEvidence("Need a service in "+"Mumbaiya"+".",["Mumbai, India"]);
+ if(result.matched) throw new Error("Substring was incorrectly accepted as a city: "+JSON.stringify(result));
+});
+
+Deno.test("rejects locality substring BengaluruCentrality", () => {
+ const result=matchSourceLocationEvidence("Need a service in "+"BengaluruCentrality"+".",["Bengaluru, India"]);
+ if(result.matched) throw new Error("Substring was incorrectly accepted as a city: "+JSON.stringify(result));
+});
+
+Deno.test("country-only service area does not become a fake city", () => {
+ const result=parseIndianServiceAreas("India");
+ if(result.length!==0) throw new Error("Country-only scope was parsed as a city: "+JSON.stringify(result));
+});
+
+Deno.test("state-only service area does not become a fake city", () => {
+ const result=parseIndianServiceAreas("Maharashtra");
+ if(result.length!==0) throw new Error("State-only scope was parsed as a city: "+JSON.stringify(result));
+});
+
