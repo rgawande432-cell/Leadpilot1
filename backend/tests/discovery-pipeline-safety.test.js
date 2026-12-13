@@ -46,3 +46,12 @@ test("buyer-request consent helper accepts only explicit boolean true", () => {
   const consent = readFileSync(new URL("../../supabase/functions/buyer-request/consent.ts", import.meta.url), "utf8");
   assert.match(consent, /return value === true/);
 });
+
+test("Tavily results append to shared discovery results instead of overwriting earlier providers", () => {
+  const worker = readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/index.ts", import.meta.url), "utf8");
+  const tavilyCall = worker.indexOf("searchTavilyCustomerPosts(platformQuery+queries[0])");
+  assert.ok(tavilyCall >= 0);
+  const aggregation = worker.slice(tavilyCall, tavilyCall + 180);
+  assert.match(aggregation, /all\.push\(\.\.\.results\)/);
+  assert.doesNotMatch(aggregation, /all\s*=\s*results/);
+});
