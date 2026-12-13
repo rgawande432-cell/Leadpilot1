@@ -196,3 +196,23 @@ Deno.test("100-case Indian locality evidence matrix accepts exact city mentions 
  }
  if (checks !== 100) throw new Error("Expected 100 locality checks, received " + checks);
 });
+
+
+Deno.test("recognizes Hindi, Marathi, and regional-script aliases for 25 Indian service cities", () => {
+ const cases = [
+  ["Pune","पुणे"],["Mumbai","मुंबई"],["Nashik","नाशिक"],["Nagpur","नागपूर"],["Thane","ठाणे"],
+  ["Delhi","दिल्ली"],["New Delhi","नई दिल्ली"],["Bengaluru","ಬೆಂಗಳೂರು"],["Chennai","சென்னை"],["Hyderabad","हैदराबाद"],
+  ["Kolkata","কলকাতা"],["Ahmedabad","अहमदाबाद"],["Jaipur","जयपुर"],["Lucknow","लखनऊ"],["Indore","इंदौर"],
+  ["Bhopal","भोपाल"],["Surat","સુરત"],["Vadodara","વડોદરા"],["Kochi","കൊച്ചി"],["Coimbatore","கோயம்புத்தூர்"],
+  ["Visakhapatnam","విశాఖపట్నం"],["Patna","पटना"],["Ranchi","रांची"],["Guwahati","गुवाहाटी"],["Mysuru","ಮೈಸೂರು"]
+ ];
+ let checks = 0;
+ for (const [city, alias] of cases) {
+  const result = matchSourceLocationEvidence("Need a service provider in " + alias + " please.", [city + ", India"]);
+  if (!result.matched || result.matches[0]?.city !== city || result.matches[0]?.evidence !== "source_text_city_alias") {
+   throw new Error("Regional city alias not recognized for " + city + ": " + JSON.stringify(result));
+  }
+  checks++;
+ }
+ if (checks !== 25) throw new Error("Expected 25 regional city alias checks, received " + checks);
+});
