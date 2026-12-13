@@ -172,3 +172,27 @@ Deno.test("state-only service area does not become a fake city", () => {
  if(result.length!==0) throw new Error("State-only scope was parsed as a city: "+JSON.stringify(result));
 });
 
+
+
+Deno.test("100-case Indian locality evidence matrix accepts exact city mentions and rejects embedded substrings", () => {
+ const cities = ["Pune","Mumbai","Nashik","Nagpur","Thane","Delhi","New Delhi","Bengaluru","Chennai","Hyderabad","Kolkata","Ahmedabad","Jaipur","Lucknow","Indore","Bhopal","Surat","Vadodara","Kochi","Coimbatore","Visakhapatnam","Patna","Ranchi","Guwahati","Mysuru"];
+ let checks = 0;
+ for (const city of cities) {
+  const area = [city, "India"];
+  const positive = [
+   "Need a local service in " + city + ".",
+   "LOOKING FOR A PROVIDER IN " + city.toUpperCase() + "!",
+   "Can anyone recommend someone, " + city + "?",
+  ];
+  for (const text of positive) {
+   const result = matchSourceLocationEvidence(text, [area.join(", ")]);
+   if (!result.matched || result.matches[0]?.city !== city) throw new Error("Expected exact locality evidence for " + city + ": " + JSON.stringify(result));
+   checks++;
+  }
+  const negative = city.replace(/[^a-z]/gi, "") + "ville";
+  const result = matchSourceLocationEvidence("Need a provider in " + negative + ".", [area.join(", ")]);
+  if (result.matched) throw new Error("Accepted locality substring for " + city + ": " + negative);
+  checks++;
+ }
+ if (checks !== 100) throw new Error("Expected 100 locality checks, received " + checks);
+});
