@@ -32,7 +32,8 @@ test("SearXNG searches broadly while the strict URL allowlist still gates candid
  assert.ok(worker.includes("searchSearxngRawResults(query,searxngEndpoint,searxngApiKey,fetch,searxngStats)"));
  assert.ok(worker.includes("classification:\"research_unqualified\""));
  assert.ok(worker.includes("raw_search_results_saved:rawSearchSaved"));
- assert.ok(worker.includes("searxng_search_diagnostics:searxngStats"));
+ assert.ok(worker.includes("searxng_search_diagnostics:safeDiagnostics.searxng"));
+ assert.ok(worker.includes("search_query_diagnostics:safeDiagnostics.queries"));
  assert.ok(worker.includes("deduplicatePublicPostCandidates(all)"));
 });
 test("SearXNG and Bluesky are searched independently when both are approved",()=>{
