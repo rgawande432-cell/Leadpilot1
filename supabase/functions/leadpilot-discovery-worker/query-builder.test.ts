@@ -6,6 +6,7 @@ import {
   buildDiscoveryQueries,
   expandBuyerTerms,
   buildTargetedPublicPostQueries,
+  buildBlueskyPostQueries,
   selectBalancedPublicPostSearchQueries,
 } from "./query-builder.js";
 
@@ -370,4 +371,37 @@ Deno.test("targeted category search remains balanced across all approved public-
  const queries=buildTargetedPublicPostQueries("healthcare clinic","Pune",["healthcare"],[]);
  const selected=selectBalancedPublicPostSearchQueries(queries,5,4);
  for(const host of ["linkedin.com/posts","x.com","quora.com","bsky.app/profile"]) if(!selected.some(query=>query.includes("site:"+host))) throw new Error("Missing host "+host);
+});
+
+
+Deno.test("Bluesky query recall begins with compact city, category and buyer-intent lanes", () => {
+  const queries = buildBlueskyPostQueries("Digital Marketing", "Pune", ["digital marketing", "SEO"], ["social media marketing"]);
+  const compact = ["Pune digital marketing", "Pune need digital marketing", "Pune looking digital marketing", "Pune quote digital marketing"];
+  for (const expected of compact) {
+    if (!queries.includes(expected)) throw new Error("Missing compact Bluesky lane: " + expected);
+  }
+  if (queries.indexOf("Pune digital marketing") > queries.indexOf("Pune looking for a digital marketing agency for my business")) {
+    throw new Error("Long phrase queries must not precede compact recall lanes");
+  }
+});
+
+Deno.test("Bluesky compact lanes preserve all configured locations", () => {
+  const areas = "Pune;Nashik;Mumbai";
+  const queries = buildBlueskyPostQueries("CCTV security cameras", areas, ["CCTV security cameras"], []);
+  for (const city of ["Pune", "Nashik", "Mumbai"]) {
+    if (!queries.some((query) => query === city + " cctv security cameras")) {
+      throw new Error("Missing compact query for " + city);
+    }
+  }
+});
+
+Deno.test("Bluesky query lanes remain bounded and contain no web-only operators", () => {
+  const queries = buildBlueskyPostQueries("Appliance repair", "Pune", ["Appliance repair"], []);
+  if (!queries.length) throw new Error("No Bluesky queries generated");
+  for (const query of queries) {
+    if (query.length > 180) throw new Error("Bluesky query exceeded 180 characters");
+    if (/[()]/.test(query) || /\bOR\b/i.test(query) || /\bsite:/i.test(query)) {
+      throw new Error("Web-only syntax leaked into Bluesky query: " + query);
+    }
+  }
 });
