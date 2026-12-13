@@ -432,3 +432,33 @@ test("public-web local-service queries keep Hindi and Marathi demand variants", 
   for (const phrase of phrases) assert.ok(queries.some(query => query.includes(phrase)), category + " missing regional phrase " + phrase);
  }
 });
+
+
+test("100-case India location and approved-host coverage matrix stays intact for five local-service categories", () => {
+ const categories = ["RO water purifier", "CCTV security cameras", "Broadband internet", "Interior design", "Appliance repair"];
+ const cities = ["Pune", "Mumbai", "Nashik", "Indore", "Jaipur"];
+ const hosts = ["site:linkedin.com/posts", "site:x.com", "site:quora.com", "site:bsky.app/profile"];
+ let checks = 0;
+ for (const category of categories) {
+  for (const city of cities) {
+   const queries = buildTargetedPublicPostQueries(category, city, [category], []);
+   for (const host of hosts) {
+    assert.ok(queries.some(query => query.startsWith('"' + city + '" ') && query.includes(host)), category + " missing " + host + " for " + city);
+    checks++;
+   }
+  }
+ }
+ assert.equal(checks, 100);
+});
+
+test("targeted public-post query output is deterministic, bounded, and duplicate-free across all five service categories", () => {
+ const categories = ["RO water purifier", "CCTV security cameras", "Broadband internet", "Interior design", "Appliance repair"];
+ for (const category of categories) {
+  const first = buildTargetedPublicPostQueries(category, "Pune;Nashik", [category], []);
+  const second = buildTargetedPublicPostQueries(category, "Pune;Nashik", [category], []);
+  assert.deepEqual(first, second, category + " query generation is not deterministic");
+  assert.equal(new Set(first).size, first.length, category + " generated duplicate queries");
+  assert.ok(first.every(query => query.length <= 220), category + " exceeded 220-character provider limit");
+  assert.ok(first.every(query => /-jobs -careers -vacancies -recruitment/.test(query)), category + " lost recruitment exclusions");
+ }
+});
