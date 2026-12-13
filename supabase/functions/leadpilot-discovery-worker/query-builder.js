@@ -345,13 +345,37 @@ export function rotateDiscoveryQueries(queries,seed=0,limit=6){const list=[...qu
  * Rotating the intent within each host prevents a run from spending all
  * its search requests on one platform while other approved sources go untouched.
  */
-export function selectBalancedPublicPostSearchQueries(queries, seed=0, hostsLimit=4){
- const list=Array.isArray(queries)?queries:[];
+const DIRECT_BUYER_QUERY_SIGNALS = [
+ ["need",5],["looking for",4],["want to buy",6],["looking to buy",6],
+ ["looking to purchase",6],["want to purchase",6],["request a quote",6],
+ ["quotation",5],["quote",4],["price",4],["budget",3],
+ ["urgent",3],["today",3],["this week",3],["asap",3],
+ ["availability",3],["booking",3],["appointment",3],["installation",3],
+ ["repair",3],["hire",4],["supplier",3],["manufacturer",3],
+ ["bulk quotation",5],["मुझे चाहिए",6],["खरीदना है",6],
+ ["कीमत",4],["बजट",3],["पाहिजे",6],["कोटेशन",5],
+ ["chahiye",6],["kharidna hai",6],["price chahiye",5],["quotation pahije",6]
+];
+const WEAK_OR_NOISY_QUERY_SIGNALS = [
+ ["recommend",-2],["suggest",-2],["best place",-2],["which shop",-2],
+ ["review",-4],["guide",-4],["market report",-8],["directory",-8],
+ ["job",-8],["career",-8],["vacancy",-8],["testimonial",-5],
+ ["portfolio",-5],["project update",-5],["inauguration",-5]
+];
+export function scorePublicPostQueryIntent(query){
+ const value=String(query||"").toLowerCase();
+ let score=0;
+ for(const [signal,weight] of DIRECT_BUYER_QUERY_SIGNALS)if(value.includes(signal))score+=weight;
+ for(const [signal,weight] of WEAK_OR_NOISY_QUERY_SIGNALS)if(value.includes(signal))score+=weight;
+ return score;
+}
+export function selectBalancedPublicPostSearchQueries(queries,seed=0,hostsLimit=4){
+ const list=Array.isArray(queries)?queries.filter(query=>typeof query==="string"&&query.trim()):[];
  const hosts=["linkedin.com/posts","x.com","quora.com","bsky.app/profile"];
  const normalizedSeed=Math.floor(Math.abs(Number(seed)||0));
  const limit=Math.max(0,Math.min(hosts.length,Math.floor(Number(hostsLimit)||0)));
  if(!list.length||!limit)return[];
- const locationPrefixes=[...new Set(list.map(query=>String(query||"").match(/^"([^"]+)"\s/)?.[1]).filter(Boolean))];
+ const locationPrefixes=[...new Set(list.map(query=>String(query||"").match(/^"([^"]+)"\\s/)?.[1]).filter(Boolean))];
  const locationIndex=locationPrefixes.length?Math.floor(normalizedSeed/hosts.length)%locationPrefixes.length:0;
  const selectedLocation=locationPrefixes[locationIndex]||"";
  const selected=[];
@@ -361,8 +385,10 @@ export function selectBalancedPublicPostSearchQueries(queries, seed=0, hostsLimi
   const matches=selectedLocation?hostMatches.filter(query=>String(query||"").startsWith('"'+selectedLocation+'" ')):hostMatches;
   const pool=matches.length?matches:hostMatches;
   if(!pool.length)continue;
-  const intentIndex=Math.floor(normalizedSeed/hosts.length)%pool.length;
-  selected.push(pool[intentIndex]);
+  const ranked=pool.map(query=>({query,score:scorePublicPostQueryIntent(query)}));
+  const bestScore=Math.max(...ranked.map(item=>item.score));
+  const best=ranked.filter(item=>item.score===bestScore).map(item=>item.query);
+  selected.push(best[Math.floor(normalizedSeed/hosts.length)%best.length]);
  }
  return selected;
 }
