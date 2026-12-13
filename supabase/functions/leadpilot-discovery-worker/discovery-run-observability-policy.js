@@ -39,7 +39,7 @@ export function buildDiscoveryRunObservability(input = {}) {
     const bucket = byProvider[key] || (byProvider[key] = { attempted: 0, succeeded: 0, failed: 0, empty: 0, results: 0, status: "not_attempted" });
     if (status === "success" || status === "failed") bucket.attempted++;
     if (status === "success") { bucket.succeeded++; succeeded++; }
-    if (status === "failed") { bucket.failed++; failed++; const errorClass = classifyProviderError(item?.error); bucket.error_classes = bucket.error_classes || {}; bucket.error_classes[errorClass] = safeCount((bucket.error_classes[errorClass] || 0) + 1); }
+    if (status === "failed") { bucket.failed++; failed++; const errorClass = classifyProviderError(item?.error); if (errorClass !== "none") { bucket.error_classes = bucket.error_classes || {}; bucket.error_classes[errorClass] = safeCount((bucket.error_classes[errorClass] || 0) + 1); } }
     const count = Math.max(0, Math.min(10000, Math.floor(finite(item?.returned))));
     bucket.results += count; returned += count;
     if (status === "success" && count === 0) { bucket.empty++; empty++; }
