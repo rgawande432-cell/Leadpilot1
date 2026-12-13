@@ -1,5 +1,14 @@
 const SAFE_PROVIDER = /^[a-z0-9_]{2,64}$/;
 const finite = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
+const safeCount = (value) => Math.max(0, Math.min(10000, Math.floor(finite(value))));
+const safeCountMap = (value) => {
+  const output = {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) return output;
+  for (const [key, count] of Object.entries(value).slice(0, 40)) {
+    if (/^[a-z0-9_]{2,64}$/.test(key)) output[key] = safeCount(count);
+  }
+  return output;
+};
 const validTime = (value) => {
   const parsed = Date.parse(value || "");
   return Number.isFinite(parsed) ? parsed : null;
@@ -44,6 +53,24 @@ export function buildDiscoveryRunObservability(input = {}) {
   const publicPosts = Math.max(0, Math.floor(finite(input.publicPosts)));
   const qualified = Math.max(0, Math.floor(finite(input.qualifiedCandidates)));
   const prospects = Math.max(0, Math.floor(finite(input.prospectsCreated)));
+  const search = input.searchDiagnostics || {};
+  const freshness = input.sourceDateDiagnostics || {};
+  const rejectionStages = {
+    raw_results: safeCount(search.rawResultCount),
+    public_post_urls: safeCount(search.publicPostResultCount),
+    non_post_research_results: safeCount(search.nonPostResearchResultCount),
+    rejected_non_post_urls: safeCount(search.rejectedNonPostUrlCount),
+    rejected_social_platforms: safeCount(search.rejectedSocialPlatformCount),
+    rejected_unsafe_domains: safeCount(search.rejectedUnsafeDomainCount),
+    missing_titles: safeCount(search.missingTitleCount),
+    irrelevant_results: safeCount(search.rejectedIrrelevantCount),
+    allowed_post_urls: safeCount(search.allowedPostUrlCount),
+    duplicate_public_posts: safeCount(input.duplicatePublicPosts),
+    rejected_public_post_urls: safeCount(input.rejectedPublicPostUrls),
+    location_not_matched: safeCount(input.locationRejected),
+    freshness: { fresh: safeCount(freshness.fresh), missing: safeCount(freshness.missing), invalid: safeCount(freshness.invalid), future: safeCount(freshness.future), stale: safeCount(freshness.stale) },
+    qualification_reasons: safeCountMap(input.qualificationRejectionCounts)
+  };
   let outcome = "completed";
   if (input.errorKind === "worker_exception") outcome = "worker_exception";
   else if (retryScheduled) outcome = "retry_scheduled";
@@ -69,6 +96,7 @@ export function buildDiscoveryRunObservability(input = {}) {
     public_posts_accepted: publicPosts,
     qualified_candidates: qualified,
     prospects_created: prospects,
+    rejection_stages: rejectionStages,
     provider_failure_rate: succeeded + failed ? Number((failed / (succeeded + failed)).toFixed(4)) : null,
     result_yield_per_query: succeeded + failed ? Number((providerResults / (succeeded + failed)).toFixed(3)) : null,
     provider_error_class: providerErrorClass,
