@@ -75,6 +75,8 @@ jobs:
         run: node --test supabase/functions/leadpilot-discovery-worker/discovery-run-observability-policy.test.js
       - name: Run provider health cooldown regression tests
         run: node --test supabase/functions/leadpilot-discovery-worker/source-health-policy.test.js
+      - name: Run additional buyer query coverage tests
+        run: node --test backend/tests/additional-buyer-query-policy.test.js
       - name: Run SearXNG provider reliability and retry tests
         run: node --test supabase/functions/leadpilot-discovery-worker/searxng-adapter.test.js supabase/functions/leadpilot-discovery-worker/searxng-adapter.reliability.test.js
       - name: Type-check Edge Functions
