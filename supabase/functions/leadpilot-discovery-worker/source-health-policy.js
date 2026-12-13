@@ -34,6 +34,7 @@ export function isSourceCoolingDown(health, now = Date.now(), threshold = DEFAUL
   return elapsed >= 0 && elapsed < duration;
 }
 
+/** @param {number | null} [usableResults] */
 export function sourceRunStatus(enabled, successes, failures, coolingDown = false, usableResults = null) {
   if (!enabled) return "disabled";
   const successCount = safeCount(successes);
