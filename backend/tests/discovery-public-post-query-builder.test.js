@@ -371,7 +371,7 @@ test("targeted category intents retain location and approved host restrictions",
   const queries = buildTargetedPublicPostQueries(category, "Pune", [category], []);
   assert.ok(queries.length > 0, category + " produced no queries");
   assert.ok(queries.every(query => query.includes('"Pune"')), category + " lost location");
-  assert.ok(queries.every(query => /site:(linkedin\\.com\\/posts|x\\.com|quora\\.com|bsky\\.app\\/profile)/.test(query)), category + " lost host restriction");
+  assert.ok(queries.every(query => ["site:linkedin.com/posts", "site:x.com", "site:quora.com", "site:bsky.app/profile"].some(host => query.includes(host))), category + " lost host restriction");
   assert.ok(queries.every(query => query.length <= 220), category + " query exceeded provider length cap");
  }
 });
