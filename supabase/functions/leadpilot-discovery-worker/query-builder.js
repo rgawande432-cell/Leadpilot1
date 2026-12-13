@@ -78,6 +78,51 @@ function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
    `${a} ("planning to build my house" OR "want to construct my home")`,
    `${a} ("need a builder" OR "construction work") (recommend OR suggest OR quote)`
   ]);
+ if(/water purifier|ro purifier|water filter|water treatment/.test(text))
+  return clean([
+   `${a} ("need RO water purifier installation" OR "looking for water purifier repair")`,
+   `${a} ("need water filter service" OR "request water purifier AMC quotation")`,
+   `${a} ("RO purifier price" OR "water purifier installation cost")`,
+   `${a} ("मुझे RO चाहिए" OR "मला water purifier पाहिजे")`,
+   `${a} ("water purifier service required" OR "need RO technician")`,
+   `${a} ("looking to buy water purifier" OR "need a water filter")`
+  ]);
+ if(/cctv|surveillance|security camera|video camera/.test(text))
+  return clean([
+   `${a} ("need CCTV camera installation" OR "looking for CCTV repair service")`,
+   `${a} ("request security camera installation quote" OR "need home surveillance")`,
+   `${a} ("CCTV installation cost" OR "security camera quotation")`,
+   `${a} ("मुझे CCTV लगवाना है" OR "मला CCTV installation पाहिजे")`,
+   `${a} ("CCTV technician required" OR "need camera repair")`,
+   `${a} ("looking to install CCTV at home" OR "need office CCTV")`
+  ]);
+ if(/broadband|internet service|wifi|wi-fi|fiber internet/.test(text))
+  return clean([
+   `${a} ("need a new broadband connection" OR "looking for fiber internet provider")`,
+   `${a} ("request home WiFi installation" OR "need internet connection in my area")`,
+   `${a} ("broadband plan price" OR "fiber connection quotation")`,
+   `${a} ("मुझे broadband चाहिए" OR "मला internet connection पाहिजे")`,
+   `${a} ("internet service required" OR "need WiFi technician")`,
+   `${a} ("looking for broadband installation" OR "need a new fiber connection")`
+  ]);
+ if(/interior design|interior designer|modular kitchen|home decor/.test(text))
+  return clean([
+   `${a} ("looking for a home interior designer" OR "need modular kitchen quotation")`,
+   `${a} ("request home renovation estimate" OR "need wardrobe design")`,
+   `${a} ("interior design budget" OR "modular kitchen cost")`,
+   `${a} ("मुझे interior designer चाहिए" OR "मला modular kitchen पाहिजे")`,
+   `${a} ("interior designer required" OR "need home renovation quote")`,
+   `${a} ("looking to redesign my home" OR "need living room interior")`
+  ]);
+ if(/appliance repair|refrigerator|fridge|washing machine|air conditioner|ac repair/.test(text))
+  return clean([
+   `${a} ("need refrigerator repair technician" OR "looking for washing machine repair")`,
+   `${a} ("need AC repair service at home" OR "request home appliance repair")`,
+   `${a} ("appliance repair cost" OR "AC service quotation")`,
+   `${a} ("मुझे fridge repair चाहिए" OR "मला washing machine repair पाहिजे")`,
+   `${a} ("appliance technician required" OR "need refrigerator service")`,
+   `${a} ("looking for home appliance repair" OR "need AC technician")`
+  ]);
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
   return clean([
    `${a} ("looking for a digital marketing agency" OR "need digital marketing")`,
