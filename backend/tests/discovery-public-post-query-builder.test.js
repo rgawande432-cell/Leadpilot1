@@ -462,3 +462,42 @@ test("targeted public-post query output is deterministic, bounded, and duplicate
   assert.ok(first.every(query => /-jobs -careers -vacancies -recruitment/.test(query)), category + " lost recruitment exclusions");
  }
 });
+
+
+test("100-case Bluesky recall matrix covers five categories, five cities and four compact buyer lanes", () => {
+ const categories = ["Digital Marketing", "Construction services", "RO water purifier", "CCTV security cameras", "Appliance repair"];
+ const cities = ["Pune", "Mumbai", "Nashik", "Indore", "Jaipur"];
+ const lanes = [
+  city => city + " ",
+  city => city + " need ",
+  city => city + " looking ",
+  city => city + " quote "
+ ];
+ let checks = 0;
+ for (const category of categories) {
+  for (const city of cities) {
+   const queries = buildBlueskyPostQueries(category, city, [category], []);
+   const subject = category.toLowerCase();
+   for (const lane of lanes) {
+    const expected = lane(city) + subject;
+    assert.ok(queries.includes(expected), category + " missing " + expected);
+    checks++;
+   }
+  }
+ }
+ assert.equal(checks, 100);
+});
+
+test("compact Bluesky lanes precede restrictive full-sentence phrases", () => {
+ const cases = [
+  ["Digital Marketing", "Pune", "Pune digital marketing"],
+  ["Construction services", "Nashik", "Nashik construction services"],
+  ["RO water purifier", "Mumbai", "Mumbai ro water purifier"],
+  ["CCTV security cameras", "Indore", "Indore cctv security cameras"],
+  ["Appliance repair", "Jaipur", "Jaipur appliance repair"]
+ ];
+ for (const [category, city, expected] of cases) {
+  const queries = buildBlueskyPostQueries(category, city, [category], []);
+  assert.equal(queries[0], expected, category + " did not prioritize the compact recall lane");
+ }
+});
