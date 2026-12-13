@@ -328,3 +328,25 @@ test("buyer-intent scoring handles non-string input safely", () => {
  assert.equal(scorePublicPostQueryIntent(null), 0);
  assert.equal(scorePublicPostQueryIntent({}), 0);
 });
+
+test("water purifier, CCTV, broadband, interior design and appliance repair get category-specific terms", () => {
+  const cases = [
+    ["RO water purifier", ["ro water purifier", "water purifier installation", "water purifier repair"]],
+    ["CCTV security cameras", ["cctv camera", "cctv installation", "security camera installation"]],
+    ["Broadband internet", ["broadband connection", "fiber internet", "new internet connection"]],
+    ["Interior design", ["interior designer", "home interior design", "modular kitchen design"]],
+    ["Appliance repair", ["refrigerator repair", "washing machine repair", "ac repair service"]]
+  ];
+  for (const [category, expected] of cases) {
+    const terms = expandBuyerTerms(category, [category], []);
+    for (const term of expected) assert.ok(terms.includes(term), category + " missing " + term);
+  }
+});
+
+test("new local-service synonym packs remain deduplicated and safe for buyer queries", () => {
+  for (const category of ["RO water purifier", "CCTV security cameras", "Broadband internet", "Interior design", "Appliance repair"]) {
+    const terms = expandBuyerTerms(category, [category, category], []);
+    assert.equal(new Set(terms).size, terms.length, category + " duplicated terms");
+    assert.ok(terms.every(term => typeof term === "string" && term.length >= 3), category + " has malformed terms");
+  }
+});
