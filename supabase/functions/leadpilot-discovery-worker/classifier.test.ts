@@ -482,3 +482,18 @@ Deno.test("India-wide target does not waive freshness or direct-intent requireme
  const research=classify("Industrial valves are used in factories across Pune.",["industrial valves"],"India",today(),false);
  if(stale.score!==0||research.score!==0)throw new Error("India-wide setting bypassed qualification gates");
 });
+
+Deno.test("India-wide aliases qualify city-level buyer intent",()=>{
+ const targets=["All India","Pan India","India-wide","Nationwide","Entire India","Bharat"];
+ for(const target of targets){
+  const r=classify("Looking for industrial valves for our Jaipur factory. Please send a quotation.",["industrial valves"],target,today(),false);
+  if(r.intent!=="explicit"||!r.areaMatch||r.score<70)throw new Error("Nationwide alias rejected: "+target);
+ }
+});
+Deno.test("Nationwide alias does not override seller or editorial exclusions",()=>{
+ for(const target of ["All India","Pan India","India-wide","Nationwide"]){
+  const seller=classify("We provide industrial valves from our Jaipur factory. Contact us for best price.",["industrial valves"],target,today(),false);
+  const article=classify("Industrial valves are used in factories across Jaipur.",["industrial valves"],target,today(),false);
+  if(seller.score!==0||article.score!==0)throw new Error("Nationwide alias bypassed exclusions: "+target);
+ }
+});
