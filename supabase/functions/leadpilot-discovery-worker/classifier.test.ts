@@ -468,3 +468,17 @@ Deno.test("100-case fresh-date matrix keeps direct buyer intent eligible across 
  }}
  if(cases!==100)throw new Error("Expected 100 fresh buyer cases, got "+cases);
 });
+
+Deno.test("India-wide target accepts fresh buyer posts from any Indian city without literal India mention",()=>{
+ const r=classify("Looking for industrial valves for our Pune factory. Please send a quotation.",["industrial valves"],"India",today(),false);
+ if(r.intent!=="explicit"||!r.areaMatch||r.score<70)throw new Error("India-wide buyer post was incorrectly rejected");
+});
+Deno.test("India-wide target still rejects seller promotions",()=>{
+ const r=classify("We provide industrial valves from our Pune factory. Contact us for best price.",["industrial valves"],"India",today(),false);
+ if(r.score!==0||r.buyerRole!=="seller_or_promotion")throw new Error("India-wide seller promotion passed");
+});
+Deno.test("India-wide target does not waive freshness or direct-intent requirements",()=>{
+ const stale=classify("Looking for industrial valves for our Pune factory. Please send a quotation.",["industrial valves"],"India","",false);
+ const research=classify("Industrial valves are used in factories across Pune.",["industrial valves"],"India",today(),false);
+ if(stale.score!==0||research.score!==0)throw new Error("India-wide setting bypassed qualification gates");
+});
