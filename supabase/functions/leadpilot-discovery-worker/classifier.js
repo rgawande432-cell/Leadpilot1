@@ -30,7 +30,8 @@ export function classify(text,terms,area,dateValue="",queryAreaContext=false){
  const areaTargets=String(area||"").split(/[;|]/).map(value=>value.split(",").map(part=>part.trim()).filter(Boolean)[0]||"").map(value=>norm(value)).filter(Boolean);
  const evidenceAreaText=normalized.replace(/[^a-z0-9]+/g," ").trim();
  const areaInEvidence=areaTargets.some(target=>{const phrase=target.replace(/[^a-z0-9]+/g," ").trim();return !!phrase&&containsWholePhrase(evidenceAreaText,phrase);});
- const areaMatch=areaInEvidence||(areaTargets.length>0&&queryAreaContext);
+ const nationwide=areaTargets.length>0&&areaTargets.every(target=>target==="india"||target==="bharat");
+ const areaMatch=nationwide||areaInEvidence||(areaTargets.length>0&&queryAreaContext);
  const parsedSourceDate=dateValue?Date.parse(dateValue):NaN;const sourceAgeMs=Date.now()-parsedSourceDate;const fresh=Number.isFinite(parsedSourceDate)&&sourceAgeMs>=0&&sourceAgeMs<=21*86400000;
  const hasBusinessMatch=matched.length>0,hasDirectIntent=!negatedOrResolved&&(explicit||question||buyerSupply||buyerProcurement)&&!editorial&&!competitor&&!sellerPromotion&&!procurement;
  const explicitIntent=hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch,questionIntent=question&&hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch;
