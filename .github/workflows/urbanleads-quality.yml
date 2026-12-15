@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
       - name: Validate leadpilot1 static-assets deployment config
         run: npm exec --yes --package=wrangler@4.173.1 -- wrangler deploy --dry-run --config wrangler.jsonc
 
