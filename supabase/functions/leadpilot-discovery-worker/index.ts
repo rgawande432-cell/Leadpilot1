@@ -15,7 +15,7 @@ import { evaluateDiscoveryRetry } from "./discovery-retry-policy.js";
 import { detectExplicitContactEvidence } from "./contact-evidence-policy.js";
 import { evaluateDiscoveryProviderReadiness } from "./discovery-provider-readiness-policy.js";
 import { toSignalDate } from "./signal-date-policy.js";
-import { selectSafeDiscoveryJobBatch } from "./discovery-job-batch-policy.js";
+import { selectSafeDiscoveryJobBatch, buildClaimedJobReleasePatch, buildWorkerPersistenceSummary } from "./discovery-job-batch-policy.js";
 import { buildDiscoveryRetryQueuePatch } from "./discovery-retry-queue-patch.js";
 import { buildDiscoveryRunObservability } from "./discovery-run-observability-policy.js";
 import { sanitizeProviderDiagnostics } from "./provider-diagnostics-policy.js";
@@ -135,6 +135,15 @@ Deno.serve(async(req)=>{
  const claim=await admin.rpc("claim_leadpilot_discovery_jobs",{p_limit:3});if(claim.error)return json({error:claim.error.message},500);
  const batchSelection=selectSafeDiscoveryJobBatch(claim.data,{limit:3});
  const jobs=batchSelection.jobs,reports:any[]=[];
+ const releaseErrors:any[]=[];let releasedCount=0;
+ for(const rejected of batchSelection.rejected){
+  const release=buildClaimedJobReleasePatch(rejected,new Date().toISOString());
+  if(!release.eligible)continue;
+  const released=await admin.from("ai_discovery_jobs").update(release.update).eq("id",release.id).eq("status","running").eq("attempts",release.expectedAttempts).select("id").maybeSingle();
+  if(released.error)releaseErrors.push({job_id:release.id,error:released.error.message});
+  else if(!released.data)releaseErrors.push({job_id:release.id,error:"Claim changed before safe release; row was not modified."});
+  else releasedCount++;
+ }
  await Promise.all(jobs.map(async(job:any)=>{
   const started=new Date().toISOString();let runId:string|null=null;
   try{
@@ -280,22 +289,26 @@ Deno.serve(async(req)=>{
    const providerFailed=approved&&attemptedProviderSuccesses.length>0&&attemptedProviderSuccesses.every((count)=>count===0);
    const runStatus=providerFailed?"failed":"completed";
    const failureNote=providerFailed?"Approved customer-post provider did not complete a search. No news or restricted-scraping fallback is used. "+providerErrors.join(" | "):provider==="none"?"No approved public customer-post search provider is connected. Direct enquiry forms and consent-based buyer requests remain available; no public-web prospects are fabricated.":note;
-   await admin.from("ai_discovery_runs").update({status:runStatus,completed_at:now,signals_found:newCount,leads_created:0,source_name:provider==="searxng_customer_posts"?(blueskyApproved?"SearXNG + Bluesky customer-authored posts only":searxngCooldown?"SearXNG source cooldown":"SearXNG customer-authored posts only"):provider==="tavily_customer_posts"?(quotaDeferred?"Tavily free-tier search deferred":tavilyCooldown?"Tavily source cooldown":"Tavily customer-authored posts only"):provider==="bluesky_customer_posts"?(blueskyCooldown?"Bluesky source cooldown":"Bluesky customer-authored posts only"):"Scheduled discovery — approved customer-post search not connected",error_summary:providerFailed?failureNote:null}).eq("id",runId);
+   const runFinalized=await admin.from("ai_discovery_runs").update({status:runStatus,completed_at:now,signals_found:newCount,leads_created:0,source_name:provider==="searxng_customer_posts"?(blueskyApproved?"SearXNG + Bluesky customer-authored posts only":searxngCooldown?"SearXNG source cooldown":"SearXNG customer-authored posts only"):provider==="tavily_customer_posts"?(quotaDeferred?"Tavily free-tier search deferred":tavilyCooldown?"Tavily source cooldown":"Tavily customer-authored posts only"):provider==="bluesky_customer_posts"?(blueskyCooldown?"Bluesky source cooldown":"Bluesky customer-authored posts only"):"Scheduled discovery — approved customer-post search not connected",error_summary:providerFailed?failureNote:null}).eq("id",runId).select("id").maybeSingle();
+   if(runFinalized.error)throw new Error("Discovery run finalization failed: "+runFinalized.error.message);if(!runFinalized.data)throw new Error("Discovery run finalization matched no row.");
    const retryDecision=providerFailed?evaluateDiscoveryRetry({jobId:job.id,businessId:biz.id,attempts:Number(job.attempts||1),error:providerErrors.join(" | ")||failureNote,now:Date.now()}):null;
    const retryQueuePatch=providerFailed?buildDiscoveryRetryQueuePatch(retryDecision,now):{update:{status:"completed",scheduled_at:null,next_retry_at:null,completed_at:now,error_message:null},queueState:"not_needed",createsCrmLead:false,sendsOutreach:false};
    const observability=buildDiscoveryRunObservability({startedAt:started,completedAt:now,attempt:Number(job.attempts||0),queryDiagnostics,providerResults:all.length,publicPosts:candidates.length,qualifiedCandidates:eligible.length,prospectsCreated,providerError:providerErrors.join(" | "),retryDecision,queueState:retryQueuePatch.queueState,searchDiagnostics:searxngStats,sourceDateDiagnostics,qualificationRejectionCounts,duplicatePublicPosts:candidateDedupe.duplicateUrlCount,rejectedPublicPostUrls:candidateDedupe.rejectedUrlCount,locationRejected:qualificationRejectionCounts.source_location_not_found||0});
    report.observability=observability;
-   await admin.from("ai_discovery_jobs").update({...retryQueuePatch.update,metadata:{...(job.metadata||{}),report,observability,retry_decision:retryDecision,retry_queue_state:retryQueuePatch.queueState}}).eq("id",job.id);
-   reports.push({job_id:job.id,run_id:runId,report,status:runStatus});
+   const jobFinalized=await admin.from("ai_discovery_jobs").update({...retryQueuePatch.update,metadata:{...(job.metadata||{}),report,observability,retry_decision:retryDecision,retry_queue_state:retryQueuePatch.queueState}}).eq("id",job.id).eq("status","running").eq("attempts",Number(job.attempts||0)).select("id").maybeSingle();
+   if(jobFinalized.error)throw new Error("Discovery job finalization failed: "+jobFinalized.error.message);if(!jobFinalized.data)throw new Error("Discovery job finalization matched no running claim.");
+   reports.push({job_id:job.id,run_id:runId,report,status:runStatus,job_state_persisted:true});
   }catch(e){
    const message=e instanceof Error?e.message:String(e),now=new Date().toISOString();
-   if(runId)await admin.from("ai_discovery_runs").update({status:"failed",completed_at:now,error_summary:message}).eq("id",runId);
+   let runFailurePersisted=true;
+   if(runId){const failedRun=await admin.from("ai_discovery_runs").update({status:"failed",completed_at:now,error_summary:message}).eq("id",runId).select("id").maybeSingle();runFailurePersisted=!failedRun.error&&!!failedRun.data;}
    const retryDecision=evaluateDiscoveryRetry({jobId:job.id,businessId:job.business_id,attempts:Number(job.attempts||1),error:message,now:Date.now()});
    const retryQueuePatch=buildDiscoveryRetryQueuePatch(retryDecision,now);
    const observability=buildDiscoveryRunObservability({startedAt:started,completedAt:now,attempt:Number(job.attempts||0),providerError:message,errorKind:"worker_exception",retryDecision,queueState:retryQueuePatch.queueState});
-   await admin.from("ai_discovery_jobs").update({...retryQueuePatch.update,metadata:{...(job.metadata||{}),observability,retry_decision:retryDecision,retry_queue_state:retryQueuePatch.queueState}}).eq("id",job.id);
-   reports.push({job_id:job.id,error:message,observability});
+   const retryPersisted=await admin.from("ai_discovery_jobs").update({...retryQueuePatch.update,metadata:{...(job.metadata||{}),observability,retry_decision:retryDecision,retry_queue_state:retryQueuePatch.queueState}}).eq("id",job.id).eq("status","running").eq("attempts",Number(job.attempts||0)).select("id").maybeSingle();
+   reports.push({job_id:job.id,error:message,observability,job_state_persisted:!retryPersisted.error&&!!retryPersisted.data,run_failure_persisted:runFailurePersisted,state_persistence_error:retryPersisted.error?.message||(!retryPersisted.data?"Retry update matched no running claim.":null)});
   }
  }));
- return json({success:true,claimed:jobs.length,claim_rejected:batchSelection.rejectedCount,claim_diagnostics:batchSelection.rejected,processed:reports,worker_version:"buyer-intent-engine-v31-safe-multi-business-batches"});
+ const persistenceSummary=buildWorkerPersistenceSummary(reports,releaseErrors);
+ return json({success:persistenceSummary.success,claimed:jobs.length,persistence_failures:persistenceSummary.persistenceFailures,job_persistence_failures:persistenceSummary.jobPersistenceFailures,run_persistence_failures:persistenceSummary.runPersistenceFailures,release_failures:persistenceSummary.releaseFailures,claim_rejected:batchSelection.rejectedCount,released_without_attempt:releasedCount,release_errors:releaseErrors,claim_diagnostics:batchSelection.rejected,processed:reports,worker_version:"buyer-intent-engine-v32-release-unselected-claims"});
 });
