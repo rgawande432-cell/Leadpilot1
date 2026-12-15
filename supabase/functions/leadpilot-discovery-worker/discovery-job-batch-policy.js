@@ -57,3 +57,20 @@ export function buildClaimedJobReleasePatch(rejection, now = new Date().toISOStr
     }
   };
 }
+/** Summarize persistence outcomes without treating a failed run/job write as success. */
+export function buildWorkerPersistenceSummary(reports, releaseErrors) {
+  const safeReports = Array.isArray(reports) ? reports : [];
+  const safeReleaseErrors = Array.isArray(releaseErrors) ? releaseErrors : [];
+  const jobPersistenceFailures = safeReports.filter((r) => r?.job_state_persisted === false).length;
+  const runPersistenceFailures = safeReports.filter((r) => r?.run_failure_persisted === false).length;
+  const persistenceFailures = safeReports.filter((r) =>
+    r?.job_state_persisted === false || r?.run_failure_persisted === false
+  ).length;
+  return {
+    success: safeReleaseErrors.length === 0 && persistenceFailures === 0,
+    persistenceFailures,
+    jobPersistenceFailures,
+    runPersistenceFailures,
+    releaseFailures: safeReleaseErrors.length
+  };
+}
