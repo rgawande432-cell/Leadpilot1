@@ -34,12 +34,18 @@ export function isSourceCoolingDown(health, now = Date.now(), threshold = DEFAUL
   return elapsed >= 0 && elapsed < duration;
 }
 
-export function sourceRunStatus(enabled, successes, failures, coolingDown = false) {
+export function sourceRunStatus(enabled, successes, failures, coolingDown = false, approvedPostCount = null) {
   if (!enabled) return "disabled";
   const successCount = safeCount(successes);
   const failureCount = safeCount(failures);
+  const postCount = approvedPostCount === null || approvedPostCount === undefined ? null : safeCount(approvedPostCount);
   if (coolingDown && successCount === 0) return "not_connected";
-  if (successCount > 0) return failureCount > 0 ? "degraded" : "healthy";
+  if (successCount > 0) {
+    // An HTTP 200 is only transport health. A provider returning no approved
+    // customer-authored post URLs is connected but not useful for discovery.
+    if (postCount === 0) return "degraded";
+    return failureCount > 0 ? "degraded" : "healthy";
+  }
   return failureCount > 0 ? "failed" : "not_connected";
 }
 
