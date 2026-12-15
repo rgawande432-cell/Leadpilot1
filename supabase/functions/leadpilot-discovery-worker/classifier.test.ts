@@ -491,3 +491,11 @@ Deno.test("nationwide aliases cover India, Bharat, Pan India and entire India",(
   if(r.intent!=="explicit"||!r.areaMatch||r.score<70)throw new Error("Nationwide alias rejected: "+target);
  }
 });
+
+Deno.test("20-city nationwide buyer-intent matrix accepts city-local requests without forcing a literal India mention",()=>{
+ const cities=["Mumbai","Delhi","Bengaluru","Hyderabad","Chennai","Kolkata","Pune","Ahmedabad","Jaipur","Lucknow","Surat","Nagpur","Indore","Bhopal","Patna","Kochi","Coimbatore","Nashik","Vadodara","Visakhapatnam"];
+ for(const city of cities){
+  const r=classify("Looking for industrial valves for our "+city+" factory. Please send a quotation.",terms,"India",today(),false);
+  if(r.intent!=="explicit"||!r.areaMatch||r.score<70)throw new Error("Nationwide buyer request rejected for "+city);
+ }
+});
