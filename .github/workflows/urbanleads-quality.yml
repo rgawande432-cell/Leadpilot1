@@ -11,6 +11,8 @@ on:
       - "backend/**"
       - "supabase/functions/**"
       - ".github/workflows/urbanleads-quality.yml"
+      - "wrangler*.jsonc"
+      - ".assetsignore"
   pull_request:
     branches: [main, urbanleads-batch1-location-qualification]
     paths:
@@ -21,11 +23,23 @@ on:
       - "backend/**"
       - "supabase/functions/**"
       - ".github/workflows/urbanleads-quality.yml"
+      - "wrangler*.jsonc"
+      - ".assetsignore"
 
 permissions:
   contents: read
 
 jobs:
+  cloudflare-static-assets-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate leadpilot1 static-assets deployment config
+        run: npm exec --yes --package=wrangler@4.173.1 -- wrangler deploy --dry-run --config wrangler.jsonc
+
   backend-tests:
     runs-on: ubuntu-latest
     steps:
