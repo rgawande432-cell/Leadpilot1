@@ -15,7 +15,7 @@ import { evaluateDiscoveryRetry } from "./discovery-retry-policy.js";
 import { detectExplicitContactEvidence } from "./contact-evidence-policy.js";
 import { evaluateDiscoveryProviderReadiness } from "./discovery-provider-readiness-policy.js";
 import { toSignalDate } from "./signal-date-policy.js";
-import { selectSafeDiscoveryJobBatch, buildClaimedJobReleasePatch } from "./discovery-job-batch-policy.js";
+import { selectSafeDiscoveryJobBatch, buildClaimedJobReleasePatch, buildWorkerPersistenceSummary } from "./discovery-job-batch-policy.js";
 import { buildDiscoveryRetryQueuePatch } from "./discovery-retry-queue-patch.js";
 import { buildDiscoveryRunObservability } from "./discovery-run-observability-policy.js";
 import { sanitizeProviderDiagnostics } from "./provider-diagnostics-policy.js";
@@ -309,7 +309,6 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message,observability,job_state_persisted:!retryPersisted.error&&!!retryPersisted.data,run_failure_persisted:runFailurePersisted,state_persistence_error:retryPersisted.error?.message||(!retryPersisted.data?"Retry update matched no running claim.":null)});
   }
  }));
- const persistenceFailures=reports.filter((r:any)=>r.job_state_persisted===false||r.run_failure_persisted===false).length;
- const runPersistenceFailures=reports.filter((r:any)=>r.run_failure_persisted===false).length;
- return json({success:releaseErrors.length===0&&persistenceFailures===0,claimed:jobs.length,persistence_failures:persistenceFailures,run_persistence_failures:runPersistenceFailures,claim_rejected:batchSelection.rejectedCount,released_without_attempt:releasedCount,release_errors:releaseErrors,claim_diagnostics:batchSelection.rejected,processed:reports,worker_version:"buyer-intent-engine-v32-release-unselected-claims"});
+ const persistenceSummary=buildWorkerPersistenceSummary(reports,releaseErrors);
+ return json({success:persistenceSummary.success,claimed:jobs.length,persistence_failures:persistenceSummary.persistenceFailures,job_persistence_failures:persistenceSummary.jobPersistenceFailures,run_persistence_failures:persistenceSummary.runPersistenceFailures,release_failures:persistenceSummary.releaseFailures,claim_rejected:batchSelection.rejectedCount,released_without_attempt:releasedCount,release_errors:releaseErrors,claim_diagnostics:batchSelection.rejected,processed:reports,worker_version:"buyer-intent-engine-v32-release-unselected-claims"});
 });
