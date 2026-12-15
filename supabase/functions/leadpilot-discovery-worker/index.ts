@@ -301,7 +301,7 @@ Deno.serve(async(req)=>{
   }catch(e){
    const message=e instanceof Error?e.message:String(e),now=new Date().toISOString();
    let runFailurePersisted=true;
-   if(runId){const failedRun=await admin.from("ai_discovery_runs").update({status:"failed",completed_at:now,error_summary:message}).eq("id",runId);runFailurePersisted=!failedRun.error;}
+   if(runId){const failedRun=await admin.from("ai_discovery_runs").update({status:"failed",completed_at:now,error_summary:message}).eq("id",runId).select("id").maybeSingle();runFailurePersisted=!failedRun.error&&!!failedRun.data;}
    const retryDecision=evaluateDiscoveryRetry({jobId:job.id,businessId:job.business_id,attempts:Number(job.attempts||1),error:message,now:Date.now()});
    const retryQueuePatch=buildDiscoveryRetryQueuePatch(retryDecision,now);
    const observability=buildDiscoveryRunObservability({startedAt:started,completedAt:now,attempt:Number(job.attempts||0),providerError:message,errorKind:"worker_exception",retryDecision,queueState:retryQueuePatch.queueState});
@@ -309,6 +309,7 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message,observability,job_state_persisted:!retryPersisted.error&&!!retryPersisted.data,run_failure_persisted:runFailurePersisted,state_persistence_error:retryPersisted.error?.message||(!retryPersisted.data?"Retry update matched no running claim.":null)});
   }
  }));
- const persistenceFailures=reports.filter((r:any)=>r.job_state_persisted===false).length;
- return json({success:releaseErrors.length===0&&persistenceFailures===0,claimed:jobs.length,persistence_failures:persistenceFailures,claim_rejected:batchSelection.rejectedCount,released_without_attempt:releasedCount,release_errors:releaseErrors,claim_diagnostics:batchSelection.rejected,processed:reports,worker_version:"buyer-intent-engine-v32-release-unselected-claims"});
+ const persistenceFailures=reports.filter((r:any)=>r.job_state_persisted===false||r.run_failure_persisted===false).length;
+ const runPersistenceFailures=reports.filter((r:any)=>r.run_failure_persisted===false).length;
+ return json({success:releaseErrors.length===0&&persistenceFailures===0,claimed:jobs.length,persistence_failures:persistenceFailures,run_persistence_failures:runPersistenceFailures,claim_rejected:batchSelection.rejectedCount,released_without_attempt:releasedCount,release_errors:releaseErrors,claim_diagnostics:batchSelection.rejected,processed:reports,worker_version:"buyer-intent-engine-v32-release-unselected-claims"});
 });
