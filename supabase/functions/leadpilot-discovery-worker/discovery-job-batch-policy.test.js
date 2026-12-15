@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { selectSafeDiscoveryJobBatch, buildClaimedJobReleasePatch } from "./discovery-job-batch-policy.js";
+import { selectSafeDiscoveryJobBatch, buildClaimedJobReleasePatch, buildWorkerPersistenceSummary } from "./discovery-job-batch-policy.js";
 const job=(id,business_id,extra={})=>({id,business_id,status:"processing",attempts:0,...extra});
 test("selects valid jobs",()=>assert.equal(selectSafeDiscoveryJobBatch([job("j1","b1"),job("j2","b2")]).selected,2));
 test("rejects non-array input",()=>assert.ok(selectSafeDiscoveryJobBatch(null).reasons.includes("jobs_not_array")));
@@ -56,3 +56,25 @@ test("clears stale error on release",()=>assert.equal(release().update.error_mes
 test("schedules released job immediately",()=>assert.equal(release().update.scheduled_at,"2026-12-16T00:00:00.000Z"));
 test("retains exact expected attempt for optimistic update",()=>assert.equal(release("batch_limit_reached",2).expectedAttempts,2));
 test("returns a fresh patch object",()=>assert.notEqual(release().update,release().update));
+
+const persistence=(reports=[],releaseErrors=[])=>buildWorkerPersistenceSummary(reports,releaseErrors);
+test("persistence summary succeeds for empty reports",()=>assert.equal(persistence().success,true));
+test("persistence summary counts no failures on empty arrays",()=>assert.equal(persistence().persistenceFailures,0));
+test("persistence summary accepts persisted job",()=>assert.equal(persistence([{job_state_persisted:true}]).success,true));
+test("persistence summary accepts persisted run and job",()=>assert.equal(persistence([{job_state_persisted:true,run_failure_persisted:true}]).success,true));
+test("persistence summary flags failed job write",()=>assert.equal(persistence([{job_state_persisted:false}]).success,false));
+test("persistence summary counts failed job write",()=>assert.equal(persistence([{job_state_persisted:false}]).jobPersistenceFailures,1));
+test("persistence summary flags failed run write",()=>assert.equal(persistence([{run_failure_persisted:false}]).success,false));
+test("persistence summary counts failed run write",()=>assert.equal(persistence([{run_failure_persisted:false}]).runPersistenceFailures,1));
+test("persistence summary counts both failed writes once per report",()=>assert.equal(persistence([{job_state_persisted:false,run_failure_persisted:false}]).persistenceFailures,1));
+test("persistence summary counts separate reports",()=>assert.equal(persistence([{job_state_persisted:false},{run_failure_persisted:false}]).persistenceFailures,2));
+test("persistence summary fails on release error",()=>assert.equal(persistence([],[{job_id:"j",error:"conflict"}]).success,false));
+test("persistence summary counts release errors",()=>assert.equal(persistence([],[{},{}]).releaseFailures,2));
+test("persistence summary keeps success with unrelated report fields",()=>assert.equal(persistence([{job_state_persisted:true,error:"provider"}]).success,true));
+test("persistence summary ignores missing persistence flags",()=>assert.equal(persistence([{}]).success,true));
+test("persistence summary ignores null report entries",()=>assert.equal(persistence([null]).success,true));
+test("persistence summary safely handles non-array reports",()=>assert.equal(persistence("bad",[]).success,true));
+test("persistence summary safely handles non-array release errors",()=>assert.equal(persistence([], "bad").success,true));
+test("persistence summary counts both job and run failures separately",()=>{const x=persistence([{job_state_persisted:false,run_failure_persisted:false}]);assert.equal(x.jobPersistenceFailures,1);assert.equal(x.runPersistenceFailures,1);});
+test("persistence summary is successful with release errors absent and writes true",()=>assert.equal(persistence([{job_state_persisted:true,run_failure_persisted:true}],[]).success,true));
+test("persistence summary fails if one of several jobs did not persist",()=>assert.equal(persistence([{job_state_persisted:true},{job_state_persisted:false}]).success,false));
