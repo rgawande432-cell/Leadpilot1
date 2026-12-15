@@ -135,13 +135,14 @@ Deno.serve(async(req)=>{
  const claim=await admin.rpc("claim_leadpilot_discovery_jobs",{p_limit:3});if(claim.error)return json({error:claim.error.message},500);
  const batchSelection=selectSafeDiscoveryJobBatch(claim.data,{limit:3});
  const jobs=batchSelection.jobs,reports:any[]=[];
- const releaseErrors:any[]=[];
+ const releaseErrors:any[]=[];let releasedCount=0;
  for(const rejected of batchSelection.rejected){
   const release=buildClaimedJobReleasePatch(rejected,new Date().toISOString());
   if(!release.eligible)continue;
   const released=await admin.from("ai_discovery_jobs").update(release.update).eq("id",release.id).eq("status","running").eq("attempts",release.expectedAttempts).select("id").maybeSingle();
   if(released.error)releaseErrors.push({job_id:release.id,error:released.error.message});
   else if(!released.data)releaseErrors.push({job_id:release.id,error:"Claim changed before safe release; row was not modified."});
+  else releasedCount++;
  }
  await Promise.all(jobs.map(async(job:any)=>{
   const started=new Date().toISOString();let runId:string|null=null;
@@ -305,5 +306,5 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message,observability});
   }
  }));
- return json({success:releaseErrors.length===0,claimed:jobs.length,claim_rejected:batchSelection.rejectedCount,released_without_attempt:batchSelection.rejectedCount-releaseErrors.length,release_errors:releaseErrors,claim_diagnostics:batchSelection.rejected,processed:reports,worker_version:"buyer-intent-engine-v32-release-unselected-claims"});
+ return json({success:releaseErrors.length===0,claimed:jobs.length,claim_rejected:batchSelection.rejectedCount,released_without_attempt:releasedCount,release_errors:releaseErrors,claim_diagnostics:batchSelection.rejected,processed:reports,worker_version:"buyer-intent-engine-v32-release-unselected-claims"});
 });
