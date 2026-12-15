@@ -497,3 +497,11 @@ Deno.test("Nationwide alias does not override seller or editorial exclusions",()
   if(seller.score!==0||article.score!==0)throw new Error("Nationwide alias bypassed exclusions: "+target);
  }
 });
+
+Deno.test("India-wide buyer-intent matrix accepts city-local requests across 20 Indian cities",()=>{
+ const cities=["Mumbai","Delhi","Bengaluru","Hyderabad","Chennai","Kolkata","Pune","Ahmedabad","Jaipur","Lucknow","Surat","Nagpur","Indore","Bhopal","Patna","Kochi","Coimbatore","Nashik","Vadodara","Visakhapatnam"];
+ for(const city of cities){
+  const r=classify("Looking for industrial valves for our "+city+" factory. Please send a quotation.",["industrial valves"],"India",today(),false);
+  if(r.intent!=="explicit"||!r.areaMatch||r.score<70)throw new Error("India-wide buyer request rejected for "+city);
+ }
+});
