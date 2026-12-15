@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { selectSafeDiscoveryJobBatch } from "./discovery-job-batch-policy.js";
+import { selectSafeDiscoveryJobBatch, buildClaimedJobReleasePatch } from "./discovery-job-batch-policy.js";
 const job=(id,business_id,extra={})=>({id,business_id,status:"processing",attempts:0,...extra});
 test("selects valid jobs",()=>assert.equal(selectSafeDiscoveryJobBatch([job("j1","b1"),job("j2","b2")]).selected,2));
 test("rejects non-array input",()=>assert.ok(selectSafeDiscoveryJobBatch(null).reasons.includes("jobs_not_array")));
@@ -35,7 +35,6 @@ test("never sends outreach",()=>assert.equal(selectSafeDiscoveryJobBatch([job("j
 test("reports rejection count",()=>assert.equal(selectSafeDiscoveryJobBatch([job("j","b"),job("j2","b")]).rejectedCount,1));
 test("handles empty queue",()=>assert.equal(selectSafeDiscoveryJobBatch([]).selected,0));
 
-import { buildClaimedJobReleasePatch } from "./discovery-job-batch-policy.js";
 const release=(reason="duplicate_business_in_batch",attempts=1,id="j1",now="2026-12-16T00:00:00.000Z")=>buildClaimedJobReleasePatch({reason,attempts,jobId:id},now);
 test("releases duplicate-business claim without consuming attempt",()=>{const p=release();assert.equal(p.eligible,true);assert.equal(p.update.attempts,0);assert.equal(p.update.status,"queued");});
 test("decrements claimed attempt exactly once",()=>assert.equal(release("duplicate_business_in_batch",3).update.attempts,2));
