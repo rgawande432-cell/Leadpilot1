@@ -1,0 +1,16 @@
+# Keep the public app and its browser-side modules available.
+# Exclude server-side source, project documentation, build metadata, and deployment configs.
+/.github/
+/api/
+/backend/
+/docs/
+/dist/
+/searxng-gateway/
+/supabase/
+/render-searxng.yaml
+/README.md
+/CLOUDFLARE-PAGES-SETUP.md
+/META-SOCIAL-CONNECTION-SETUP.md
+/.gitignore
+/wrangler.jsonc
+/wrangler-leadpilot.jsonc
