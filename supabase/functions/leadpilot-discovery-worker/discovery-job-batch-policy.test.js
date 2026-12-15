@@ -34,3 +34,26 @@ test("never creates CRM lead",()=>assert.equal(selectSafeDiscoveryJobBatch([job(
 test("never sends outreach",()=>assert.equal(selectSafeDiscoveryJobBatch([job("j","b")]).sendsOutreach,false));
 test("reports rejection count",()=>assert.equal(selectSafeDiscoveryJobBatch([job("j","b"),job("j2","b")]).rejectedCount,1));
 test("handles empty queue",()=>assert.equal(selectSafeDiscoveryJobBatch([]).selected,0));
+
+import { buildClaimedJobReleasePatch } from "./discovery-job-batch-policy.js";
+const release=(reason="duplicate_business_in_batch",attempts=1,id="j1",now="2026-12-16T00:00:00.000Z")=>buildClaimedJobReleasePatch({reason,attempts,jobId:id},now);
+test("releases duplicate-business claim without consuming attempt",()=>{const p=release();assert.equal(p.eligible,true);assert.equal(p.update.attempts,0);assert.equal(p.update.status,"queued");});
+test("decrements claimed attempt exactly once",()=>assert.equal(release("duplicate_business_in_batch",3).update.attempts,2));
+test("does not allow negative attempts",()=>assert.equal(release("duplicate_business_in_batch",1).update.attempts,0));
+test("releases jobs rejected by batch limit",()=>assert.equal(release("batch_limit_reached").eligible,true));
+test("does not release duplicate job id",()=>assert.equal(release("duplicate_job_id").eligible,false));
+test("does not release invalid job status rejection",()=>assert.equal(release("job_status_not_claimed").eligible,false));
+test("does not release malformed job id",()=>assert.equal(release("duplicate_business_in_batch",1," ").eligible,false));
+test("does not release missing job id",()=>assert.equal(buildClaimedJobReleasePatch({reason:"batch_limit_reached",attempts:1}).eligible,false));
+test("does not release missing attempts",()=>assert.equal(buildClaimedJobReleasePatch({reason:"batch_limit_reached",jobId:"j1"}).eligible,false));
+test("does not release fractional attempts",()=>assert.equal(release("batch_limit_reached",1.5).eligible,false));
+test("does not release zero attempts",()=>assert.equal(release("batch_limit_reached",0).eligible,false));
+test("does not release negative attempts",()=>assert.equal(release("batch_limit_reached",-1).eligible,false));
+test("rejects invalid timestamp",()=>assert.equal(release("batch_limit_reached",1,"j1","bad-date").eligible,false));
+test("clears started timestamp on release",()=>assert.equal(release().update.started_at,null));
+test("clears completed timestamp on release",()=>assert.equal(release().update.completed_at,null));
+test("clears retry timestamp on release",()=>assert.equal(release().update.next_retry_at,null));
+test("clears stale error on release",()=>assert.equal(release().update.error_message,null));
+test("schedules released job immediately",()=>assert.equal(release().update.scheduled_at,"2026-12-16T00:00:00.000Z"));
+test("retains exact expected attempt for optimistic update",()=>assert.equal(release("batch_limit_reached",2).expectedAttempts,2));
+test("returns a fresh patch object",()=>assert.notEqual(release().update,release().update));
