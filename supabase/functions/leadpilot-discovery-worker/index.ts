@@ -214,8 +214,9 @@ Deno.serve(async(req)=>{
    }
    const experimentStatus=radarSaved.length?await createGrowthExperiment(admin,biz,area,category,radarSaved[0]):"no-qualified-opportunity";
 
-   const searxngApprovedPostCount=all.filter((item:any)=>item.provider==="searxng_self_hosted"&&isPublicCustomerPostUrl(item.url)).length;
-   const blueskyApprovedPostCount=all.filter((item:any)=>item.provider==="bluesky_public_search"&&isPublicCustomerPostUrl(item.url)).length;
+   // Count only deduplicated public-post candidates, never broad raw search results.
+   const searxngApprovedPostCount=candidates.filter((item:any)=>item.provider==="searxng_self_hosted"&&isPublicCustomerPostUrl(item.url)).length;
+   const blueskyApprovedPostCount=candidates.filter((item:any)=>item.provider==="bluesky_public_search"&&isPublicCustomerPostUrl(item.url)).length;
    const searxngSourceStatus=sourceRunStatus(searxngApproved,searxngSuccess,searxngFailure,searxngCooldown,searxngApprovedPostCount);
    const tavilySourceStatus=sourceRunStatus(tavilyApproved,tavilySuccess,tavilyFailure,tavilyCooldown);
    const blueskySourceStatus=sourceRunStatus(blueskyApproved,blueskySuccess,blueskyFailure,blueskyCooldown,blueskyApprovedPostCount);
