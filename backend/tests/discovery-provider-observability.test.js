@@ -49,3 +49,20 @@ test("Bluesky lead freshness uses the original post creation timestamp, not inde
  assert.match(worker,/date:post\.record\?\.createdAt\|\|""/);
  assert.doesNotMatch(worker,/date:post\.indexedAt\|\|post\.record\?\.createdAt/);
 });
+
+import { sanitizeProviderDiagnostics } from "../../supabase/functions/leadpilot-discovery-worker/provider-diagnostics-policy.js";
+
+test("worker persists sanitized provider diagnostics rather than raw adapter or error payloads", () => {
+  assert.match(worker, /sanitizeProviderDiagnostics\(\{searxngStats,queryDiagnostics\}\)/);
+  assert.match(worker, /searxng_search_diagnostics:safeDiagnostics\.searxng/);
+  assert.match(worker, /search_query_diagnostics:safeDiagnostics\.queries/);
+  const safe = sanitizeProviderDiagnostics({
+    searxngStats: { requestCount: 3, unresponsiveEngines: ["bing: token=secret"], engineCounts: { bing: 2 } },
+    queryDiagnostics: [{ provider: "bluesky_public_search", returned: 0, status: "failed", query: "need supplier", error: "token=secret", url: "https://private.example" }]
+  });
+  assert.equal(safe.searxng.requestCount, 3);
+  assert.equal(safe.queries[0].provider, "bluesky_public_search");
+  assert.equal("error" in safe.queries[0], false);
+  assert.equal("url" in safe.queries[0], false);
+  assert.doesNotMatch(JSON.stringify(safe), /secret|private\.example/);
+});
