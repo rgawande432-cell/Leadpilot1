@@ -452,7 +452,7 @@ export function selectBalancedPublicPostSearchQueries(queries,seed=0,hostsLimit=
  const numericLimit=Number(hostsLimit);
  const limit=Number.isFinite(numericLimit)?Math.max(0,Math.min(hosts.length,Math.floor(numericLimit))):0;
  if(!list.length||!limit)return[];
- const locationPrefixes=[...new Set(list.map(query=>String(query||"").match(/^"([^"]+)"\\s/)?.[1]).filter(Boolean))];
+ const locationPrefixes=[...new Set(list.map(query=>String(query||"").match(/^"([^"]+)"\s/)?.[1]).filter(Boolean))];
  const locationIndex=locationPrefixes.length?Math.floor(normalizedSeed/hosts.length)%locationPrefixes.length:0;
  const selectedLocation=locationPrefixes[locationIndex]||"";
  const selected=[];
@@ -473,7 +473,7 @@ export function selectBalancedPublicPostSearchQueries(queries,seed=0,hostsLimit=
 }
 export function selectPublicPostSearchQueries(queries, seed=0, limit=2){
  const list=Array.isArray(queries)?queries:[];
- const sitePattern=/site:(?:quora\\.com|linkedin\\.com\\/posts|x\\.com|bsky\\.app\\/profile)/i;
+ const sitePattern=/site:(?:quora\.com|linkedin\.com\/posts|x\.com|bsky\.app\/profile)/i;
  const targeted=list.filter(query=>sitePattern.test(String(query||"")));
  // Scoped scans must not spend the remaining search budget on broad queries:
  // broad fallbacks reintroduce profiles, directories and unrelated pages.
