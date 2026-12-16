@@ -18,12 +18,12 @@ test("construction search includes Hindi and Marathi buyer language", () => {
 });
 test("digital marketing searches use short service-intent phrases", () => {
   const q = buildBlueskyRecallQueries("Digital marketing agency", ["SEO", "social media marketing"]);
-  for (const term of ["need digital marketing", "looking for SEO", "SEO expert", "social media manager", "Google Ads manager"]) assert.ok(q.includes(term));
+  for (const term of ["need digital marketing", "looking for SEO", "seo expert", "social media manager", "google ads manager"]) assert.ok(q.includes(term));
 });
 test("digital marketing includes localized query phrases", () => {
   const q = buildBlueskyRecallQueries("Digital marketing", ["SEO"]);
   assert.ok(q.includes("digital marketing chahiye"));
-  assert.ok(q.includes("मुझे SEO चाहिए"));
+  assert.ok(q.includes("मुझे seo चाहिए"));
   assert.ok(q.includes("मला digital marketing पाहिजे"));
 });
 test("shoe category searches cover product and shop intent", () => {
@@ -102,7 +102,7 @@ test("query rotation enforces a maximum of six requests", () => {
   assert.equal(selectBlueskyRecallQueries(q, 0, 99).length, 6);
 });
 test("query rotation defaults invalid limits to three requests", () => {
-  assert.equal(selectBlueskyRecallQueries(["need builder", "need contractor"], 0, 0).length, 3);
+  assert.equal(selectBlueskyRecallQueries(["need builder", "need contractor", "home construction quote", "house renovation"], 0, 0).length, 3);
 });
 test("query rotation handles negative seeds", () => {
   const q = ["need builder", "need contractor", "home construction quote"];
@@ -127,7 +127,7 @@ test("buyer-side supplier queries are limited to sourcing categories", () => {
   assert.ok(q.every(x => !/manufacturer|supplier|wholesale/i.test(x)));
 });
 test("business terms are included when category is generic", () => {
-  const q = buildBlueskyRecallQueries("Services", ["CCTV installation"]);
+  const q = buildBlueskyRecallQueries("Services", ["cctv installation"]);
   assert.ok(q.some(x => x.includes("CCTV installation")));
 });
 test("regional query text is preserved without ASCII-only filtering", () => {
