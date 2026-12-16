@@ -22,8 +22,8 @@ begin
       and j.started_at is not null
       and j.started_at < now() - make_interval(mins => v_stale_minutes)
     order by j.started_at asc
-    for update skip locked
     limit v_limit
+    for update skip locked
   ),
   recovered as (
     update public.ai_discovery_jobs j
