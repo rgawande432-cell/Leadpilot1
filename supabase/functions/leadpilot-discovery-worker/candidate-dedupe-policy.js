@@ -19,6 +19,10 @@ export function deduplicatePublicPostCandidates(items = []) {
   let rejectedUrlCount = 0;
   let duplicateUrlCount = 0;
   for (const item of Array.isArray(items) ? items : []) {
+    if (item?.queryTargetMatch === false) {
+      rejectedUrlCount++;
+      continue;
+    }
     const canonicalUrl = canonicalizePublicPostUrl(item?.url);
     if (!canonicalUrl) {
       rejectedUrlCount++;
