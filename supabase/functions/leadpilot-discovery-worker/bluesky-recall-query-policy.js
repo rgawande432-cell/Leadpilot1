@@ -99,7 +99,8 @@ export function selectBlueskyRecallQueries(queries, seed = 0, limit = 3) {
   const list = unique(Array.isArray(queries) ? queries : []);
   if (!list.length) return [];
   const safeLimit = Math.max(1, Math.min(6, Math.floor(Number(limit) || 3)));
-  const rawSeed = Math.floor(Number(seed) || 0);\n  const offset = ((rawSeed % list.length) + list.length) % list.length;
+  const rawSeed = Math.floor(Number(seed) || 0);
+  const offset = ((rawSeed % list.length) + list.length) % list.length;
   const rotated = [...list.slice(offset), ...list.slice(0, offset)];
   return rotated.slice(0, Math.min(safeLimit, list.length));
 }
