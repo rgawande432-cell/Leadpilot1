@@ -31,7 +31,7 @@ export function matchesSearchQueryTarget(query, value) {
   const inurlMatches = [...text.matchAll(/\binurl:([^\s]+)/gi)];
   for (const match of inurlMatches) {
     const fragment = match[1].replace(/[),;]+$/, "").toLowerCase();
-    if (fragment && !url.pathname.toLowerCase().includes(fragment)) return false;
+    const pathSegments = url.pathname.toLowerCase().split("/").filter(Boolean);\n    if (fragment && !pathSegments.includes(fragment)) return false;
   }
   return true;
 }
