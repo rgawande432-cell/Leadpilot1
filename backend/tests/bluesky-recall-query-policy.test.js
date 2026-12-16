@@ -128,7 +128,7 @@ test("buyer-side supplier queries are limited to sourcing categories", () => {
 });
 test("business terms are included when category is generic", () => {
   const q = buildBlueskyRecallQueries("Services", ["cctv installation"]);
-  assert.ok(q.some(x => x.includes("CCTV installation")));
+  assert.ok(q.some(x => x.includes("cctv installation")));
 });
 test("regional query text is preserved without ASCII-only filtering", () => {
   const q = buildBlueskyRecallQueries("Construction", ["builder"]);
