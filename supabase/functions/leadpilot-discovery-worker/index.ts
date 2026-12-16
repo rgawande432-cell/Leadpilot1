@@ -11,6 +11,7 @@ import { qualificationRejectionReasons, buildQualificationRejectionSample } from
 import { calculateLeadPriorityScore } from "./lead-priority-score.js";
 import { summarizeSourceDates } from "./source-date-diagnostics.js";
 import { deduplicatePublicPostCandidates } from "./candidate-dedupe-policy.js";
+import { selectProviderBalancedCandidates } from "./provider-balanced-candidate-policy.js";
 import { searchSearxngRawResults } from "./searxng-adapter.js";
 import { parseIndianServiceAreas, matchSourceLocationEvidence, isNationwideIndiaScope, matchIndiaLocationEvidence } from "./location-evidence-policy.js";
 import { evaluateDiscoveryRetry } from "./discovery-retry-policy.js";
@@ -200,7 +201,7 @@ Deno.serve(async(req)=>{
    let rawSearchSaved=0;
    if(rawRows.length){const rawSave=await admin.from("ai_discovery_search_results").upsert(rawRows,{onConflict:"business_id,url,job_id"});if(rawSave.error)providerErrors.push("raw search save failed: "+rawSave.error.message);else rawSearchSaved=rawRows.length;}
    const candidateDedupe=deduplicatePublicPostCandidates(all);
-   const candidates=candidateDedupe.items.slice(0,60);
+   const candidates=selectProviderBalancedCandidates(candidateDedupe.items,60);
    // Provider transport success is not enough: measure fresh, approved buyer-post yield separately.
    const providerYieldStats=(providerKey:string)=>{
     const providerCandidates=candidates.filter((item:any)=>item.provider===providerKey);
