@@ -371,3 +371,17 @@ Deno.test("targeted category search remains balanced across all approved public-
  const selected=selectBalancedPublicPostSearchQueries(queries,5,4);
  for(const host of ["linkedin.com/posts","x.com","quora.com","bsky.app/profile"]) if(!selected.some(query=>query.includes("site:"+host))) throw new Error("Missing host "+host);
 });
+
+Deno.test("X and Bluesky search lanes require post identifiers instead of profile pages", () => {
+ const queries=buildTargetedPublicPostQueries("Construction services","Pune",[ "builder" ],[]);
+ const x=queries.filter(query=>query.includes("site:x.com"));
+ const bluesky=queries.filter(query=>query.includes("site:bsky.app/profile"));
+ if(!x.length||x.some(query=>!query.includes("inurl:status"))) throw new Error("X search must target status URLs");
+ if(!bluesky.length||bluesky.some(query=>!query.includes("inurl:post"))) throw new Error("Bluesky web search must target post URLs");
+});
+Deno.test("balanced source selection preserves X and Bluesky post-path constraints", () => {
+ const queries=buildTargetedPublicPostQueries("AC repair","Pune",["AC repair"],[]);
+ const selected=selectBalancedPublicPostSearchQueries(queries,2,4);
+ if(!selected.some(query=>query.includes("site:x.com")&&query.includes("inurl:status"))) throw new Error("X status lane missing");
+ if(!selected.some(query=>query.includes("site:bsky.app/profile")&&query.includes("inurl:post"))) throw new Error("Bluesky post lane missing");
+});
