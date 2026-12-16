@@ -1,6 +1,6 @@
 import { normalizeSearchArea } from "./query-builder.js";
 
-const HOSTS = ["linkedin.com/posts", "x.com", "quora.com", "bsky.app/profile"];
+const HOSTS = ["linkedin.com/posts", "x.com inurl:status", "quora.com", "bsky.app/profile inurl:post"];
 
 const PACKS = [
   {
