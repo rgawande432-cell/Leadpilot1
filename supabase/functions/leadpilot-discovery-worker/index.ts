@@ -26,6 +26,7 @@ import { buildAdditionalBuyerQueries } from "./additional-buyer-query-policy.js"
 import { filterOpportunityRadarEvidence } from "./opportunity-radar-evidence-policy.js";
 import { normalizeAiAnalysis } from "./ai-analysis-policy.js";
 import { buildPersistenceFailureDiagnostics } from "./persistence-diagnostics-policy.js";
+import { buildStaleRecoveryFailure } from "./stale-recovery-failure-policy.js";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-leadpilot-worker-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -127,7 +128,7 @@ Deno.serve(async(req)=>{
  // Recover abandoned worker claims before taking a new batch. The RPC is service-role only,
  // bounded to ten jobs and preserves each job ID/business scope; it never creates leads or outreach.
  const staleRecoveryResult=await admin.rpc("recover_stale_leadpilot_discovery_jobs",{p_stale_minutes:20,p_limit:10});
- if(staleRecoveryResult.error)return json({error:"Stale discovery recovery failed: "+staleRecoveryResult.error.message},500);
+ if(staleRecoveryResult.error)return json(buildStaleRecoveryFailure(staleRecoveryResult.error),500);
  const staleRecovery=staleRecoveryResult.data||{requeued:0,terminal_failed:0};
  // Authenticate the worker before retrieving any provider credential from Vault.
  const {data:searxngApiKey,error:searxngKeyError}=await admin.rpc("get_urbanleads_searxng_api_key");
