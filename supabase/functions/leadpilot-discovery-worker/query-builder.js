@@ -447,23 +447,27 @@ export function scorePublicPostQueryIntent(query){
 export function selectBalancedPublicPostSearchQueries(queries,seed=0,hostsLimit=4){
  const list=Array.isArray(queries)?queries.filter(query=>typeof query==="string"&&query.trim()):[];
  const hosts=["linkedin.com/posts","x.com","quora.com","bsky.app/profile"];
- const normalizedSeed=Math.floor(Math.abs(Number(seed)||0));
- const limit=Math.max(0,Math.min(hosts.length,Math.floor(Number(hostsLimit)||0)));
+ const numericSeed=Number(seed);
+ const normalizedSeed=Number.isFinite(numericSeed)?Math.abs(Math.trunc(numericSeed)):0;
+ const numericLimit=Number(hostsLimit);
+ const limit=Number.isFinite(numericLimit)?Math.max(0,Math.min(hosts.length,Math.floor(numericLimit))):0;
  if(!list.length||!limit)return[];
- const locationPrefixes=[...new Set(list.map(query=>String(query||"").match(/^"([^"]+)"\s/)?.[1]).filter(Boolean))];
+ const locationPrefixes=[...new Set(list.map(query=>String(query||"").match(/^"([^"]+)"\\s/)?.[1]).filter(Boolean))];
  const locationIndex=locationPrefixes.length?Math.floor(normalizedSeed/hosts.length)%locationPrefixes.length:0;
  const selectedLocation=locationPrefixes[locationIndex]||"";
  const selected=[];
  for(let offset=0;offset<hosts.length&&selected.length<limit;offset++){
   const host=hosts[(offset+normalizedSeed)%hosts.length];
   const hostMatches=list.filter(query=>String(query||"").toLowerCase().includes("site:"+host));
-  const matches=selectedLocation?hostMatches.filter(query=>String(query||"").startsWith('"'+selectedLocation+'" ')):hostMatches;
-  const pool=matches.length?matches:hostMatches;
+  // Never fall back to a different locality: a smaller, correctly scoped scan
+  // is safer than silently mixing location targets in one discovery run.
+  const pool=selectedLocation?hostMatches.filter(query=>String(query||"").startsWith('"'+selectedLocation+'" ')):hostMatches;
   if(!pool.length)continue;
   const ranked=pool.map(query=>({query,score:scorePublicPostQueryIntent(query)}));
   const bestScore=Math.max(...ranked.map(item=>item.score));
   const best=ranked.filter(item=>item.score===bestScore).map(item=>item.query);
-  selected.push(best[Math.floor(normalizedSeed/hosts.length)%best.length]);
+  const query=best[Math.floor(normalizedSeed/hosts.length)%best.length];
+  if(!selected.includes(query))selected.push(query);
  }
  return selected;
 }
