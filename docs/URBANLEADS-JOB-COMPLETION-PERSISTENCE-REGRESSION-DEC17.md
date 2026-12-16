@@ -18,6 +18,6 @@ The production worker ignored the Supabase job-update error. The run row had alr
 
 `backend/tests/discovery-job-completion-persistence-regression.test.js` covers the production failure signature, success/retry/terminal timestamp invariants, checked persistence writes, invalid retry timestamps, and 100-case timestamp matrices for both terminal and retry patches.
 
-## Operational boundary
+## Stale recovery ordering correction\n\nThe previous recovery migration defaulted to 20 minutes while the production self-heal watchdog terminalizes running jobs after 15 minutes. That ordering left a race in which the watchdog could fail a job before the recovery RPC ran. The pending branch now calls recovery at 10 minutes and clamps the migration parameter to 5–14 minutes, ensuring recovery gets an opportunity before the 15-minute watchdog cutoff. Regression coverage checks the threshold ordering and a 100-input clamp matrix.\n\n## Operational boundary
 
 This change is test/documentation-only on the existing PR branch. No production database writes, migration application, worker deployment, merge, or outreach occurred. Production remains on the older worker until the pending changes are explicitly approved and deployed.
