@@ -278,6 +278,10 @@ export async function searchSearxngRawResults(query, baseUrl, accessToken, fetch
     }
 
     const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    if (!matchesSearchQueryTarget(query, parsed.href)) {
+      if (stats) stats.rejectedQueryTargetCount = Number(stats.rejectedQueryTargetCount || 0) + 1;
+      return null;
+    }
     const isPost = isPublicCustomerPostUrl(parsed.href);
     if (stats) {
       if (isPost) stats.publicPostResultCount = Number(stats.publicPostResultCount || 0) + 1;
