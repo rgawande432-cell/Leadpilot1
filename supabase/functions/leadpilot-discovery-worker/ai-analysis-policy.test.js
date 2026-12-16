@@ -59,3 +59,25 @@ Deno.test("model score is clamped and rounded", () => {
   const rows = normalizeAiAnalysis([{id:0,relevance_score:73.7,intent_type:"question"}],1);
   if (rows?.[0]?.relevance_score !== 74) throw new Error("AI score was not bounded and rounded");
 });
+
+Deno.test("AI output rejects coercible null, empty, and boolean IDs", () => {
+  const rows = normalizeAiAnalysis([
+    {id:null,relevance_score:99,intent_type:"explicit"},
+    {id:"",relevance_score:99,intent_type:"explicit"},
+    {id:false,relevance_score:99,intent_type:"explicit"},
+    {id:0,relevance_score:99,intent_type:"explicit"},
+  ],1);
+  if (rows?.length !== 1 || rows[0].id !== 0) throw new Error("Coercible invalid IDs were not rejected");
+});
+
+Deno.test("AI output treats null and numeric-string scores as missing", () => {
+  const rows = normalizeAiAnalysis([
+    {id:0,relevance_score:null,intent_type:"explicit"},
+  ],1);
+  if (rows?.[0]?.relevance_score !== 0) throw new Error("Null score was not failed closed");
+});
+
+Deno.test("AI output rejects string IDs even when numeric", () => {
+  const rows = normalizeAiAnalysis([{id:"0",relevance_score:90,intent_type:"explicit"}],1);
+  if (rows?.length !== 0) throw new Error("String ID was accepted");
+});
