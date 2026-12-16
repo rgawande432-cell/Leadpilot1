@@ -41,7 +41,7 @@ export function matchBusinessTerms(text = "", terms = []) {
     .filter(term => {
       if (haystack.includes(term)) return true;
       const words = term.split(/[^a-z0-9]+/).filter(word => word.length >= 3);
-      return words.length > 1 && words.every(word => tokens.has(word));
+      return words.length > 0 && words.every(word => tokens.has(word));
     });
 }
 
