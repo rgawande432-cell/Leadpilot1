@@ -121,6 +121,11 @@ Deno.serve(async(req)=>{
  const token=req.headers.get("x-leadpilot-worker-token")||"";if(token.length<32)return json({error:"Unauthorized"},401);
  const admin=createClient(url,service);
  const auth=await admin.rpc("verify_leadpilot_discovery_worker_token",{p_token:token});if(auth.error||auth.data!==true)return json({error:"Unauthorized"},401);
+ // Recover abandoned worker claims before taking a new batch. The RPC is service-role only,
+ // bounded to ten jobs and preserves each job ID/business scope; it never creates leads or outreach.
+ const staleRecoveryResult=await admin.rpc("recover_stale_leadpilot_discovery_jobs",{p_stale_minutes:20,p_limit:10});
+ if(staleRecoveryResult.error)return json({error:"Stale discovery recovery failed: "+staleRecoveryResult.error.message},500);
+ const staleRecovery=staleRecoveryResult.data||{requeued:0,terminal_failed:0};
  // Authenticate the worker before retrieving any provider credential from Vault.
  const {data:searxngApiKey,error:searxngKeyError}=await admin.rpc("get_urbanleads_searxng_api_key");
  const {data:sources}=await admin.from("ai_discovery_sources").select("source_key,enabled,terms_reviewed").in("source_key",["searxng_self_hosted","bluesky_public_search"]);
@@ -313,5 +318,5 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message,observability});
   }
  }));
- return json({success:true,claimed:jobs.length,claim_rejected:batchSelection.rejectedCount,claim_diagnostics:batchSelection.rejected,processed:reports,worker_version:"buyer-intent-engine-v31-safe-multi-business-batches"});
+ return json({success:true,stale_recovery:staleRecovery,claimed:jobs.length,claim_rejected:batchSelection.rejectedCount,claim_diagnostics:batchSelection.rejected,processed:reports,worker_version:"buyer-intent-engine-v32-stale-claim-recovery"});
 });
