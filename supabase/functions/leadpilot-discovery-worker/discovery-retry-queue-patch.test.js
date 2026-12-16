@@ -25,3 +25,10 @@ test("does not mutate retry decision",()=>{const d={retry:true,retryAt:due};buil
 test("uses only existing queue state values",()=>assert.ok(["queued","failed"].includes(buildDiscoveryRetryQueuePatch({retry:true,retryAt:due},now).update.status)));
 test("sets completed_at null only for scheduled retry",()=>assert.equal(buildDiscoveryRetryQueuePatch({retry:true,retryAt:due},now).update.completed_at,null));
 test("preserves queue timestamp equality invariant",()=>{const p=buildDiscoveryRetryQueuePatch({retry:true,retryAt:due},now);assert.equal(p.update.scheduled_at,p.update.next_retry_at);});
+
+test("terminal failure keeps required scheduled_at non-null",()=>assert.equal(buildDiscoveryRetryQueuePatch({retry:false},now).update.scheduled_at,now));
+test("terminal scheduled_at is valid ISO timestamp",()=>assert.ok(Number.isFinite(Date.parse(buildDiscoveryRetryQueuePatch({retry:false},now).update.scheduled_at))));
+test("terminal state clears next_retry_at without clearing scheduled_at",()=>{const p=buildDiscoveryRetryQueuePatch({retry:false},now);assert.equal(p.update.next_retry_at,null);assert.ok(p.update.scheduled_at);});
+test("invalid now still supplies a safe non-null terminal schedule",()=>assert.ok(Number.isFinite(Date.parse(buildDiscoveryRetryQueuePatch({retry:false},"invalid").update.scheduled_at))));
+test("retry state uses retryAt for both non-null schedule fields",()=>{const p=buildDiscoveryRetryQueuePatch({retry:true,retryAt:due},now);assert.equal(p.update.scheduled_at,due);assert.equal(p.update.next_retry_at,due);});
+test("terminal state cannot violate ai_discovery_jobs scheduled_at not-null constraint",()=>assert.notEqual(buildDiscoveryRetryQueuePatch({retry:false},now).update.scheduled_at,null));
