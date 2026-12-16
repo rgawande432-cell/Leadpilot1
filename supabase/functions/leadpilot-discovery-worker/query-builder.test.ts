@@ -483,3 +483,29 @@ Deno.test("multi-city user scope remains unchanged by nationwide expansion", () 
   if (!queries.some(query => query.startsWith("Mumbai "))) throw new Error("Mumbai target missing");
   if (queries.some(query => query.startsWith("Delhi "))) throw new Error("Unrequested Delhi target added");
 });
+
+
+Deno.test("locality normalizer does not recursively expand nationwide aliases", () => {
+  if (normalizeSearchArea("India") !== "India") throw new Error("India alias must remain a scalar locality before expansion");
+  if (normalizeSearchArea("Bharat") !== "Bharat") throw new Error("Bharat alias must remain a scalar locality before expansion");
+  if (normalizeSearchArea("Pune, Maharashtra, India") !== "Pune") throw new Error("City normalization changed configured locality");
+});
+Deno.test("nationwide city expansion is applied once by public-post query builders", () => {
+  const india = buildPublicPostQueries("plumbing service", "India", ["plumber"], []);
+  const bharat = buildPublicPostQueries("plumbing service", "Bharat", ["plumber"], []);
+  if (!india.some(query => query.startsWith("Mumbai ")) || !bharat.some(query => query.startsWith("Mumbai "))) {
+    throw new Error("Nationwide alias failed to reach city-specific public-post query builder");
+  }
+  if (india.some(query => query.startsWith("(")) || bharat.some(query => query.startsWith("("))) {
+    throw new Error("Recursive alias expansion leaked an OR expression into the locality prefix");
+  }
+});
+Deno.test("nationwide target rotation emits city lanes within the provider budget", () => {
+  const queries = buildBlueskyPostQueries("plumbing service", "India", ["plumber"], []);
+  const rotated = rotateLocationCoverageQueries(queries, "India", 0, 3);
+  if (rotated.length !== 3) throw new Error("Expected exactly three city lanes");
+  if (new Set(rotated).size !== 3) throw new Error("City rotation returned duplicate lanes");
+  if (rotated.some(query => !INDIA_DISCOVERY_CITIES.some(city => query.startsWith(city + " ")))) {
+    throw new Error("Rotation emitted a query outside the approved India city list");
+  }
+});
