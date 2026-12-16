@@ -19,7 +19,7 @@ const categories = [
   ["Interior design", ["modular kitchen", "home interior"]],
 ];
 
-const buyerIntent = /looking|need|request|quote|quotation|recommend|price|buy|purchase|hire|builder|contractor|planning to build|want to construct|house construction|home construction|construction work|ghar banwana|ghar banane|ghar banane ke liye|घर बनवाना|मकान बनवाना|घर बनाने के लिए|मुझे घर बनवाना|मला घर बांधायचे|घर बांधायचं|बांधकामासाठी|कंत्राटदार|चाहिए|पाहिजे/i;
+const buyerIntent = /looking|need|request|quote|quotation|recommend|price|cost|budget|estimate|buy|purchase|hire|builder|contractor|planning to build|want to construct|house construction|home construction|construction work|ghar banwana|ghar banane|ghar banane ke liye|घर बनवाना|मकान बनवाना|घर बनाने के लिए|मुझे घर बनवाना|मला घर बांधायचे|घर बांधायचं|बांधकामासाठी|कंत्राटदार|चाहिए|पाहिजे/i;
 
 test("nationwide India expands to multiple distinct city-scoped public-post queries", () => {
   const queries = buildPublicPostQueries("Footwear", "India", ["running shoes", "sports shoes"]);
