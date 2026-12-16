@@ -25,7 +25,7 @@ export function buildDiscoveryRetryQueuePatch(decision, now = new Date().toISOSt
   return {
     update: {
       status: "failed",
-      scheduled_at: null,
+      scheduled_at: validNow ? new Date(now).toISOString() : new Date().toISOString(),
       next_retry_at: null,
       completed_at: validNow ? new Date(now).toISOString() : new Date().toISOString(),
       error_message: "Discovery retry not scheduled; manual investigation may be required.",
