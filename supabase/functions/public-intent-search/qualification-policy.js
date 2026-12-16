@@ -1,7 +1,7 @@
-const buyerSupplyPattern = /\\b(?:looking for|need|seeking|require|requiring|want|request(?:ing)?|searching for)\\s+(?:(?:a|an|some|reliable|trusted|local|bulk|wholesale)\\s+)*(?:suppliers?|vendors?|manufacturers?|wholesalers?|distributors?|dealers?|stockists?)\\b/i;
-const buyerProcurementPattern = /\\b(?:rfq|request for quotation|request for quote|eoi)\\b.{0,80}\\b(?:for|of)\\b|\\b(?:seeking|requesting|need|require)\\b.{0,80}\\b(?:quotations?|proposals?|bids?)\\b|\\bpurchase order\\b.{0,60}\\b(?:for|to buy|to procure)\\b/i;
+const buyerSupplyPattern = /\b(?:looking for|need|seeking|require|requiring|want|request(?:ing)?|searching for)\s+(?:(?:a|an|some|reliable|trusted|local|bulk|wholesale)\s+)*(?:suppliers?|vendors?|manufacturers?|wholesalers?|distributors?|dealers?|stockists?)\b/i;
+const buyerProcurementPattern = /\b(?:rfq|request for quotation|request for quote|eoi)\b.{0,80}\b(?:for|of)\b|\b(?:seeking|requesting|need|require)\b.{0,80}\b(?:quotations?|proposals?|bids?)\b|\bpurchase order\b.{0,60}\b(?:for|to buy|to procure)\b/i;
 const sellerPromotionPattern = /(?:contact us for|we provide|we offer|our services|our company|call now|dm us|whatsapp us|book now|available now|limited offer|special offer|visit our (?:store|shop|website)|follow us|message us|free consultation|best price guaranteed)/i;
-const supplierIdentityPattern = /(?:we are|we're|we manufacture|we supply|we distribute|manufacturer of|supplier of|authorized dealer|official dealer|as a supplier|as a manufacturer|as a dealer)\\b/i;
+const supplierIdentityPattern = /(?:we are|we're|we manufacture|we supply|we distribute|manufacturer of|supplier of|authorized dealer|official dealer|as a supplier|as a manufacturer|as a dealer)\b/i;
 const labourProcurementPattern = /(?:subcontractors?|labou?rs?|manpower|workforce|tender(?: notice)?)/i;
 
 /** Public posts must carry a valid, non-future publication date within the freshness window. */
@@ -36,11 +36,11 @@ export function evaluatePublicIntentCandidate({ post = {}, text = "", matched = 
 /** Normalize text consistently without losing Indian-language letters or short product acronyms. */
 export function normalizeBusinessSearchText(value = "") {
   return String(value ?? "").normalize("NFC").toLocaleLowerCase("en-IN")
-    .replace(/[\\p{Z}\\s]+/gu, " ").trim();
+    .replace(/[\p{Z}\s]+/gu, " ").trim();
 }
 
 function businessSearchTokens(value = "") {
-  return normalizeBusinessSearchText(value).split(/[^\\p{L}\\p{N}]+/u).filter(Boolean);
+  return normalizeBusinessSearchText(value).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 }
 
 /** Match complete words (including short terms such as AC/RO), never arbitrary substrings. */
@@ -63,7 +63,7 @@ export function canonicalizePublicPostUrl(value = "") {
   try {
     const url = new URL(raw);
     if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return "";
-    url.hostname = url.hostname.toLowerCase().replace(/^www\\./, "");
+    url.hostname = url.hostname.toLowerCase().replace(/^www\./, "");
     url.hash = "";
     for (const key of [...url.searchParams.keys()]) {
       if (/^(?:utm_.+|fbclid|gclid|dclid|mc_cid|mc_eid|ref|ref_src|source)$/i.test(key)) {
@@ -71,7 +71,7 @@ export function canonicalizePublicPostUrl(value = "") {
       }
     }
     url.searchParams.sort();
-    if (url.pathname.length > 1) url.pathname = url.pathname.replace(/\\/+$/, "");
+    if (url.pathname.length > 1) url.pathname = url.pathname.replace(/\/+$/, "");
     return url.toString();
   } catch {
     // Keep legacy opaque test/provider identifiers stable; public URL policy runs before this helper.
