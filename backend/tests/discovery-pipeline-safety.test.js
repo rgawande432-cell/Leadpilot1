@@ -73,7 +73,7 @@ test("free-first worker keeps paid Tavily disabled while approved Bluesky and Se
 
 
 test("raw search duplicate merge preserves valid publication dates from either provider result", () => {
-  assert.match(worker, /validRawPublicationDate=\(value:any\)=>\{for\(const candidate of \[value\?\.date,value\?\.published_at,value\?\.publishedDate\]/);
+  assert.match(worker, /import \{ resolveSourcePublicationDate \} from "\.\/source-publication-date-policy\.js"/);\n  assert.match(worker, /validRawPublicationDate=\(value:any\)=>resolveSourcePublicationDate\(value\)/);
   assert.match(worker, /const date=validRawPublicationDate\(winner\)\|\|validRawPublicationDate\(other\)/);
   assert.match(worker, /rawUnique\.set\(u\.href,\{\.\.\.winner,url:u\.href,\.\.\.\(date\?\{date\}:\{\}\)\}\)/);
 });
