@@ -101,7 +101,7 @@ test("query rotation enforces a maximum of six requests", () => {
   const q = Array.from({ length: 20 }, (_, i) => "need service " + i);
   assert.equal(selectBlueskyRecallQueries(q, 0, 99).length, 6);
 });
-test("query rotation enforces a minimum of one request", () => {
+test("query rotation defaults invalid limits to three requests", () => {
   assert.equal(selectBlueskyRecallQueries(["need builder", "need contractor"], 0, 0).length, 3);
 });
 test("query rotation handles negative seeds", () => {
