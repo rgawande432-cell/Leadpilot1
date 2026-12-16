@@ -322,6 +322,7 @@ export async function searchSearxngRawResults(query, baseUrl, accessToken, fetch
       domain: host,
       provider: "searxng_self_hosted",
       query: String(query).slice(0, 450),
+      queryTargetMatch: matchesSearchQueryTarget(query, parsed.href),
     };
   }).filter(Boolean).slice(0, 20);
 }
