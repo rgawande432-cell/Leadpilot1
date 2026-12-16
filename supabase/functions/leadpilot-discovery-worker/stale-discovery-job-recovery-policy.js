@@ -9,16 +9,17 @@ const asTime = (value) => {
  * attempt budget is exhausted; it is never promoted to a lead or outreach.
  */
 export function evaluateStaleDiscoveryJobRecovery(job = {}, options = {}) {
+  const candidate = job && typeof job === "object" && !Array.isArray(job) ? job : {};
   const now = asTime(options.now ?? Date.now());
   const staleMinutesRaw = Number(options.staleMinutes ?? 20);
   const staleMinutes = Number.isInteger(staleMinutesRaw) ? Math.max(10, Math.min(120, staleMinutesRaw)) : 20;
-  const startedAt = asTime(job.started_at);
-  const attempts = Number(job.attempts ?? 0);
-  const maxAttempts = Number(job.max_attempts ?? 3);
+  const startedAt = asTime(candidate.started_at);
+  const attempts = Number(candidate.attempts ?? 0);
+  const maxAttempts = Number(candidate.max_attempts ?? 3);
   const reasons = [];
 
   if (!job || typeof job !== "object" || Array.isArray(job)) reasons.push("job_invalid");
-  if (String(job.status ?? "").toLowerCase() !== "running") reasons.push("job_not_running");
+  if (String(candidate.status ?? "").toLowerCase() !== "running") reasons.push("job_not_running");
   if (now === null) reasons.push("clock_invalid");
   if (startedAt === null) reasons.push("started_at_missing_or_invalid");
   if (!Number.isInteger(attempts) || attempts < 0) reasons.push("attempts_invalid");
