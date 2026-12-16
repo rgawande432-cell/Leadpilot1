@@ -62,3 +62,8 @@ test("one hundred dates before and after now classify consistently", () => {
     assert.equal(reasons.includes("stale_publication_date"), offset <= 0, "offset=" + offset);
   }
 });
+
+test("identifies editorial and research content separately", () => {
+  const reasons = qualificationRejectionReasons({ ...passing, heuristic: { ...passing.heuristic, editorial: true } });
+  assert.ok(reasons.includes("editorial_or_research_content"));
+});
