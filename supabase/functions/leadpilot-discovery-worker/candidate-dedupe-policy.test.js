@@ -132,3 +132,13 @@ Deno.test("normalizes publishedDate when the winning duplicate has an empty date
 
 Deno.test("single unique candidate normalizes published_at into canonical date",()=>{const result=deduplicatePublicPostCandidates([{url:"https://bsky.app/profile/example/post/123",provider:"bluesky",published_at:"2026-12-11T10:00:00Z",description:"Need a water purifier installation in Pune"}]);if(result.items.length!==1||result.items[0].date!=="2026-12-11T10:00:00Z")throw new Error("unique candidate date was not normalized");});
 Deno.test("single unique candidate normalizes publishedDate into canonical date",()=>{const result=deduplicatePublicPostCandidates([{url:"https://bsky.app/profile/example/post/124",provider:"bluesky",publishedDate:"2026-12-11T10:00:00Z",description:"Need CCTV installation in Pune"}]);if(result.items.length!==1||result.items[0].date!=="2026-12-11T10:00:00Z")throw new Error("unique candidate alternate date was not normalized");});
+
+Deno.test("rejects a valid social post returned for the wrong site/inurl query", () => {
+  const result = deduplicatePublicPostCandidates([
+    { url: "https://x.com/user/status/123", title: "Need an RO purifier", queryTargetMatch: false },
+    { url: "https://bsky.app/profile/user/post/abc", title: "Need an RO purifier", queryTargetMatch: true },
+  ]);
+  if (result.items.length !== 1 || result.items[0].url !== "https://bsky.app/profile/user/post/abc" || result.rejectedUrlCount !== 1) {
+    throw new Error("Results from a mismatched search target must not become buyer candidates");
+  }
+});
