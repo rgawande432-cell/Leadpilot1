@@ -67,3 +67,49 @@ test("identifies editorial and research content separately", () => {
   const reasons = qualificationRejectionReasons({ ...passing, heuristic: { ...passing.heuristic, editorial: true } });
   assert.ok(reasons.includes("editorial_or_research_content"));
 });
+
+import { buildQualificationRejectionSample } from "../../supabase/functions/leadpilot-discovery-worker/qualification-diagnostics.js";
+
+test("sample contains provider, host, date and reason codes only", () => {
+  const sample = buildQualificationRejectionSample({ item: { provider: "bluesky_public_search", url: "https://bsky.app/profile/alice/post/123?email=private@example.com", date: "2026-12-16T10:00:00Z", title: "private buyer text" }, reasons: ["score_below_70", "score_below_70"] });
+  assert.deepEqual(sample, { provider: "bluesky_public_search", source_host: "bsky.app", publication_date: "2026-12-16T10:00:00.000Z", reason_codes: ["score_below_70"] });
+  assert.equal(JSON.stringify(sample).includes("private"), false);
+  assert.equal(JSON.stringify(sample).includes("alice"), false);
+  assert.equal(JSON.stringify(sample).includes("example.com"), false);
+});
+test("sample strips www and never stores URL query parameters", () => {
+  const sample = buildQualificationRejectionSample({ item: { url: "https://www.x.com/person/status/123?utm_source=secret" }, reasons: ["seller_promotion"] });
+  assert.equal(sample.source_host, "x.com");
+  assert.equal(JSON.stringify(sample).includes("utm_source"), false);
+});
+test("sample rejects non-HTTPS source host", () => assert.equal(buildQualificationRejectionSample({ item: { url: "http://x.com/a/status/1" } }).source_host, "invalid_url"));
+test("sample handles malformed URL", () => assert.equal(buildQualificationRejectionSample({ item: { url: "not a url" } }).source_host, "invalid_url"));
+test("sample handles missing URL", () => assert.equal(buildQualificationRejectionSample({ item: {} }).source_host, "invalid_url"));
+test("sample handles null input", () => assert.deepEqual(buildQualificationRejectionSample(null), { provider: "unknown", source_host: "invalid_url", publication_date: null, reason_codes: [] }));
+test("sample handles array input", () => assert.equal(buildQualificationRejectionSample([]).provider, "unknown"));
+test("sample ignores malformed item", () => assert.equal(buildQualificationRejectionSample({ item: [] }).provider, "unknown"));
+test("sample ignores invalid date", () => assert.equal(buildQualificationRejectionSample({ item: { date: "bad" } }).publication_date, null));
+test("sample normalizes valid date", () => assert.equal(buildQualificationRejectionSample({ item: { date: "2026-12-16" } }).publication_date, "2026-12-16T00:00:00.000Z"));
+test("sample filters unsafe reason strings", () => assert.deepEqual(buildQualificationRejectionSample({ reasons: ["valid_code", "bad code", "x".repeat(65), 4] }).reason_codes, ["valid_code"]));
+test("sample deduplicates reason codes", () => assert.deepEqual(buildQualificationRejectionSample({ reasons: ["a_code", "a_code", "b_code"] }).reason_codes, ["a_code", "b_code"]));
+test("sample caps reason codes at twenty", () => assert.equal(buildQualificationRejectionSample({ reasons: Array.from({ length: 30 }, (_, i) => "reason_" + i) }).reason_codes.length, 20));
+test("sample caps provider length", () => assert.equal(buildQualificationRejectionSample({ item: { provider: "a".repeat(100) } }).provider.length, 48));
+test("sample normalizes provider characters", () => assert.equal(buildQualificationRejectionSample({ item: { provider: "X.com / public" } }).provider, "xcompublic"));
+test("sample never emits title or description", () => {
+  const sample = buildQualificationRejectionSample({ item: { title: "secret title", description: "secret body", url: "https://x.com/a/status/1" }, reasons: ["seller_promotion"] });
+  assert.equal("title" in sample, false);
+  assert.equal("description" in sample, false);
+  assert.equal(JSON.stringify(sample).includes("secret"), false);
+});
+test("sample preserves multiple independent reason codes", () => assert.deepEqual(buildQualificationRejectionSample({ reasons: ["seller_promotion", "score_below_70", "target_area_not_matched"] }).reason_codes, ["seller_promotion", "score_below_70", "target_area_not_matched"]));
+test("sample handles missing reasons", () => assert.deepEqual(buildQualificationRejectionSample({ item: {} }).reason_codes, []));
+test("sample handles non-array reasons", () => assert.deepEqual(buildQualificationRejectionSample({ reasons: "score_below_70" }).reason_codes, []));
+test("sample strips fragments and path identifiers by retaining host only", () => {
+  const sample = buildQualificationRejectionSample({ item: { url: "https://x.com/user/status/123#fragment" } });
+  assert.equal(sample.source_host, "x.com");
+  assert.equal(JSON.stringify(sample).includes("123"), false);
+});
+test("sample output keys remain fixed", () => assert.deepEqual(Object.keys(buildQualificationRejectionSample({})), ["provider", "source_host", "publication_date", "reason_codes"]));
+test("sample does not expose a raw URL field", () => assert.equal("url" in buildQualificationRejectionSample({ item: { url: "https://bsky.app/profile/a/post/1" } }), false));
+test("sample uses invalid_url marker for javascript scheme", () => assert.equal(buildQualificationRejectionSample({ item: { url: "javascript:alert(1)" } }).source_host, "invalid_url"));
+test("sample safely handles an extremely long URL", () => assert.equal(buildQualificationRejectionSample({ item: { url: "https://x.com/" + "a".repeat(5000) } }).source_host, "x.com"));
