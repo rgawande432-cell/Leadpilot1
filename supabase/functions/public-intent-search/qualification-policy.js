@@ -32,3 +32,25 @@ export function evaluatePublicIntentCandidate({ post = {}, text = "", matched = 
   else if (!areaMatch) reviewReason = "Target area not verified in post text.";
   return { eligible, fresh: freshnessReason === "fresh", freshness_reason: freshnessReason, buyer_supply: buyerSupply || buyerProcurement, seller_or_procurement: seller || labourProcurement, review_reason: reviewReason };
 }
+
+/** Match a full service phrase or all meaningful words; never qualify on one stray token. */
+export function matchBusinessTerms(text = "", terms = []) {
+  const haystack = String(text || "").toLowerCase().replace(/\\s+/g, " ").trim();
+  return [...new Set((Array.isArray(terms) ? terms : []).map(v => String(v || "").toLowerCase().replace(/\\s+/g, " ").trim()).filter(Boolean))]
+    .filter(term => {
+      if (haystack.includes(term)) return true;
+      const words = term.split(/[^a-z0-9]+/).filter(word => word.length >= 3);
+      return words.length > 1 && words.every(word => new RegExp("\\b" + word.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&") + "\\b", "i").test(haystack));
+    });
+}
+
+/** Deduplicate repeated provider hits by canonical URL while preserving first-seen order. */
+export function dedupePublicPosts(posts = []) {
+  const seen = new Set();
+  return (Array.isArray(posts) ? posts : []).filter(post => {
+    const url = String(post?.url || "").trim();
+    if (!url || seen.has(url)) return false;
+    seen.add(url);
+    return true;
+  });
+}
