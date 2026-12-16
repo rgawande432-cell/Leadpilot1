@@ -232,12 +232,14 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  return [...new Set(queries)];
 }
 export function buildPublicPostQueries(category,area,terms=[],services=[]){
- const targets=String(area||"India").split(/[;|]/).map(value=>value.trim()).filter(Boolean);
+ const targets=expandIndiaNationwideTargets(String(area||"India").split(/[;|]/).map(value=>value.trim()).filter(Boolean));
  const queries=targets.flatMap(target=>buildPublicPostQueriesForArea(category,normalizeSearchArea(target),terms,services));
  return [...new Set(queries)].slice(0,Math.max(6,targets.length*6));
 }
 export function rotateLocationCoverageQueries(queries,area,seed=0,limit=6){
- const targets=expandIndiaNationwideTargets(String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean));
+ const rawTargets=String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean);
+ const nationwide=rawTargets.some(isNationwideIndiaArea);
+ const targets=expandIndiaNationwideTargets(rawTargets);
  const list=Array.isArray(queries)?queries:[];
  if(!targets.length)return rotateDiscoveryQueries(list,seed,limit);
  const groups=targets.map(target=>list.filter(query=>String(query||"").toLowerCase().replace(/^["\']|["\'](?=\s)/g, "").startsWith(target.toLowerCase()+" ")));
@@ -354,7 +356,7 @@ function regionalBuyerIntents(subject) {
 }
 
 export function buildTargetedPublicPostQueries(category, area, terms = [], services = []) {
- const targets=String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean);
+ const targets=expandIndiaNationwideTargets(String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean));
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
  const specific=[...new Set([...(terms||[]),...(services||[]),category].map(v=>String(v||"").trim()).filter(v=>v.length>=3&&!isGenericBusinessTerm(v)))];
  const categoryTerm=String(specific[0]||category||"local service").replace(/"/g,"").trim();
