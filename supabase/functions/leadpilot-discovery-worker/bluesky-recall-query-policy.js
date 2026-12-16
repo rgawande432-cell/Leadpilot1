@@ -1,5 +1,5 @@
 const GENERIC = new Set(["service","services","business","businesses","shop","shops","store","stores","company","companies","local","agency","agencies","pune","india","best","top","product","products"]);
-const clean = (value) => String(value || "").toLowerCase().replace(/[^\p{L}\p{N}₹ -]+/gu," ").replace(/\s+/g," ").trim().slice(0,90);
+const clean = (value) => String(value || "").toLowerCase().replace(/[^\p{L}\p{M}\p{N}₹ -]+/gu," ").replace(/\s+/g," ").trim().slice(0,90);
 const unique = (values) => [...new Set(values.map(clean).filter(value => value.length >= 3 && value.length <= 90))];
 
 /**
