@@ -30,7 +30,10 @@ export function classify(text,terms,area,dateValue="",queryAreaContext=false){
  const areaTargets=String(area||"").split(/[;|]/).map(value=>value.split(",").map(part=>part.trim()).filter(Boolean)[0]||"").map(value=>norm(value)).filter(Boolean);
  const evidenceAreaText=normalized.replace(/[^a-z0-9]+/g," ").trim();
  const areaInEvidence=areaTargets.some(target=>{const phrase=target.replace(/[^a-z0-9]+/g," ").trim();return !!phrase&&containsWholePhrase(evidenceAreaText,phrase);});
- const areaMatch=areaInEvidence||(areaTargets.length>0&&queryAreaContext);
+ // A country-wide India target must not require the literal word "India" in a buyer post.
+ // The target scope itself authorizes any Indian locality; it does not invent a city match.
+ const nationwideIndia=areaTargets.some(target=>/^(india|bharat|all india|pan india|pan-india|india wide|india-wide|nationwide india)$/.test(target));
+ const areaMatch=nationwideIndia||areaInEvidence||(areaTargets.length>0&&queryAreaContext);
  const parsedSourceDate=dateValue?Date.parse(dateValue):NaN;const sourceAgeMs=Date.now()-parsedSourceDate;const fresh=Number.isFinite(parsedSourceDate)&&sourceAgeMs>=0&&sourceAgeMs<=21*86400000;
  const hasBusinessMatch=matched.length>0,hasDirectIntent=!negatedOrResolved&&(explicit||question||buyerSupply||buyerProcurement)&&!editorial&&!competitor&&!sellerPromotion&&!procurement;
  const explicitIntent=hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch,questionIntent=question&&hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch;
