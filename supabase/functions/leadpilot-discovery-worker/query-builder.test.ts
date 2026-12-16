@@ -385,3 +385,33 @@ Deno.test("balanced source selection preserves X and Bluesky post-path constrain
  if(!selected.some(query=>query.includes("site:x.com")&&query.includes("inurl:status"))) throw new Error("X status lane missing");
  if(!selected.some(query=>query.includes("site:bsky.app/profile")&&query.includes("inurl:post"))) throw new Error("Bluesky post lane missing");
 });
+
+
+Deno.test("balanced selector never falls back to a different locality for a missing host lane", () => {
+ const queries=[
+  '"Baner Pune" need builder site:linkedin.com/posts',
+  '"Wakad Pune" need builder site:x.com inurl:status',
+  '"Baner Pune" need builder site:quora.com',
+  '"Baner Pune" need builder site:bsky.app/profile inurl:post',
+ ];
+ const selected=selectBalancedPublicPostSearchQueries(queries,0,4);
+ if(selected.some(query=>!query.startsWith('"Baner Pune" '))) throw new Error("Selector mixed localities to fill a missing host");
+ if(selected.length!==3) throw new Error("Selector should skip the host with no query for the selected locality");
+});
+
+Deno.test("balanced selector keeps locality stable across 20 buyer categories", () => {
+ const categories=["AC repair","water purifier","CCTV installation","broadband","interior design","appliance repair","footwear","solar installation","electronics","furniture","coaching classes","healthcare clinic","home cleaning","real estate","legal services","event services","packers and movers","industrial supplier","construction services","beauty salon"];
+ for(const category of categories){
+  const queries=buildTargetedPublicPostQueries(category,"Baner, Pune;Wakad, Pune;Andheri, Mumbai",[category],[]);
+  const selected=selectBalancedPublicPostSearchQueries(queries,0,4);
+  if(selected.some(query=>!query.startsWith('"Baner Pune" '))) throw new Error("Location scope drift for "+category);
+ }
+});
+
+Deno.test("balanced selector handles invalid seed and limit without selecting unintended locations", () => {
+ const queries=buildTargetedPublicPostQueries("AC repair","Baner, Pune;Wakad, Pune",[ "AC repair" ],[]);
+ const selected=selectBalancedPublicPostSearchQueries(queries,NaN,NaN);
+ if(selected.length!==0) throw new Error("Invalid host limit should safely select no queries");
+ const negative=selectBalancedPublicPostSearchQueries(queries,-4,4);
+ if(negative.some(query=>!query.startsWith('"Baner Pune" '))) throw new Error("Negative seed changed locality unexpectedly");
+});
