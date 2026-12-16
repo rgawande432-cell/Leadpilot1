@@ -28,4 +28,4 @@ A read-only production query found exactly one completed run for each of the 176
 
 ## Operational boundary
 
-This change is test/documentation-only on the existing PR branch. No production database writes, migration application, worker deployment, merge, or outreach occurred. Production remains on the older worker until the pending changes are explicitly approved and deployed.
+This branch contains worker code, additive SQL migration functions, regression tests, and documentation. The migration has not been applied; its reconciliation RPC has not been executed. No production database writes, worker deployment, merge, or outreach occurred. Production remains on the older worker until the pending changes are explicitly approved and deployed.
