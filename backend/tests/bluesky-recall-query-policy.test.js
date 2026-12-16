@@ -18,7 +18,7 @@ test("construction search includes Hindi and Marathi buyer language", () => {
 });
 test("digital marketing searches use short service-intent phrases", () => {
   const q = buildBlueskyRecallQueries("Digital marketing agency", ["SEO", "social media marketing"]);
-  for (const term of ["need digital marketing", "looking for SEO", "seo expert", "social media manager", "google ads manager"]) assert.ok(q.includes(term));
+  for (const term of ["need digital marketing", "looking for seo", "seo expert", "social media manager", "google ads manager"]) assert.ok(q.includes(term));
 });
 test("digital marketing includes localized query phrases", () => {
   const q = buildBlueskyRecallQueries("Digital marketing", ["SEO"]);
