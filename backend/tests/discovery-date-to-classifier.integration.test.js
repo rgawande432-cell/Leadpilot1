@@ -48,3 +48,57 @@ test("fresh dated buyer post passes the final fail-closed qualification gate", (
   assert.ok(heuristic.score >= 70);
   assert.deepEqual(reasons, []);
 });
+
+
+test("India-wide target allows a fresh buyer post naming a city to reach final qualification", () => {
+  const published = new Date(Date.now() - 45 * 60 * 1000).toISOString();
+  const input = [{
+    provider: "bluesky_public_search",
+    url: "https://bsky.app/profile/buyer.example/post/3kindiawide001",
+    title: "Need a plumber in Mumbai",
+    description: "I need a plumber in Mumbai for a home repair. Please share a quotation and availability.",
+    domain: "bsky.app",
+    published_at: published,
+  }];
+  const [item] = deduplicatePublicPostCandidates(input).items;
+  const evidence = [item.title, item.description, item.domain, item.date].join(" — ");
+  const heuristic = classify(evidence, ["plumber"], "India", item.date, false);
+  const reasons = qualificationRejectionReasons({ item, heuristic, score: heuristic.score, now: Date.now() });
+  assert.equal(heuristic.areaMatch, true);
+  assert.equal(heuristic.intent, "explicit");
+  assert.ok(heuristic.score >= 70);
+  assert.deepEqual(reasons, []);
+});
+
+test("India-wide target does not promote a seller advertisement into a prospect", () => {
+  const published = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+  const item = {
+    provider: "bluesky_public_search",
+    url: "https://bsky.app/profile/vendor.example/post/3kindiawide002",
+    title: "We provide plumbing services in Mumbai",
+    description: "We provide plumbing services in Mumbai. Contact us for best prices.",
+    domain: "bsky.app",
+    date: published,
+  };
+  const heuristic = classify(item.title + " — " + item.description, ["plumbing"], "India", item.date, false);
+  const reasons = qualificationRejectionReasons({ item, heuristic, score: heuristic.score, now: Date.now() });
+  assert.equal(heuristic.buyerRole, "seller_or_promotion");
+  assert.ok(reasons.includes("seller_promotion"));
+  assert.ok(reasons.includes("no_explicit_buyer_intent"));
+});
+
+test("India-wide target still rejects missing publication dates", () => {
+  const item = {
+    provider: "bluesky_public_search",
+    url: "https://bsky.app/profile/buyer.example/post/3kindiawide003",
+    title: "Need a plumber in Mumbai",
+    description: "Need a plumber in Mumbai. Please send a quotation.",
+    domain: "bsky.app",
+    date: "",
+  };
+  const heuristic = classify(item.title + " — " + item.description, ["plumber"], "India", item.date, false);
+  const reasons = qualificationRejectionReasons({ item, heuristic, score: heuristic.score, now: Date.now() });
+  assert.equal(heuristic.fresh, false);
+  assert.ok(reasons.includes("missing_publication_date"));
+  assert.ok(reasons.includes("score_below_70"));
+});
