@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { deduplicatePublicPostCandidates } from "../../supabase/functions/leadpilot-discovery-worker/candidate-dedupe-policy.js";
 import { classify } from "../../supabase/functions/leadpilot-discovery-worker/classifier.js";
 import { qualificationRejectionReasons } from "../../supabase/functions/leadpilot-discovery-worker/qualification-diagnostics.js";
+import { matchIndiaLocationEvidence } from "../../supabase/functions/leadpilot-discovery-worker/location-evidence-policy.js";
+import { isPublicCustomerPostUrl } from "../../supabase/functions/leadpilot-discovery-worker/public-customer-post-policy.js";
 
 for (const field of ["published_at", "publishedDate"]) {
   test(`provider ${field} survives candidate dedupe and reaches buyer freshness classification`, () => {
@@ -105,8 +107,6 @@ test("India-wide target still rejects missing publication dates", () => {
 
 
 test("100-case India buyer-post pipeline matrix: approved post URL, dedupe, intent, freshness, and Indian locality", () => {
-  const { matchIndiaLocationEvidence } = require("../../supabase/functions/leadpilot-discovery-worker/location-evidence-policy.js");
-  const { isPublicCustomerPostUrl } = require("../../supabase/functions/leadpilot-discovery-worker/public-customer-post-policy.js");
   const categories = [
     "plumber","electrician","pest control service","home cleaning service","house painter",
     "waterproofing contractor","solar installer","packers and movers","car mechanic","bike mechanic",
