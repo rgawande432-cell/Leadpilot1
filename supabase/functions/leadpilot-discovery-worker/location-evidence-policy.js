@@ -41,7 +41,7 @@ export function matchIndiaLocationEvidence(sourceText) {
  const city=INDIA_CITY_EVIDENCE.find(hasWholeTerm);
  if(city)return {matched:true,evidence:"known_indian_city",locality:city};
  if(INDIA_CITY_ALIASES.some(hasWholeTerm))return {matched:true,evidence:"indian_city_language_alias",locality:"Indian city alias"};
- const pin=isExplicitIndianPincode(text);
+ const pinContext=/(?:pin(?:code)?|postal\\s*code|zip\\s*code|pincode)\\s*[:#-]?\\s*([1-9]\\d{5})\\b/i.exec(text);\n const pin=pinContext?pinContext[1]:null;
  if(pin)return {matched:true,evidence:"six_digit_indian_pincode",locality:pin};
  return {matched:false,evidence:"india_location_not_found",locality:null};
 }
