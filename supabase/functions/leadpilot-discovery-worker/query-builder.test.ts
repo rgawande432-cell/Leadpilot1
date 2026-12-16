@@ -505,7 +505,7 @@ Deno.test("nationwide target rotation emits city lanes within the provider budge
   const rotated = rotateLocationCoverageQueries(queries, "India", 0, 3);
   if (rotated.length !== 3) throw new Error("Expected exactly three city lanes");
   if (new Set(rotated).size !== 3) throw new Error("City rotation returned duplicate lanes");
-  if (rotated.some(query => !INDIA_DISCOVERY_CITIES.some(city => query.startsWith(city + " ")))) {
+  if (rotated.some(query => !["Mumbai","Delhi","New Delhi","Bengaluru","Chennai","Hyderabad","Kolkata","Ahmedabad","Pune","Jaipur","Lucknow","Surat","Kanpur","Nagpur","Indore","Bhopal","Patna","Vadodara","Ghaziabad","Ludhiana","Agra","Nashik","Faridabad","Meerut","Rajkot","Varanasi","Srinagar","Aurangabad","Dhanbad","Amritsar","Allahabad","Ranchi","Howrah","Coimbatore","Jabalpur","Gwalior","Vijayawada","Jodhpur","Madurai","Raipur","Kota","Guwahati","Chandigarh","Thiruvananthapuram","Mysuru","Noida","Gurugram","Visakhapatnam","Kochi","Mangalore"].some(city => query.startsWith(city + " ")))) {
     throw new Error("Rotation emitted a query outside the approved India city list");
   }
 });
