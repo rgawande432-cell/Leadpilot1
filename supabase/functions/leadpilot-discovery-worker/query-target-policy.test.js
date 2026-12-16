@@ -30,3 +30,14 @@ test("rejects invalid and non-HTTPS result URLs", () => {
 test("queries without host operators do not impose a host restriction", () => {
   assert.equal(matchesSearchQueryTarget("Pune looking for a contractor", "https://example.com/post/123"), true);
 });
+
+test("requires a complete path segment for site path filters", () => {
+  assert.equal(matchesSearchQueryTarget("need builder site:linkedin.com/posts", "https://linkedin.com/posts/user-update"), true);
+  assert.equal(matchesSearchQueryTarget("need builder site:linkedin.com/posts", "https://linkedin.com/posts-extra/user-update"), false);
+  assert.equal(matchesSearchQueryTarget("need builder site:linkedin.com/posts", "https://linkedin.com/postsarchive"), false);
+});
+
+test("normalizes trailing slashes in required and candidate paths", () => {
+  assert.equal(matchesSearchQueryTarget("need builder site:linkedin.com/posts/", "https://linkedin.com/posts/user-update/"), true);
+  assert.equal(matchesSearchQueryTarget("need buyer site:bsky.app/profile inurl:post", "https://bsky.app/profile/user/post/abc"), true);
+});
