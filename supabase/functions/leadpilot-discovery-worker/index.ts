@@ -18,6 +18,7 @@ import { evaluateDiscoveryRetry } from "./discovery-retry-policy.js";
 import { detectExplicitContactEvidence } from "./contact-evidence-policy.js";
 import { evaluateDiscoveryProviderReadiness } from "./discovery-provider-readiness-policy.js";
 import { toSignalDate } from "./signal-date-policy.js";
+import { resolveSourcePublicationDate } from "./source-publication-date-policy.js";
 import { selectSafeDiscoveryJobBatch } from "./discovery-job-batch-policy.js";
 import { buildDiscoveryRetryQueuePatch } from "./discovery-retry-queue-patch.js";
 import { buildDiscoveryRunObservability } from "./discovery-run-observability-policy.js";
@@ -197,7 +198,7 @@ Deno.serve(async(req)=>{
    // promote a result into the customer-post candidate pipeline.
    const sourceDateDiagnostics = summarizeSourceDates(all);
    const rawUnique=new Map<string,any>();
-   const validRawPublicationDate=(value:any)=>{for(const candidate of [value?.date,value?.published_at,value?.publishedDate]){if(typeof candidate==="string"&&candidate.trim()&&Number.isFinite(Date.parse(candidate.trim())))return candidate.trim();}return "";};
+   const validRawPublicationDate=(value:any)=>resolveSourcePublicationDate(value);
    for(const item of all){try{const u=new URL(item.url);if(!isSafeRawSearchUrl(u.href))continue;const rawHost=u.hostname.toLowerCase();const host=rawHost.startsWith("www.")?rawHost.slice(4):rawHost;if(host==="facebook.com"||host.endsWith(".facebook.com")||host==="instagram.com"||host.endsWith(".instagram.com"))continue;const prior=rawUnique.get(u.href);if(!prior){rawUnique.set(u.href,{...item,url:u.href});continue;}const itemWins=String(item.description||"").length>String(prior.description||"").length;const winner=itemWins?item:prior;const other=itemWins?prior:item;const date=validRawPublicationDate(winner)||validRawPublicationDate(other);rawUnique.set(u.href,{...winner,url:u.href,...(date?{date}:{})});}catch{}}
    const rawRows=[...rawUnique.values()].slice(0,100).map((item:any)=>({business_id:biz.id,job_id:job.id,run_id:runId,provider:String(item.provider||provider),query:String(item.query||queries[0]||"").slice(0,450),title:String(item.title||item.description||item.domain||"Untitled search result").slice(0,500),url:item.url,snippet:String(item.description||"").slice(0,4000),domain:String(item.domain||"").slice(0,250),published_at:validRawPublicationDate(item).slice(0,100),classification:"research_unqualified"}));
    let rawSearchSaved=0;
