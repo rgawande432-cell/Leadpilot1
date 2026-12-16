@@ -22,16 +22,15 @@ export function matchesSearchQueryTarget(query, value) {
     const requiredPath = pathParts.join("/").replace(/\/+$/, "");
     if (requiredPath) {
       const actualPath = url.pathname.toLowerCase().replace(/^\/+|\/+$/g, "");
-      if (actualPath !== requiredPath && !actualPath.startsWith(requiredPath + "/")) {
-        return false;
-      }
+      if (actualPath !== requiredPath && !actualPath.startsWith(requiredPath + "/")) return false;
     }
   }
 
   const inurlMatches = [...text.matchAll(/\binurl:([^\s]+)/gi)];
+  const pathSegments = url.pathname.toLowerCase().split("/").filter(Boolean);
   for (const match of inurlMatches) {
     const fragment = match[1].replace(/[),;]+$/, "").toLowerCase();
-    const pathSegments = url.pathname.toLowerCase().split("/").filter(Boolean);\n    if (fragment && !pathSegments.includes(fragment)) return false;
+    if (fragment && !pathSegments.includes(fragment)) return false;
   }
   return true;
 }
