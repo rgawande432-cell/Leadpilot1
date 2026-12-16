@@ -1,7 +1,7 @@
 -- Recover discovery jobs whose worker invocation disappeared after claiming them.
 -- This migration is additive; it does not execute recovery during deployment.
 create or replace function public.recover_stale_leadpilot_discovery_jobs(
-  p_stale_minutes integer default 20,
+  p_stale_minutes integer default 10,
   p_limit integer default 10
 )
 returns jsonb
@@ -10,7 +10,7 @@ security definer
 set search_path = public
 as $function$
 declare
-  v_stale_minutes integer := greatest(10, least(120, coalesce(p_stale_minutes, 20)));
+  v_stale_minutes integer := greatest(5, least(14, coalesce(p_stale_minutes, 10)));
   v_limit integer := greatest(1, least(25, coalesce(p_limit, 10)));
   v_requeued integer := 0;
   v_terminal integer := 0;
