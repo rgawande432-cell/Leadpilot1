@@ -469,15 +469,17 @@ export function selectBalancedPublicPostSearchQueries(queries,seed=0,hostsLimit=
 }
 export function selectPublicPostSearchQueries(queries, seed=0, limit=2){
  const list=Array.isArray(queries)?queries:[];
- const sitePattern=/site:(?:quora\.com|linkedin\.com\/posts|x\.com|bsky\.app\/profile)/i;
+ const sitePattern=/site:(?:quora\\.com|linkedin\\.com\\/posts|x\\.com|bsky\\.app\\/profile)/i;
  const targeted=list.filter(query=>sitePattern.test(String(query||"")));
+ // Scoped scans must not spend the remaining search budget on broad queries:
+ // broad fallbacks reintroduce profiles, directories and unrelated pages.
  const source=targeted.length?targeted:list;
  if(!source.length)return[];
- const start=Math.abs(Number(seed)||0)%source.length;
+ const requested=Number(limit);
+ const cap=Number.isFinite(requested)?Math.max(0,Math.floor(requested)):2;
+ if(cap===0)return[];
+ const numericSeed=Number(seed);
+ const start=(Number.isFinite(numericSeed)?Math.abs(Math.trunc(numericSeed)):0)%source.length;
  const rotated=[...source.slice(start),...source.slice(0,start)];
- const selected=rotated.slice(0,Math.max(1,Math.min(Number(limit)||2,source.length)));
- if(selected.length<limit){
-  for(const query of list){if(selected.length>=limit)break;if(!selected.includes(query))selected.push(query);}
- }
- return selected;
+ return rotated.slice(0,Math.min(cap,source.length));
 }
