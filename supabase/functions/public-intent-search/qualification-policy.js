@@ -35,12 +35,13 @@ export function evaluatePublicIntentCandidate({ post = {}, text = "", matched = 
 
 /** Match a full service phrase or all meaningful words; never qualify on one stray token. */
 export function matchBusinessTerms(text = "", terms = []) {
-  const haystack = String(text || "").toLowerCase().replace(/\\s+/g, " ").trim();
-  return [...new Set((Array.isArray(terms) ? terms : []).map(v => String(v || "").toLowerCase().replace(/\\s+/g, " ").trim()).filter(Boolean))]
+  const haystack = String(text || "").toLowerCase().replace(/\s+/g, " ").trim();
+  const tokens = new Set(haystack.split(/[^a-z0-9]+/).filter(Boolean));
+  return [...new Set((Array.isArray(terms) ? terms : []).map(v => String(v || "").toLowerCase().replace(/\s+/g, " ").trim()).filter(Boolean))]
     .filter(term => {
       if (haystack.includes(term)) return true;
       const words = term.split(/[^a-z0-9]+/).filter(word => word.length >= 3);
-      return words.length > 1 && words.every(word => new RegExp("\\b" + word.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&") + "\\b", "i").test(haystack));
+      return words.length > 1 && words.every(word => tokens.has(word));
     });
 }
 
