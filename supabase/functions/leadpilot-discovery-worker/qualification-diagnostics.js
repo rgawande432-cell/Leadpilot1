@@ -38,3 +38,31 @@ export function qualificationRejectionReasons(input = {}) {
   if (!evidence?.areaMatch) reasons.push("target_area_not_matched");
   return [...new Set(reasons)];
 }
+
+/**
+ * Build a privacy-minimized rejection sample for run diagnostics.
+ * Never includes post text, title, full URL, query parameters, or contact details.
+ */
+export function buildQualificationRejectionSample(input = {}) {
+  const source = input && typeof input === "object" && !Array.isArray(input) ? input : {};
+  const item = source.item && typeof source.item === "object" && !Array.isArray(source.item) ? source.item : {};
+  const provider = String(item.provider || "unknown").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 48) || "unknown";
+  let host = "unknown";
+  try {
+    const parsed = new URL(String(item.url || ""));
+    host = parsed.protocol === "https:" ? parsed.hostname.toLowerCase().replace(/^www\./, "").slice(0, 120) : "invalid_url";
+  } catch {
+    host = "invalid_url";
+  }
+  const dateValue = [item.published_at, item.publishedDate, item.date].find(value => typeof value === "string" && value.trim());
+  const parsedDate = dateValue ? Date.parse(dateValue) : NaN;
+  const reasonCodes = Array.isArray(source.reasons)
+    ? [...new Set(source.reasons.filter(value => typeof value === "string" && /^[a-z0-9_]{1,64}$/.test(value)))].slice(0, 20)
+    : [];
+  return {
+    provider,
+    source_host: host,
+    publication_date: Number.isFinite(parsedDate) ? new Date(parsedDate).toISOString() : null,
+    reason_codes: reasonCodes,
+  };
+}
