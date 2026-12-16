@@ -60,7 +60,7 @@ test("enforces path segment boundaries for approved platform lanes", () => {
     ["site:linkedin.com/posts", "https://linkedin.com/posts/user", true],
     ["site:bsky.app/profile", "https://bsky.app/profiles/user/post/abc", false],
     ["site:bsky.app/profile", "https://bsky.app/profile/user/post/abc", true],
-    ["site:x.com", "https://x.com/user/status-old/123", true],
+    ["site:x.com inurl:status", "https://x.com/user/status-old/123", false],
     ["site:quora.com/questions", "https://quora.com/questions-old/abc", false],
     ["site:quora.com/questions", "https://quora.com/questions/abc", true],
     ["site:linkedin.com/posts", "https://linkedin.com/posts", true],
@@ -78,4 +78,32 @@ test("rejects non-HTTPS URLs and malformed host targets", () => {
     ["site:bsky.app/profile", "https://"],
   ];
   for (const [query, url] of cases) assert.equal(matchesSearchQueryTarget(query, url), false, url);
+});
+
+test("requires exact inurl path segments instead of substring matches", () => {
+  const cases = [
+    ["site:x.com inurl:status", "https://x.com/user/status/123", true],
+    ["site:x.com inurl:status", "https://x.com/user/status-old/123", false],
+    ["site:x.com inurl:status", "https://x.com/user/prestatus/123", false],
+    ["site:bsky.app/profile inurl:post", "https://bsky.app/profile/user/post/abc", true],
+    ["site:bsky.app/profile inurl:post", "https://bsky.app/profile/user/poster/abc", false],
+    ["site:bsky.app/profile inurl:post", "https://bsky.app/profile/user/prepost/abc", false],
+    ["site:linkedin.com/posts inurl:posts", "https://linkedin.com/posts/user-update", false],
+    ["site:linkedin.com/posts inurl:user-update", "https://linkedin.com/posts/user-update", true],
+    ["site:linkedin.com/posts inurl:company", "https://linkedin.com/posts/company-update", false],
+    ["site:quora.com inurl:answer", "https://quora.com/question-slug/answer/person", true],
+    ["site:quora.com inurl:answer", "https://quora.com/question-answer-guide", false],
+    ["site:x.com inurl:status", "https://x.com/user/status/123/", true],
+    ["site:x.com inurl:status", "https://x.com/user/status2/123", false],
+    ["site:bsky.app/profile inurl:post", "https://bsky.app/profile/user/post/abc?ref=post", true],
+    ["site:bsky.app/profile inurl:post", "https://bsky.app/profile/user/Post/abc", true],
+    ["site:x.com inurl:status", "https://mobile.x.com/user/status/123", true],
+    ["site:linkedin.com/posts", "https://sub.linkedin.com/posts/user-update", true],
+    ["site:linkedin.com/posts", "https://linkedin.com.evil.test/posts/user-update", false],
+    ["site:x.com", "https://evilx.com/user/status/123", false],
+    ["site:bsky.app/profile", "https://bsky.app/profilex/user/post/abc", false],
+  ];
+  for (const [query, url, expected] of cases) {
+    assert.equal(matchesSearchQueryTarget(query, url), expected, url);
+  }
 });
