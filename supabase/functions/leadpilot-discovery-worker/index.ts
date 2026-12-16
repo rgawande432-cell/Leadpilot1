@@ -10,7 +10,7 @@ import { calculateLeadPriorityScore } from "./lead-priority-score.js";
 import { summarizeSourceDates } from "./source-date-diagnostics.js";
 import { deduplicatePublicPostCandidates } from "./candidate-dedupe-policy.js";
 import { searchSearxngRawResults } from "./searxng-adapter.js";
-import { parseIndianServiceAreas, matchSourceLocationEvidence } from "./location-evidence-policy.js";
+import { parseIndianServiceAreas, matchSourceLocationEvidence, isNationwideIndiaScope, matchIndiaLocationEvidence } from "./location-evidence-policy.js";
 import { evaluateDiscoveryRetry } from "./discovery-retry-policy.js";
 import { detectExplicitContactEvidence } from "./contact-evidence-policy.js";
 import { evaluateDiscoveryProviderReadiness } from "./discovery-provider-readiness-policy.js";
