@@ -97,7 +97,7 @@ test("raw research keeps relevant safe pages but rejects unrelated and unsafe re
 
 test("negative search operators do not count as relevance evidence", async () => {
   const results = await searchSearxngRawResults(
-    '"Pune" site:x.com "need a builder" "construction" -jobs -hiring -tender',
+    '"Pune" "need a builder" "construction" -jobs -hiring -tender',
     "https://search.example.org",
     "test-token",
     async () => response([
