@@ -412,6 +412,6 @@ Deno.test("balanced selector handles invalid seed and limit without selecting un
  const queries=buildTargetedPublicPostQueries("AC repair","Baner, Pune;Wakad, Pune",[ "AC repair" ],[]);
  const selected=selectBalancedPublicPostSearchQueries(queries,NaN,NaN);
  if(selected.length!==0) throw new Error("Invalid host limit should safely select no queries");
- const negative=selectBalancedPublicPostSearchQueries(queries,-4,4);
+ const negative=selectBalancedPublicPostSearchQueries(queries,-1,4);
  if(negative.some(query=>!query.startsWith('"Baner Pune" '))) throw new Error("Negative seed changed locality unexpectedly");
 });
