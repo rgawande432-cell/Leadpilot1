@@ -8,7 +8,14 @@ export function isPublicCustomerPostUrl(value){
   if(hostAllowed(host,"bsky.app"))return /\/profile\/[^/]+\/post\/[^/]+/.test(path);
   if(hostAllowed(host,"linkedin.com"))return /\/posts\//.test(path)||/\/feed\/update\/urn:li:activity:/.test(path);
   if(hostAllowed(host,"x.com")||hostAllowed(host,"twitter.com"))return /\/status\/\d+/.test(path);
-  if(hostAllowed(host,"quora.com"))return path.split("/").filter(Boolean).length>=2;
+  if(hostAllowed(host,"quora.com")){
+   const segments=path.split("/").filter(Boolean);
+   const first=segments[0]||"";
+   const reserved=new Set(["profile","topic","spaces","space","about","search","share","unanswered","notifications","login","signup","q"]);
+   if(!segments.length||reserved.has(first))return false;
+   if(segments.includes("answer"))return true;
+   return segments.length===1&&first.split("-").filter(Boolean).length>=4;
+  }
   return false;
  }catch{return false;}
 }
