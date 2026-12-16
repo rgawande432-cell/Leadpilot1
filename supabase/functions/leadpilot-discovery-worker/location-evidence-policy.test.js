@@ -241,3 +241,16 @@ Deno.test("foreign location cannot pass merely because India is the configured s
  const scope="India",source="Looking for a plumber in London, UK";
  if(!isNationwideIndiaScope(scope)||matchIndiaLocationEvidence(source).matched)throw new Error("Foreign buyer was not held out of India-wide prospects");
 });
+
+Deno.test("recognizes explicit India references and rejects embedded word fragments",()=>{
+ for(const text of ["Need a supplier anywhere in India","Buyer from Bharat","Indian buyer looking for a plumber","भारत में plumber चाहिए"])
+  if(!matchIndiaLocationEvidence(text).matched)throw new Error("Explicit India evidence missed: "+text);
+ for(const text of ["Indianapolis buyer request","Need an item called IndiaInk"])
+  if(matchIndiaLocationEvidence(text).matched)throw new Error("Embedded word fragment incorrectly accepted: "+text);
+});
+Deno.test("requires PIN or postal-code context before six digits count as India evidence",()=>{
+ for(const text of ["Delivery PIN 411001","Pincode: 560001","Postal code 110001","PIN-400001"])
+  if(!matchIndiaLocationEvidence(text).matched)throw new Error("Contextual Indian PIN missed: "+text);
+ for(const text of ["Budget is 411001 rupees","Order number 560001","Need a product model 110001"])
+  if(matchIndiaLocationEvidence(text).matched)throw new Error("Unrelated six-digit number accepted: "+text);
+});
