@@ -37,7 +37,8 @@ test("stale recovery runs before the worker claims a new batch", () => {
 });
 
 test("worker recovery capacity covers at least 100 stale jobs per invocation", () => {
-  const match = worker.match(/recover_stale_leadpilot_discovery_jobs",\\{p_stale_minutes:10,p_limit:(\\d+)\\}/);
-  assert.ok(match);
-  assert.ok(Number(match[1]) >= 100);
+  const recovery = worker.indexOf('recover_stale_leadpilot_discovery_jobs');
+  assert.ok(recovery >= 0);
+  const recoveryCall = worker.slice(recovery, recovery + 120);
+  assert.match(recoveryCall, /p_limit:200/);
 });
