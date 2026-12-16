@@ -49,9 +49,9 @@ test("100 p_limit inputs stay inside the configured batch bounds", () => {
 });
 
 test("historical reconciliation preserves the existing non-null scheduled_at value", () => {
-  assert.doesNotMatch(reconciliation, /scheduled_at\\s*=\\s*null/i);
-  assert.doesNotMatch(reconciliation, /scheduled_at\\s*=/i);
-  assert.match(reconciliation, /completed_at = m\\.run_completed_at/);
+  assert.equal(reconciliation.includes("scheduled_at = null"), false);
+  assert.equal(reconciliation.includes("scheduled_at ="), false);
+  assert.equal(reconciliation.includes("completed_at = m.run_completed_at"), true);
 });
 
 test("historical reconciliation clears retry scheduling and removes the watchdog error", () => {
