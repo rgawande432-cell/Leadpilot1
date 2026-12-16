@@ -76,3 +76,93 @@ grant execute on function public.recover_stale_leadpilot_discovery_jobs(integer,
 
 comment on function public.recover_stale_leadpilot_discovery_jobs(integer, integer) is
   'Atomically requeues stale running discovery jobs in place, preserving job and business identity. Jobs at max_attempts become terminal failures. Service-role worker only.';
+
+
+-- Reconcile historical watchdog failures only when exactly one completed run
+-- matches the same business/config and the worker's recorded start time.
+-- This function is explicit and service-role-only; migration application does not run it.
+create or replace function public.reconcile_completed_leadpilot_discovery_jobs(
+  p_limit integer default 200
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $function$
+declare
+  v_limit integer := greatest(1, least(500, coalesce(p_limit, 200)));
+  v_scanned integer := 0;
+  v_matched integer := 0;
+  v_reconciled integer := 0;
+begin
+  with locked_jobs as (
+    select j.id, j.business_id, j.config_id, j.started_at
+    from public.ai_discovery_jobs j
+    where j.status = 'failed'
+      and j.error_message like '%Self-heal watchdog: retry limit reached%'
+      and j.started_at is not null
+    order by j.started_at asc
+    limit v_limit
+    for update skip locked
+  ),
+  matched_jobs as (
+    select l.id, m.run_id, m.run_completed_at
+    from locked_jobs l
+    cross join lateral (
+      select
+        count(*)::integer as match_count,
+        (array_agg(r.id order by r.started_at))[1] as run_id,
+        (array_agg(r.completed_at order by r.started_at))[1] as run_completed_at
+      from public.ai_discovery_runs r
+      where r.business_id = l.business_id
+        and r.config_id = l.config_id
+        and r.status = 'completed'
+        and r.completed_at is not null
+        and r.started_at >= l.started_at - interval '5 seconds'
+        and r.started_at <= l.started_at + interval '2 minutes'
+    ) m
+    where m.match_count = 1
+  ),
+  reconciled as (
+    update public.ai_discovery_jobs j
+    set
+      status = 'completed',
+      completed_at = m.run_completed_at,
+      next_retry_at = null,
+      error_message = null,
+      metadata = coalesce(j.metadata, '{}'::jsonb) || jsonb_build_object(
+        'completed_run_reconciliation', jsonb_build_object(
+          'reconciled_at', now(),
+          'run_id', m.run_id,
+          'match_window_seconds', 120,
+          'reason', 'unique_completed_run_for_watchdog_failed_job',
+          'creates_crm_lead', false,
+          'sends_outreach', false
+        )
+      )
+    from matched_jobs m
+    where j.id = m.id
+    returning j.id
+  )
+  select
+    (select count(*)::integer from locked_jobs),
+    (select count(*)::integer from matched_jobs),
+    (select count(*)::integer from reconciled)
+  into v_scanned, v_matched, v_reconciled;
+
+  return jsonb_build_object(
+    'scanned', v_scanned,
+    'unique_completed_run_matches', v_matched,
+    'reconciled', v_reconciled,
+    'limit', v_limit,
+    'creates_crm_lead', false,
+    'sends_outreach', false
+  );
+end
+$function$;
+
+revoke all on function public.reconcile_completed_leadpilot_discovery_jobs(integer) from public, anon, authenticated;
+grant execute on function public.reconcile_completed_leadpilot_discovery_jobs(integer) to service_role;
+
+comment on function public.reconcile_completed_leadpilot_discovery_jobs(integer) is
+  'Reconciles only watchdog-failed discovery jobs with exactly one completed run matching business, config and start time. Service-role only; never creates CRM leads or sends outreach.';
