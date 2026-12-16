@@ -36,3 +36,29 @@ test("does not infer a buyer from no direct intent", () => assert.equal(valid({t
 test("reports freshness reason before weaker relevance reasons", () => assert.equal(valid({post:{},matched:[],areaMatch:false}).review_reason,"missing publication date."));
 test("returns stable structured output", () => { const a=valid(),b=valid(); assert.deepEqual(a,b); });
 test("does not mutate post evidence", () => { const post={date:"2026-12-15"}; valid({post}); assert.equal(post.date,"2026-12-15"); });
+
+import { matchBusinessTerms, dedupePublicPosts } from "../../supabase/functions/public-intent-search/qualification-policy.js";
+
+test("matches exact multiword service phrase", () => assert.deepEqual(matchBusinessTerms("Need water purifier in Pune", ["water purifier"]), ["water purifier"]));
+test("matches all words when punctuation separates phrase", () => assert.deepEqual(matchBusinessTerms("Need purifier for clean water", ["water purifier"]), ["water purifier"]));
+test("does not match one word from a multiword service", () => assert.deepEqual(matchBusinessTerms("Need clean water in Pune", ["water purifier"]), []));
+test("does not match unrelated substring", () => assert.deepEqual(matchBusinessTerms("Need waterproofing", ["water"]), []));
+test("matches a single whole word", () => assert.deepEqual(matchBusinessTerms("Need tiles urgently", ["tiles"]), ["tiles"]));
+test("ignores case differences", () => assert.deepEqual(matchBusinessTerms("WATER PURIFIER needed", ["water purifier"]), ["water purifier"]));
+test("normalizes repeated whitespace", () => assert.deepEqual(matchBusinessTerms("water   purifier needed", ["water purifier"]), ["water purifier"]));
+test("matches every meaningful token in three-word service", () => assert.deepEqual(matchBusinessTerms("Need residential solar panel setup", ["solar panel installation"]), ["solar panel installation"]));
+test("rejects partial three-word service match", () => assert.deepEqual(matchBusinessTerms("Need solar installation", ["solar panel installation"]), []));
+test("ignores duplicate terms", () => assert.deepEqual(matchBusinessTerms("water purifier", ["water purifier", "water purifier"]), ["water purifier"]));
+test("handles empty terms", () => assert.deepEqual(matchBusinessTerms("water purifier", []), []));
+test("handles non-array terms safely", () => assert.deepEqual(matchBusinessTerms("water purifier", null), []));
+test("handles empty text safely", () => assert.deepEqual(matchBusinessTerms("", ["water purifier"]), []));
+test("handles non-string term values safely", () => assert.deepEqual(matchBusinessTerms("water purifier", [null, "water purifier"]), ["water purifier"]));
+test("preserves distinct matched terms", () => assert.deepEqual(matchBusinessTerms("water purifier and RO repair", ["water purifier", "RO repair"]), ["water purifier", "RO repair"]));
+test("deduplicates identical post URLs", () => assert.equal(dedupePublicPosts([{url:"https://bsky.app/a"},{url:"https://bsky.app/a"}]).length, 1));
+test("preserves unique post URLs", () => assert.equal(dedupePublicPosts([{url:"a"},{url:"b"}]).length, 2));
+test("preserves first-seen order", () => assert.deepEqual(dedupePublicPosts([{url:"a",title:"first"},{url:"b"},{url:"a",title:"duplicate"}]).map(x=>x.title||x.url), ["first","b"]));
+test("drops posts without URLs", () => assert.deepEqual(dedupePublicPosts([{title:"no url"},{url:"a"}]), [{url:"a"}]));
+test("trims URL before deduplication", () => assert.equal(dedupePublicPosts([{url:" a "},{url:"a"}]).length, 1));
+test("handles empty post list", () => assert.deepEqual(dedupePublicPosts([]), []));
+test("handles non-array post input safely", () => assert.deepEqual(dedupePublicPosts(null), []));
+test("does not mutate input posts", () => { const input=[{url:"a"}]; dedupePublicPosts(input); assert.equal(input.length,1); });
