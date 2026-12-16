@@ -402,7 +402,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  intents=[...intents,...regionalBuyerIntents(categoryTerm)];
  const exclusions="-jobs -careers -vacancies -recruitment -testimonial -completed -portfolio -project-update -inauguration";
  const queries=[];
- const hosts=["site:linkedin.com/posts","site:x.com","site:quora.com","site:bsky.app/profile"];
+ const hosts=["site:linkedin.com/posts","site:x.com inurl:status","site:quora.com","site:bsky.app/profile inurl:post"];
  for(const target of targets){
   const location='"'+target.replace(/"/g,"")+'"';
   for(const intent of intents){
