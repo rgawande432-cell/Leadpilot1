@@ -47,7 +47,7 @@ export function expandBuyerTerms(category,terms=[],services=[]){
 }
 export function normalizeSearchArea(area){
  const indiaStates=new Set(["andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat","haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh","maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab","rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh","uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry"]);
- const targets=String(area||"India").split(/[;|]/).map(value=>value.trim()).filter(Boolean);
+ const targets=expandIndiaNationwideTargets(String(area||"India").split(/[;|]/).map(value=>value.trim()).filter(Boolean));
  const normalized=targets.map(target=>{
   const parts=target.split(",").map(part=>part.trim()).filter(Boolean);
   const localParts=parts.filter(part=>!["india","bharat"].includes(part.toLowerCase())&&!indiaStates.has(part.toLowerCase()));
@@ -56,6 +56,13 @@ export function normalizeSearchArea(area){
  const unique=[...new Set(normalized)];
  return unique.length>1?"("+unique.map(value=>'"'+value.replace(/"/g,"")+'"').join(" OR ")+")":unique[0]||"India";
 }
+const INDIA_NATIONWIDE_ALIASES = new Set(["india","bharat","all india","pan india","pan-india","india wide","india-wide","nationwide india"]);
+const INDIA_DISCOVERY_CITIES = ["Mumbai","Delhi","New Delhi","Bengaluru","Chennai","Hyderabad","Kolkata","Ahmedabad","Pune","Jaipur","Lucknow","Surat","Kanpur","Nagpur","Indore","Bhopal","Patna","Vadodara","Ghaziabad","Ludhiana","Agra","Nashik","Faridabad","Meerut","Rajkot","Varanasi","Srinagar","Aurangabad","Dhanbad","Amritsar","Allahabad","Ranchi","Howrah","Coimbatore","Jabalpur","Gwalior","Vijayawada","Jodhpur","Madurai","Raipur","Kota","Guwahati","Chandigarh","Thiruvananthapuram","Mysuru","Noida","Gurugram","Visakhapatnam","Kochi","Mangalore"];
+const isNationwideIndiaArea = (value) => INDIA_NATIONWIDE_ALIASES.has(String(value || "").trim().toLowerCase());
+const expandIndiaNationwideTargets = (values) => {
+ const input = Array.isArray(values) ? values : [values];
+ return [...new Set(input.flatMap((value) => isNationwideIndiaArea(value) ? INDIA_DISCOVERY_CITIES : [value]).map(value => String(value || "").trim()).filter(Boolean))];
+};
 function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
  const a=normalizeSearchArea(area);
@@ -146,7 +153,7 @@ function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
  ]);
 }
 export function buildBlueskyPostQueries(category, area, terms = [], services = []) {
- const targets = String(area || "India").split(/[;|]/).map(value => normalizeSearchArea(value)).filter(Boolean);
+ const targets = expandIndiaNationwideTargets(String(area || "India").split(/[;|]/).map(value => normalizeSearchArea(value)).filter(Boolean));
  const context = [category, ...(terms || []), ...(services || [])].map(value => String(value || "").toLowerCase()).join(" ");
  const subject = cleanBusinessTerms([...(terms || []), ...(services || []), category])[0] || "local service";
  let intents = [
@@ -230,13 +237,14 @@ export function buildPublicPostQueries(category,area,terms=[],services=[]){
  return [...new Set(queries)].slice(0,Math.max(6,targets.length*6));
 }
 export function rotateLocationCoverageQueries(queries,area,seed=0,limit=6){
- const targets=String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean);
+ const targets=expandIndiaNationwideTargets(String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean));
  const list=Array.isArray(queries)?queries:[];
  if(!targets.length)return rotateDiscoveryQueries(list,seed,limit);
  const groups=targets.map(target=>list.filter(query=>String(query||"").toLowerCase().replace(/^["\']|["\'](?=\s)/g, "").startsWith(target.toLowerCase()+" ")));
  const start=Math.abs(Number(seed)||0)%Math.max(1,groups.length);
  const selected=[];
- for(let i=0;i<groups.length;i++){
+ const groupCount=nationwide?Math.min(groups.length,Math.max(1,Number(limit)||6)):groups.length;
+ for(let i=0;i<groupCount;i++){
   const group=groups[(start+i)%groups.length];
   if(group.length)selected.push(group[(start+i)%group.length]);
  }
