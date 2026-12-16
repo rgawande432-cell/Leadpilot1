@@ -62,3 +62,34 @@ test("trims URL before deduplication", () => assert.equal(dedupePublicPosts([{ur
 test("handles empty post list", () => assert.deepEqual(dedupePublicPosts([]), []));
 test("handles non-array post input safely", () => assert.deepEqual(dedupePublicPosts(null), []));
 test("does not mutate input posts", () => { const input=[{url:"a"}]; dedupePublicPosts(input); assert.equal(input.length,1); });
+
+import { canonicalizePublicPostUrl, normalizeBusinessSearchText } from "../../supabase/functions/public-intent-search/qualification-policy.js";
+
+test("rejects car substring inside carpet", () => assert.deepEqual(matchBusinessTerms("Need carpet cleaning", ["car"]), []));
+test("matches car as a complete word", () => assert.deepEqual(matchBusinessTerms("Need a car mechanic", ["car"]), ["car"]));
+test("matches short acronym AC as a complete token", () => assert.deepEqual(matchBusinessTerms("Need AC repair in Pune", ["AC repair"]), ["ac repair"]));
+test("does not match AC inside a larger token", () => assert.deepEqual(matchBusinessTerms("Need a space heater repair", ["AC"]), []));
+test("matches short acronym RO as a complete token", () => assert.deepEqual(matchBusinessTerms("Need RO water purifier", ["RO"]), ["ro"]));
+test("does not match RO inside a larger token", () => assert.deepEqual(matchBusinessTerms("Need professional purifier service", ["RO"]), []));
+test("matches multiword terms regardless of word order", () => assert.deepEqual(matchBusinessTerms("Need purifier water urgently", ["water purifier"]), ["water purifier"]));
+test("requires every token in a multiword term", () => assert.deepEqual(matchBusinessTerms("Need water filter", ["water purifier"]), []));
+test("matches punctuation-separated product terms", () => assert.deepEqual(matchBusinessTerms("Need CCTV-installation in Pune", ["CCTV installation"]), ["cctv installation"]));
+test("matches Unicode Hindi terms without stripping letters", () => assert.deepEqual(matchBusinessTerms("मुझे पानी purifier चाहिए", ["पानी purifier"]), ["पानी purifier"]));
+test("normalizes composed and decomposed Unicode consistently", () => assert.equal(normalizeBusinessSearchText("café"), normalizeBusinessSearchText("cafe\u0301")));
+test("ignores duplicate terms after case and whitespace normalization", () => assert.deepEqual(matchBusinessTerms("water purifier", ["Water Purifier", " water   purifier "]), ["water purifier"]));
+test("does not match empty or punctuation-only terms", () => assert.deepEqual(matchBusinessTerms("water purifier", ["", "!!!"]), []));
+test("does not coerce objects into search terms", () => assert.deepEqual(matchBusinessTerms("water purifier", [{toString:()=>"water"}]), []));
+test("handles non-string search text safely", () => assert.deepEqual(matchBusinessTerms(null, ["water"]), []));
+test("canonicalizes hostname case and www prefix", () => assert.equal(canonicalizePublicPostUrl("https://WWW.BSKY.APP/profile/a/post/b"), "https://bsky.app/profile/a/post/b"));
+test("removes tracking query parameters", () => assert.equal(canonicalizePublicPostUrl("https://example.com/post/1?utm_source=test&fbclid=abc"), "https://example.com/post/1"));
+test("removes fragments from public post URLs", () => assert.equal(canonicalizePublicPostUrl("https://example.com/post/1#comments"), "https://example.com/post/1"));
+test("normalizes trailing path slash", () => assert.equal(canonicalizePublicPostUrl("https://example.com/post/1///"), "https://example.com/post/1"));
+test("sorts retained query parameters deterministically", () => assert.equal(canonicalizePublicPostUrl("https://example.com/post?a=2&b=1"), "https://example.com/post?a=2&b=1"));
+test("preserves meaningful query parameters", () => assert.equal(canonicalizePublicPostUrl("https://example.com/post?id=42"), "https://example.com/post?id=42"));
+test("rejects unsupported URL protocols", () => assert.equal(canonicalizePublicPostUrl("javascript:alert(1)"), ""));
+test("rejects URLs containing credentials", () => assert.equal(canonicalizePublicPostUrl("https://user:pass@example.com/post"), ""));
+test("deduplicates www, tracking and fragment URL variants", () => assert.equal(dedupePublicPosts([{url:"https://www.example.com/post/1?utm_source=a"},{url:"https://example.com/post/1#reply"}]).length, 1));
+test("preserves distinct posts with meaningful query IDs", () => assert.equal(dedupePublicPosts([{url:"https://example.com/post?id=1"},{url:"https://example.com/post?id=2"}]).length, 2));
+test("drops posts with empty URLs", () => assert.deepEqual(dedupePublicPosts([{url:""},{url:null}]), []));
+test("canonical URL dedupe keeps first evidence record unchanged", () => { const first={url:"https://www.example.com/post?utm_campaign=x",title:"first"}; const second={url:"https://example.com/post",title:"second"}; const rows=dedupePublicPosts([first,second]); assert.equal(rows[0],first); assert.equal(rows[0].title,"first"); });
+test("canonical URL dedupe does not mutate URL input", () => { const row={url:"https://www.example.com/post?utm_source=x#top"}; dedupePublicPosts([row]); assert.equal(row.url,"https://www.example.com/post?utm_source=x#top"); });
