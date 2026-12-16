@@ -35,7 +35,7 @@ export function isNationwideIndiaScope(value) {
 export function matchIndiaLocationEvidence(sourceText) {
  const text=normalize(sourceText);
  const hasWholeTerm=(term)=>{const value=normalize(term);if(!value)return false;const index=text.indexOf(value);if(index<0)return false;const before=index===0?"":Array.from(text.slice(0,index)).at(-1);const after=Array.from(text.slice(index+value.length))[0]||"";const isWord=(ch)=>!!ch&&/[\\p{L}\\p{N}]/u.test(ch);return !isWord(before)&&!isWord(after);};
- if(/\\b(?:india|bharat|indian|भारत|भारत में)\\b/i.test(text))return {matched:true,evidence:"explicit_india_reference",locality:"India"};
+ if(/\\b(?:india|bharat|indian)\\b/i.test(text)||text.includes("भारत"))return {matched:true,evidence:"explicit_india_reference",locality:"India"};
  const state=INDIA_STATE_EVIDENCE.find(hasWholeTerm);
  if(state)return {matched:true,evidence:"indian_state_or_territory",locality:state};
  const city=INDIA_CITY_EVIDENCE.find(hasWholeTerm);
