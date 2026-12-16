@@ -28,3 +28,14 @@ test("does not expose token in errors", async () => { const secret = "secret-tok
 test("records request count on HTTP response", async () => { const s = {}; await assert.rejects(() => call(new Response("x", { status: 502, headers: { "content-type": "text/plain" } }), s)); assert.equal(s.requestCount, 2); assert.equal(s.lastHttpStatus, 502); assert.equal(s.retryCount, 1); });
 test("does not count rejected content type as success", async () => { const s = {}; await assert.rejects(() => call(new Response("{}", { headers: { "content-type": "text/plain" } }), s)); assert.equal(s.successfulResponseCount || 0, 0); });
 test("keeps successful empty-result counter", async () => { const s = {}; await call(valid(), s); assert.equal(s.successfulResponseCount, 1); assert.equal(s.emptyResponseCount, 1); });
+
+test("keeps raw diagnostics but marks results that violate site/inurl targeting", async () => {
+  const response = new Response(JSON.stringify({ results: [
+    { title: "Need a contractor in Pune", url: "https://x.com/builder_agency", content: "Need a contractor in Pune. Please share a quotation." },
+    { title: "Need a contractor in Pune", url: "https://x.com/customer/status/123", content: "Need a contractor in Pune. Please share a quotation." },
+  ] }), { status: 200, headers: { "content-type": "application/json" } });
+  const rows = await searchSearxngRawResults("Pune need contractor site:x.com inurl:status", base, token, async () => response);
+  assert.equal(rows.length, 2);
+  assert.equal(rows.find((row) => row.url.includes("builder_agency")).queryTargetMatch, false);
+  assert.equal(rows.find((row) => row.url.includes("/status/")).queryTargetMatch, true);
+});
