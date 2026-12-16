@@ -43,12 +43,12 @@ test("keeps raw diagnostics but marks results that violate site/inurl targeting"
 
 
 const offTargetCases = [
-  ["site:x.com inurl:status","https://linkedin.com/posts/a"],
+  ["Pune need a contractor site:x.com inurl:status","https://linkedin.com/posts/a"],
   ["site:x.com inurl:status","https://x.com/customer/profile"],
-  ["site:linkedin.com/posts","https://x.com/customer/status/123"],
+  ["Pune need a contractor site:linkedin.com/posts","https://x.com/customer/status/123"],
   ["site:linkedin.com/posts","https://linkedin.com/in/buyer"],
-  ["site:quora.com","https://x.com/customer/status/123"],
-  ["site:bsky.app/profile inurl:post","https://bsky.app/profile/buyer"],
+  ["Pune need a contractor site:quora.com","https://x.com/customer/status/123"],
+  ["Pune need a contractor site:bsky.app/profile inurl:post","https://bsky.app/profile/buyer"],
   ["site:bsky.app/profile inurl:post","https://bsky.app/profile/buyer/post/abc/extra"],
   ["site:quora.com","https://quora.com/profile/buyer"],
   ["site:linkedin.com/posts","https://linkedin.com/feed/update/urn:li:activity:123"],
