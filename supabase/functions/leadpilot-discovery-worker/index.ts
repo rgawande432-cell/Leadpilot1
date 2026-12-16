@@ -234,8 +234,10 @@ Deno.serve(async(req)=>{
    for(let i=0;i<candidates.length;i++){
     const item=candidates[i],evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000),heur=classify(evidence,terms,area,item.date,false),aiItem=ai?.find((x:any)=>Number(x.id)===i);
     const intent=heur.intent,heuristicScore=Math.round(Math.max(0,Math.min(100,heur.score))),matched=heur.matched;
-    const locationEvidence=matchSourceLocationEvidence([item.title,item.description].filter(Boolean).join(" "),configuredServiceAreas);
-    if(configuredServiceAreas.length&&!locationEvidence.matched){qualificationRejectionCounts.source_location_not_found=(qualificationRejectionCounts.source_location_not_found||0)+1;continue;}
+    const sourceLocationText=[item.title,item.description].filter(Boolean).join(" ");
+    const nationwideIndia=isNationwideIndiaScope(area);
+    const locationEvidence=nationwideIndia?matchIndiaLocationEvidence(sourceLocationText):matchSourceLocationEvidence(sourceLocationText,configuredServiceAreas);
+    if((nationwideIndia||configuredServiceAreas.length)&&!locationEvidence.matched){const reason=nationwideIndia?"india_location_evidence_not_found":"source_location_not_found";qualificationRejectionCounts[reason]=(qualificationRejectionCounts[reason]||0)+1;continue;}
     // AI enrichment is conservative: it may lower a heuristic score, never promote a weak signal.
     const aiRelevance=Number(aiItem?.relevance_score);
     const qualificationScore=Number.isFinite(aiRelevance)?Math.min(heuristicScore,Math.max(0,Math.min(100,Math.round(aiRelevance)))):heuristicScore;
