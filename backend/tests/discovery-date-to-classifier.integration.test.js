@@ -102,3 +102,46 @@ test("India-wide target still rejects missing publication dates", () => {
   assert.ok(reasons.includes("missing_publication_date"));
   assert.ok(reasons.includes("score_below_70"));
 });
+
+
+test("100-case India buyer-post pipeline matrix: approved post URL, dedupe, intent, freshness, and Indian locality", () => {
+  const { matchIndiaLocationEvidence } = require("../../supabase/functions/leadpilot-discovery-worker/location-evidence-policy.js");
+  const { isPublicCustomerPostUrl } = require("../../supabase/functions/leadpilot-discovery-worker/public-customer-post-policy.js");
+  const categories = [
+    "plumber","electrician","pest control service","home cleaning service","house painter",
+    "waterproofing contractor","solar installer","packers and movers","car mechanic","bike mechanic",
+    "wedding photographer","event planner","custom cake bakery","pet groomer","dental clinic",
+    "physiotherapist","legal consultant","GST accountant","laundry service","security guard agency"
+  ];
+  const cities = ["Mumbai","Delhi","Pune","Bengaluru","Hyderabad"];
+  let checked = 0;
+  for (const category of categories) {
+    for (const city of cities) {
+      const published = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+      const slug = "3k" + String(checked + 100000).padStart(10, "0");
+      const candidate = {
+        provider: "bluesky_public_search",
+        url: `https://bsky.app/profile/buyer.example/post/${slug}`,
+        title: `Looking for a reliable ${category} in ${city}`,
+        description: `I need a ${category} in ${city} for my personal requirement. Please share your quotation, availability and details.`,
+        domain: "bsky.app",
+        published_at: published
+      };
+      assert.equal(isPublicCustomerPostUrl(candidate.url), true, "post URL: " + candidate.url);
+      const deduped = deduplicatePublicPostCandidates([candidate]);
+      assert.equal(deduped.items.length, 1);
+      const item = deduped.items[0];
+      assert.equal(item.date, published);
+      assert.equal(matchIndiaLocationEvidence(item.title + " " + item.description).matched, true);
+      const evidence = [item.title, item.description, item.domain, item.date].join(" — ");
+      const heuristic = classify(evidence, [category], "India", item.date, false);
+      const reasons = qualificationRejectionReasons({ item, heuristic, score: heuristic.score, now: Date.now() });
+      assert.equal(heuristic.fresh, true, category + " / " + city);
+      assert.equal(heuristic.intent, "explicit", category + " / " + city);
+      assert.ok(heuristic.matched.includes(category), category + " / " + city);
+      assert.deepEqual(reasons, [], category + " / " + city);
+      checked++;
+    }
+  }
+  assert.equal(checked, 100);
+});
