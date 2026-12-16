@@ -14,7 +14,7 @@ export function matchesSearchQueryTarget(query, value) {
     const host = url.hostname.toLowerCase().replace(/^www\./, "");
     if (host !== domain && !host.endsWith("." + domain)) return false;
     const requiredPath = pathParts.join("/");
-    if (requiredPath && !url.pathname.toLowerCase().replace(/^\//, "").startsWith(requiredPath)) return false;
+    if (requiredPath) {\n      const actualPath = url.pathname.toLowerCase().replace(/^\\//, "").replace(/\\/+$/, "");\n      const expectedPath = requiredPath.replace(/\\/+$/, "");\n      if (actualPath !== expectedPath && !actualPath.startsWith(expectedPath + "/")) return false;\n    }
   }
   const inurlMatches = [...text.matchAll(/\binurl:([^\s]+)/gi)];
   for (const match of inurlMatches) {
