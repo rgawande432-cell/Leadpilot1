@@ -21,6 +21,7 @@ import { buildDiscoveryRunObservability } from "./discovery-run-observability-po
 import { sanitizeProviderDiagnostics } from "./provider-diagnostics-policy.js";
 import { buildAdditionalBuyerQueries } from "./additional-buyer-query-policy.js";
 import { filterOpportunityRadarEvidence } from "./opportunity-radar-evidence-policy.js";
+import { normalizeAiAnalysis } from "./ai-analysis-policy.js";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-leadpilot-worker-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -64,7 +65,7 @@ async function aiAnalyze(items:any[],business:any,area:string){
   const payload=items.slice(0,12).map((x,i)=>({id:i,title:x.title,description:x.description||"",domain:x.domain||"",url:x.url}));
   const response=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},signal:controller.signal,body:JSON.stringify({model,instructions:"Classify public social/community posts for a local business. A qualifying candidate must be an individual or prospective customer speaking in their own voice about a need for this business category: asking to buy, hire, find a provider, request a quotation, compare a budget, get a recommendation, or source relevant products from a supplier, vendor, manufacturer, wholesaler, distributor, or stockist. A buyer explicitly seeking a supplier, vendor, or manufacturer for the business's relevant products is valid demand; do not reject a post solely because it uses supplier/vendor wording. Exclude news, articles, blogs, directories, product pages, shopping guides, business promotions, seller advertisements, businesses promoting themselves as suppliers/vendors/manufacturers, subcontractor or labour recruitment, tenders, job hiring, and general research. Do not infer a person, phone, email, purchase, or consent. Never classify a seller promoting their own business as a buyer. Return JSON items [{id,relevance_score 0-100,intent_type explicit|question|research,summary,reason}]. A public post is only a potential buyer signal, never a confirmed enquiry or verified lead. Ground every judgement in the supplied post text.",input:JSON.stringify({business:{name:business.name,type:business.business_type,niche:business.niche,services:business.services},area,results:payload}),max_output_tokens:900})});
   if(!response.ok)return null;const body=await response.json();const text=(Array.isArray(body.output)?body.output:[]).flatMap((o:any)=>Array.isArray(o.content)?o.content:[]).filter((c:any)=>c.type==="output_text").map((c:any)=>c.text||"").join("").trim();if(!text)return null;
-  const parsed=JSON.parse(text);return Array.isArray(parsed.items)?parsed.items:null;
+  const parsed=JSON.parse(text);return normalizeAiAnalysis(parsed?.items, payload.length);
  }catch{return null;}finally{clearTimeout(timer);}
 }
 async function createDailyDraft(admin:any,biz:any,area:string,category:string,candidates:any[]){
