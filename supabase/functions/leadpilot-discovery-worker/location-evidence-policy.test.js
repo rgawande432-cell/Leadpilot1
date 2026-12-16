@@ -33,7 +33,7 @@ test("worker applies source-backed configured service-area evidence before quali
   const { readFile } = await import("node:fs/promises");
   const worker = await readFile(new URL("./index.ts", import.meta.url), "utf8");
   assert.match(worker, /parseIndianServiceAreas\(cfg\.area\|\|biz\.location\|\|""\)/);
-  assert.match(worker, /matchSourceLocationEvidence\(sourceLocationText,configuredServiceAreas\)/);
+  assert.match(worker, /nationwideIndia\?matchIndiaLocationEvidence\(sourceLocationText\):matchSourceLocationEvidence\(sourceLocationText,configuredServiceAreas\)/);
   assert.match(worker, /source_location_not_found/);
   assert.match(worker, /heur=classify\(evidence,terms,area,item\.date,false\)/);
   assert.match(worker, /if\(\(nationwideIndia\|\|configuredServiceAreas\.length\)&&!locationEvidence\.matched\)/);
@@ -230,7 +230,7 @@ Deno.test("nationwide qualification rejects foreign locations and locationless p
   if(matchIndiaLocationEvidence(text).matched)throw new Error("Non-India evidence incorrectly accepted: "+text);
 });
 Deno.test("Indian state and PIN evidence qualifies smaller towns without guessing their city",()=>{
- for(const text of ["Need a supplier in Satara, Maharashtra","Looking for service in Baramati, Maharashtra","Delivery to 411001"])
+ for(const text of ["Need a supplier in Satara, Maharashtra","Looking for service in Baramati, Maharashtra","Delivery PIN 411001"])
   if(!matchIndiaLocationEvidence(text).matched)throw new Error("India context missed: "+text);
 });
 Deno.test("Hindi and Marathi location aliases qualify",()=>{
