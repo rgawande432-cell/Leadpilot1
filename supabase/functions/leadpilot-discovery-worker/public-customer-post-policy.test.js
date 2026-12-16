@@ -42,3 +42,35 @@ Deno.test("Facebook remains excluded pending terms review",()=>{
 Deno.test("Instagram remains excluded pending terms review",()=>{
  if(isPublicCustomerPostUrl("https://www.instagram.com/p/example/")) throw new Error("Instagram URL was accepted");
 });
+
+Deno.test("strict platform post path boundary regression matrix", () => {
+ const cases = [
+  ["https://x.com/person/status/123", true],
+  ["https://x.com/person/status/123/photo/1", true],
+  ["https://x.com/person/status/123abc", false],
+  ["https://x.com/person/status-old/123", false],
+  ["https://x.com/person/prestatus/123", false],
+  ["https://x.com/status/123", false],
+  ["https://twitter.com/person/status/999", true],
+  ["https://twitter.com.evil.test/person/status/999", false],
+  ["https://bsky.app/profile/user/post/abc", true],
+  ["https://bsky.app/profile/user/poster/abc", false],
+  ["https://bsky.app/profiles/user/post/abc", false],
+  ["https://bsky.app/profile/user/post/", false],
+  ["https://bsky.app/profile/user/post/abc/extra", false],
+  ["https://linkedin.com/posts/person_update-activity-123", true],
+  ["https://linkedin.com/posts-extra/person_update", false],
+  ["https://linkedin.com/company/person", false],
+  ["https://linkedin.com/feed/update/urn:li:activity:12345", true],
+  ["https://linkedin.com/feed/update/urn:li:activity:abc", false],
+  ["https://quora.com/Where-can-I-find-a-builder-in-Pune", true],
+  ["https://quora.com/profile/Where-can-I-find-a-builder-in-Pune", false],
+  ["https://quora.com/topic/Where-can-I-find-a-builder-in-Pune", false],
+  ["https://quora.com/Where-can-I-find-a-builder-in-Pune/answer/author", true],
+  ["https://quora.com/Where-can-I-find-a-builder-in-Pune/answer", false],
+  ["http://x.com/person/status/123", false],
+ ];
+ for (const [url, expected] of cases) {
+  if (isPublicCustomerPostUrl(url) !== expected) throw new Error("Unexpected public-post classification: " + url);
+ }
+});
