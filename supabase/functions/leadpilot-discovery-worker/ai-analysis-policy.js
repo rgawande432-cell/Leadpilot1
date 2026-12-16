@@ -9,11 +9,14 @@ export function normalizeAiAnalysis(rawItems, expectedCount) {
   const normalized = [];
   for (const raw of rawItems) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
-    const id = Number(raw.id);
-    if (!Number.isInteger(id) || id < 0 || id >= expectedCount || seen.has(id)) continue;
+    // JSON model IDs must be actual integers. Number(null), Number(""), and
+    // Number(false) all coerce to zero and could otherwise attach output to item 0.
+    if (typeof raw.id !== "number" || !Number.isInteger(raw.id)) continue;
+    const id = raw.id;
+    if (id < 0 || id >= expectedCount || seen.has(id)) continue;
     seen.add(id);
-    const rawScore = Number(raw.relevance_score);
-    const relevance_score = Number.isFinite(rawScore)
+    const rawScore = raw.relevance_score;
+    const relevance_score = typeof rawScore === "number" && Number.isFinite(rawScore)
       ? Math.max(0, Math.min(100, Math.round(rawScore)))
       : 0;
     const rawIntent = String(raw.intent_type || "").toLowerCase();
