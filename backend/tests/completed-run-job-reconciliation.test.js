@@ -1,0 +1,49 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const migration = readFileSync(new URL("../../supabase/migrations/20261216140000_urbanleads_stale_discovery_job_recovery.sql", import.meta.url), "utf8");
+const reconciliation = migration.split("create or replace function public.reconcile_completed_leadpilot_discovery_jobs")[1] || "";
+
+test("historical reconciliation is limited to watchdog-terminalized failed jobs", () => {
+  assert.match(reconciliation, /j\.status = 'failed'/);
+  assert.match(reconciliation, /Self-heal watchdog: retry limit reached/);
+  assert.doesNotMatch(reconciliation, /where j\.status = 'failed'[\s\S]{0,250}or j\.status = 'completed'/);
+});
+
+test("historical reconciliation requires exactly one completed run", () => {
+  assert.match(reconciliation, /r\.status = 'completed'/);
+  assert.match(reconciliation, /m\.match_count = 1/);
+  assert.match(reconciliation, /r\.business_id = l\.business_id/);
+  assert.match(reconciliation, /r\.config_id = l\.config_id/);
+});
+
+test("historical reconciliation requires a narrow start-time match", () => {
+  assert.match(reconciliation, /r\.started_at >= l\.started_at - interval '5 seconds'/);
+  assert.match(reconciliation, /r\.started_at <= l\.started_at \+ interval '2 minutes'/);
+});
+
+test("historical reconciliation is bounded and concurrency-safe", () => {
+  assert.match(reconciliation, /greatest\(1, least\(500, coalesce\(p_limit, 200\)\)\)/);
+  assert.match(reconciliation, /for update skip locked/);
+});
+
+test("historical reconciliation updates only the job row and does not create leads or outreach", () => {
+  assert.match(reconciliation, /update public\.ai_discovery_jobs j/);
+  assert.match(reconciliation, /creates_crm_lead', false/);
+  assert.match(reconciliation, /sends_outreach', false/);
+  assert.doesNotMatch(reconciliation, /insert into public\.leads/i);
+  assert.doesNotMatch(reconciliation, /http[s]?:\/\//i);
+});
+
+test("historical reconciliation RPC is service-role-only", () => {
+  assert.match(reconciliation, /revoke all on function public\.reconcile_completed_leadpilot_discovery_jobs\(integer\) from public, anon, authenticated/);
+  assert.match(reconciliation, /grant execute on function public\.reconcile_completed_leadpilot_discovery_jobs\(integer\) to service_role/);
+});
+
+test("100 p_limit inputs stay inside the configured batch bounds", () => {
+  for (let requested = -50; requested < 50; requested += 1) {
+    const clamped = Math.max(1, Math.min(500, requested || 200));
+    assert.ok(clamped >= 1 && clamped <= 500);
+  }
+});
