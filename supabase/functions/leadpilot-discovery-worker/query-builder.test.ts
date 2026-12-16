@@ -415,3 +415,70 @@ Deno.test("balanced selector handles invalid seed and limit without selecting un
  const negative=selectBalancedPublicPostSearchQueries(queries,-1,4);
  if(negative.some(query=>!query.startsWith('"Baner Pune" '))) throw new Error("Negative seed changed locality unexpectedly");
 });
+
+
+Deno.test("India-wide public-post search expands to city-specific coverage instead of literal country-only queries", () => {
+  const queries = buildPublicPostQueries("plumbing service", "India", ["plumber"], []);
+  for (const city of ["Mumbai", "Delhi", "Bengaluru", "Pune", "Jaipur", "Kochi", "Guwahati", "Visakhapatnam"]) {
+    if (!queries.some(query => query.startsWith(city + " "))) throw new Error("India-wide search omitted city " + city);
+  }
+  if (queries.some(query => query.startsWith("India "))) throw new Error("Country-only query would miss posts that mention only their city");
+});
+Deno.test("India-wide targeted public-post lanes rotate across city targets and approved hosts", () => {
+  const queries = buildTargetedPublicPostQueries("plumbing service", "India", ["plumber"], []);
+  const selected = selectBalancedPublicPostSearchQueries(queries, 11, 4);
+  if (selected.length !== 4) throw new Error("Expected four balanced platform lanes");
+  for (const host of ["site:linkedin.com/posts", "site:x.com", "site:quora.com", "site:bsky.app/profile"]) {
+    if (!selected.some(query => query.includes(host))) throw new Error("India-wide lane omitted " + host);
+  }
+  if (selected.some(query => query.startsWith('"India" '))) throw new Error("Targeted query retained country-only prefix");
+});
+Deno.test("India-wide Bluesky search queries include city context", () => {
+  const queries = buildBlueskyPostQueries("plumbing service", "India", ["plumber"], []);
+  for (const city of ["Mumbai", "Delhi", "Pune", "Kochi", "Mangalore"]) {
+    if (!queries.some(query => query.startsWith(city + " "))) throw new Error("Bluesky city lane missing " + city);
+  }
+});
+Deno.test("India-wide query rotation stays within the requested provider query budget", () => {
+  const queries = buildBlueskyPostQueries("plumbing service", "India", ["plumber"], []);
+  const rotated = rotateLocationCoverageQueries(queries, "India", 17, 3);
+  if (rotated.length !== 3) throw new Error("Nationwide rotation exceeded provider query budget: " + rotated.length);
+  if (rotated.some(query => !/^(Mumbai|Delhi|New Delhi|Bengaluru|Chennai|Hyderabad|Kolkata|Ahmedabad|Pune|Jaipur|Lucknow|Surat|Kanpur|Nagpur|Indore|Bhopal|Patna|Vadodara|Ghaziabad|Ludhiana|Agra|Nashik|Faridabad|Meerut|Rajkot|Varanasi|Srinagar|Aurangabad|Dhanbad|Amritsar|Allahabad|Ranchi|Howrah|Coimbatore|Jabalpur|Gwalior|Vijayawada|Jodhpur|Madurai|Raipur|Kota|Guwahati|Chandigarh|Thiruvananthapuram|Mysuru|Noida|Gurugram|Visakhapatnam|Kochi|Mangalore) /.test(query))) {
+    throw new Error("Nationwide query escaped Indian city target list");
+  }
+});
+Deno.test("India-wide query rotation is deterministic per scan seed", () => {
+  const queries = buildBlueskyPostQueries("plumbing service", "India", ["plumber"], []);
+  const first = rotateLocationCoverageQueries(queries, "India", 9, 3);
+  const second = rotateLocationCoverageQueries(queries, "India", 9, 3);
+  if (JSON.stringify(first) !== JSON.stringify(second)) throw new Error("Same seed changed nationwide city allocation");
+});
+Deno.test("India-wide query rotation advances city coverage on the next scan", () => {
+  const queries = buildBlueskyPostQueries("plumbing service", "India", ["plumber"], []);
+  const first = rotateLocationCoverageQueries(queries, "India", 0, 3);
+  const second = rotateLocationCoverageQueries(queries, "India", 3, 3);
+  if (JSON.stringify(first) === JSON.stringify(second)) throw new Error("Nationwide city allocation did not rotate");
+});
+Deno.test("Bharat alias expands to city coverage", () => {
+  const queries = buildTargetedPublicPostQueries("solar installation", "Bharat", ["solar installer"], []);
+  if (!queries.some(query => query.startsWith('"Mumbai" ')) || !queries.some(query => query.startsWith('"Pune" '))) {
+    throw new Error("Bharat alias did not expand into city targets");
+  }
+});
+Deno.test("All India alias expands to city coverage", () => {
+  const queries = buildPublicPostQueries("home cleaning", "All India", ["home cleaning"], []);
+  if (!queries.some(query => query.startsWith("Mumbai ")) || !queries.some(query => query.startsWith("Pune "))) {
+    throw new Error("All India alias did not expand into city targets");
+  }
+});
+Deno.test("configured city target remains exact and is not expanded to unrelated cities", () => {
+  const queries = buildTargetedPublicPostQueries("plumbing service", "Pune, Maharashtra, India", ["plumber"], []);
+  if (!queries.some(query => query.startsWith('"Pune" '))) throw new Error("Configured Pune lane missing");
+  if (queries.some(query => query.startsWith('"Mumbai" '))) throw new Error("Pune-only target expanded to Mumbai");
+});
+Deno.test("multi-city user scope remains unchanged by nationwide expansion", () => {
+  const queries = buildPublicPostQueries("plumbing service", "Pune;Mumbai", ["plumber"], []);
+  if (!queries.some(query => query.startsWith("Pune "))) throw new Error("Pune target missing");
+  if (!queries.some(query => query.startsWith("Mumbai "))) throw new Error("Mumbai target missing");
+  if (queries.some(query => query.startsWith("Delhi "))) throw new Error("Unrequested Delhi target added");
+});
