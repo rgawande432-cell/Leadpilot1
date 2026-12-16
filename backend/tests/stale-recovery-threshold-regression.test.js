@@ -29,3 +29,15 @@ test("100 allowed recovery threshold inputs remain below the watchdog threshold"
     assert.ok(clamped < 15, `threshold ${clamped} reached watchdog boundary`);
   }
 });
+
+test("stale recovery runs before the worker claims a new batch", () => {
+  const recovery = worker.indexOf('rpc("recover_stale_leadpilot_discovery_jobs"');
+  const claim = worker.indexOf('rpc("claim_leadpilot_discovery_jobs"');
+  assert.ok(recovery >= 0 && claim > recovery);
+});
+
+test("worker recovery capacity covers at least 100 stale jobs per invocation", () => {
+  const match = worker.match(/recover_stale_leadpilot_discovery_jobs",\\{p_stale_minutes:10,p_limit:(\\d+)\\}/);
+  assert.ok(match);
+  assert.ok(Number(match[1]) >= 100);
+});
