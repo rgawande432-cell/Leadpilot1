@@ -12,7 +12,7 @@ const oldDate = "2023-05-25T00:00:00.000Z";
 const now = "2026-12-17T00:00:00.000Z";
 const item = { provider: "reddit_public_rss", url: legacyRedditUrl, title: "Real Estate Rant : r/pune - Reddit", description: legacyText, date: oldDate, domain: "reddit.com" };
 const heuristic = classify(legacyText, ["construction"], "Pune", oldDate, false);
-const rejection = qualificationRejectionReasons({ item, heuristic, score: 100, now });
+const rejection = qualificationRejectionReasons({ item, heuristic, score: heuristic.score, now });
 
 test("legacy Reddit post URL is not an approved customer-post source", () => assert.equal(isPublicCustomerPostUrl(legacyRedditUrl), false));
 test("www Reddit host is rejected", () => assert.equal(isPublicCustomerPostUrl("https://www.reddit.com/r/pune/comments/abc/title/"), false));
