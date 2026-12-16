@@ -127,7 +127,7 @@ Deno.serve(async(req)=>{
  const admin=createClient(url,service);
  const auth=await admin.rpc("verify_leadpilot_discovery_worker_token",{p_token:token});if(auth.error||auth.data!==true)return json({error:"Unauthorized"},401);
  // Recover abandoned worker claims before taking a new batch. The RPC is service-role only,
- // bounded to ten jobs and preserves each job ID/business scope; it never creates leads or outreach.
+ // bounded to 200 jobs and preserves each job ID/business scope; it never creates leads or outreach.
  const staleRecoveryResult=await admin.rpc("recover_stale_leadpilot_discovery_jobs",{p_stale_minutes:10,p_limit:200});
  if(staleRecoveryResult.error)return json(buildStaleRecoveryFailure(staleRecoveryResult.error),500);
  const staleRecovery=staleRecoveryResult.data||{requeued:0,terminal_failed:0};
