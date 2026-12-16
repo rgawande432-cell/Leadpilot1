@@ -468,3 +468,64 @@ Deno.test("100-case fresh-date matrix keeps direct buyer intent eligible across 
  }}
  if(cases!==100)throw new Error("Expected 100 fresh buyer cases, got "+cases);
 });
+
+
+// Nationwide India scope is a country-level target, not a literal city requirement.
+Deno.test("India-wide scope accepts explicit buyer posts that name a city but not the country", () => {
+  const result = classify("Need a plumber in Mumbai. Please share a quotation.", ["plumber"], "India", today(), false);
+  if (!result.areaMatch || result.intent !== "explicit" || result.score < 70) {
+    throw new Error("Nationwide India buyer post was rejected: " + JSON.stringify(result));
+  }
+});
+Deno.test("Bharat alias enables nationwide scope", () => {
+  const result = classify("Looking for a pest control service in Jaipur. Please send rates.", ["pest control"], "Bharat", today(), false);
+  if (!result.areaMatch || result.intent !== "explicit") throw new Error("Bharat-wide scope failed");
+});
+Deno.test("All India scope enables nationwide buyer discovery", () => {
+  const result = classify("Need a wedding photographer in Kochi. Please share availability and quote.", ["wedding photographer"], "All India", today(), false);
+  if (!result.areaMatch || result.intent !== "explicit") throw new Error("All India scope failed");
+});
+Deno.test("Pan India scope enables nationwide buyer discovery", () => {
+  const result = classify("Looking for a solar installer in Surat. Please share a quotation.", ["solar installer"], "Pan India", today(), false);
+  if (!result.areaMatch || result.intent !== "explicit") throw new Error("Pan India scope failed");
+});
+Deno.test("India-wide scope does not invent buyer intent", () => {
+  const result = classify("Interesting article about plumbers and home repairs in Mumbai.", ["plumber"], "India", today(), false);
+  if (result.intent !== "research" || result.score !== 0) throw new Error("Editorial content passed nationwide scope");
+});
+Deno.test("India-wide scope does not override seller-promotion rejection", () => {
+  const result = classify("We provide plumbing services in Mumbai. Contact us for best prices.", ["plumbing"], "India", today(), false);
+  if (result.buyerRole !== "seller_or_promotion" || result.score !== 0) throw new Error("Seller promotion passed nationwide scope");
+});
+Deno.test("India-wide scope still requires a fresh source publication date", () => {
+  const result = classify("Need a plumber in Mumbai. Please share a quotation.", ["plumber"], "India", "", false);
+  if (result.fresh || result.score !== 0) throw new Error("Undated nationwide post passed");
+});
+Deno.test("India-wide scope still requires a business category match", () => {
+  const result = classify("Need a plumber in Mumbai. Please share a quotation.", ["dentist"], "India", today(), false);
+  if (result.hasBusinessMatch || result.score !== 0) throw new Error("Unmatched category passed nationwide scope");
+});
+Deno.test("India-wide scope does not weaken explicitly selected city targets", () => {
+  const result = classify("Need a plumber in Mumbai. Please share a quotation.", ["plumber"], "Pune", today(), false);
+  if (result.areaMatch || result.score !== 0) throw new Error("Mumbai post passed Pune-only scope");
+});
+Deno.test("India-wide scope accepts city-specific buyer intent across a 20-category matrix", () => {
+  const cases = [
+    ["plumber", "plumber", "Mumbai"], ["electrician", "electrician", "Delhi"],
+    ["pest control", "pest control", "Nashik"], ["home cleaning", "home cleaning", "Bengaluru"],
+    ["house painting", "house painting", "Chennai"], ["waterproofing", "waterproofing", "Hyderabad"],
+    ["solar installation", "solar installation", "Jaipur"], ["packers and movers", "packers and movers", "Kolkata"],
+    ["car repair", "car repair", "Ahmedabad"], ["bike repair", "bike repair", "Indore"],
+    ["wedding photographer", "wedding photographer", "Kochi"], ["event planner", "event planner", "Surat"],
+    ["custom cake", "custom cake", "Lucknow"], ["pet grooming", "pet grooming", "Nagpur"],
+    ["dental clinic", "dental clinic", "Coimbatore"], ["physiotherapy", "physiotherapy", "Patna"],
+    ["legal services", "legal services", "Bhopal"], ["accounting", "accounting", "Ranchi"],
+    ["laundry", "laundry", "Guwahati"], ["security guards", "security guards", "Vadodara"],
+  ];
+  for (const [phrase, term, city] of cases) {
+    const result = classify("Need " + phrase + " in " + city + ". Please share a quotation.", [term], "India", today(), false);
+    if (!result.areaMatch || result.intent !== "explicit" || result.score < 70) {
+      throw new Error("Nationwide buyer case failed for " + phrase + " / " + city + ": " + JSON.stringify(result));
+    }
+  }
+});
