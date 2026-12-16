@@ -1,4 +1,4 @@
-import { isExplicitIndianPincode, matchSourceLocationEvidence, parseIndianServiceAreas } from "./location-evidence-policy.js";
+import { isExplicitIndianPincode, matchSourceLocationEvidence, parseIndianServiceAreas, isNationwideIndiaScope, matchIndiaLocationEvidence } from "./location-evidence-policy.js";
 
 Deno.test("parses Indian city and state service areas without treating state as city", () => {
   const areas = parseIndianServiceAreas(["Pune, Maharashtra, India", "Mumbai, Maharashtra", "Pune, Maharashtra"]);
@@ -33,10 +33,10 @@ test("worker applies source-backed configured service-area evidence before quali
   const { readFile } = await import("node:fs/promises");
   const worker = await readFile(new URL("./index.ts", import.meta.url), "utf8");
   assert.match(worker, /parseIndianServiceAreas\(cfg\.area\|\|biz\.location\|\|""\)/);
-  assert.match(worker, /matchSourceLocationEvidence\(\[item\.title,item\.description\]/);
+  assert.match(worker, /matchSourceLocationEvidence\(sourceLocationText,configuredServiceAreas\)/);
   assert.match(worker, /source_location_not_found/);
   assert.match(worker, /heur=classify\(evidence,terms,area,item\.date,false\)/);
-  assert.match(worker, /if\(configuredServiceAreas\.length&&!locationEvidence\.matched\)/);
+  assert.match(worker, /if\(\(nationwideIndia\|\|configuredServiceAreas\.length\)&&!locationEvidence\.matched\)/);
   assert.doesNotMatch(worker, /const queryAreaCovered=queryCoversTargetArea\(item\.query,area\)/);
 });
 
@@ -215,4 +215,29 @@ Deno.test("recognizes Hindi, Marathi, and regional-script aliases for 25 Indian 
   checks++;
  }
  if (checks !== 25) throw new Error("Expected 25 regional city alias checks, received " + checks);
+});
+
+Deno.test("India-wide scope is recognized without broadening city-specific scopes",()=>{
+ for(const scope of ["India","Bharat","All India","Pan India","India-wide"])if(!isNationwideIndiaScope(scope))throw new Error("Nationwide alias missed: "+scope);
+ for(const scope of ["Pune, Maharashtra, India","Pune;Mumbai"])if(isNationwideIndiaScope(scope))throw new Error("Local scope broadened: "+scope);
+});
+Deno.test("nationwide qualification requires Indian location evidence across 25 localities",()=>{
+ const places=["Mumbai","Delhi","Bengaluru","Chennai","Hyderabad","Kolkata","Ahmedabad","Pune","Jaipur","Lucknow","Surat","Kanpur","Nagpur","Indore","Bhopal","Patna","Vadodara","Ludhiana","Agra","Nashik","Faridabad","Meerut","Rajkot","Varanasi","Kochi"];
+ for(const place of places)if(!matchIndiaLocationEvidence("Need a plumber in "+place).matched)throw new Error("Indian city not recognized: "+place);
+});
+Deno.test("nationwide qualification rejects foreign locations and locationless posts",()=>{
+ for(const text of ["Need a plumber in London, UK","Looking for a dentist in Dubai","Need electrician in New York","Need a plumber urgently","Please quote for industrial valves"])
+  if(matchIndiaLocationEvidence(text).matched)throw new Error("Non-India evidence incorrectly accepted: "+text);
+});
+Deno.test("Indian state and PIN evidence qualifies smaller towns without guessing their city",()=>{
+ for(const text of ["Need a supplier in Satara, Maharashtra","Looking for service in Baramati, Maharashtra","Delivery to 411001"])
+  if(!matchIndiaLocationEvidence(text).matched)throw new Error("India context missed: "+text);
+});
+Deno.test("Hindi and Marathi location aliases qualify",()=>{
+ for(const text of ["मुझे पुणे में plumber चाहिए","मुंबईत electrician पाहिजे"])
+  if(!matchIndiaLocationEvidence(text).matched)throw new Error("Regional location alias missed: "+text);
+});
+Deno.test("foreign location cannot pass merely because India is the configured search scope",()=>{
+ const scope="India",source="Looking for a plumber in London, UK";
+ if(!isNationwideIndiaScope(scope)||matchIndiaLocationEvidence(source).matched)throw new Error("Foreign buyer was not held out of India-wide prospects");
 });
