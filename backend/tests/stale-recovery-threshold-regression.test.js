@@ -14,7 +14,7 @@ test("worker recovery threshold is earlier than the 15-minute watchdog cutoff", 
 
 test("migration defaults stale recovery to ten minutes", () => {
   assert.match(migration, /p_stale_minutes integer default 10/);
-  assert.match(migration, /coalesce\(p_stale_minutes, 10\)/);
+  assert.match(migration, /coalesce\(p_stale_minutes, 10\)/);\n  assert.match(migration, /p_limit integer default 200/);\n  assert.match(migration, /greatest\(1, least\(200, coalesce\(p_limit, 200\)\)\)/);
 });
 
 test("migration clamps recovery to 5 through 14 minutes, before watchdog cutoff", () => {
