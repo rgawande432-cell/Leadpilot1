@@ -11,7 +11,7 @@ The only row in `leadpilot_public_prospects` was a dismissed Reddit post titled 
 - Promotion policy never creates a CRM lead or sends outreach automatically.
 
 ## Regression coverage
-Added 30 deterministic tests covering the exact legacy false-positive pattern, source allow-list behavior, stale-date handling, high-score bypass attempts, date provenance, contact verification, consent, and no-automatic-promotion guarantees.
+Added 31 deterministic tests covering the exact legacy false-positive pattern, source allow-list behavior, stale-date handling, high-score bypass attempts, date provenance, contact verification, consent, and no-automatic-promotion guarantees.
 
 ## Safety
 Tests and documentation only. No production rows are changed, no migration is applied, no lead is fabricated, and no outreach is sent.
