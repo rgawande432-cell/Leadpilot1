@@ -21,6 +21,7 @@ import { buildDiscoveryRunObservability } from "./discovery-run-observability-po
 import { sanitizeProviderDiagnostics } from "./provider-diagnostics-policy.js";
 import { buildAdditionalBuyerQueries } from "./additional-buyer-query-policy.js";
 import { filterOpportunityRadarEvidence } from "./opportunity-radar-evidence-policy.js";
+import { evaluateB2CDiscoveryEligibility } from "./discovery-b2c-eligibility-policy.js";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-leadpilot-worker-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -160,9 +161,22 @@ Deno.serve(async(req)=>{
    if(!cfg){
     const failure=new Error("active_discovery_config_not_found");(failure as any).stage="active_config_lookup";(failure as any).permanent=true;throw failure;
    }
+   const category=chooseBusinessCategory(biz.niche,biz.business_type,biz.services||[]);
+   const eligibility=evaluateB2CDiscoveryEligibility({business:biz,category});
+   if(!eligibility.eligible){
+    // This worker is for consumer purchase intent, not B2B agency prospecting.
+    // Complete the queue item as an explicit policy skip; do not search or retry it.
+    const skippedAt=new Date().toISOString();
+    const queuePatch=buildCompletedDiscoveryQueuePatch(skippedAt);
+    const report={business_name:biz.name,category:eligibility.category,lead_generation_status:"excluded_b2b_business_category",skip_reason:eligibility.reason,provider_queries:[],provider_results_returned:0,verified_leads_created:0,creates_crm_lead:false};
+    const skipped=await admin.from("ai_discovery_jobs").update({...queuePatch.update,metadata:{...(job.metadata||{}),report,skip_reason:eligibility.reason}}).eq("id",job.id);
+    if(skipped.error)throw skipped.error;
+    reports.push({job_id:job.id,status:"skipped",reason:eligibility.reason,category:eligibility.category});
+    return;
+   }
    const run=await admin.from("ai_discovery_runs").insert({business_id:biz.id,config_id:cfg.id,status:"running",started_at:started,source_name:searxngApproved&&blueskyApproved?"SearXNG + Bluesky public customer-post discovery":provider==="searxng_customer_posts"?"SearXNG public customer-post discovery":provider==="tavily_customer_posts"?"Tavily public customer-post discovery":provider==="bluesky_customer_posts"?"Bluesky public customer-post discovery":"Scheduled scan — approved customer-post search not connected"}).select("id").single();
    if(run.error)throw run.error;runId=run.data.id;
-   const category=chooseBusinessCategory(biz.niche,biz.business_type,biz.services||[]),area=cfg.area||biz.location||"India";
+   const area=cfg.area||biz.location||"India";
    const configuredServiceAreas=parseIndianServiceAreas(cfg.area||biz.location||"");
    const rawTerms=[biz.niche,biz.business_type,...(biz.services||[]),...(cfg.keywords||[])].filter(Boolean).map((t:string)=>String(t).trim().toLowerCase());
    const terms=expandBuyerTerms(category,cleanBusinessTerms(rawTerms),biz.services||[]);
@@ -238,7 +252,7 @@ Deno.serve(async(req)=>{
    await saveSourceHealth(admin,biz.id,"bing_news_rss","disabled","Disabled by customer-only discovery policy. News articles are never searched, stored, scored, or added to CRM.");
    await saveSourceHealth(admin,biz.id,"gdelt_free_news_search","disabled","Disabled by customer-only discovery policy. News articles are never searched, stored, scored, or added to CRM.");
    await saveSourceHealth(admin,biz.id,"duckduckgo_public_search","disabled","Disabled: automated HTML search is not used; source permissions are not approved.");
-   await saveSourceHealth(admin,biz.id,"reddit_public_rss","disabled","Disabled pending public RSS terms review; no Reddit feed is queried.");
+   // reddit_public_rss is intentionally absent from ai_discovery_sources; do not write a health row for it.
    if(searxngApproved&&!searxngCooldown)await saveSourceHealth(admin,biz.id,"searxng_self_hosted",searxngSourceStatus,"Self-hosted SearXNG JSON search. Only public customer-post URLs are retained; buyer intent is separately classified and CRM consent rules remain unchanged. "+providerErrors.slice(0,5).join(" | "));
    if(tavilyApproved&&!quotaDeferred&&!tavilyCooldown)await saveSourceHealth(admin,biz.id,"tavily_search",tavilySourceStatus,"Tavily basic search for public customer-authored posts only. News/article URLs are discarded. "+providerErrors.slice(0,5).join(" | "));
     if(blueskyApproved&&!blueskyCooldown)await saveSourceHealth(admin,biz.id,"bluesky_public_search",blueskySourceStatus,"Official public Bluesky search API. Only public post text and post URLs are processed; no contact details are inferred. "+providerErrors.slice(0,5).join(" | "));
