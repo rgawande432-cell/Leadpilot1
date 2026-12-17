@@ -38,12 +38,12 @@ The production buyer-post audit found 900 completed runs with zero signals and z
 6. Require location evidence, explicit buyer intent, valid source publication date, deduplication, and owner review before CRM promotion.
 7. No automatic outreach; no fabricated leads.
 
-## Blocker register
+## Current blocker register
 
-- PR #122 latest test corrections need a fresh GitHub Actions run. API-authored commits have not triggered a new workflow run; earlier run #2780 failed before the corrections.
-- Vercel preview is READY for worker/migration code commit `7e59a58`. Later commits hit the Hobby daily deployment cap (>100 deployments/day; retry after 24 hours), so no latest-head preview exists.
-- Cloudflare previews failed / Not deployed for observed commits across PRs #114–#123, affecting both `leadpilot` and `leadpilot1`. Build logs require authenticated Cloudflare dashboard access; no Cloudflare connector is available here.
-- Production migration, historical reconciliation, worker deployment, and Render Yahoo configuration change remain pending explicit approval.
+- PR #122 latest head `4f6d54bb7a24f0ddac6e15c343583151fb785286` passed GitHub Actions run #2801; Vercel preview is READY. The migration remains unapplied and the worker remains undeployed.
+- PR #123 GitHub tests passed and Vercel preview is READY, but Cloudflare Worker Builds checks for both `leadpilot` and `leadpilot1` failed / Not deployed. The check links point to authenticated Cloudflare dashboard build logs; those logs are not accessible through the current GitHub/Render connection.
+- Render's active SearXNG gateway service still runs commit `ee15b00fda46349f38165e503a14bd2510cf26a5`, whose settings include Yahoo. Runtime logs through 17 Dec continue to show Yahoo parser selector failures. PR #123 changes only the Git branch; it has not changed the live service.
+- Production migration, historical reconciliation, worker deployment, and Render Yahoo configuration deployment remain pending explicit approval.
 
 ## Safety boundary
 
