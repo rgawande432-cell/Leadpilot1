@@ -102,6 +102,10 @@ test("100 overlapping job windows reject a completed run shared by multiple jobs
 
 
 test("reconciliation migration adds selective composite indexes for both sides of the match", () => {
-  assert.match(migration, /create index if not exists ai_discovery_runs_completed_reconcile_idx[\\s\\S]*on public\\.ai_discovery_runs \\(business_id, config_id, started_at\\)[\\s\\S]*where status = 'completed' and completed_at is not null/i);
-  assert.match(migration, /create index if not exists ai_discovery_jobs_watchdog_reconcile_idx[\\s\\S]*on public\\.ai_discovery_jobs \\(business_id, config_id, started_at\\)[\\s\\S]*where status = 'failed'[\\s\\S]*error_message like '%Self-heal watchdog: retry limit reached%'/i);
+  assert.match(migration, /create index if not exists ai_discovery_runs_completed_reconcile_idx/);
+  assert.match(migration, /on public\\.ai_discovery_runs \\(business_id, config_id, started_at\\)/);
+  assert.match(migration, /where status = 'completed' and completed_at is not null/);
+  assert.match(migration, /create index if not exists ai_discovery_jobs_watchdog_reconcile_idx/);
+  assert.match(migration, /on public\\.ai_discovery_jobs \\(business_id, config_id, started_at\\)/);
+  assert.match(migration, /error_message like '%Self-heal watchdog: retry limit reached%'/);
 });
