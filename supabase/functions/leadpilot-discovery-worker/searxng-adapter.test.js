@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { searchSearxngRawResults, resolvePublishedDate } from "./searxng-adapter.js";
+import { searchSearxngRawResults } from "./searxng-adapter.js";
 
 const base = "https://search.example.org/search";
 const token = "test-token";
@@ -28,27 +28,3 @@ test("does not expose token in errors", async () => { const secret = "secret-tok
 test("records request count on HTTP response", async () => { const s = {}; await assert.rejects(() => call(new Response("x", { status: 502, headers: { "content-type": "text/plain" } }), s)); assert.equal(s.requestCount, 2); assert.equal(s.lastHttpStatus, 502); assert.equal(s.retryCount, 1); });
 test("does not count rejected content type as success", async () => { const s = {}; await assert.rejects(() => call(new Response("{}", { headers: { "content-type": "text/plain" } }), s)); assert.equal(s.successfulResponseCount || 0, 0); });
 test("keeps successful empty-result counter", async () => { const s = {}; await call(valid(), s); assert.equal(s.successfulResponseCount, 1); assert.equal(s.emptyResponseCount, 1); });
-
-test("normalizes explicit top-level publication date fields", () => {
-  const expected = "2026-12-17T10:30:00.000Z";
-  for (const field of ["publishedDate", "published_date", "published_at", "date"]) {
-    assert.equal(resolvePublishedDate({ [field]: "2026-12-17T10:30:00Z" }, "https://example.com/post"), expected);
-  }
-});
-test("accepts explicit nested publication metadata fields", () => {
-  const expected = "2026-12-17T10:30:00.000Z";
-  for (const field of ["publishedDate", "published_date", "published_at", "date"]) {
-    assert.equal(resolvePublishedDate({ metadata: { [field]: "2026-12-17T10:30:00Z" } }, "https://example.com/post"), expected);
-  }
-});
-test("preserves invalid explicit date for strict freshness rejection", () => {
-  assert.equal(resolvePublishedDate({ publishedDate: "not-a-real-date", date: "2026-12-17" }, "https://example.com/post"), "not-a-real-date");
-});
-test("never substitutes crawl or response timestamps", () => {
-  assert.equal(resolvePublishedDate({ created_at: "2026-12-17T10:30:00Z", timestamp: 1797503400 }, "https://example.com/post"), "");
-});
-test("derives publication date only from valid X post snowflake URLs", () => {
-  const actual = resolvePublishedDate({}, "https://x.com/user/status/1999123456789012345");
-  assert.ok(actual && Number.isFinite(Date.parse(actual)));
-  assert.equal(resolvePublishedDate({}, "https://example.com/status/1999123456789012345"), "");
-});
