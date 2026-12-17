@@ -1,9 +1,11 @@
 -- Restore only row-scoped CRUD table privileges for the authenticated CRM role.
 -- Existing owner-scoped RLS policies remain the authorization boundary.
-DO $$
+-- Validate command coverage independently; duplicate policies for one command
+-- must never satisfy the four-command precondition.
+DO $body$
 DECLARE
   v_rls_enabled boolean;
-  v_owner_policy_count integer;
+  v_missing_commands text[];
 BEGIN
   SELECT c.relrowsecurity
     INTO v_rls_enabled
@@ -17,31 +19,54 @@ BEGIN
     RAISE EXCEPTION 'Refusing to grant CRM access: public.leads must have RLS enabled';
   END IF;
 
-  SELECT count(*)
-    INTO v_owner_policy_count
-  FROM pg_policy p
-  WHERE p.polrelid = 'public.leads'::regclass
-    AND p.polcmd IN ('r', 'a', 'w', 'd')
-    AND position('auth.uid()' in lower(
-      coalesce(pg_get_expr(p.polqual, p.polrelid), '') || ' ' ||
-      coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '')
-    )) > 0
-    AND position('owner_user_id' in lower(
-      coalesce(pg_get_expr(p.polqual, p.polrelid), '') || ' ' ||
-      coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '')
-    )) > 0;
+  -- Require an owner predicate in the policy expression that actually
+  -- authorizes each command. UPDATE must constrain both old and new rows.
+  SELECT array_agg(required.command_name ORDER BY required.command_name)
+    INTO v_missing_commands
+  FROM (VALUES
+    ('SELECT', 'r'),
+    ('INSERT', 'a'),
+    ('UPDATE', 'w'),
+    ('DELETE', 'd')
+  ) AS required(command_name, policy_command)
+  WHERE NOT EXISTS (
+    SELECT 1
+    FROM pg_policy p
+    WHERE p.polrelid = 'public.leads'::regclass
+      AND p.polcmd = required.policy_command
+      AND (
+        CASE required.policy_command
+          WHEN 'r' THEN
+            position('auth.uid()' in lower(coalesce(pg_get_expr(p.polqual, p.polrelid), ''))) > 0
+            AND position('owner_user_id' in lower(coalesce(pg_get_expr(p.polqual, p.polrelid), ''))) > 0
+          WHEN 'a' THEN
+            position('auth.uid()' in lower(coalesce(pg_get_expr(p.polwithcheck, p.polrelid), ''))) > 0
+            AND position('owner_user_id' in lower(coalesce(pg_get_expr(p.polwithcheck, p.polrelid), ''))) > 0
+          WHEN 'w' THEN
+            position('auth.uid()' in lower(coalesce(pg_get_expr(p.polqual, p.polrelid), ''))) > 0
+            AND position('owner_user_id' in lower(coalesce(pg_get_expr(p.polqual, p.polrelid), ''))) > 0
+            AND position('auth.uid()' in lower(coalesce(pg_get_expr(p.polwithcheck, p.polrelid), ''))) > 0
+            AND position('owner_user_id' in lower(coalesce(pg_get_expr(p.polwithcheck, p.polrelid), ''))) > 0
+          WHEN 'd' THEN
+            position('auth.uid()' in lower(coalesce(pg_get_expr(p.polqual, p.polrelid), ''))) > 0
+            AND position('owner_user_id' in lower(coalesce(pg_get_expr(p.polqual, p.polrelid), ''))) > 0
+          ELSE false
+        END
+      )
+  );
 
-  IF v_owner_policy_count < 4 THEN
-    RAISE EXCEPTION 'Refusing to grant CRM access: expected four owner-scoped SELECT/INSERT/UPDATE/DELETE policies on public.leads; found %', v_owner_policy_count;
+  IF coalesce(array_length(v_missing_commands, 1), 0) > 0 THEN
+    RAISE EXCEPTION 'Refusing to grant CRM access: missing owner-scoped policy coverage for % on public.leads',
+      array_to_string(v_missing_commands, ', ');
   END IF;
 END
-$$;
+$body$;
 
 GRANT SELECT, INSERT, UPDATE, DELETE
 ON TABLE public.leads
 TO authenticated;
 
-DO $$
+DO $body$
 BEGIN
   IF NOT has_table_privilege('authenticated', 'public.leads', 'SELECT')
      OR NOT has_table_privilege('authenticated', 'public.leads', 'INSERT')
@@ -57,4 +82,4 @@ BEGIN
     RAISE EXCEPTION 'Anonymous CRM table access must remain revoked';
   END IF;
 END
-$$;
+$body$;
