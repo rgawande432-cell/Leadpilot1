@@ -3,8 +3,14 @@ import { isPublicCustomerPostUrl } from "./public-customer-post-policy.js";
 const X_SNOWFLAKE_EPOCH_MS = 1288834974657;
 
 export function resolvePublishedDate(item, value) {
-  const supplied = String(item?.publishedDate || item?.published_date || "").trim();
-  if (supplied) return supplied.slice(0, 100);
+  const suppliedCandidates = [item?.publishedDate, item?.published_date, item?.publishedAt, item?.published_at, item?.date];
+  for (const candidate of suppliedCandidates) {
+    if (typeof candidate !== "string") continue;
+    const supplied = candidate.trim();
+    if (!supplied) continue;
+    const timestamp = Date.parse(supplied);
+    if (Number.isFinite(timestamp) && timestamp <= Date.now() + 5 * 60 * 1000) return supplied.slice(0, 100);
+  }
   try {
     const url = new URL(String(value || ""));
     const host = url.hostname.toLowerCase().replace(/^www\./, "");
@@ -24,7 +30,7 @@ export function resolvePublishedDate(item, value) {
 }
 
 
-const APPROVED_ENGINES = "bing,startpage,yahoo";
+const APPROVED_ENGINES = "bing,startpage";
 const QUERY_STOP_WORDS = new Set([
   "site","com","posts","profile","looking","need","want","buy","hire","recommend","request","quote","quotation","enquiry","estimate","where","can","find","for","the","and","with","from","near","under","within","please","anyone","best","local","what","who","you","your","are","to","of","in","is","a","an","or","not"
 ]);
