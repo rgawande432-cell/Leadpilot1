@@ -58,6 +58,7 @@ export function normalizeSearchArea(area){
 }
 function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
+ if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text)) return [];
  const a=normalizeSearchArea(area);
  const clean=(queries)=>[...new Set(queries.map(q=>String(q).replace(/\s+/g," ").trim()))].slice(0,6);
  if(/real estate|property|flat|apartment|residential|housing/.test(text))
@@ -148,12 +149,13 @@ function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
 export function buildBlueskyPostQueries(category, area, terms = [], services = []) {
  const targets = String(area || "India").split(/[;|]/).map(value => normalizeSearchArea(value)).filter(Boolean);
  const context = [category, ...(terms || []), ...(services || [])].map(value => String(value || "").toLowerCase()).join(" ");
+ if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(context)) return [];
  const subject = cleanBusinessTerms([...(terms || []), ...(services || []), category])[0] || "local service";
  let intents = [
-  "looking for " + subject,
-  "need " + subject + " for my business",
-  "can anyone recommend a " + subject + " provider",
-  "request a quote for " + subject
+  "looking to buy " + subject,
+  "need " + subject + " for personal use",
+  "can anyone recommend a local shop for " + subject,
+  "what is the price of " + subject
  ];
  if (/construct|builder|contractor|civil|house|home building|renovat/.test(context)) {
   intents = [
@@ -177,11 +179,12 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
    "looking for a shoe store to buy from"
   ];
  } else if (/manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(context)) {
+  // B2B procurement categories must never generate supplier/manufacturer/wholesale searches.
   intents = [
-   "need a supplier for " + subject,
-   "looking for a manufacturer of " + subject,
-   "need a wholesale source for " + subject,
-   "request a bulk quotation for " + subject
+   "looking to buy " + subject + " as an individual customer",
+   "need " + subject + " for personal use",
+   "what is the retail price of " + subject,
+   "recommend a local shop selling " + subject
   ];
  } else if (/mobile|smartphone|phone|laptop|computer|electronics|gadget/.test(context)) {
   intents = ["looking to buy a smartphone","need a laptop within my budget","recommend an electronics shop","request an electronics price quote"];
@@ -284,7 +287,6 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  const searchAreaClause=searchAreas.length?(`(${searchAreas.map(part=>`"${part.replace(/"/g,"")}"`).join(" OR ")})`):`"${safeArea}"`;
  const publicPostBase=`${searchAreaClause} (${phrases})`;
  const budgets=budgetIntent(safeCategory,main,profile);
- const supplierBuyerLane=`${base} ("need a supplier" OR "looking for a manufacturer" OR "seeking a vendor" OR "wholesale supplier" OR "bulk quotation")`;
  const lanes=[
  `${base} ("looking for" OR "need" OR "seeking" OR "request a quote")`,
 
@@ -298,8 +300,8 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  `${base} ("looking to purchase" OR "planning to buy" OR "ready to buy" OR "want to purchase")`,
  `${base} ("request a quote" OR "get quotation" OR "estimate needed" OR "quotation required")`,
  `${base} ("urgent" OR "today" OR "this week" OR "asap") ("need" OR "looking for" OR "hire" OR "buy")`,
- `${base} ("bulk" OR "wholesale" OR "quantity" OR "multiple" OR "for project") ("need" OR "quote" OR "supplier")`,
- `${base} ("available near me" OR "shop near me" OR "supplier near me" OR "service in")`,
+ `${base} ("for personal use" OR "for my home" OR "for myself" OR "individual purchase") ("need" OR "buy" OR "price")`,
+ `${base} ("available near me" OR "shop near me" OR "store near me" OR "service in")`,
  `${base} ("which shop" OR "which seller" OR "which brand" OR "best place to buy")`,
  `${base} ("recommendation needed" OR "suggestions needed" OR "please suggest")`,
  `${sites[0]} ${publicPostBase} ("looking for" OR "need" OR "recommend" OR "quote")`,
@@ -325,8 +327,7 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
   );
  }
  const constructionCategory=/construction|builder|contractor|house|home building|renovat/i.test(safeCategory+" "+main.join(" "));
- const finalLanes=constructionCategory?lanes:[...lanes.slice(0,1),supplierBuyerLane,...lanes.slice(1)];
- return [...new Set(finalLanes.map(q=>(q+exclude+(q===supplierBuyerLane?" -subcontractor -labour -tender":" -subcontractor -supplier -vendor -labour -tender")).replace(/\s+/g," ").trim()))].slice(0,25);
+ return [...new Set(lanes.map(q=>(q+exclude+" -subcontractor -supplier -vendor -labour -tender").replace(/\\s+/g," ").trim()))].slice(0,25);
 }
 /**
  * Build source-specific search-engine queries for public customer-authored posts.
@@ -350,6 +351,7 @@ function regionalBuyerIntents(subject) {
 export function buildTargetedPublicPostQueries(category, area, terms = [], services = []) {
  const targets=String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean);
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
+ if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text)) return [];
  const specific=[...new Set([...(terms||[]),...(services||[]),category].map(v=>String(v||"").trim()).filter(v=>v.length>=3&&!isGenericBusinessTerm(v)))];
  const categoryTerm=String(specific[0]||category||"local service").replace(/"/g,"").trim();
  let intents=["looking for","need","request a quote","where can I find"];
@@ -357,8 +359,6 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
   intents=["need digital marketing","need SEO services","looking for marketing agency","need social media manager"];
  else if(/construct|builder|contractor|civil|house|home building|renovat/.test(text))
   intents=["need a builder","need a contractor","house construction quote","need home renovation","looking to build my own house","looking for a contractor to build my house","ghar banwana hai","ghar banane ke liye contractor chahiye","मुझे घर बनवाना है","मकान बनवाना है","मला घर बांधायचे आहे","घर बांधायचं आहे","बांधकामासाठी कंत्राटदार हवा","घराच्या बांधकामासाठी कॉन्ट्रॅक्टर हवा"];
- else if(/manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(text))
-  intents=["need a supplier","looking for a manufacturer","need a wholesale supplier","request a bulk quotation","looking for a distributor","need a vendor for bulk supply"];
  else if(/shoe|footwear|sneaker|sandals|slipper/.test(text))
   intents=["looking to buy shoes","need sports shoes","where can I buy footwear","shoe shop recommendation"];
  else if(/mobile|smartphone|phone|laptop|computer|electronics|gadget/.test(text))
@@ -428,14 +428,14 @@ const DIRECT_BUYER_QUERY_SIGNALS = [
  ["quotation",5],["quote",4],["price",4],["budget",3],
  ["urgent",3],["today",3],["this week",3],["asap",3],
  ["availability",3],["booking",3],["appointment",3],["installation",3],
- ["repair",3],["hire",4],["supplier",3],["manufacturer",3],
+ ["repair",3],["hire",4],
  ["bulk quotation",5],["service required",5],["quotation required",6],["anyone have",3],["where to get",4],["where can i get",4],["can someone do",4],["need someone",5],["require a",4],["need it installed",5],["looking for someone",5],["looking for a provider",5],["मुझे",3],["चाहिए",4],["खरीदना है",6],
  ["कीमत",4],["बजट",3],["मला",3],["पाहिजे",4],["कोटेशन",5],
  ["mujhe",3],["chahiye",4],["kharidna hai",6],["price chahiye",5],["quotation pahije",6]
 ];
 const WEAK_OR_NOISY_QUERY_SIGNALS = [
  ["recommend",-2],["suggest",-2],["best place",-2],["which shop",-2],
- ["review",-4],["guide",-4],["market report",-8],["directory",-8],
+ ["supplier",-7],["manufacturer",-7],["wholesaler",-7],["distributor",-7],["bulk quotation",-7],["purchase order",-8],["rfq",-8],["review",-4],["guide",-4],["market report",-8],["directory",-8],
  ["job",-8],["career",-8],["vacancy",-8],["testimonial",-5],
  ["portfolio",-5],["project update",-5],["inauguration",-5],["we offer",-7],["our services",-7],["our company",-6],["contact us",-5],["dm to order",-7],["available now",-4],["limited offer",-6],["special discount",-6],["promotional offer",-7],["call now",-5],["book now",-3],["we are a supplier",-7],["our latest project",-6],["now selling",-6],["promote our",-7]
 ];
