@@ -2,11 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildBlueskyPostQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, expandBuyerTerms, normalizeSearchArea, queryCoversTargetArea, rotateLocationCoverageQueries, scorePublicPostQueryIntent, selectBalancedPublicPostSearchQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 
-test("digital marketing scans include local buyer phrases and service synonyms",()=>{
+test("B2B digital marketing categories keep their synonyms but never create B2C lead searches",()=>{
  const terms=expandBuyerTerms("Digital Marketing",["digital marketing","lead generation"],["social media marketing"]);
- const queries=buildPublicPostQueries("Digital Marketing","Pune",terms,["social media marketing"]);
- assert.ok(queries.some(q=>q.includes("looking for a digital marketing agency")));
  for(const expected of ["marketing agency","seo","social media manager","google ads"])assert.ok(terms.includes(expected));
+ assert.deepEqual(buildPublicPostQueries("Digital Marketing","Pune",terms,["social media marketing"]),[]);
 });
 
 test("construction scans include homeowner and contractor phrases",()=>{
