@@ -26,7 +26,7 @@ The previous recovery migration defaulted to 20 minutes while the production sel
 
 ## Historical failure reconciliation prepared
 
-The reconciliation RPC is restricted to watchdog-failed jobs with exactly one completed run matching business ID, config ID, and a narrow start-time window. It uses row locks with `SKIP LOCKED`, is batch-bounded, preserves the existing non-null `scheduled_at`, and records the matched run ID in low-PII metadata. It cannot create CRM leads or send outreach. The latest read-only audit identified 196 eligible unique matches; 17 failed jobs have no matching completed run and are intentionally excluded. The function is not invoked by the migration and has not been run in production.
+The reconciliation RPC is restricted to watchdog-failed jobs with exactly one completed run matching business ID, config ID, and a narrow start-time window. It additionally requires that the matched completed run is not also inside another watchdog-failed job's matching window, preventing one run from being attributed to multiple jobs. It uses row locks with `SKIP LOCKED`, is batch-bounded, preserves the existing non-null `scheduled_at`, and records the matched run ID in low-PII metadata. It cannot create CRM leads or send outreach. The latest read-only audit identified 196 eligible unique matches; 17 failed jobs have no matching completed run and are intentionally excluded. Regression coverage includes 100 overlapping-window fixtures that reject a completed run shared by multiple failed jobs. The function is not invoked by the migration and has not been run in production.
 
 ## Verification and operational boundary
 
