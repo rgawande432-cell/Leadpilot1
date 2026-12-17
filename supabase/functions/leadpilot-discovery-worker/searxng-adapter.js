@@ -3,31 +3,8 @@ import { isPublicCustomerPostUrl } from "./public-customer-post-policy.js";
 const X_SNOWFLAKE_EPOCH_MS = 1288834974657;
 
 export function resolvePublishedDate(item, value) {
-  // SearXNG engines expose publication timestamps under several documented
-  // result fields. Accept only explicit publication metadata; never use
-  // crawl/response timestamps or infer a date from page content.
-  const suppliedCandidates = [
-    item?.publishedDate,
-    item?.published_date,
-    item?.published_at,
-    item?.date,
-    item?.metadata?.publishedDate,
-    item?.metadata?.published_date,
-    item?.metadata?.published_at,
-    item?.metadata?.date,
-  ];
-  for (const candidate of suppliedCandidates) {
-    if (typeof candidate !== "string" || !candidate.trim()) continue;
-    const supplied = candidate.trim().slice(0, 100);
-    const parsed = Date.parse(supplied);
-    // Preserve a non-empty but invalid explicit value for diagnostics; the
-    // strict freshness gate will reject it rather than silently treating it
-    // as missing or fresh.
-    if (!Number.isFinite(parsed)) return supplied;
-    const date = new Date(parsed);
-    if (Number.isNaN(date.getTime())) return supplied;
-    return date.toISOString();
-  }
+  const supplied = String(item?.publishedDate || item?.published_date || "").trim();
+  if (supplied) return supplied.slice(0, 100);
   try {
     const url = new URL(String(value || ""));
     const host = url.hostname.toLowerCase().replace(/^www\./, "");
