@@ -101,6 +101,18 @@ begin
     where j.status = 'failed'
       and j.error_message like '%Self-heal watchdog: retry limit reached%'
       and j.started_at is not null
+      -- Filter to uniquely matchable jobs before LIMIT so older unmatched jobs
+      -- cannot permanently starve later eligible rows across bounded batches.
+      and (
+        select count(*)
+        from public.ai_discovery_runs candidate
+        where candidate.business_id = j.business_id
+          and candidate.config_id = j.config_id
+          and candidate.status = 'completed'
+          and candidate.completed_at is not null
+          and candidate.started_at >= j.started_at - interval '5 seconds'
+          and candidate.started_at <= j.started_at + interval '2 minutes'
+      ) = 1
     order by j.started_at asc
     limit v_limit
     for update skip locked
