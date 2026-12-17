@@ -2,8 +2,8 @@
 
 ## Latest read-only job-state snapshot
 
-- `ai_discovery_jobs`: 213 failed jobs and 4 running jobs in the latest recovery/reconciliation audit.
-- Of the 213 failed jobs, 196 have exactly one matching completed discovery run; 17 have no matching completed run. Only the 196 unique matches are candidates for the bounded reconciliation RPC. The 17 unmatched jobs must remain failed pending investigation.
+- Latest read-only snapshot: 221 failed jobs total, 204 watchdog-terminalized failures, 17 other failures, and 0 running jobs.
+- Exact one-to-one matching audit: 204 watchdog failures matched one-to-one; 0 shared-run ambiguous, 0 multiple-run ambiguous, 0 unmatched. The 17 other failures are outside the watchdog reconciliation predicate. These 204 remain candidates only; the RPC has not been executed.
 - An earlier, separate snapshot recorded 1,245 completed and 193 failed jobs with no queued or running jobs; do not combine those older counts with the newer snapshot.
 - `ai_discovery_runs`: 900 completed runs in the seven-day buyer-post yield audit window, with 0 aggregate signals found and 0 leads created.
 - `leadpilot_public_prospects`: one record total, status `dismissed`, and zero contact-verified prospects.
@@ -32,7 +32,7 @@ One report's SearXNG diagnostics show 78 raw results, all 78 rejected as non-pos
 ## Pending dependencies
 
 - PR #122 latest head passed GitHub Actions run #2801 and has a READY Vercel preview. Its migration and worker code remain unmerged and unapplied.
-- PR #123 GitHub tests passed, but both Cloudflare Worker Builds checks failed / Not deployed. The linked Cloudflare dashboard build details require authenticated account access.
+- PR #123 GitHub tests and Vercel preview checks pass. Both Cloudflare Worker Builds checks failed / Not deployed on earlier checked heads; the latest docs-only commit does not have a fresh Cloudflare build result. The linked Cloudflare dashboard build details require authenticated account access.
 - Production recovery migration, historical reconciliation RPC, worker deployment, and Render Yahoo configuration change remain unexecuted pending explicit approval.
 
 ## Safety boundary
