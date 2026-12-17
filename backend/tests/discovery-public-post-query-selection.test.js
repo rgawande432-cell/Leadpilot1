@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildDiscoveryQueries, selectPublicPostSearchQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
+import { buildDiscoveryQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, selectPublicPostSearchQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 
 test("SearXNG search rotates across public community post domains before generic web queries",()=>{
  const queries=buildDiscoveryQueries("construction","Pune",["construction","builder"]);
@@ -19,4 +19,19 @@ test("SearXNG search rotates across public community post domains before generic
 test("search query selection falls back safely when no site-restricted lanes exist",()=>{
  assert.deepEqual(selectPublicPostSearchQueries(["general buyer query","another query"],0,2),["general buyer query","another query"]);
  assert.deepEqual(selectPublicPostSearchQueries([],0,2),[]);
+});
+
+test("construction public-post lanes take priority over broad real-estate profile terms",()=>{
+ const queries=buildPublicPostQueries("Construction services","Pune, Maharashtra, India",["house construction","renovation","real estate","flats"]);
+ assert.ok(queries.length>0);
+ assert.ok(queries.every(query=>query.includes('"Pune"')));
+ assert.ok(queries.some(query=>/looking for a builder|need a contractor|house construction/i.test(query)));
+ assert.ok(!queries.some(query=>/looking to buy a flat|need a 2BHK|resale flat/i.test(query)));
+});
+test("construction targeted-post queries retain exact target area and personal buyer intent",()=>{
+ const queries=buildTargetedPublicPostQueries("Construction services","Pune, Maharashtra, India",["house construction","renovation","real estate"]);
+ assert.ok(queries.length>0);
+ assert.ok(queries.every(query=>query.includes('"Pune"')));
+ assert.ok(queries.some(query=>/need a contractor|house construction quote|ghar banwana/i.test(query)));
+ assert.ok(!queries.some(query=>/flat|apartment|property buyer/i.test(query)));
 });
