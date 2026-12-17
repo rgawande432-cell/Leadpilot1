@@ -27,3 +27,24 @@ export function selectSafeDiscoveryJobBatch(input, options = {}) {
   }
   return { jobs:selected, rejected, requested:list.length, selected:selected.length, rejectedCount:rejected.length, limit, reasons, preservesBusinessScope:true, createsCrmLead:false, sendsOutreach:false };
 }
+
+
+/** Release a database-claimed job that the in-memory batch policy did not select. */
+export function buildRejectedClaimReleasePatch(job, reason, now = Date.now()) {
+  const timestamp = new Date(Number.isFinite(Date.parse(String(now))) ? Date.parse(String(now)) : Number(now)).toISOString();
+  const attempts = Number.isFinite(Number(job?.attempts)) ? Math.max(0, Math.floor(Number(job.attempts)) - 1) : 0;
+  const priorError = String(job?.error_message || "").slice(0, 600);
+  return {
+    status: "queued",
+    scheduled_at: new Date(Date.parse(timestamp) + 60_000).toISOString(),
+    next_retry_at: null,
+    started_at: null,
+    completed_at: null,
+    attempts,
+    error_message: (priorError + " | Claim released without processing: " + String(reason || "batch_policy_rejected")).trim().slice(-1000),
+    metadata: {
+      ...(job?.metadata && typeof job.metadata === "object" && !Array.isArray(job.metadata) ? job.metadata : {}),
+      last_claim_rejection: { reason: String(reason || "batch_policy_rejected").slice(0, 80), at: timestamp },
+    },
+  };
+}
