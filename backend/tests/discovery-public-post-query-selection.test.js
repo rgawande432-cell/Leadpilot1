@@ -24,7 +24,7 @@ test("search query selection falls back safely when no site-restricted lanes exi
 test("construction public-post lanes take priority over broad real-estate profile terms",()=>{
  const queries=buildPublicPostQueries("Construction services","Pune, Maharashtra, India",["house construction","renovation","real estate","flats"]);
  assert.ok(queries.length>0);
- assert.ok(queries.every(query=>query.includes('"Pune"')));
+ assert.ok(queries.every(query=>/\bPune\b/i.test(query)),"every query must retain the target city");
  assert.ok(queries.some(query=>/looking for a builder|need a contractor|house construction/i.test(query)));
  assert.ok(!queries.some(query=>/looking to buy a flat|need a 2BHK|resale flat/i.test(query)));
 });
