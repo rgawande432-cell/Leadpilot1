@@ -161,7 +161,7 @@ Deno.serve(async(req)=>{
    if(!cfg){
     const failure=new Error("active_discovery_config_not_found");(failure as any).stage="active_config_lookup";(failure as any).permanent=true;throw failure;
    }
-   const category=chooseBusinessCategory(biz.niche,biz.business_type,biz.services||[]);
+   const category=chooseBusinessCategory(biz.niche,biz.business_type,[...(biz.services||[]),...(cfg.keywords||[])]);
    const eligibility=evaluateB2CDiscoveryEligibility({business:biz,category});
    if(!eligibility.eligible){
     // This worker is for consumer purchase intent, not B2B agency prospecting.
