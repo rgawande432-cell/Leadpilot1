@@ -11,10 +11,11 @@ const aiBlock = source.slice(
   source.indexOf("async function createDailyDraft"),
 );
 
-test("AI qualification accepts genuine buyer demand for suppliers and manufacturers", () => {
-  assert.match(aiBlock, /supplier, vendor, manufacturer, wholesaler, distributor, or stockist/);
-  assert.ok(aiBlock.includes("do not reject a post solely because it uses supplier/vendor wording"));
-  assert.ok(aiBlock.includes("businesses promoting themselves as suppliers/vendors/manufacturers"));
-  assert.match(aiBlock, /subcontractor or labour recruitment/);
-  assert.equal(aiBlock.includes("supplier/vendor/subcontractor/labour requests"), false);
+test("AI qualification is explicitly B2C-only and rejects B2B procurement", () => {
+  assert.ok(aiBlock.includes("individual consumers and households (B2C)"));
+  assert.ok(aiBlock.includes("personal or household need"));
+  assert.ok(aiBlock.includes("Exclude B2B procurement and sourcing requests"));
+  assert.match(aiBlock, /suppliers, vendors, manufacturers, wholesalers, distributors, dealers, stockists/);
+  assert.match(aiBlock, /purchase orders, RFQs, or business inventory/);
+  assert.match(aiBlock, /seller advertisements/);
 });
