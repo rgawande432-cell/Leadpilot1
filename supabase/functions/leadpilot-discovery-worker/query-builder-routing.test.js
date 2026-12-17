@@ -31,3 +31,12 @@ Deno.test("targeted public-post and Bluesky lanes retain construction buyer word
   if (!targeted.some((query) => /need a builder|need a contractor|house construction quote/i.test(query))) throw new Error("Targeted construction intent missing");
   if (!bluesky.some((query) => /home builder|house construction/i.test(query))) throw new Error("Bluesky construction intent missing");
 });
+
+
+Deno.test("construction intent in configured discovery keywords outranks a generic real-estate business label", () => {
+  const configuredKeywords = ["construction building", "flats", "homes", "real estate", "Service"];
+  const category = chooseBusinessCategory("Service", "real estate", configuredKeywords);
+  if (category !== "construction building") throw new Error("Expected config keyword to select construction category, got: " + category);
+  const queries = buildDiscoveryQueries(category, "Pune", configuredKeywords);
+  if (!queries.some((query) => /builder|contractor|house construction/i.test(query))) throw new Error("Configured construction buyer lanes missing");
+});
