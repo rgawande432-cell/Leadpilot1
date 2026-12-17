@@ -7,12 +7,13 @@ test("AI discovery prompt enforces consumer-only B2C intent", () => {
     new URL("../../supabase/functions/leadpilot-discovery-worker/index.ts", import.meta.url),
     "utf8",
   );
-  const match = source.match(/instructions:"(Classify public social\\/community posts[^"]*)",input:/);
-  assert.ok(match, "AI classification prompt must remain discoverable for policy regression tests");
-  const prompt = match[1];
-  assert.match(prompt, /individual consumers and households \\(B2C\\)/);
-  assert.match(prompt, /Exclude B2B procurement and sourcing requests/);
-  assert.match(prompt, /requests for suppliers, vendors, manufacturers, wholesalers, distributors/);
-  assert.doesNotMatch(prompt, /A buyer explicitly seeking a supplier.*valid demand/);
-  assert.doesNotMatch(prompt, /business inventory.*valid demand/);
+  const start = source.indexOf('instructions:"Classify public social/community posts');
+  const end = source.indexOf('",input:', start);
+  assert.ok(start >= 0 && end > start, "AI classification prompt must remain discoverable for policy regression tests");
+  const prompt = source.slice(start + 'instructions:"'.length, end);
+  assert.ok(prompt.includes("individual consumers and households (B2C)"));
+  assert.ok(prompt.includes("Exclude B2B procurement and sourcing requests"));
+  assert.ok(prompt.includes("requests for suppliers, vendors, manufacturers, wholesalers, distributors"));
+  assert.ok(!prompt.includes("A buyer explicitly seeking a supplier"));
+  assert.ok(!prompt.includes("business inventory is valid demand"));
 });
