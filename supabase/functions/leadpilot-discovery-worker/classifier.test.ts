@@ -5,7 +5,7 @@ const terms = ["water purifier"];
 const b2bTerms = ["industrial valves"];
 const area = "Pune, Maharashtra, India";
 
-Deno.test("explicit RFQ from a buyer is a qualified buyer-intent candidate", () => {
+Deno.test("explicit B2B RFQ is rejected by B2C-only buyer qualification", () => {
   const result = classify(
     "RFQ for 500 industrial valves for our Pune facility. Please send quotations from qualified vendors.",
      b2bTerms, area, today(), false,
@@ -14,7 +14,7 @@ Deno.test("explicit RFQ from a buyer is a qualified buyer-intent candidate", () 
   if (result.intent !== "research" || result.score !== 0) throw new Error("B2B RFQ passed B2C qualification");
 });
 
-Deno.test("buyer actively seeking a manufacturer remains eligible", () => {
+Deno.test("buyer actively seeking a manufacturer is rejected as B2B sourcing", () => {
   const result = classify(
     "Looking for a reliable manufacturer of industrial valves for our Pune plant. Need a quotation for 500 units.",
      b2bTerms, area, today(), false,
