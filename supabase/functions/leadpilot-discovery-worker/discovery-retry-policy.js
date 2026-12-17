@@ -1,7 +1,10 @@
 const DEFAULTS = Object.freeze({ maxAttempts: 6, baseDelayMs: 5 * 60 * 1000, maxDelayMs: 6 * 60 * 60 * 1000, jitterRatio: 0.2 });
 const NON_RETRYABLE = /\b(401|403|404|invalid api key|unauthorized|forbidden|missing .*configuration|configuration missing|unsupported|invalid request)\b/i;
 const RETRYABLE_STATUS = /\b(408|425|429|500|502|503|504)\b/;
-const RETRYABLE_TEXT = /(timeout|timed out|temporar|rate.?limit|too many requests|connection reset|network|fetch failed|socket|unavailable|overloaded|try again|gateway)/i;\n// PostgreSQL transient classes/codes: connection exceptions, serialization/deadlock,\n// lock contention, statement cancellation/timeouts, and connection-capacity pressure.\nconst RETRYABLE_DATABASE_CODE = /^(08[A-Z0-9]{2}|40001|40P01|55P03|57014|53300|53400)$/i;
+const RETRYABLE_TEXT = /(timeout|timed out|temporar|rate.?limit|too many requests|connection reset|network|fetch failed|socket|unavailable|overloaded|try again|gateway)/i;
+ // PostgreSQL transient classes/codes: connection exceptions, serialization/deadlock,
+ // lock contention, statement cancellation/timeouts, and connection-capacity pressure.
+ const RETRYABLE_DATABASE_CODE = /^(08[A-Z0-9]{3}|40001|40P01|55P03|57014|53300|53400)$/i;
 
 function stableHash(value) {
   let hash = 2166136261;
