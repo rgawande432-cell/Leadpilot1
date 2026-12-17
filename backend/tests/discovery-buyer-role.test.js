@@ -35,11 +35,13 @@ test("Hindi homeowner request is recognized as buying intent",()=>{
  assert.ok(result.intent==="explicit"||result.intent==="question");
 });
 
-test("a local business seeking a digital marketing agency is a buyer, not a competitor directory",()=>{
+test("a business seeking a marketing agency is B2B service procurement, not a B2C lead",()=>{
  const result=classify("Pune businesses: I need a digital marketing agency for local SEO and social media. Any recommendations?",["digital marketing","marketing agency","SEO","social media marketing"],"Pune",new Date().toISOString());
- assert.equal(result.buyerRole,"customer_or_buyer");
- assert.ok(result.intent==="explicit"||result.intent==="question");
- assert.ok(result.score>=70);
+ assert.equal(result.buyerRole,"business_procurement");
+ assert.equal(result.b2bServiceProcurement,true);
+ assert.equal(result.hasDirectIntent,false);
+ assert.equal(result.intent,"research");
+ assert.equal(result.score,0);
 });
 
 test("a digital marketing agency promotion remains excluded",()=>{
@@ -56,11 +58,12 @@ test("an agency directory is classified as competitor research, not a buyer",()=
  assert.equal(result.score,0);
 });
 
-test("a direct request for an agency recommendation remains buyer intent",()=>{
+test("a shop seeking an agency recommendation is excluded as B2B service procurement",()=>{
  const result=classify("I need a digital marketing agency in Pune. Can anyone recommend a provider for my shop?",["digital marketing","marketing agency"],"Pune",new Date().toISOString());
- assert.equal(result.buyerRole,"customer_or_buyer");
- assert.ok(result.intent==="explicit"||result.intent==="question");
- assert.ok(result.score>=70);
+ assert.equal(result.buyerRole,"business_procurement");
+ assert.equal(result.b2bServiceProcurement,true);
+ assert.equal(result.intent,"research");
+ assert.equal(result.score,0);
 });
 
 test("a business advertising its own agency services is excluded as a seller",()=>{
@@ -83,11 +86,13 @@ test("multi-location matching does not accept unrelated cities from shared state
 });
 
 
-test("a business seeking a supplier is a buyer, not a seller or procurement-only signal",()=>{
+test("a business seeking a supplier is B2B procurement and never a B2C buyer lead",()=>{
  const result=classify("We need a reliable supplier for 500 office chairs in Pune. Please share a quotation.",["office chairs","supplier"],"Pune",new Date().toISOString());
- assert.equal(result.buyerRole,"customer_or_buyer");
- assert.equal(result.intent,"explicit");
- assert.ok(result.score>=70);
+ assert.equal(result.buyerRole,"business_procurement");
+ assert.equal(result.b2bProcurement,true);
+ assert.equal(result.hasDirectIntent,false);
+ assert.equal(result.intent,"research");
+ assert.equal(result.score,0);
 });
 
 test("a manufacturer advertising its own products remains excluded as a seller",()=>{
@@ -111,4 +116,11 @@ test("multi-word target locations require the full location phrase, not one shar
 test("a state-level target remains matchable when selected as the primary target area",()=>{
  const result=classify("Looking for office chairs across Maharashtra",["office chairs"],"Maharashtra, India","2026-12-05",false);
  assert.equal(result.areaMatch,true);
+});
+
+test("consumer home-service requests remain eligible and are not mistaken for B2B procurement",()=>{
+ const result=classify("Looking for a plumber to fix my home bathroom in Pune. Please share price.",["plumber","bathroom repair"],"Pune",new Date().toISOString());
+ assert.equal(result.b2bServiceProcurement,false);
+ assert.equal(result.buyerRole,"customer_or_buyer");
+ assert.ok(result.intent==="explicit"||result.intent==="question");
 });

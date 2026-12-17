@@ -63,3 +63,14 @@ test("does not report missing direct intent for a qualified buyer post", () => {
   });
   assert.ok(!reasons.includes("no_direct_buyer_intent_evidence"));
 });
+
+test("reports B2B supplier procurement as a separate rejection reason", () => {
+  const reasons = qualificationRejectionReasons({
+    item: { provider: "bluesky_public_search" },
+    heuristic: { ...passing.heuristic, b2bProcurement: true, buyerRole: "business_procurement", hasDirectIntent: false, intent: "research" },
+    score: 0,
+  });
+  assert.ok(reasons.includes("b2b_supplier_procurement"));
+  assert.ok(reasons.includes("not_identified_as_customer"));
+  assert.ok(reasons.includes("no_direct_buyer_intent_evidence"));
+});
