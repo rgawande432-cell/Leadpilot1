@@ -278,9 +278,19 @@ export async function searchSearxngRawResults(query, baseUrl, accessToken, fetch
     const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
     const isPost = isPublicCustomerPostUrl(parsed.href);
     if (stats) {
-      if (isPost) stats.publicPostResultCount = Number(stats.publicPostResultCount || 0) + 1;
-      else {
+      const incrementDomain = (key) => {
+        const counts = stats[key] || (stats[key] = {});
+        if (Object.keys(counts).length < 30 || Object.prototype.hasOwnProperty.call(counts, host)) {
+          counts[host] = Number(counts[host] || 0) + 1;
+        }
+      };
+      incrementDomain("resultDomainCounts");
+      if (isPost) {
+        stats.publicPostResultCount = Number(stats.publicPostResultCount || 0) + 1;
+        incrementDomain("publicPostDomainCounts");
+      } else {
         stats.nonPostResearchResultCount = Number(stats.nonPostResearchResultCount || 0) + 1;
+        incrementDomain("nonPostResearchDomainCounts");
         // Retain the legacy counter for existing dashboards; this is research-only,
         // not necessarily a discarded result.
         stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1;

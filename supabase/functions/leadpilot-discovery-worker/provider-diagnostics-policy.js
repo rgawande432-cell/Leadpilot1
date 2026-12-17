@@ -12,6 +12,23 @@ export function sanitizeProviderDiagnostics({ searxngStats = {}, queryDiagnostic
     searxng[key] = safeCount(searxngStats[key]);
   }
   searxng.engineCounts = engineCounts;
+  const sanitizeDomainCounts = (counts) => {
+    const safe = {};
+    if (!counts || typeof counts !== "object" || Array.isArray(counts)) return safe;
+    for (const [domain, value] of Object.entries(counts).slice(0, 30)) {
+      const normalized = String(domain || "").toLowerCase().replace(/^www\./, "");
+      if (normalized.length <= 253 && /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/.test(normalized)) {
+        safe[normalized] = safeCount(value);
+      }
+    }
+    return safe;
+  };
+  for (const key of ["publicPostResultCount", "nonPostResearchResultCount"]) {
+    searxng[key] = safeCount(searxngStats[key]);
+  }
+  for (const key of ["resultDomainCounts", "publicPostDomainCounts", "nonPostResearchDomainCounts"]) {
+    searxng[key] = sanitizeDomainCounts(searxngStats[key]);
+  }
   const queries = Array.isArray(queryDiagnostics) ? queryDiagnostics.slice(0, 100).map((item) => ({
     provider: /^[a-z0-9_]{2,64}$/.test(String(item?.provider || "")) ? String(item.provider) : "unknown",
     returned: safeCount(item?.returned),
