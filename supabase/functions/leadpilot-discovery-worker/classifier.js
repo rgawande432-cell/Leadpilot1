@@ -25,19 +25,19 @@ const negatedOrResolvedIntentPattern=/(\bnot looking for\b|\bno longer need\b|\b
 export function classify(text,terms,area,dateValue="",queryAreaContext=false){
  const normalized=norm(text),matched=(terms||[]).filter(t=>t&&norm(t).length>=3&&!generic.has(norm(t))&&containsWholePhrase(normalized,norm(t))).slice(0,8);
  const competitor=competitorPattern.test(normalized),editorial=newsOrEditorial.test(normalized),explicit=intentPattern.test(normalized)||localizedBuyerIntentPattern.test(normalized),question=questionPattern.test(normalized)||localizedQuestionPattern.test(normalized),negatedOrResolved=negatedOrResolvedIntentPattern.test(normalized)||localizedNegationPattern.test(normalized);
- const buyerSupply=buyerSupplyPattern.test(normalized),buyerProcurement=buyerProcurementPattern.test(normalized),sellerPromotion=sellerPromotionPattern.test(normalized)||(supplierIdentityPattern.test(normalized)&&!buyerSupply&&!buyerProcurement),procurement=procurementPattern.test(normalized)&&!buyerSupply&&!buyerProcurement;
- const buyerRole=negatedOrResolved?"unknown":competitor?"competitor_or_directory":procurement?"vendor_or_procurement":sellerPromotion?"seller_or_promotion":explicit||question||buyerSupply||buyerProcurement?"customer_or_buyer":"unknown";
+ const buyerSupply=buyerSupplyPattern.test(normalized),buyerProcurement=buyerProcurementPattern.test(normalized),b2bProcurement=buyerSupply||buyerProcurement,sellerPromotion=sellerPromotionPattern.test(normalized)||(supplierIdentityPattern.test(normalized)&&!buyerSupply&&!buyerProcurement),procurement=procurementPattern.test(normalized)&&!buyerSupply&&!buyerProcurement;
+ const buyerRole=negatedOrResolved?"unknown":competitor?"competitor_or_directory":procurement?"vendor_or_procurement":b2bProcurement?"business_procurement":sellerPromotion?"seller_or_promotion":explicit||question?"customer_or_buyer":"unknown";
  const areaTargets=String(area||"").split(/[;|]/).map(value=>value.split(",").map(part=>part.trim()).filter(Boolean)[0]||"").map(value=>norm(value)).filter(Boolean);
  const evidenceAreaText=normalized.replace(/[^a-z0-9]+/g," ").trim();
  const areaInEvidence=areaTargets.some(target=>{const phrase=target.replace(/[^a-z0-9]+/g," ").trim();return !!phrase&&containsWholePhrase(evidenceAreaText,phrase);});
  const areaMatch=areaInEvidence||(areaTargets.length>0&&queryAreaContext);
  const parsedSourceDate=dateValue?Date.parse(dateValue):NaN;const sourceAgeMs=Date.now()-parsedSourceDate;const fresh=Number.isFinite(parsedSourceDate)&&sourceAgeMs>=0&&sourceAgeMs<=21*86400000;
- const hasBusinessMatch=matched.length>0,hasDirectIntent=!negatedOrResolved&&(explicit||question||buyerSupply||buyerProcurement)&&!editorial&&!competitor&&!sellerPromotion&&!procurement;
+ const hasBusinessMatch=matched.length>0,hasDirectIntent=!negatedOrResolved&&(explicit||question)&&!editorial&&!competitor&&!sellerPromotion&&!procurement&&!b2bProcurement;
  const explicitIntent=hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch,questionIntent=question&&hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch;
  const intent=explicitIntent?(question&&!/(need|want to buy|want to purchase|want to hire|request a quote|quote for|quotation for|budget|under (?:₹|rs.?\s*)?\d)/i.test(normalized)?"question":"explicit"):"research";
  let score=intent==="explicit"?75:intent==="question"?68:0;
  score+=Math.min(16,matched.length*8)+(areaInEvidence?10:areaMatch?6:0)+(normalized.length>100?5:0)+(fresh?5:0);
  if(intent==="research"||competitor||editorial||sellerPromotion||procurement||!fresh||!hasBusinessMatch||!areaMatch)score=0;
  score=Math.min(100,score);
- return{intent,score,matched,areaMatch,areaInEvidence,competitor,editorial,sellerPromotion,procurement,negatedOrResolved,buyerRole,explicitIntent,questionIntent,fresh,hasBusinessMatch,hasDirectIntent};
+ return{intent,score,matched,areaMatch,areaInEvidence,competitor,editorial,sellerPromotion,procurement,b2bProcurement,buyerSupply,buyerProcurement,negatedOrResolved,buyerRole,explicitIntent,questionIntent,fresh,hasBusinessMatch,hasDirectIntent};
 }
