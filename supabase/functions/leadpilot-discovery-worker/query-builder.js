@@ -282,7 +282,6 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  const searchAreaClause=searchAreas.length?(`(${searchAreas.map(part=>`"${part.replace(/"/g,"")}"`).join(" OR ")})`):`"${safeArea}"`;
  const publicPostBase=`${searchAreaClause} (${phrases})`;
  const budgets=budgetIntent(safeCategory,main,profile);
- const supplierBuyerLane=`${base} ("need a supplier" OR "looking for a manufacturer" OR "seeking a vendor" OR "wholesale supplier" OR "bulk quotation")`;
  const lanes=[
  `${base} ("looking for" OR "need" OR "seeking" OR "request a quote")`,
 
