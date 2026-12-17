@@ -1,4 +1,4 @@
-import test from "node:test";import assert from "node:assert/strict";import{buildBlueskyPostQueries,buildDiscoveryQueries,chooseBusinessCategory,cleanBusinessTerms,rotateDiscoveryQueries}from"../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
+import test from "node:test";import assert from "node:assert/strict";import{buildBlueskyPostQueries,buildDiscoveryQueries,chooseBusinessCategory,cleanBusinessTerms,rotateDiscoveryQueries,scorePublicPostQueryIntent}from"../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 test("construction niche prefers specific service",()=>assert.equal(chooseBusinessCategory("Service","Real Estate",["construction building","homes","real estate"]),"construction building"));
 test("generic keywords are filtered",()=>assert.deepEqual(cleanBusinessTerms(["Service","Pune","construction building","homes","real estate"]),["construction building","homes","real estate"]));
 test("business queries are expanded into intent-specific lanes and avoid editorial content",()=>{const q=buildDiscoveryQueries("Shoes","Pune",["shoes","running shoes","sneakers"]);assert.equal(q.length,25);assert.ok(q.some(x=>x.includes("looking for")&&x.includes("need")));assert.ok(q.some(x=>x.includes("under ₹500")&&x.includes("under ₹2000")));assert.ok(q.some(x=>x.includes("site:quora.com")));assert.ok(!q.some(x=>x.includes("site:reddit.com")));assert.ok(!q.some(x=>/need a supplier|looking for a manufacturer|seeking a vendor|wholesale supplier|bulk quotation/i.test(x)));assert.ok(q.every(x=>x.includes("Pune")&&x.includes("-news -article -press release")));});
@@ -50,3 +50,9 @@ test("Bluesky generic queries retain a buyer request and quote context",()=>{
 });
 
 test("B2C retail query lanes do not add supplier or wholesale procurement intent",()=>{ const q=buildDiscoveryQueries("Shoes","Pune",["shoes","running shoes"]); assert.ok(q.some(x=>x.includes("looking for")||x.includes("buy OR purchase"))); assert.ok(q.every(x=>!/(need a supplier|looking for a manufacturer|seeking a vendor|wholesale supplier|bulk quotation)/i.test(x))); });
+
+test("public-post query ranking downranks B2B procurement terms",()=>{
+ const consumer=scorePublicPostQueryIntent('"Pune" need shoes site:x.com');
+ const procurement=scorePublicPostQueryIntent('"Pune" need a supplier for bulk quotation site:x.com');
+ assert.ok(consumer>procurement);
+});
