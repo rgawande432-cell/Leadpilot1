@@ -467,7 +467,7 @@ test("targeted public-post query output is deterministic, bounded, and duplicate
 test("Bluesky discovery never generates B2B procurement intents", () => {
  const queries = buildBlueskyPostQueries("industrial raw materials", "Pune", ["industrial raw materials"], []);
  assert.ok(queries.length > 0, "expected fallback consumer-intent queries");
- const forbidden = /supplier|manufacturer|wholesale|distributor|bulk quotation|purchase order|\\brfq\\b|for my business/i;
+ const forbidden = /supplier|manufacturer|wholesale|distributor|bulk quotation|purchase order|\brfq\b|for my business/i;
  assert.ok(queries.every(query => !forbidden.test(query)), "B2B procurement intent leaked into Bluesky queries");
  assert.ok(queries.some(query => /personal use|individual customer|retail price|local shop/i.test(query)), "consumer purchase intent missing");
 });
