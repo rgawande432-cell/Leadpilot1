@@ -371,3 +371,11 @@ Deno.test("targeted category search remains balanced across all approved public-
  const selected=selectBalancedPublicPostSearchQueries(queries,5,4);
  for(const host of ["linkedin.com/posts","x.com","quora.com","bsky.app/profile"]) if(!selected.some(query=>query.includes("site:"+host))) throw new Error("Missing host "+host);
 });
+
+
+Deno.test("digital marketing and agency categories generate no consumer discovery queries", () => {
+ const categories=["Digital marketing","SEO services","Social media management","Google Ads agency","Lead generation","Branding services"];
+ for(const category of categories) {
+  if(buildDiscoveryQueries(category,"Pune",[category]).length!==0) throw new Error("B2B marketing category was not excluded: "+category);
+ }
+});
