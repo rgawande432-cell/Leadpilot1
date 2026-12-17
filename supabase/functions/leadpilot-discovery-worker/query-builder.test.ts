@@ -373,3 +373,5 @@ Deno.test("targeted category search remains balanced across all approved public-
  const selected=selectBalancedPublicPostSearchQueries(queries,5,4);
  for(const host of ["linkedin.com/posts","x.com","quora.com","bsky.app/profile"]) if(!selected.some(query=>query.includes("site:"+host))) throw new Error("Missing host "+host);
 });
+
+Deno.test("generic discovery query builder excludes B2B marketing-service procurement categories",()=>{for(const category of ["Digital marketing","SEO services","Social media management","Google Ads agency","Lead generation","Branding services"]){const queries=buildDiscoveryQueries(category,"Pune, Maharashtra, India",[category]);if(queries.length)throw new Error("B2B marketing category generated generic discovery queries: "+category+" => "+queries.join(" | "));}});
