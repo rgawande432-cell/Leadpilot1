@@ -64,3 +64,40 @@ test("100-case provider recovery matrix respects cooldown boundaries and eventua
     assert.equal(isSourceCoolingDown(record, NOW), false, "must recover at expiry: " + failures);
   }
 });
+
+
+test("a successful provider with zero approved customer posts is degraded", () => {
+  assert.equal(sourceRunStatus(true, 3, 0, false, 0), "degraded");
+});
+
+test("a successful provider with approved customer posts remains healthy", () => {
+  assert.equal(sourceRunStatus(true, 3, 0, false, 2), "healthy");
+});
+
+test("provider errors remain degraded even when some approved posts were returned", () => {
+  assert.equal(sourceRunStatus(true, 3, 1, false, 2), "degraded");
+});
+
+test("disabled providers stay disabled even when yield is zero", () => {
+  assert.equal(sourceRunStatus(false, 3, 0, false, 0), "disabled");
+});
+
+test("100-case provider-yield matrix never labels zero approved posts as healthy", () => {
+  const providers = ["searxng_self_hosted", "bluesky_public_search", "tavily_search", "linkedin_public_posts", "x_public_posts"];
+  let checks = 0;
+  for (const provider of providers) {
+    for (let sample = 0; sample < 20; sample++) {
+      const successes = 1 + (sample % 4);
+      const failures = sample % 3 === 0 ? 1 : 0;
+      const usableResults = sample % 4 === 0 ? 0 : 1 + (sample % 7);
+      const expected = failures > 0 || usableResults === 0 ? "degraded" : "healthy";
+      assert.equal(
+        sourceRunStatus(true, successes, failures, false, usableResults),
+        expected,
+        provider + " sample " + sample,
+      );
+      checks++;
+    }
+  }
+  assert.equal(checks, 100);
+});

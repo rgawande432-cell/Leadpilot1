@@ -34,12 +34,18 @@ export function isSourceCoolingDown(health, now = Date.now(), threshold = DEFAUL
   return elapsed >= 0 && elapsed < duration;
 }
 
-export function sourceRunStatus(enabled, successes, failures, coolingDown = false) {
+/** @param {number | null} [usableResults] */
+export function sourceRunStatus(enabled, successes, failures, coolingDown = false, usableResults = null) {
   if (!enabled) return "disabled";
   const successCount = safeCount(successes);
   const failureCount = safeCount(failures);
   if (coolingDown && successCount === 0) return "not_connected";
-  if (successCount > 0) return failureCount > 0 ? "degraded" : "healthy";
+  if (successCount > 0) {
+    // A reachable provider that returns no approved customer-authored posts is
+    // operationally reachable, but it is not producing usable discovery yield.
+    if (failureCount > 0 || (usableResults !== null && safeCount(usableResults) === 0)) return "degraded";
+    return "healthy";
+  }
   return failureCount > 0 ? "failed" : "not_connected";
 }
 

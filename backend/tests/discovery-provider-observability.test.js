@@ -49,3 +49,13 @@ test("Bluesky lead freshness uses the original post creation timestamp, not inde
  assert.match(worker,/date:post\.record\?\.createdAt\|\|""/);
  assert.doesNotMatch(worker,/date:post\.indexedAt\|\|post\.record\?\.createdAt/);
 });
+
+
+test("provider health uses approved post yield rather than HTTP success alone", () => {
+  assert.match(worker, /candidateDedupe\.items\.filter\(\(item:any\)=>item\.provider==="searxng_self_hosted"\)\.length/);
+  assert.match(worker, /candidateDedupe\.items\.filter\(\(item:any\)=>item\.provider==="bluesky_public_search"\)\.length/);
+  assert.match(worker, /sourceRunStatus\(searxngApproved,searxngSuccess,searxngFailure,searxngCooldown,searxngApprovedPostCount\)/);
+  assert.match(worker, /sourceRunStatus\(blueskyApproved,blueskySuccess,blueskyFailure,blueskyCooldown,blueskyApprovedPostCount\)/);
+  assert.match(worker, /Approved public customer posts: "\+searxngApprovedPostCount/);
+  assert.match(worker, /Approved public customer posts: "\+blueskyApprovedPostCount/);
+});
