@@ -34,7 +34,8 @@ export function evaluateDiscoveryRetry(input = {}, options = {}) {
   const maxDelayMs = Number.isFinite(options.maxDelayMs) && options.maxDelayMs >= baseDelayMs ? options.maxDelayMs : DEFAULTS.maxDelayMs;
   const jitterRatio = Number.isFinite(options.jitterRatio) ? Math.max(0, Math.min(0.5, options.jitterRatio)) : DEFAULTS.jitterRatio;
   const message = String(input.error ?? input.message ?? "").trim();
-  const status = Number(input.httpStatus);\n  const errorCode = String(input.errorCode ?? "").trim();
+  const status = Number(input.httpStatus);
+  const errorCode = String(input.errorCode ?? "").trim();
   const retryAfterAt = parseRetryAfter(input.retryAfter, now);
 
   if (!Number.isFinite(now)) reasons.push("clock_invalid");
@@ -43,7 +44,8 @@ export function evaluateDiscoveryRetry(input = {}, options = {}) {
   if (input.cancelled === true) reasons.push("job_cancelled");
   if (input.permanent === true || NON_RETRYABLE.test(message) || [400, 401, 403, 404, 405, 410, 422].includes(status)) reasons.push("failure_non_retryable");
   const transient = RETRYABLE_STATUS.test(message) || RETRYABLE_TEXT.test(message) ||
-    [408, 425, 429, 500, 502, 503, 504].includes(status) ||\n    RETRYABLE_DATABASE_CODE.test(errorCode) || input.transient === true;
+    [408, 425, 429, 500, 502, 503, 504].includes(status) ||
+    RETRYABLE_DATABASE_CODE.test(errorCode) || input.transient === true;
   if (!transient && !reasons.length) reasons.push("failure_not_classified_as_transient");
   if (attempt >= maxAttempts) reasons.push("retry_limit_reached");
 
@@ -67,6 +69,7 @@ export function evaluateDiscoveryRetry(input = {}, options = {}) {
     delayMs,
     retryAt,
     reasons,
+    errorCode: errorCode && /^[A-Z0-9]{2,8}$/i.test(errorCode) ? errorCode : null,
     requiresSameJobId: true,
     preservesBusinessScope: true,
     createsCrmLead: false,
