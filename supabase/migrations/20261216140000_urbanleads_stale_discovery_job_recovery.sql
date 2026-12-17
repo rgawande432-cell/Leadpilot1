@@ -78,6 +78,19 @@ comment on function public.recover_stale_leadpilot_discovery_jobs(integer, integ
   'Atomically requeues stale running discovery jobs in place, preserving job and business identity. Jobs at max_attempts become terminal failures. Service-role worker only.';
 
 
+-- Composite partial indexes keep the bounded historical reconciliation lookup
+-- selective as discovery history grows. They cover only terminal watchdog jobs
+-- and completed runs, not the active queue.
+create index if not exists ai_discovery_runs_completed_reconcile_idx
+  on public.ai_discovery_runs (business_id, config_id, started_at)
+  where status = 'completed' and completed_at is not null;
+
+create index if not exists ai_discovery_jobs_watchdog_reconcile_idx
+  on public.ai_discovery_jobs (business_id, config_id, started_at)
+  where status = 'failed'
+    and started_at is not null
+    and error_message like '%Self-heal watchdog: retry limit reached%';
+
 -- Reconcile historical watchdog failures only when exactly one completed run
 -- matches the same business/config and the worker's recorded start time, and
 -- that completed run is not shared by another watchdog-failed job.
