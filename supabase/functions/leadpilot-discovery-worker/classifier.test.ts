@@ -1,26 +1,26 @@
 import { classify } from "./classifier.js";
 
 const today = () => new Date().toISOString();
-const terms = ["industrial valves"];
+const terms = ["water purifier"];
+const b2bTerms = ["industrial valves"];
 const area = "Pune, Maharashtra, India";
 
 Deno.test("explicit RFQ from a buyer is a qualified buyer-intent candidate", () => {
   const result = classify(
     "RFQ for 500 industrial valves for our Pune facility. Please send quotations from qualified vendors.",
-    terms, area, today(), false,
+     b2bTerms, area, today(), false,
   );
-  if (result.buyerRole !== "customer_or_buyer") throw new Error("RFQ buyer role was rejected");
-  if (result.intent !== "explicit" || !result.explicitIntent) throw new Error("RFQ was not classified as explicit intent");
-  if (result.score < 70) throw new Error("RFQ buyer score did not meet the candidate threshold");
+  if (result.buyerRole !== "business_procurement" || !result.b2bProcurement) throw new Error("B2B RFQ was not rejected");
+  if (result.intent !== "research" || result.score !== 0) throw new Error("B2B RFQ passed B2C qualification");
 });
 
 Deno.test("buyer actively seeking a manufacturer remains eligible", () => {
   const result = classify(
     "Looking for a reliable manufacturer of industrial valves for our Pune plant. Need a quotation for 500 units.",
-    terms, area, today(), false,
+     b2bTerms, area, today(), false,
   );
-  if (result.buyerRole !== "customer_or_buyer" || result.intent !== "explicit") {
-    throw new Error("Buyer seeking a manufacturer was incorrectly rejected");
+  if (result.buyerRole !== "business_procurement" || !result.b2bProcurement || result.intent !== "research") {
+    throw new Error("B2B manufacturer sourcing was not rejected");
   }
 });
 
@@ -35,8 +35,8 @@ Deno.test("supplier self-promotion is not classified as buyer demand", () => {
 });
 
 Deno.test("tender and labour recruitment remain excluded", () => {
-  const tender = classify("Tender notice for industrial valves in Pune", terms, area, today(), false);
-  const labour = classify("Need subcontractors and labour for industrial valves project in Pune", terms, area, today(), false);
+  const tender = classify("Tender notice for industrial valves in Pune", b2bTerms, area, today(), false);
+  const labour = classify("Need subcontractors and labour for industrial valves project in Pune", b2bTerms, area, today(), false);
   if (tender.score !== 0 || tender.buyerRole !== "vendor_or_procurement") {
     throw new Error("Tender notice was incorrectly accepted");
   }
@@ -55,7 +55,7 @@ Deno.test("missing, invalid, stale and future source dates never qualify", () =>
   ];
   for (const date of dates) {
     const result = classify(
-      "Looking for industrial valves for our Pune factory. Please send a quotation.",
+      "Looking for a water purifier for my Pune home. Please send a quotation.",
       terms, area, date, false,
     );
     if (result.fresh || result.score !== 0 || result.explicitIntent) {
@@ -66,7 +66,7 @@ Deno.test("missing, invalid, stale and future source dates never qualify", () =>
 
 Deno.test("discovery scan time cannot replace a missing source publication date", () => {
   const result = classify(
-    "Need industrial valves for our Pune facility. Please share a price quotation.",
+    "Need a water purifier for my Pune home. Please share a price quotation.",
     terms, area, "", true,
   );
   if (result.fresh || result.score !== 0) {
@@ -414,7 +414,7 @@ Deno.test("event decorator question is not mistaken for news", () => {
 
 
 
-Deno.test("Hinglish purchase request qualifies with exact category and locality",()=>{const r=classify("Mujhe industrial valves chahiye, Pune mein quotation bhejo.",["industrial valves"],"Pune, Maharashtra, India",today(),false);if(r.intent!=="explicit"||r.score<70)throw new Error("Hinglish buyer request missed");});
+Deno.test("Hinglish purchase request qualifies with exact category and locality",()=>{const r=classify("Mujhe water purifier chahiye, Pune mein quotation bhejo.",["water purifier"],"Pune, Maharashtra, India",today(),false);if(r.intent!=="explicit"||r.score<70)throw new Error("Hinglish buyer request missed");});
 Deno.test("Hinglish home construction request qualifies",()=>{const r=classify("Pune mein ghar banwana hai, builder ka rate batao.",["builder"],"Pune, Maharashtra, India",today(),false);if(r.intent!=="explicit")throw new Error("Hinglish construction request missed");});
 Deno.test("Hinglish service hiring request qualifies",()=>{const r=classify("Pune mein AC repair kaam karwana hai.",["AC repair"],"Pune, Maharashtra, India",today(),false);if(r.intent!=="explicit")throw new Error("Hinglish service request missed");});
 Deno.test("Hinglish booking request qualifies",()=>{const r=classify("Pune mein wedding photographer ki booking karni hai.",["wedding photographer"],"Pune, Maharashtra, India",today(),false);if(r.intent!=="explicit")throw new Error("Hinglish booking missed");});
@@ -425,14 +425,14 @@ Deno.test("Hinglish provider lookup question qualifies",()=>{const r=classify("P
 Deno.test("Hinglish recommendation does not override seller rejection",()=>{const r=classify("Pune mein koi AC repair suggest kare. Hum AC repair service provide karte hain, contact us.",["AC repair"],"Pune, Maharashtra, India",today(),false);if(r.score!==0||r.buyerRole!=="seller_or_promotion")throw new Error("Seller passed localized question gate");});
 Deno.test("Hinglish negated need is rejected",()=>{const r=classify("Mujhe AC repair nahi chahiye Pune mein.",["AC repair"],"Pune, Maharashtra, India",today(),false);if(!r.negatedOrResolved||r.score!==0)throw new Error("Negated need passed");});
 Deno.test("Hinglish resolved purchase is rejected",()=>{const r=classify("Pune mein industrial valves pehle hi le liya.",["industrial valves"],"Pune, Maharashtra, India",today(),false);if(!r.negatedOrResolved||r.score!==0)throw new Error("Resolved purchase passed");});
-Deno.test("Hindi product requirement qualifies",()=>{const r=classify("Pune में मुझे industrial valves चाहिए, कीमत बताइए।",["industrial valves"],"Pune, Maharashtra, India",today(),false);if(r.intent!=="explicit")throw new Error("Hindi purchase intent missed");});
+Deno.test("Hindi product requirement qualifies",()=>{const r=classify("Pune में मुझे water purifier चाहिए, कीमत बताइए।",["water purifier"],"Pune, Maharashtra, India",today(),false);if(r.intent!=="explicit")throw new Error("Hindi purchase intent missed");});
 Deno.test("Hindi service requirement qualifies",()=>{const r=classify("Pune में AC repair काम करवाना है।",["AC repair"],"Pune, Maharashtra, India",today(),false);if(r.intent!=="explicit")throw new Error("Hindi service intent missed");});
 Deno.test("Hindi home construction request qualifies",()=>{const r=classify("Pune में घर बनवाना है, builder चाहिए।",["builder"],"Pune, Maharashtra, India",today(),false);if(r.intent!=="explicit")throw new Error("Hindi construction intent missed");});
 Deno.test("Hindi booking requirement qualifies",()=>{const r=classify("Pune में wedding photographer की बुकिंग करनी है।",["wedding photographer"],"Pune, Maharashtra, India",today(),false);if(r.intent!=="explicit")throw new Error("Hindi booking intent missed");});
 Deno.test("Hindi price question qualifies",()=>{const r=classify("Pune में pest control की कीमत बताइए।",["pest control"],"Pune, Maharashtra, India",today(),false);if(r.intent!=="explicit")throw new Error("Hindi price intent missed");});
 Deno.test("Hindi recommendation question qualifies",()=>{const r=classify("Pune में कोई अच्छा plumber बताइए।",["plumber"],"Pune, Maharashtra, India",today(),false);if(r.intent!=="question")throw new Error("Hindi recommendation missed");});
 Deno.test("Hindi provider discovery question qualifies",()=>{const r=classify("Pune में AC repair कहाँ से मिलेगा?",["AC repair"],"Pune, Maharashtra, India",today(),false);if(r.intent!=="question")throw new Error("Hindi provider discovery missed");});
-Deno.test("Marathi purchase requirement qualifies",()=>{const r=classify("Pune मध्ये मला industrial valves पाहिजे, कोटेशन पाठवा.",["industrial valves"],"Pune, Maharashtra, India",today(),false);if(r.intent!=="explicit")throw new Error("Marathi purchase intent missed");});
+Deno.test("Marathi purchase requirement qualifies",()=>{const r=classify("Pune मध्ये मला water purifier पाहिजे, कोटेशन पाठवा.",["water purifier"],"Pune, Maharashtra, India",today(),false);if(r.intent!=="explicit")throw new Error("Marathi purchase intent missed");});
 Deno.test("Marathi service requirement qualifies",()=>{const r=classify("Pune मध्ये AC repair काम करून घ्यायचे आहे.",["AC repair"],"Pune, Maharashtra, India",today(),false);if(r.intent!=="explicit")throw new Error("Marathi service intent missed");});
 Deno.test("Marathi home construction request qualifies",()=>{const r=classify("Pune मध्ये घर बांधायचे आहे, builder हवा.",["builder"],"Pune, Maharashtra, India",today(),false);if(r.intent!=="explicit")throw new Error("Marathi construction intent missed");});
 Deno.test("Marathi price question qualifies",()=>{const r=classify("Pune मध्ये AC repair ची किंमत किती?",["AC repair"],"Pune, Maharashtra, India",today(),false);if(r.intent!=="explicit")throw new Error("Marathi price intent missed");});
@@ -451,7 +451,7 @@ Deno.test("100-case freshness matrix never qualifies missing invalid stale or fu
  const providers=["searxng","bluesky_public_search","tavily_search","provider4","provider5"];
  let cases=0;
  for(const provider of providers){for(const date of invalidDates){for(let repeat=0;repeat<5;repeat++){
-  const result=classify("Looking for industrial valves for our Pune factory. Please send a quotation.",terms,area,date,false);
+  const result=classify("Looking for a water purifier for my Pune home. Please send a quotation.",terms,area,date,false);
   if(result.fresh||result.score!==0||result.explicitIntent)throw new Error("Invalid freshness case qualified: "+provider+" "+date);
   cases++;
  }}}
@@ -462,7 +462,7 @@ Deno.test("100-case fresh-date matrix keeps direct buyer intent eligible across 
  const providers=["searxng","bluesky_public_search","tavily_search","provider4","provider5"];
  let cases=0;
  for(const provider of providers){for(let repeat=0;repeat<20;repeat++){
-  const result=classify("Looking for industrial valves for our Pune factory. Please send a quotation.",terms,area,today(),false);
+  const result=classify("Looking for a water purifier for my Pune home. Please send a quotation.",terms,area,today(),false);
   if(!result.fresh||result.intent!=="explicit"||result.score<70)throw new Error("Fresh buyer case rejected: "+provider);
   cases++;
  }}
