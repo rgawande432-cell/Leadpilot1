@@ -150,10 +150,10 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  const context = [category, ...(terms || []), ...(services || [])].map(value => String(value || "").toLowerCase()).join(" ");
  const subject = cleanBusinessTerms([...(terms || []), ...(services || []), category])[0] || "local service";
  let intents = [
-  "looking for " + subject,
-  "need " + subject + " for my business",
-  "can anyone recommend a " + subject + " provider",
-  "request a quote for " + subject
+  "looking to buy " + subject,
+  "need " + subject + " for personal use",
+  "can anyone recommend a local shop for " + subject,
+  "what is the price of " + subject
  ];
  if (/construct|builder|contractor|civil|house|home building|renovat/.test(context)) {
   intents = [
@@ -177,11 +177,12 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
    "looking for a shoe store to buy from"
   ];
  } else if (/manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(context)) {
+  // B2B procurement categories must never generate supplier/manufacturer/wholesale searches.
   intents = [
-   "need a supplier for " + subject,
-   "looking for a manufacturer of " + subject,
-   "need a wholesale source for " + subject,
-   "request a bulk quotation for " + subject
+   "looking to buy " + subject + " as an individual customer",
+   "need " + subject + " for personal use",
+   "what is the retail price of " + subject,
+   "recommend a local shop selling " + subject
   ];
  } else if (/mobile|smartphone|phone|laptop|computer|electronics|gadget/.test(context)) {
   intents = ["looking to buy a smartphone","need a laptop within my budget","recommend an electronics shop","request an electronics price quote"];
