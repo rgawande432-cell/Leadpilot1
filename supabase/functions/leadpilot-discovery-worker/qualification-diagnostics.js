@@ -2,7 +2,7 @@
  * Explain why a public post did not pass the strict buyer-prospect gate.
  * Diagnostics never change qualification; time is injectable for deterministic tests.
  */
-export function qualificationRejectionReasons({ item, heuristic, score, aiItem, now = Date.now() }) {
+export function qualificationRejectionReasons({ item, heuristic, score, aiItem, locationEvidence, now = Date.now() }) {
   const reasons = [];
   if (["gdelt", "google_news_rss", "bing_news_rss"].includes(String(item?.provider || ""))) reasons.push("news_provider_not_allowed");
   if (heuristic?.competitor) reasons.push("competitor_or_directory");
@@ -30,5 +30,6 @@ export function qualificationRejectionReasons({ item, heuristic, score, aiItem, 
     reasons.push("missing_or_stale_publication_date");
   }
   if (!heuristic?.areaMatch) reasons.push("target_area_not_matched");
+  if (locationEvidence && locationEvidence.required === true && locationEvidence.matched !== true) reasons.push("source_location_not_found");
   return [...new Set(reasons)];
 }
