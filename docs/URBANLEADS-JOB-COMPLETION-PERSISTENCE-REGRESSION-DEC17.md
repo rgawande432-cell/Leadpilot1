@@ -2,7 +2,7 @@
 
 ## Production evidence
 
-The initial read-only production audit correlated 176 watchdog-terminalized discovery jobs with completed discovery runs. A newer read-only snapshot supersedes that count: 213 failed jobs total, with 196 having exactly one matching completed run and 17 having no matching completed run; four jobs were still running at that snapshot. The 17 unmatched jobs are excluded from reconciliation.
+A fresh read-only production audit (17 Dec 2026) reports 218 failed jobs total: 201 watchdog-terminalized failures, 17 other failures, and 3 running jobs. Under the migration's exact one-to-one matching rule (same business/config, completed run start within -5 seconds/+2 minutes, exactly one completed run per job and exactly one watchdog-failed job per run), all 201 watchdog-failed jobs currently match one-to-one; shared-run ambiguity, multiple-run ambiguity, and unmatched watchdog jobs are all zero. This supersedes the earlier 213/196/17 snapshot. The 17 unmatched jobs are excluded from reconciliation.
 
 PostgreSQL recorded SQLSTATE `23502` for the worker's `ai_discovery_jobs` completion update: `scheduled_at` was set to NULL despite the column's NOT NULL constraint.
 
@@ -26,7 +26,7 @@ The previous recovery migration defaulted to 20 minutes while the production sel
 
 ## Historical failure reconciliation prepared
 
-The reconciliation RPC is restricted to watchdog-failed jobs with exactly one completed run matching business ID, config ID, and a narrow start-time window. It additionally requires that the matched completed run is not also inside another watchdog-failed job's matching window, preventing one run from being attributed to multiple jobs. It uses row locks with `SKIP LOCKED`, is batch-bounded, preserves the existing non-null `scheduled_at`, and records the matched run ID in low-PII metadata. It cannot create CRM leads or send outreach. The latest read-only audit identified 196 eligible unique matches; 17 failed jobs have no matching completed run and are intentionally excluded. Regression coverage includes 100 overlapping-window fixtures that reject a completed run shared by multiple failed jobs. The function is not invoked by the migration and has not been run in production.
+The reconciliation RPC is restricted to watchdog-failed jobs with exactly one completed run matching business ID, config ID, and a narrow start-time window. It additionally requires that the matched completed run is not also inside another watchdog-failed job's matching window, preventing one run from being attributed to multiple jobs. It uses row locks with `SKIP LOCKED`, is batch-bounded, preserves the existing non-null `scheduled_at`, and records the matched run ID in low-PII metadata. It cannot create CRM leads or send outreach. The latest read-only audit identified 201 one-to-one watchdog matches; 17 other failed jobs are outside the watchdog reconciliation predicate and remain excluded. These are current candidates only; the RPC has not been executed. Regression coverage includes 100 overlapping-window fixtures that reject a completed run shared by multiple failed jobs. The function is not invoked by the migration and has not been run in production.
 
 ## Verification and operational boundary
 
