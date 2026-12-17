@@ -1,26 +1,37 @@
-# Cloudflare deployment and custom-domain guide — UrbanLeads
+# UrbanLeads hosting and domain architecture
 
-## Current production deployment
-- Cloudflare Worker: `leadpilot1`
-- Current live URL: https://leadpilot1.rgawande432.workers.dev/
-- Git repository: rgawande432-cell/Leadpilot1
-- Production branch: main
-- Supabase database and Edge Functions remain hosted separately.
+## Target architecture
 
-## Git-based deployment
-The Worker is already deployed and reachable at the workers.dev URL above. To make future GitHub commits deploy automatically, connect the existing Worker to the GitHub repository from the Worker dashboard's Builds / Git integration settings if that capability is available for this Worker. Do not create a replacement Worker or overwrite the existing production service. Verify a new deployment after connecting.
+- **Cloudflare:** Keep the `urbanbuying.com` domain registration and DNS zone here. Do not move nameservers or remove the zone.
+- **Vercel:** Host the website/frontend from the existing GitHub repository `rgawande432-cell/Leadpilot1` using the existing Vercel project `leadpilot1`.
+- **Supabase:** Keep the existing database, authentication, and Edge Functions in project `hbuttmjdlzqwxlqdkgca`.
+- **Render:** Keep the existing Docker/Python SearXNG discovery gateway on Render until a separately tested replacement exists.
 
-## Custom domain
-The intended primary hostname is `urbanbuying.com`, with `www.urbanbuying.com` configured only after the apex domain is working.
-1. Confirm the Cloudflare zone `urbanbuying.com` is Active.
-2. In the existing Worker `leadpilot1`, open Settings → Domains & Routes.
-3. Add a Custom Domain for `urbanbuying.com`. Cloudflare should provision the DNS record and TLS certificate automatically.
-4. If the Custom Domain action is missing or reports a DNS conflict, do not delete additional records blindly. Inspect all DNS records for the exact apex hostname, and preserve MX/TXT records used for email and verification.
-5. After the apex hostname is verified, add `www.urbanbuying.com` as a second custom domain or configure an explicit redirect to the apex.
-6. Verify HTTPS, homepage, auth, public enquiry intake, and Supabase connectivity on the custom hostname before changing SEO canonical URLs.
+## Cloudflare DNS safety
 
-## Safety
-- Never expose Supabase service-role keys in static assets or browser code.
-- Keep the current workers.dev URL available until the custom domain has passed smoke tests.
-- Do not describe the custom domain as live until HTTPS and the app have been tested.
-- Do not assume GitHub commits auto-deploy until the Worker build integration has been verified.
+1. Keep the Cloudflare zone active and continue managing DNS there.
+2. In Vercel → Project `leadpilot1` → Settings → Domains, inspect the current DNS instructions for `urbanbuying.com` and `www.urbanbuying.com`.
+3. In Cloudflare DNS, ensure only the website host records match the exact current values Vercel displays. Do not rely on old copied IP/CNAME values.
+4. Preserve MX, TXT, DKIM, SPF, DMARC, domain verification, and any unrelated records.
+5. Do not change nameservers, delete the Cloudflare zone, or remove Worker services as part of the website move.
+6. After any DNS change, verify HTTPS, apex, www redirect, authentication, public enquiry intake, API health, and Supabase connectivity.
+
+## Vercel release checks
+
+- Use the existing Vercel project `leadpilot1`; do not create a replacement project or repository.
+- Production must show `READY`, with `urbanbuying.com` and `www.urbanbuying.com` attached and verified.
+- Verify the production commit and deployment aliases; a READY preview deployment is not a production release.
+- Avoid repeated preview deployments when the Vercel daily deployment limit is reached.
+
+## Cloudflare Workers: migration status
+
+The repository currently has no `wrangler.toml`, `wrangler.json`, or Cloudflare Worker entrypoint. The production application logic visible in the repository is instead split across the Vercel-hosted frontend, Supabase Edge Functions (including `leadpilot-discovery-worker`), and the Render SearXNG gateway.
+
+The existing Cloudflare Worker services may be static-asset deployments or dashboard-configured services. Their routes, bindings, secrets, and traffic cannot be inferred from this repository. Keep them untouched until those settings are inspected and each required route has a tested Vercel/Supabase/Render equivalent. Do not claim that Worker runtime migration is complete based only on a Vercel website deployment.
+
+## Secrets and integrity
+
+- Store backend credentials in Supabase Edge Function Secrets or Vercel Environment Variables as appropriate.
+- Never expose Supabase service-role keys in browser code or static assets.
+- Do not commit secrets or paste them into chat.
+- Do not seed fake leads. Public-search candidates are not CRM enquiries until the required buyer-authored evidence and consent checks are satisfied.
