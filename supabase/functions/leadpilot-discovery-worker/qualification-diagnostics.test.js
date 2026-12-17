@@ -81,3 +81,13 @@ Deno.test("qualification diagnostics skip invalid preferred date and use a valid
 Deno.test("qualification diagnostics report invalid only when all supplied date fields are invalid",()=>{const reasons=qualificationRejectionReasons({...base,item:{published_at:"bad",publishedDate:"also-bad",date:0},now:Date.now()});if(!reasons.includes("invalid_publication_date"))throw Error("invalid date classification missing");});
 
 Deno.test("qualification diagnostics explicitly identify B2B service procurement",()=>{const reasons=qualificationRejectionReasons({item:{date:"2026-12-12"},heuristic:{buyerRole:"business_procurement",b2bServiceProcurement:true,hasDirectIntent:false,intent:"research",matched:["digital marketing"],fresh:true,areaMatch:true},score:0,now:Date.parse("2026-12-13T00:00:00Z")});if(!reasons.includes("b2b_service_procurement"))throw new Error("B2B service procurement reason missing");});
+
+
+Deno.test("qualification diagnostics collect source-location rejection alongside every other gate without relaxing it",()=>{
+ const reasons=qualificationRejectionReasons({item:{date:"2026-12-12",provider:"searxng_customer_posts"},heuristic:{buyerRole:"unknown",hasDirectIntent:false,intent:"research",matched:[],fresh:true,areaMatch:false},score:20,locationEvidence:{required:true,matched:false},now:Date.parse("2026-12-13T00:00:00Z")});
+ for(const expected of ["source_location_not_found","target_area_not_matched","not_identified_as_customer","no_direct_buyer_intent_evidence","no_explicit_buyer_intent","no_business_term_match","score_below_70"])if(!reasons.includes(expected))throw new Error("Missing combined rejection reason "+expected+": "+reasons.join(","));
+});
+Deno.test("qualification diagnostics do not require source location for nationwide discovery",()=>{
+ const reasons=qualificationRejectionReasons({item:{date:"2026-12-12"},heuristic:{...base.heuristic,fresh:true},score:90,locationEvidence:{required:false,matched:false},now:Date.parse("2026-12-13T00:00:00Z")});
+ if(reasons.includes("source_location_not_found"))throw new Error("Nationwide search was incorrectly location-rejected");
+});
