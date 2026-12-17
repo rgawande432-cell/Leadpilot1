@@ -138,11 +138,28 @@ Deno.serve(async(req)=>{
  await Promise.all(jobs.map(async(job:any)=>{
   const started=new Date().toISOString();let runId:string|null=null;
   try{
-   const [{data:biz,error:bErr},{data:cfg,error:cErr}]=await Promise.all([
+   const [businessResult,configResult]=await Promise.all([
     admin.from("businesses").select("id,name,business_type,niche,description,location,services,audience").eq("id",job.business_id).single(),
     admin.from("ai_discovery_configs").select("*").eq("business_id",job.business_id).eq("status","active").single()
    ]);
-   if(bErr||!biz||cErr||!cfg)throw new Error("Business or active discovery configuration missing");
+   const {data:biz,error:bErr}=businessResult;
+   const {data:cfg,error:cErr}=configResult;
+   // Preserve the failing lookup and its machine-readable Postgres/PostgREST code.
+   // Never include request headers, credentials, or raw provider payloads in diagnostics.
+   if(bErr){
+    const failure=new Error("business_lookup_failed: "+String(bErr.message||"database lookup error").slice(0,240));
+    (failure as any).stage="business_lookup";(failure as any).errorCode=String(bErr.code||"").slice(0,8);throw failure;
+   }
+   if(!biz){
+    const failure=new Error("business_not_found");(failure as any).stage="business_lookup";(failure as any).permanent=true;throw failure;
+   }
+   if(cErr){
+    const failure=new Error("active_config_lookup_failed: "+String(cErr.message||"database lookup error").slice(0,240));
+    (failure as any).stage="active_config_lookup";(failure as any).errorCode=String(cErr.code||"").slice(0,8);throw failure;
+   }
+   if(!cfg){
+    const failure=new Error("active_discovery_config_not_found");(failure as any).stage="active_config_lookup";(failure as any).permanent=true;throw failure;
+   }
    const run=await admin.from("ai_discovery_runs").insert({business_id:biz.id,config_id:cfg.id,status:"running",started_at:started,source_name:searxngApproved&&blueskyApproved?"SearXNG + Bluesky public customer-post discovery":provider==="searxng_customer_posts"?"SearXNG public customer-post discovery":provider==="tavily_customer_posts"?"Tavily public customer-post discovery":provider==="bluesky_customer_posts"?"Bluesky public customer-post discovery":"Scheduled scan — approved customer-post search not connected"}).select("id").single();
    if(run.error)throw run.error;runId=run.data.id;
    const category=chooseBusinessCategory(biz.niche,biz.business_type,biz.services||[]),area=cfg.area||biz.location||"India";
@@ -286,10 +303,14 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,run_id:runId,report,status:runStatus});
   }catch(e){
    const message=e instanceof Error?e.message:String(e),now=new Date().toISOString();
-   if(runId)await admin.from("ai_discovery_runs").update({status:"failed",completed_at:now,error_summary:message}).eq("id",runId);
-   const retryDecision=evaluateDiscoveryRetry({jobId:job.id,businessId:job.business_id,attempts:Number(job.attempts||1),error:message,now:Date.now()});
+   const errorCode=String((e as any)?.errorCode||"").slice(0,8);
+   const stage=String((e as any)?.stage||"worker");
+   if(runId)await admin.from("ai_discovery_runs").update({status:"failed",completed_at:now,error_summary:(stage+": "+message).slice(0,700)}).eq("id",runId);
+   const retryDecision=evaluateDiscoveryRetry({jobId:job.id,businessId:job.business_id,attempts:Number(job.attempts||1),error:message,errorCode,permanent:(e as any)?.permanent===true,now:Date.now()});
    const retryQueuePatch=buildDiscoveryRetryQueuePatch(retryDecision,now);
    const observability=buildDiscoveryRunObservability({startedAt:started,completedAt:now,attempt:Number(job.attempts||0),providerError:message,errorKind:"worker_exception",retryDecision,queueState:retryQueuePatch.queueState});
+   (observability as any).failure_stage=stage;
+   (observability as any).error_code=errorCode||null;
    const failureUpdate=await admin.from("ai_discovery_jobs").update({...retryQueuePatch.update,metadata:{...(job.metadata||{}),observability,retry_decision:retryDecision,retry_queue_state:retryQueuePatch.queueState}}).eq("id",job.id);
    if(failureUpdate.error)console.error("Discovery job failure-state update failed",job.id,failureUpdate.error.message);
    reports.push({job_id:job.id,error:message,observability});
