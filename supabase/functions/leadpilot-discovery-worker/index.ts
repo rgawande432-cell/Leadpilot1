@@ -16,7 +16,7 @@ import { detectExplicitContactEvidence } from "./contact-evidence-policy.js";
 import { evaluateDiscoveryProviderReadiness } from "./discovery-provider-readiness-policy.js";
 import { toSignalDate } from "./signal-date-policy.js";
 import { selectSafeDiscoveryJobBatch } from "./discovery-job-batch-policy.js";
-import { buildDiscoveryRetryQueuePatch } from "./discovery-retry-queue-patch.js";
+import { buildDiscoveryRetryQueuePatch, buildCompletedDiscoveryQueuePatch } from "./discovery-retry-queue-patch.js";
 import { buildDiscoveryRunObservability } from "./discovery-run-observability-policy.js";
 import { sanitizeProviderDiagnostics } from "./provider-diagnostics-policy.js";
 import { buildAdditionalBuyerQueries } from "./additional-buyer-query-policy.js";
@@ -279,7 +279,7 @@ Deno.serve(async(req)=>{
    const failureNote=providerFailed?"Approved customer-post provider did not complete a search. No news or restricted-scraping fallback is used. "+providerErrors.join(" | "):provider==="none"?"No approved public customer-post search provider is connected. Direct enquiry forms and consent-based buyer requests remain available; no public-web prospects are fabricated.":note;
    await admin.from("ai_discovery_runs").update({status:runStatus,completed_at:now,signals_found:newCount,leads_created:0,source_name:provider==="searxng_customer_posts"?(blueskyApproved?"SearXNG + Bluesky customer-authored posts only":searxngCooldown?"SearXNG source cooldown":"SearXNG customer-authored posts only"):provider==="tavily_customer_posts"?(quotaDeferred?"Tavily free-tier search deferred":tavilyCooldown?"Tavily source cooldown":"Tavily customer-authored posts only"):provider==="bluesky_customer_posts"?(blueskyCooldown?"Bluesky source cooldown":"Bluesky customer-authored posts only"):"Scheduled discovery — approved customer-post search not connected",error_summary:providerFailed?failureNote:null}).eq("id",runId);
    const retryDecision=providerFailed?evaluateDiscoveryRetry({jobId:job.id,businessId:biz.id,attempts:Number(job.attempts||1),error:providerErrors.join(" | ")||failureNote,now:Date.now()}):null;
-   const retryQueuePatch=providerFailed?buildDiscoveryRetryQueuePatch(retryDecision,now):{update:{status:"completed",scheduled_at:null,next_retry_at:null,completed_at:now,error_message:null},queueState:"not_needed",createsCrmLead:false,sendsOutreach:false};
+   const retryQueuePatch=providerFailed?buildDiscoveryRetryQueuePatch(retryDecision,now):buildCompletedDiscoveryQueuePatch(now);
    const observability=buildDiscoveryRunObservability({startedAt:started,completedAt:now,attempt:Number(job.attempts||0),queryDiagnostics,providerResults:all.length,publicPosts:candidates.length,qualifiedCandidates:eligible.length,prospectsCreated,providerError:providerErrors.join(" | "),retryDecision,queueState:retryQueuePatch.queueState,searchDiagnostics:searxngStats,sourceDateDiagnostics,qualificationRejectionCounts,duplicatePublicPosts:candidateDedupe.duplicateUrlCount,rejectedPublicPostUrls:candidateDedupe.rejectedUrlCount,locationRejected:qualificationRejectionCounts.source_location_not_found||0});
    report.observability=observability;
    await admin.from("ai_discovery_jobs").update({...retryQueuePatch.update,metadata:{...(job.metadata||{}),report,observability,retry_decision:retryDecision,retry_queue_state:retryQueuePatch.queueState}}).eq("id",job.id);
