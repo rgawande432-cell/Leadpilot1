@@ -15,7 +15,7 @@ import { evaluateDiscoveryRetry } from "./discovery-retry-policy.js";
 import { detectExplicitContactEvidence } from "./contact-evidence-policy.js";
 import { evaluateDiscoveryProviderReadiness } from "./discovery-provider-readiness-policy.js";
 import { toSignalDate } from "./signal-date-policy.js";
-import { selectSafeDiscoveryJobBatch } from "./discovery-job-batch-policy.js";
+import { selectSafeDiscoveryJobBatch, buildRejectedClaimReleasePatch } from "./discovery-job-batch-policy.js";
 import { buildCompletedDiscoveryQueuePatch, buildDiscoveryRetryQueuePatch } from "./discovery-retry-queue-patch.js";
 import { buildDiscoveryRunObservability } from "./discovery-run-observability-policy.js";
 import { sanitizeProviderDiagnostics } from "./provider-diagnostics-policy.js";
@@ -136,6 +136,15 @@ Deno.serve(async(req)=>{
  const claim=await admin.rpc("claim_leadpilot_discovery_jobs",{p_limit:3});if(claim.error)return json({error:claim.error.message},500);
  const batchSelection=selectSafeDiscoveryJobBatch(claim.data,{limit:3});
  const jobs=batchSelection.jobs,reports:any[]=[];
+ const rejectedClaimedJobs=Array.isArray(claim.data)?claim.data.filter((job:any)=>batchSelection.rejected.some((item:any)=>item.jobId===job?.id)):[]; 
+ const rejectedReleaseErrors:string[]=[];
+ await Promise.all(rejectedClaimedJobs.map(async(job:any)=>{
+  const rejection=batchSelection.rejected.find((item:any)=>item.jobId===job?.id);
+  const release=buildRejectedClaimReleasePatch(job,rejection?.reason);
+  const result=await admin.from("ai_discovery_jobs").update(release).eq("id",job.id).eq("status","running");
+  if(result.error)rejectedReleaseErrors.push(String(result.error.message||"claim release failed").slice(0,180));
+ }));
+ if(rejectedReleaseErrors.length)return json({error:"claimed_job_release_failed",count:rejectedReleaseErrors.length},500);
  await Promise.all(jobs.map(async(job:any)=>{
   const started=new Date().toISOString();let runId:string|null=null;
   try{
@@ -330,5 +339,5 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message,observability});
   }
  }));
- return json({success:true,claimed:jobs.length,claim_rejected:batchSelection.rejectedCount,claim_diagnostics:batchSelection.rejected,processed:reports,worker_version:"buyer-intent-engine-v31-safe-multi-business-batches"});
+ return json({success:true,claimed:jobs.length,claim_rejected:batchSelection.rejectedCount,claim_released:rejectedClaimedJobs.length,claim_diagnostics:batchSelection.rejected,processed:reports,worker_version:"buyer-intent-engine-v31-safe-multi-business-batches"});
 });
