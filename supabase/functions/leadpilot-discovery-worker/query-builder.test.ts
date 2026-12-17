@@ -268,7 +268,7 @@ Deno.test("targeted buyer queries do not add B2B supplier or wholesale procureme
  for(const phrase of ["need a supplier","looking for a manufacturer","need a wholesale supplier","looking for a distributor","need a vendor for bulk supply","bulk quotation"]) {
   if(joined.includes(phrase)) throw new Error("B2B procurement lane leaked into B2C discovery: "+phrase);
  }
- if(!joined.includes("looking for")||!joined.includes("request a quote")) throw new Error("General buyer intent lanes are missing");
+ if(queries.length !== 0) throw new Error("B2B supplier/procurement category must be excluded from B2C targeted discovery");
 });
 
 Deno.test("targeted buyer queries do not exclude contractor-hiring demand", () => {
