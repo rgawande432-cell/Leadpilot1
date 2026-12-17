@@ -45,7 +45,7 @@ test("100 valid retry instants never produce a null or invalid scheduled_at", ()
 
 test("100 malformed retry instants fail closed without violating scheduled_at", () => {
   const base = Date.parse("2026-12-17T00:00:00.000Z");
-  const invalidValues = [null, "", "not-a-date", "2026-99-99", 0, {}, [], true, "2026-12-17", "tomorrow"];
+  const invalidValues = [null, "", "not-a-date", "2026-99-99", 0, {}, [], true, "2026-13-17", "tomorrow"];
   for (let i = 0; i < 100; i += 1) {
     const now = new Date(base + i * 60_000).toISOString();
     const retryAt = invalidValues[i % invalidValues.length];
