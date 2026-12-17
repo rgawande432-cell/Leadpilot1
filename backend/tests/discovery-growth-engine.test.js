@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildDiscoveryQueries, chooseBusinessCategory, cleanBusinessTerms, rotateDiscoveryQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 
-test("generic niche label falls back to useful business type", () => assert.equal(chooseBusinessCategory("Service","Real Estate",["construction building","homes","flats","real estate"]), "construction building"));
+test("generic niche label falls back to meaningful business type before service labels", () => assert.equal(chooseBusinessCategory("Service","Real Estate",["construction building","homes","flats","real estate"]), "Real Estate"));
+test("specific niche wins over generic business type and conflicting service labels", () => assert.equal(chooseBusinessCategory("Digital Marketing","Service",["construction building"]), "Digital Marketing"));
 test("generic terms filtered", () => assert.deepEqual(cleanBusinessTerms(["Service","Pune","construction building","homes","flats","real estate"]), ["construction building","homes","flats","real estate"]));
 test("Growth Engine creates up to 25 buyer-intent lanes with local context", () => {
  const category=chooseBusinessCategory("Service","Real Estate",["construction building","homes","flats"]);
