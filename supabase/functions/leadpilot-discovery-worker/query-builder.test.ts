@@ -57,7 +57,7 @@ Deno.test("B2C discovery lanes exclude supplier and manufacturer procurement int
   if (/need a supplier|looking for a manufacturer|seeking a vendor|wholesale supplier|bulk quotation/.test(joined)) {
     throw new Error("B2B procurement lane leaked into B2C discovery");
   }
-  if (!joined.includes("looking for") || !joined.includes("buy OR purchase")) {
+  if (!joined.includes("looking for") || !joined.includes("buy or purchase")) {
     throw new Error("Direct buyer purchase lanes are missing");
   }
 });
@@ -262,13 +262,13 @@ Deno.test("location-aware query rotation retains buyer-only exclusions", () => {
 });
 
 
-Deno.test("targeted buyer queries do not exclude supplier-seeking demand", () => {
+Deno.test("targeted buyer queries do not add B2B supplier or wholesale procurement lanes", () => {
  const queries=buildTargetedPublicPostQueries("industrial supplier", "Pune", ["industrial valves"], []);
  const joined=queries.join(" ").toLowerCase();
- for(const phrase of ["need a supplier","looking for a manufacturer","need a wholesale supplier","looking for a distributor","need a vendor for bulk supply"]) {
-  if(!joined.includes(phrase)) throw new Error("Missing procurement buyer phrase: "+phrase);
+ for(const phrase of ["need a supplier","looking for a manufacturer","need a wholesale supplier","looking for a distributor","need a vendor for bulk supply","bulk quotation"]) {
+  if(joined.includes(phrase)) throw new Error("B2B procurement lane leaked into B2C discovery: "+phrase);
  }
- if(joined.includes("-supplier")||joined.includes("-vendor")) throw new Error("Procurement demand is excluded by a negative term");
+ if(!joined.includes("looking for")||!joined.includes("request a quote")) throw new Error("General buyer intent lanes are missing");
 });
 
 Deno.test("targeted buyer queries do not exclude contractor-hiring demand", () => {
