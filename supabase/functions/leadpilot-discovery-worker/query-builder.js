@@ -61,15 +61,6 @@ function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text)) return [];
  const a=normalizeSearchArea(area);
  const clean=(queries)=>[...new Set(queries.map(q=>String(q).replace(/\s+/g," ").trim()))].slice(0,6);
- if(/real estate|property|flat|apartment|residential|housing/.test(text))
-  return clean([
-   `${a} ("looking to buy a flat" OR "looking for an apartment" OR "need a 2BHK")`,
-   `${a} ("looking for 3BHK" OR "buying a house" OR "flat recommendations")`,
-   `${a} ("budget" OR "under budget") (flat OR apartment OR property) (looking OR buy)`,
-   `${a} ("घर खरीदना है" OR "फ्लैट चाहिए" OR "मकान खरीदना है" OR "घर चाहिए")`,
-   `${a} ("recommend a property" OR "suggest a project" OR "builder recommendation")`,
-   `${a} ("ready to move" OR "resale flat") (looking OR need OR buy)`
-  ]);
  if(/construct|builder|contractor|civil|house|home building|renovat/.test(text))
   return clean([
    `${a} ("looking for a builder" OR "need a contractor" OR "recommend a contractor")`,
@@ -78,6 +69,15 @@ function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
    `${a} ("looking for a civil contractor" OR "need home renovation" OR "renovation contractor")`,
    `${a} ("planning to build my house" OR "want to construct my home")`,
    `${a} ("need a builder" OR "construction work") (recommend OR suggest OR quote)`
+  ]);
+ if(/real estate|property|flat|apartment|residential|housing/.test(text))
+  return clean([
+   `${a} ("looking to buy a flat" OR "looking for an apartment" OR "need a 2BHK")`,
+   `${a} ("looking for 3BHK" OR "buying a house" OR "flat recommendations")`,
+   `${a} ("budget" OR "under budget") (flat OR apartment OR property) (looking OR buy)`,
+   `${a} ("घर खरीदना है" OR "फ्लैट चाहिए" OR "मकान खरीदना है" OR "घर चाहिए")`,
+   `${a} ("recommend a property" OR "suggest a project" OR "builder recommendation")`,
+   `${a} ("ready to move" OR "resale flat") (looking OR need OR buy)`
   ]);
  if(/water purifier|ro purifier|water filter|water treatment/.test(text))
   return clean([
@@ -353,7 +353,8 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency|manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(text)) return [];
  const specific=[...new Set([...(terms||[]),...(services||[]),category].map(v=>String(v||"").trim()).filter(v=>v.length>=3&&!isGenericBusinessTerm(v)))];
- const categoryTerm=String(specific[0]||category||"local service").replace(/"/g,"").trim();
+ const preferredSubject=specific.find(value=>/construct|builder|contractor|civil|house|home building|renovat/i.test(value))||specific[0]||category;
+ const categoryTerm=String(preferredSubject||"local service").replace(/"/g,"").trim();
  let intents=["looking for","need","request a quote","where can I find"];
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
   intents=["need digital marketing","need SEO services","looking for marketing agency","need social media manager"];
