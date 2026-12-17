@@ -19,8 +19,10 @@ BEGIN
     RAISE EXCEPTION 'Refusing to grant CRM access: public.leads must have RLS enabled';
   END IF;
 
-  -- Require an owner predicate in the policy expression that actually
-  -- authorizes each command. UPDATE must constrain both old and new rows.
+  -- Require a permissive policy that applies to authenticated (or PUBLIC),
+  -- with an owner predicate in the expression that authorizes each command.
+  -- UPDATE must constrain both old and new rows. A policy for anon alone
+  -- must never satisfy the authenticated CRM access precondition.
   SELECT array_agg(required.command_name ORDER BY required.command_name)
     INTO v_missing_commands
   FROM (VALUES
@@ -34,6 +36,11 @@ BEGIN
     FROM pg_policy p
     WHERE p.polrelid = 'public.leads'::regclass
       AND p.polcmd = required.policy_command
+      AND p.polpermissive
+      AND (
+        0 = ANY(p.polroles)
+        OR (SELECT r.oid FROM pg_roles r WHERE r.rolname = 'authenticated') = ANY(p.polroles)
+      )
       AND (
         CASE required.policy_command
           WHEN 'r' THEN
