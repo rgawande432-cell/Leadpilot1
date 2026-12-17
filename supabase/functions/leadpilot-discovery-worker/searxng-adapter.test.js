@@ -28,3 +28,51 @@ test("does not expose token in errors", async () => { const secret = "secret-tok
 test("records request count on HTTP response", async () => { const s = {}; await assert.rejects(() => call(new Response("x", { status: 502, headers: { "content-type": "text/plain" } }), s)); assert.equal(s.requestCount, 2); assert.equal(s.lastHttpStatus, 502); assert.equal(s.retryCount, 1); });
 test("does not count rejected content type as success", async () => { const s = {}; await assert.rejects(() => call(new Response("{}", { headers: { "content-type": "text/plain" } }), s)); assert.equal(s.successfulResponseCount || 0, 0); });
 test("keeps successful empty-result counter", async () => { const s = {}; await call(valid(), s); assert.equal(s.successfulResponseCount, 1); assert.equal(s.emptyResponseCount, 1); });
+
+test("keeps raw diagnostics but marks results that violate site/inurl targeting", async () => {
+  const response = new Response(JSON.stringify({ results: [
+    { title: "Need a contractor in Pune", url: "https://x.com/builder_agency", content: "Need a contractor in Pune. Please share a quotation." },
+    { title: "Need a contractor in Pune", url: "https://x.com/customer/status/123", content: "Need a contractor in Pune. Please share a quotation." },
+  ] }), { status: 200, headers: { "content-type": "application/json" } });
+  const stats = {};
+  const rows = await searchSearxngRawResults("Pune need contractor site:x.com inurl:status", base, token, async () => response, stats);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].url.includes("/status/"), true);
+  assert.equal(stats.rejectedQueryTargetCount, 1);
+});
+
+
+const offTargetCases = [
+  ["Pune need a contractor site:x.com inurl:status","https://linkedin.com/posts/a"],
+  ["Pune need a contractor site:x.com inurl:status","https://x.com/customer/profile"],
+  ["Pune need a contractor site:linkedin.com/posts","https://x.com/customer/status/123"],
+  ["Pune need a contractor site:linkedin.com/posts","https://linkedin.com/in/buyer"],
+  ["Pune need a contractor site:quora.com","https://x.com/customer/status/123"],
+  ["Pune need a contractor site:bsky.app/profile inurl:post","https://bsky.app/profile/buyer"],
+  ["Pune need a contractor site:bsky.app/profile/buyer","https://bsky.app/profile/other/post/abc"],
+  ["Pune need a contractor site:quora.com/questions","https://quora.com/profile/buyer"],
+  ["Pune need a contractor site:linkedin.com/posts","https://linkedin.com/feed/update/urn:li:activity:123"],
+  ["Pune need a contractor site:x.com inurl:status","https://twitter.com/customer/status/123"],
+  ["Pune need a contractor site:quora.com/questions","https://business.quora.com/question/buyer"],
+  ["Pune need a contractor site:linkedin.com/posts","https://evil-linkedin.com/posts/buyer"],
+  ["Pune need a contractor site:x.com inurl:status","https://notx.com/customer/status/123"],
+  ["Pune need a contractor site:bsky.app/profile inurl:post","https://x.com/customer/status/123"],
+  ["Pune need a contractor site:linkedin.com/posts","https://linkedin.com/posts-extra/buyer"],
+  ["Pune need a contractor site:x.com inurl:status","https://x.com/customer/status-old/123"],
+  ["Pune need a contractor site:quora.com/questions","https://quora.com/topic/home-services"],
+  ["Pune need a contractor site:bsky.app/profile/buyer","https://bsky.app/profile/other/post/abc"],
+  ["Pune need a contractor site:linkedin.com/posts","https://linkedin.com/company/vendor"],
+  ["Pune need a contractor site:x.com inurl:status","https://x.com/customer"],
+];
+
+for (const [query, url] of offTargetCases) {
+  test(`rejects off-target raw result: ${query} -> ${url}`, async () => {
+    const response = new Response(JSON.stringify({ results: [
+      { title: "Need a contractor in Pune", url, content: "Need a contractor in Pune. Please share a quotation." }
+    ] }), { status: 200, headers: { "content-type": "application/json" } });
+    const stats = {};
+    const rows = await searchSearxngRawResults(query, base, token, async () => response, stats);
+    assert.equal(rows.length, 0);
+    assert.equal(stats.rejectedQueryTargetCount, 1);
+  });
+}

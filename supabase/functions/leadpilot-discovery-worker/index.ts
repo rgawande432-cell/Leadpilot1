@@ -10,7 +10,7 @@ import { calculateLeadPriorityScore } from "./lead-priority-score.js";
 import { summarizeSourceDates } from "./source-date-diagnostics.js";
 import { deduplicatePublicPostCandidates } from "./candidate-dedupe-policy.js";
 import { searchSearxngRawResults } from "./searxng-adapter.js";
-import { parseIndianServiceAreas, matchSourceLocationEvidence } from "./location-evidence-policy.js";
+import { parseIndianServiceAreas, matchSourceLocationEvidence, isNationwideIndiaScope, matchIndiaLocationEvidence } from "./location-evidence-policy.js";
 import { evaluateDiscoveryRetry } from "./discovery-retry-policy.js";
 import { detectExplicitContactEvidence } from "./contact-evidence-policy.js";
 import { evaluateDiscoveryProviderReadiness } from "./discovery-provider-readiness-policy.js";
@@ -21,6 +21,7 @@ import { buildDiscoveryRunObservability } from "./discovery-run-observability-po
 import { sanitizeProviderDiagnostics } from "./provider-diagnostics-policy.js";
 import { buildAdditionalBuyerQueries } from "./additional-buyer-query-policy.js";
 import { filterOpportunityRadarEvidence } from "./opportunity-radar-evidence-policy.js";
+import { normalizeAiAnalysis } from "./ai-analysis-policy.js";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-leadpilot-worker-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -64,7 +65,7 @@ async function aiAnalyze(items:any[],business:any,area:string){
   const payload=items.slice(0,12).map((x,i)=>({id:i,title:x.title,description:x.description||"",domain:x.domain||"",url:x.url}));
   const response=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},signal:controller.signal,body:JSON.stringify({model,instructions:"Classify public social/community posts for a local business. A qualifying candidate must be an individual or prospective customer speaking in their own voice about a need for this business category: asking to buy, hire, find a provider, request a quotation, compare a budget, get a recommendation, or source relevant products from a supplier, vendor, manufacturer, wholesaler, distributor, or stockist. A buyer explicitly seeking a supplier, vendor, or manufacturer for the business's relevant products is valid demand; do not reject a post solely because it uses supplier/vendor wording. Exclude news, articles, blogs, directories, product pages, shopping guides, business promotions, seller advertisements, businesses promoting themselves as suppliers/vendors/manufacturers, subcontractor or labour recruitment, tenders, job hiring, and general research. Do not infer a person, phone, email, purchase, or consent. Never classify a seller promoting their own business as a buyer. Return JSON items [{id,relevance_score 0-100,intent_type explicit|question|research,summary,reason}]. A public post is only a potential buyer signal, never a confirmed enquiry or verified lead. Ground every judgement in the supplied post text.",input:JSON.stringify({business:{name:business.name,type:business.business_type,niche:business.niche,services:business.services},area,results:payload}),max_output_tokens:900})});
   if(!response.ok)return null;const body=await response.json();const text=(Array.isArray(body.output)?body.output:[]).flatMap((o:any)=>Array.isArray(o.content)?o.content:[]).filter((c:any)=>c.type==="output_text").map((c:any)=>c.text||"").join("").trim();if(!text)return null;
-  const parsed=JSON.parse(text);return Array.isArray(parsed.items)?parsed.items:null;
+  const parsed=JSON.parse(text);return normalizeAiAnalysis(parsed?.items, payload.length);
  }catch{return null;}finally{clearTimeout(timer);}
 }
 async function createDailyDraft(admin:any,biz:any,area:string,category:string,candidates:any[]){
@@ -170,7 +171,7 @@ Deno.serve(async(req)=>{
      const lastGlobalSuccess=globalHealth.data?.last_success_at?Date.parse(globalHealth.data.last_success_at):0;
      quotaDeferred=!!globalHealth.error||(!!lastGlobalSuccess&&Date.now()-lastGlobalSuccess<60*60*1000);
      if(globalHealth.error)quotaDeferredReason="Shared free-tier usage check unavailable; search paused to protect quota.";else if(quotaDeferred)quotaDeferredReason="Shared free-tier hourly limit reached; no search credits spent this run.";
-     if(tavilyApproved&&!tavilyCooldown&&!quotaDeferred){const platformQuery="(site:facebook.com/groups/ OR site:linkedin.com/posts/ OR site:x.com/ OR site:instagram.com/p/ OR site:quora.com/) ";try{const results=await searchTavilyCustomerPosts(platformQuery+queries[0]);all.push(...results);tavilySuccess++;queryDiagnostics.push({provider:"tavily_search",query:queries[0],returned:results.length,status:"success"});}catch(e){tavilyFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"tavily_search",query:queries[0],returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("tavily_search: "+message);}}else{queryDiagnostics.push({provider:"tavily_search",status:tavilyCooldown?"cooldown":"skipped",returned:0});}
+     if(tavilyApproved&&!tavilyCooldown&&!quotaDeferred){const platformQuery="(site:linkedin.com/posts/ OR site:x.com inurl:status OR site:quora.com OR site:bsky.app/profile inurl:post) ";try{const results=await searchTavilyCustomerPosts(platformQuery+queries[0]);all.push(...results);tavilySuccess++;queryDiagnostics.push({provider:"tavily_search",query:queries[0],returned:results.length,status:"success"});}catch(e){tavilyFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"tavily_search",query:queries[0],returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("tavily_search: "+message);}}else{queryDiagnostics.push({provider:"tavily_search",status:tavilyCooldown?"cooldown":"skipped",returned:0});}
     }
     if(blueskyApproved){
      const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","bluesky_public_search").maybeSingle();
@@ -233,8 +234,10 @@ Deno.serve(async(req)=>{
    for(let i=0;i<candidates.length;i++){
     const item=candidates[i],evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000),heur=classify(evidence,terms,area,item.date,false),aiItem=ai?.find((x:any)=>Number(x.id)===i);
     const intent=heur.intent,heuristicScore=Math.round(Math.max(0,Math.min(100,heur.score))),matched=heur.matched;
-    const locationEvidence=matchSourceLocationEvidence([item.title,item.description].filter(Boolean).join(" "),configuredServiceAreas);
-    if(configuredServiceAreas.length&&!locationEvidence.matched){qualificationRejectionCounts.source_location_not_found=(qualificationRejectionCounts.source_location_not_found||0)+1;continue;}
+    const sourceLocationText=[item.title,item.description].filter(Boolean).join(" ");
+    const nationwideIndia=isNationwideIndiaScope(area);
+    const locationEvidence=nationwideIndia?matchIndiaLocationEvidence(sourceLocationText):matchSourceLocationEvidence(sourceLocationText,configuredServiceAreas);
+    if((nationwideIndia||configuredServiceAreas.length)&&!locationEvidence.matched){const reason=nationwideIndia?"india_location_evidence_not_found":"source_location_not_found";qualificationRejectionCounts[reason]=(qualificationRejectionCounts[reason]||0)+1;continue;}
     // AI enrichment is conservative: it may lower a heuristic score, never promote a weak signal.
     const aiRelevance=Number(aiItem?.relevance_score);
     const qualificationScore=Number.isFinite(aiRelevance)?Math.min(heuristicScore,Math.max(0,Math.min(100,Math.round(aiRelevance)))):heuristicScore;
@@ -279,10 +282,10 @@ Deno.serve(async(req)=>{
    const failureNote=providerFailed?"Approved customer-post provider did not complete a search. No news or restricted-scraping fallback is used. "+providerErrors.join(" | "):provider==="none"?"No approved public customer-post search provider is connected. Direct enquiry forms and consent-based buyer requests remain available; no public-web prospects are fabricated.":note;
    await admin.from("ai_discovery_runs").update({status:runStatus,completed_at:now,signals_found:newCount,leads_created:0,source_name:provider==="searxng_customer_posts"?(blueskyApproved?"SearXNG + Bluesky customer-authored posts only":searxngCooldown?"SearXNG source cooldown":"SearXNG customer-authored posts only"):provider==="tavily_customer_posts"?(quotaDeferred?"Tavily free-tier search deferred":tavilyCooldown?"Tavily source cooldown":"Tavily customer-authored posts only"):provider==="bluesky_customer_posts"?(blueskyCooldown?"Bluesky source cooldown":"Bluesky customer-authored posts only"):"Scheduled discovery — approved customer-post search not connected",error_summary:providerFailed?failureNote:null}).eq("id",runId);
    const retryDecision=providerFailed?evaluateDiscoveryRetry({jobId:job.id,businessId:biz.id,attempts:Number(job.attempts||1),error:providerErrors.join(" | ")||failureNote,now:Date.now()}):null;
-   const retryQueuePatch=providerFailed?buildDiscoveryRetryQueuePatch(retryDecision,now):{update:{status:"completed",scheduled_at:null,next_retry_at:null,completed_at:now,error_message:null},queueState:"not_needed",createsCrmLead:false,sendsOutreach:false};
+   const retryQueuePatch=providerFailed?buildDiscoveryRetryQueuePatch(retryDecision,now):{update:{status:"completed",scheduled_at:now,next_retry_at:null,completed_at:now,error_message:null},queueState:"not_needed",createsCrmLead:false,sendsOutreach:false};
    const observability=buildDiscoveryRunObservability({startedAt:started,completedAt:now,attempt:Number(job.attempts||0),queryDiagnostics,providerResults:all.length,publicPosts:candidates.length,qualifiedCandidates:eligible.length,prospectsCreated,providerError:providerErrors.join(" | "),retryDecision,queueState:retryQueuePatch.queueState,searchDiagnostics:searxngStats,sourceDateDiagnostics,qualificationRejectionCounts,duplicatePublicPosts:candidateDedupe.duplicateUrlCount,rejectedPublicPostUrls:candidateDedupe.rejectedUrlCount,locationRejected:qualificationRejectionCounts.source_location_not_found||0});
    report.observability=observability;
-   await admin.from("ai_discovery_jobs").update({...retryQueuePatch.update,metadata:{...(job.metadata||{}),report,observability,retry_decision:retryDecision,retry_queue_state:retryQueuePatch.queueState}}).eq("id",job.id);
+   const jobUpdate=await admin.from("ai_discovery_jobs").update({...retryQueuePatch.update,metadata:{...(job.metadata||{}),report,observability,retry_decision:retryDecision,retry_queue_state:retryQueuePatch.queueState}}).eq("id",job.id);if(jobUpdate.error)throw jobUpdate.error;
    reports.push({job_id:job.id,run_id:runId,report,status:runStatus});
   }catch(e){
    const message=e instanceof Error?e.message:String(e),now=new Date().toISOString();

@@ -47,15 +47,21 @@ export function expandBuyerTerms(category,terms=[],services=[]){
 }
 export function normalizeSearchArea(area){
  const indiaStates=new Set(["andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat","haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh","maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab","rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh","uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry"]);
- const targets=String(area||"India").split(/[;|]/).map(value=>value.trim()).filter(Boolean);
- const normalized=targets.map(target=>{
-  const parts=target.split(",").map(part=>part.trim()).filter(Boolean);
+ const locations=String(area||"India").split(/[;|]/).map(value=>{
+  const parts=value.split(",").map(part=>part.trim()).filter(Boolean);
   const localParts=parts.filter(part=>!["india","bharat"].includes(part.toLowerCase())&&!indiaStates.has(part.toLowerCase()));
   return (localParts.slice(0,2).join(" ")||parts[0]||"India").replace(/\s+/g," ").trim();
  }).filter(Boolean);
- const unique=[...new Set(normalized)];
+ const unique=[...new Set(locations)];
  return unique.length>1?"("+unique.map(value=>'"'+value.replace(/"/g,"")+'"').join(" OR ")+")":unique[0]||"India";
 }
+const INDIA_NATIONWIDE_ALIASES = new Set(["india","bharat","all india","pan india","pan-india","india wide","india-wide","nationwide india"]);
+const INDIA_DISCOVERY_CITIES = ["Mumbai","Delhi","New Delhi","Bengaluru","Chennai","Hyderabad","Kolkata","Ahmedabad","Pune","Jaipur","Lucknow","Surat","Kanpur","Nagpur","Indore","Bhopal","Patna","Vadodara","Ghaziabad","Ludhiana","Agra","Nashik","Faridabad","Meerut","Rajkot","Varanasi","Srinagar","Aurangabad","Dhanbad","Amritsar","Allahabad","Ranchi","Howrah","Coimbatore","Jabalpur","Gwalior","Vijayawada","Jodhpur","Madurai","Raipur","Kota","Guwahati","Chandigarh","Thiruvananthapuram","Mysuru","Noida","Gurugram","Visakhapatnam","Kochi","Mangalore"];
+const isNationwideIndiaArea = (value) => INDIA_NATIONWIDE_ALIASES.has(String(value || "").trim().toLowerCase());
+const expandIndiaNationwideTargets = (values) => {
+ const input = Array.isArray(values) ? values : [values];
+ return [...new Set(input.flatMap((value) => isNationwideIndiaArea(value) ? INDIA_DISCOVERY_CITIES : [value]).map(value => String(value || "").trim()).filter(Boolean))];
+};
 function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
  const a=normalizeSearchArea(area);
@@ -146,7 +152,7 @@ function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
  ]);
 }
 export function buildBlueskyPostQueries(category, area, terms = [], services = []) {
- const targets = String(area || "India").split(/[;|]/).map(value => normalizeSearchArea(value)).filter(Boolean);
+ const targets = expandIndiaNationwideTargets(String(area || "India").split(/[;|]/).map(value => normalizeSearchArea(value)).filter(Boolean));
  const context = [category, ...(terms || []), ...(services || [])].map(value => String(value || "").toLowerCase()).join(" ");
  const subject = cleanBusinessTerms([...(terms || []), ...(services || []), category])[0] || "local service";
  let intents = [
@@ -225,18 +231,21 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  return [...new Set(queries)];
 }
 export function buildPublicPostQueries(category,area,terms=[],services=[]){
- const targets=String(area||"India").split(/[;|]/).map(value=>value.trim()).filter(Boolean);
+ const targets=expandIndiaNationwideTargets(String(area||"India").split(/[;|]/).map(value=>value.trim()).filter(Boolean));
  const queries=targets.flatMap(target=>buildPublicPostQueriesForArea(category,normalizeSearchArea(target),terms,services));
  return [...new Set(queries)].slice(0,Math.max(6,targets.length*6));
 }
 export function rotateLocationCoverageQueries(queries,area,seed=0,limit=6){
- const targets=String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean);
+ const rawTargets=String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean);
+ const nationwide=rawTargets.some(isNationwideIndiaArea);
+ const targets=expandIndiaNationwideTargets(rawTargets);
  const list=Array.isArray(queries)?queries:[];
  if(!targets.length)return rotateDiscoveryQueries(list,seed,limit);
  const groups=targets.map(target=>list.filter(query=>String(query||"").toLowerCase().replace(/^["\']|["\'](?=\s)/g, "").startsWith(target.toLowerCase()+" ")));
  const start=Math.abs(Number(seed)||0)%Math.max(1,groups.length);
  const selected=[];
- for(let i=0;i<groups.length;i++){
+ const groupCount=nationwide?Math.min(groups.length,Math.max(1,Number(limit)||6)):groups.length;
+ for(let i=0;i<groupCount;i++){
   const group=groups[(start+i)%groups.length];
   if(group.length)selected.push(group[(start+i)%group.length]);
  }
@@ -346,7 +355,7 @@ function regionalBuyerIntents(subject) {
 }
 
 export function buildTargetedPublicPostQueries(category, area, terms = [], services = []) {
- const targets=String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean);
+ const targets=expandIndiaNationwideTargets(String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean));
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
  const specific=[...new Set([...(terms||[]),...(services||[]),category].map(v=>String(v||"").trim()).filter(v=>v.length>=3&&!isGenericBusinessTerm(v)))];
  const categoryTerm=String(specific[0]||category||"local service").replace(/"/g,"").trim();
@@ -402,7 +411,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  intents=[...intents,...regionalBuyerIntents(categoryTerm)];
  const exclusions="-jobs -careers -vacancies -recruitment -testimonial -completed -portfolio -project-update -inauguration";
  const queries=[];
- const hosts=["site:linkedin.com/posts","site:x.com","site:quora.com","site:bsky.app/profile"];
+ const hosts=["site:linkedin.com/posts","site:x.com inurl:status","site:quora.com","site:bsky.app/profile inurl:post"];
  for(const target of targets){
   const location='"'+target.replace(/"/g,"")+'"';
   for(const intent of intents){
@@ -447,8 +456,10 @@ export function scorePublicPostQueryIntent(query){
 export function selectBalancedPublicPostSearchQueries(queries,seed=0,hostsLimit=4){
  const list=Array.isArray(queries)?queries.filter(query=>typeof query==="string"&&query.trim()):[];
  const hosts=["linkedin.com/posts","x.com","quora.com","bsky.app/profile"];
- const normalizedSeed=Math.floor(Math.abs(Number(seed)||0));
- const limit=Math.max(0,Math.min(hosts.length,Math.floor(Number(hostsLimit)||0)));
+ const numericSeed=Number(seed);
+ const normalizedSeed=Number.isFinite(numericSeed)?Math.abs(Math.trunc(numericSeed)):0;
+ const numericLimit=Number(hostsLimit);
+ const limit=Number.isFinite(numericLimit)?Math.max(0,Math.min(hosts.length,Math.floor(numericLimit))):0;
  if(!list.length||!limit)return[];
  const locationPrefixes=[...new Set(list.map(query=>String(query||"").match(/^"([^"]+)"\s/)?.[1]).filter(Boolean))];
  const locationIndex=locationPrefixes.length?Math.floor(normalizedSeed/hosts.length)%locationPrefixes.length:0;
@@ -457,13 +468,15 @@ export function selectBalancedPublicPostSearchQueries(queries,seed=0,hostsLimit=
  for(let offset=0;offset<hosts.length&&selected.length<limit;offset++){
   const host=hosts[(offset+normalizedSeed)%hosts.length];
   const hostMatches=list.filter(query=>String(query||"").toLowerCase().includes("site:"+host));
-  const matches=selectedLocation?hostMatches.filter(query=>String(query||"").startsWith('"'+selectedLocation+'" ')):hostMatches;
-  const pool=matches.length?matches:hostMatches;
+  // Never fall back to a different locality: a smaller, correctly scoped scan
+  // is safer than silently mixing location targets in one discovery run.
+  const pool=selectedLocation?hostMatches.filter(query=>String(query||"").startsWith('"'+selectedLocation+'" ')):hostMatches;
   if(!pool.length)continue;
   const ranked=pool.map(query=>({query,score:scorePublicPostQueryIntent(query)}));
   const bestScore=Math.max(...ranked.map(item=>item.score));
   const best=ranked.filter(item=>item.score===bestScore).map(item=>item.query);
-  selected.push(best[Math.floor(normalizedSeed/hosts.length)%best.length]);
+  const query=best[Math.floor(normalizedSeed/hosts.length)%best.length];
+  if(!selected.includes(query))selected.push(query);
  }
  return selected;
 }
@@ -471,13 +484,15 @@ export function selectPublicPostSearchQueries(queries, seed=0, limit=2){
  const list=Array.isArray(queries)?queries:[];
  const sitePattern=/site:(?:quora\.com|linkedin\.com\/posts|x\.com|bsky\.app\/profile)/i;
  const targeted=list.filter(query=>sitePattern.test(String(query||"")));
+ // Scoped scans must not spend the remaining search budget on broad queries:
+ // broad fallbacks reintroduce profiles, directories and unrelated pages.
  const source=targeted.length?targeted:list;
  if(!source.length)return[];
- const start=Math.abs(Number(seed)||0)%source.length;
+ const requested=Number(limit);
+ const cap=Number.isFinite(requested)?Math.max(0,Math.floor(requested)):2;
+ if(cap===0)return[];
+ const numericSeed=Number(seed);
+ const start=(Number.isFinite(numericSeed)?Math.abs(Math.trunc(numericSeed)):0)%source.length;
  const rotated=[...source.slice(start),...source.slice(0,start)];
- const selected=rotated.slice(0,Math.max(1,Math.min(Number(limit)||2,source.length)));
- if(selected.length<limit){
-  for(const query of list){if(selected.length>=limit)break;if(!selected.includes(query))selected.push(query);}
- }
- return selected;
+ return rotated.slice(0,Math.min(cap,source.length));
 }

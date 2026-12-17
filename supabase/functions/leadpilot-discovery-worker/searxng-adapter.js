@@ -1,4 +1,5 @@
 import { isPublicCustomerPostUrl } from "./public-customer-post-policy.js";
+import { matchesSearchQueryTarget } from "./query-target-policy.js";
 
 const X_SNOWFLAKE_EPOCH_MS = 1288834974657;
 
@@ -227,7 +228,7 @@ export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fe
       return null;
     }
     const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
-    if (parsed.protocol !== "https:" || host === "facebook.com" || host.endsWith(".facebook.com") || host === "instagram.com" || host.endsWith(".instagram.com") || UNSAFE_HOST_PATTERN.test(host) || !isPublicCustomerPostUrl(parsed.href)) {
+    if (parsed.protocol !== "https:" || host === "facebook.com" || host.endsWith(".facebook.com") || host === "instagram.com" || host.endsWith(".instagram.com") || UNSAFE_HOST_PATTERN.test(host) || !isPublicCustomerPostUrl(parsed.href) || !matchesSearchQueryTarget(query, parsed.href)) {
       if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1;
       return null;
     }
@@ -250,6 +251,7 @@ export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fe
       domain: host,
       provider: "searxng_self_hosted",
       query: String(query).slice(0, 450),
+      queryTargetMatch: matchesSearchQueryTarget(query, parsed.href),
     };
   }).filter(Boolean).slice(0, 20);
 }
@@ -276,6 +278,10 @@ export async function searchSearxngRawResults(query, baseUrl, accessToken, fetch
     }
 
     const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    if (!matchesSearchQueryTarget(query, parsed.href)) {
+      if (stats) stats.rejectedQueryTargetCount = Number(stats.rejectedQueryTargetCount || 0) + 1;
+      return null;
+    }
     const isPost = isPublicCustomerPostUrl(parsed.href);
     if (stats) {
       if (isPost) stats.publicPostResultCount = Number(stats.publicPostResultCount || 0) + 1;
@@ -320,6 +326,7 @@ export async function searchSearxngRawResults(query, baseUrl, accessToken, fetch
       domain: host,
       provider: "searxng_self_hosted",
       query: String(query).slice(0, 450),
+      queryTargetMatch: matchesSearchQueryTarget(query, parsed.href),
     };
   }).filter(Boolean).slice(0, 20);
 }
