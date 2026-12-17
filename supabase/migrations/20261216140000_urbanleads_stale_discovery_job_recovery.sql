@@ -79,7 +79,8 @@ comment on function public.recover_stale_leadpilot_discovery_jobs(integer, integ
 
 
 -- Reconcile historical watchdog failures only when exactly one completed run
--- matches the same business/config and the worker's recorded start time.
+-- matches the same business/config and the worker's recorded start time, and
+-- that completed run is not shared by another watchdog-failed job.
 -- This function is explicit and service-role-only; migration application does not run it.
 create or replace function public.reconcile_completed_leadpilot_discovery_jobs(
   p_limit integer default 200
@@ -112,6 +113,18 @@ begin
           and candidate.completed_at is not null
           and candidate.started_at >= j.started_at - interval '5 seconds'
           and candidate.started_at <= j.started_at + interval '2 minutes'
+          -- A single completed run must not be attributed to two failed jobs.
+          and (
+            select count(*)
+            from public.ai_discovery_jobs competing
+            where competing.status = 'failed'
+              and competing.error_message like '%Self-heal watchdog: retry limit reached%'
+              and competing.started_at is not null
+              and competing.business_id = j.business_id
+              and competing.config_id = j.config_id
+              and candidate.started_at >= competing.started_at - interval '5 seconds'
+              and candidate.started_at <= competing.started_at + interval '2 minutes'
+          ) = 1
       ) = 1
     order by j.started_at asc
     limit v_limit
@@ -132,6 +145,17 @@ begin
         and r.completed_at is not null
         and r.started_at >= l.started_at - interval '5 seconds'
         and r.started_at <= l.started_at + interval '2 minutes'
+        and (
+          select count(*)
+          from public.ai_discovery_jobs competing
+          where competing.status = 'failed'
+            and competing.error_message like '%Self-heal watchdog: retry limit reached%'
+            and competing.started_at is not null
+            and competing.business_id = l.business_id
+            and competing.config_id = l.config_id
+            and r.started_at >= competing.started_at - interval '5 seconds'
+            and r.started_at <= competing.started_at + interval '2 minutes'
+        ) = 1
     ) m
     where m.match_count = 1
   ),
@@ -177,4 +201,4 @@ revoke all on function public.reconcile_completed_leadpilot_discovery_jobs(integ
 grant execute on function public.reconcile_completed_leadpilot_discovery_jobs(integer) to service_role;
 
 comment on function public.reconcile_completed_leadpilot_discovery_jobs(integer) is
-  'Reconciles only watchdog-failed discovery jobs with exactly one completed run matching business, config and start time. Service-role only; never creates CRM leads or sends outreach.';
+  'Reconciles only watchdog-failed discovery jobs with exactly one completed run matching business, config and start time, where the run is not shared by another watchdog-failed job. Service-role only; never creates CRM leads or sends outreach.';
