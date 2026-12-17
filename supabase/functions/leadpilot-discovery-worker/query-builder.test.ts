@@ -51,12 +51,14 @@ Deno.test("location evidence requires locality and city, but ignores state name"
   }
 });
 
-Deno.test("universal discovery lanes retain buyers seeking suppliers and manufacturers", () => {
+Deno.test("B2C discovery lanes exclude supplier and manufacturer procurement intent", () => {
   const queries = buildDiscoveryQueries("industrial valves", "Pune, Maharashtra", ["industrial valves"]);
-  const supplierLane = queries.find((query) => /need a supplier|looking for a manufacturer|seeking a vendor/i.test(query));
-  if (!supplierLane) throw new Error("Supplier-seeking buyer lane is missing");
-  if (/-supplier|-vendor/.test(supplierLane)) {
-    throw new Error("Supplier-seeking buyer lane is incorrectly excluded");
+  const joined = queries.join(" ").toLowerCase();
+  if (/need a supplier|looking for a manufacturer|seeking a vendor|wholesale supplier|bulk quotation/.test(joined)) {
+    throw new Error("B2B procurement lane leaked into B2C discovery");
+  }
+  if (!joined.includes("looking for") || !joined.includes("buy OR purchase")) {
+    throw new Error("Direct buyer purchase lanes are missing");
   }
 });
 
