@@ -47,13 +47,17 @@ test("production discovery worker actually uses the targeted query builder", () 
 });
 
 
-test("supplier-seeking buyer queries are included for wholesale and manufacturing businesses", () => {
+test("industrial categories do not add B2B supplier and bulk-procurement query lanes", () => {
   const queries = buildTargetedPublicPostQueries(
     "Industrial Manufacturing",
     "Pune, Maharashtra, India",
     ["industrial parts", "supplier", "bulk order", "manufacturer"],
     [],
   );
-  assert.ok(queries.some(q => q.includes('need a supplier')));
-  assert.ok(queries.some(q => q.includes('looking for a manufacturer')));
+  const joined = queries.join(" ").toLowerCase();
+  for (const phrase of ["need a supplier", "looking for a manufacturer", "need a wholesale supplier", "request a bulk quotation", "looking for a distributor", "need a vendor for bulk supply"]) {
+    assert.ok(!joined.includes(phrase), "B2B procurement lane leaked: " + phrase);
+  }
+  assert.ok(joined.includes("looking for"));
+  assert.ok(joined.includes("request a quote"));
 });
