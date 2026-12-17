@@ -58,3 +58,9 @@ export function evaluateSourceHealth(health, now = Date.now()) {
     lastCheckedValid: Number.isFinite(checked) && checked <= Number(now),
   };
 }
+
+/** Persist source health only when the provider was actually queried. */
+export function shouldPersistSourceRunStatus(enabled, coolingDown, successes, failures) {
+  if (!enabled || coolingDown) return false;
+  return safeCount(successes) + safeCount(failures) > 0;
+}
