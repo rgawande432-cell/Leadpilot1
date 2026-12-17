@@ -39,11 +39,9 @@ test("search area strips state/country noise while retaining a neighborhood and 
  assert.equal(normalizeSearchArea("Kothrud, Pune, Maharashtra, India"),"Kothrud Pune");
  assert.equal(normalizeSearchArea("Pune"),"Pune");
 });
-test("public-post search phrases use normalized location, not exact full-address matching",()=>{
+test("B2B marketing search phrases are excluded regardless of address normalization",()=>{
  const terms=expandBuyerTerms("Digital Marketing",["digital marketing"],["SEO"]);
- const queries=buildPublicPostQueries("Digital Marketing","Pune, Maharashtra, India",terms,["SEO"]);
- assert.ok(queries.every(q=>q.startsWith("Pune ")));
- assert.ok(queries.some(q=>q.includes("looking for SEO help")));
+ assert.deepEqual(buildPublicPostQueries("Digital Marketing","Pune, Maharashtra, India",terms,["SEO"]),[]);
 });
 
 test("multiple target locations are searched together and normalized independently",()=>{
@@ -88,11 +86,9 @@ test("Bluesky search uses plain buyer-intent text instead of web-search operator
  assert.ok(queries.every(query => !/\bOR\b/i.test(query) && !/\bsite:/i.test(query) && !/[()]/.test(query)));
 });
 
-test("Bluesky query lanes remain category-specific and cover every configured location", () => {
+test("Bluesky excludes B2B marketing categories while retaining B2C product lanes", () => {
  const marketing = buildBlueskyPostQueries("Digital Marketing", "Pune;Mumbai", ["digital marketing", "SEO"], ["social media marketing"]);
- assert.ok(marketing.some(query => query.startsWith("Pune ") && query.includes("looking for a digital marketing agency for my business")));
- assert.ok(marketing.some(query => query.startsWith("Mumbai ") && query.includes("need an SEO expert for my business")));
- assert.ok(marketing.every(query => query.length <= 180));
+ assert.deepEqual(marketing, []);
  const footwear = buildBlueskyPostQueries("Footwear", "Pune", ["footwear"], []);
  assert.ok(footwear.some(query => query.includes("looking to buy running shoes")));
 });
