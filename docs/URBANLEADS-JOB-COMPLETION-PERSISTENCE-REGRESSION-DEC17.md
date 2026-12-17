@@ -2,7 +2,9 @@
 
 ## Production evidence
 
-A read-only production log audit correlated all 176 watchdog-terminalized discovery jobs with completed discovery runs. PostgreSQL recorded SQLSTATE `23502` for the worker's `ai_discovery_jobs` completion update: `scheduled_at` was set to NULL despite the column's NOT NULL constraint.
+The initial read-only production audit correlated 176 watchdog-terminalized discovery jobs with completed discovery runs. A newer read-only snapshot supersedes that count: 213 failed jobs total, with 196 having exactly one matching completed run and 17 having no matching completed run; four jobs were still running at that snapshot. The 17 unmatched jobs are excluded from reconciliation.
+
+PostgreSQL recorded SQLSTATE `23502` for the worker's `ai_discovery_jobs` completion update: `scheduled_at` was set to NULL despite the column's NOT NULL constraint.
 
 The production worker ignored the Supabase job-update error. The run row had already been marked completed, while the job remained running until the watchdog terminalized it. The function request still returned HTTP 200, so HTTP status alone did not prove that the job was persisted as completed.
 
@@ -24,8 +26,8 @@ The previous recovery migration defaulted to 20 minutes while the production sel
 
 ## Historical failure reconciliation prepared
 
-A read-only production query found exactly one completed run for each of the 176 watchdog-failed jobs when matching business ID, config ID and the job start time within a narrow two-minute window. The migration now defines a separate service-role-only reconciliation RPC. It only updates watchdog-failed jobs with exactly one completed run match, uses row locks with `SKIP LOCKED`, is batch-bounded, preserves the existing non-null `scheduled_at`, and records the matched run ID in low-PII metadata. It cannot create CRM leads or send outreach. The function is not invoked by the migration and has not been run in production.
+The reconciliation RPC is restricted to watchdog-failed jobs with exactly one completed run matching business ID, config ID, and a narrow start-time window. It uses row locks with `SKIP LOCKED`, is batch-bounded, preserves the existing non-null `scheduled_at`, and records the matched run ID in low-PII metadata. It cannot create CRM leads or send outreach. The latest read-only audit identified 196 eligible unique matches; 17 failed jobs have no matching completed run and are intentionally excluded. The function is not invoked by the migration and has not been run in production.
 
-## Operational boundary
+## Verification and operational boundary
 
-This branch contains worker code, additive SQL migration functions, regression tests, and documentation. The migration has not been applied; its reconciliation RPC has not been executed. No production database writes, worker deployment, merge, or outreach occurred. Production remains on the older worker until the pending changes are explicitly approved and deployed.
+Latest PR #122 head `4f6d54bb7a24f0ddac6e15c343583151fb785286` passed GitHub Actions run #2801; its Vercel preview is READY. The migration has not been applied; its reconciliation RPC has not been executed. No production database writes, worker deployment, merge, or outreach occurred. Production remains on the older worker until the pending changes are explicitly approved and deployed.
