@@ -1,0 +1,24 @@
+name: UrbanLeads PR114 Deno Type Check
+
+on:
+  push:
+    branches:
+      - urbanleads-next-provider-yield-dec16
+    paths:
+      - "supabase/functions/**"
+      - ".github/workflows/urbanleads-pr114-deno-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  edge-functions-deno-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check discovery worker and dependent Edge Functions
+        run: deno check supabase/functions/content-generation/index.ts supabase/functions/public-intent-search/index.ts supabase/functions/provider-status/index.ts supabase/functions/leadpilot-discovery-worker/index.ts supabase/functions/process-discovery-scan/index.ts supabase/functions/submit-lead/index.ts supabase/functions/buyer-request/index.ts
