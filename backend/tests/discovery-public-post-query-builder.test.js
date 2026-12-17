@@ -2,11 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildBlueskyPostQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, expandBuyerTerms, normalizeSearchArea, queryCoversTargetArea, rotateLocationCoverageQueries, scorePublicPostQueryIntent, selectBalancedPublicPostSearchQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 
-test("digital marketing scans include local buyer phrases and service synonyms",()=>{
+test("B2B digital marketing categories keep their synonyms but never create B2C lead searches",()=>{
  const terms=expandBuyerTerms("Digital Marketing",["digital marketing","lead generation"],["social media marketing"]);
- const queries=buildPublicPostQueries("Digital Marketing","Pune",terms,["social media marketing"]);
- assert.ok(queries.some(q=>q.includes("looking for a digital marketing agency")));
  for(const expected of ["marketing agency","seo","social media manager","google ads"])assert.ok(terms.includes(expected));
+ assert.deepEqual(buildPublicPostQueries("Digital Marketing","Pune",terms,["social media marketing"]),[]);
 });
 
 test("construction scans include homeowner and contractor phrases",()=>{
@@ -40,11 +39,9 @@ test("search area strips state/country noise while retaining a neighborhood and 
  assert.equal(normalizeSearchArea("Kothrud, Pune, Maharashtra, India"),"Kothrud Pune");
  assert.equal(normalizeSearchArea("Pune"),"Pune");
 });
-test("public-post search phrases use normalized location, not exact full-address matching",()=>{
+test("B2B marketing search phrases are excluded regardless of address normalization",()=>{
  const terms=expandBuyerTerms("Digital Marketing",["digital marketing"],["SEO"]);
- const queries=buildPublicPostQueries("Digital Marketing","Pune, Maharashtra, India",terms,["SEO"]);
- assert.ok(queries.every(q=>q.startsWith("Pune ")));
- assert.ok(queries.some(q=>q.includes("looking for SEO help")));
+ assert.deepEqual(buildPublicPostQueries("Digital Marketing","Pune, Maharashtra, India",terms,["SEO"]),[]);
 });
 
 test("multiple target locations are searched together and normalized independently",()=>{
@@ -89,11 +86,9 @@ test("Bluesky search uses plain buyer-intent text instead of web-search operator
  assert.ok(queries.every(query => !/\bOR\b/i.test(query) && !/\bsite:/i.test(query) && !/[()]/.test(query)));
 });
 
-test("Bluesky query lanes remain category-specific and cover every configured location", () => {
+test("Bluesky excludes B2B marketing categories while retaining B2C product lanes", () => {
  const marketing = buildBlueskyPostQueries("Digital Marketing", "Pune;Mumbai", ["digital marketing", "SEO"], ["social media marketing"]);
- assert.ok(marketing.some(query => query.startsWith("Pune ") && query.includes("looking for a digital marketing agency for my business")));
- assert.ok(marketing.some(query => query.startsWith("Mumbai ") && query.includes("need an SEO expert for my business")));
- assert.ok(marketing.every(query => query.length <= 180));
+ assert.deepEqual(marketing, []);
  const footwear = buildBlueskyPostQueries("Footwear", "Pune", ["footwear"], []);
  assert.ok(footwear.some(query => query.includes("looking to buy running shoes")));
 });
@@ -460,5 +455,23 @@ test("targeted public-post query output is deterministic, bounded, and duplicate
   assert.equal(new Set(first).size, first.length, category + " generated duplicate queries");
   assert.ok(first.every(query => query.length <= 220), category + " exceeded 220-character provider limit");
   assert.ok(first.every(query => /-jobs -careers -vacancies -recruitment/.test(query)), category + " lost recruitment exclusions");
+ }
+});
+
+
+test("Bluesky discovery never generates B2B procurement intents", () => {
+ const queries = buildBlueskyPostQueries("industrial raw materials", "Pune", ["industrial raw materials"], []);
+ assert.ok(queries.length > 0, "expected fallback consumer-intent queries");
+ const forbidden = /supplier|manufacturer|wholesale|distributor|bulk quotation|purchase order|\brfq\b|for my business/i;
+ assert.ok(queries.every(query => !forbidden.test(query)), "B2B procurement intent leaked into Bluesky queries");
+ assert.ok(queries.some(query => /personal use|individual customer|retail price|local shop/i.test(query)), "consumer purchase intent missing");
+});
+
+
+test("B2B marketing-service categories are excluded from B2C public-post discovery", () => {
+ for (const category of ["Digital marketing", "SEO services", "Social media management", "Google Ads agency", "Lead generation"]) {
+  assert.deepEqual(buildPublicPostQueries(category, "Pune", [category], []), [], category + " must not create B2B searches");
+  assert.deepEqual(buildTargetedPublicPostQueries(category, "Pune", [category], []), [], category + " must not create targeted B2B searches");
+  assert.deepEqual(buildBlueskyPostQueries(category, "Pune", [category], []), [], category + " must not create Bluesky B2B searches");
  }
 });
