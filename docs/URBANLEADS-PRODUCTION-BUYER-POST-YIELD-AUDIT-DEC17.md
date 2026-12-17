@@ -1,10 +1,11 @@
 # UrbanLeads production buyer-post yield audit — 17 Dec 2026
 
-## Current read-only production snapshot
+## Latest read-only job-state snapshot
 
-- `ai_discovery_jobs`: 1,245 completed and 193 failed; no queued or running jobs in the latest snapshot.
-- The newest job row in `completed` status was created on 13 Dec 2026 at 19:09 UTC. Later scans have been recorded as failures, including the watchdog-terminalized group.
-- `ai_discovery_runs`: 900 completed runs in the seven-day audit window, with 0 aggregate signals found and 0 leads created.
+- `ai_discovery_jobs`: 213 failed jobs and 4 running jobs in the latest recovery/reconciliation audit.
+- Of the 213 failed jobs, 196 have exactly one matching completed discovery run; 17 have no matching completed run. Only the 196 unique matches are candidates for the bounded reconciliation RPC. The 17 unmatched jobs must remain failed pending investigation.
+- An earlier, separate snapshot recorded 1,245 completed and 193 failed jobs with no queued or running jobs; do not combine those older counts with the newer snapshot.
+- `ai_discovery_runs`: 900 completed runs in the seven-day buyer-post yield audit window, with 0 aggregate signals found and 0 leads created.
 - `leadpilot_public_prospects`: one record total, status `dismissed`, and zero contact-verified prospects.
 - `ai_discovery_signals`: four records, all `rejected`.
 - Search-result rows: 2,679 SearXNG, 800 Google News RSS, 323 Bluesky, 40 free_multi, and 16 Serper. The result count is not a buyer-lead count.
@@ -23,17 +24,16 @@ One report's SearXNG diagnostics show 78 raw results, all 78 rejected as non-pos
 ## Implications
 
 1. Fixing job persistence is necessary to restore reliable job status, but it will not by itself create buyer leads.
-2. The current free-first SearXNG + Bluesky source mix has not demonstrated usable customer-post yield in the audited runs.
-3. Yahoo parser failures are addressed in preview-only PR #123; the active Render service has not been changed.
+2. The current free-first SearXNG + Bluesky source mix has not demonstrated usable buyer-post yield in the audited runs.
+3. Yahoo parser failures remain visible in active Render logs; PR #123 removes Yahoo from the gateway allowlist, but the active service still runs the old configuration.
 4. The next source-coverage feature must be based on actual public customer-authored post sources and verified sample yield. Do not loosen URL, freshness, buyer-intent, location, consent, or contact-verification gates merely to increase counts.
 5. No fake prospects, automatic outreach, or unverified contact data may be introduced.
 
 ## Pending dependencies
 
-- PR #122 latest test fixes require a fresh CI run; GitHub Actions did not produce a new run after API-authored commits. Earlier run 2780 failed two tests before those fixes.
-- Vercel preview build is rate-limited by the free daily deployment cap.
-- Cloudflare previews for PR #122 and PR #123 reported Failed / Not deployed for the observed commits. Their dashboard build logs require an authorized Cloudflare account; no Cloudflare connector is available in this workspace.
-- Production recovery migration, historical reconciliation RPC, worker deployment, and Render configuration deployment remain unexecuted pending explicit approval.
+- PR #122 latest head passed GitHub Actions run #2801 and has a READY Vercel preview. Its migration and worker code remain unmerged and unapplied.
+- PR #123 GitHub tests passed, but both Cloudflare Worker Builds checks failed / Not deployed. The linked Cloudflare dashboard build details require authenticated account access.
+- Production recovery migration, historical reconciliation RPC, worker deployment, and Render Yahoo configuration change remain unexecuted pending explicit approval.
 
 ## Safety boundary
 
