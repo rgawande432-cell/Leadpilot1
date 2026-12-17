@@ -83,11 +83,13 @@ test("multi-location matching does not accept unrelated cities from shared state
 });
 
 
-test("a business seeking a supplier is a buyer, not a seller or procurement-only signal",()=>{
+test("a business seeking a supplier is B2B procurement and never a B2C buyer lead",()=>{
  const result=classify("We need a reliable supplier for 500 office chairs in Pune. Please share a quotation.",["office chairs","supplier"],"Pune",new Date().toISOString());
- assert.equal(result.buyerRole,"customer_or_buyer");
- assert.equal(result.intent,"explicit");
- assert.ok(result.score>=70);
+ assert.equal(result.buyerRole,"business_procurement");
+ assert.equal(result.b2bProcurement,true);
+ assert.equal(result.hasDirectIntent,false);
+ assert.equal(result.intent,"research");
+ assert.equal(result.score,0);
 });
 
 test("a manufacturer advertising its own products remains excluded as a seller",()=>{
