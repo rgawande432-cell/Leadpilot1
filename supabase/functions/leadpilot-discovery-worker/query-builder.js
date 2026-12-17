@@ -255,8 +255,14 @@ export function queryCoversTargetArea(query,area){
 }
 
 export function chooseBusinessCategory(niche, businessType, services = []) {
- const candidates=[niche,businessType,...services].map(v=>String(v||"").trim()).filter(Boolean);
- return candidates.find(v=>/construct|renovat|building|builder|contractor|civil/i.test(v))||candidates.find(v=>!isGenericBusinessTerm(v))||candidates[0]||"local business";
+ // Prefer explicit profile classification before service labels. A generic niche
+ // such as "Service" must not mask a meaningful business type, and a service
+ // keyword must not override a meaningful niche/business type.
+ const profileCandidates=[niche,businessType].map(v=>String(v||"").trim()).filter(Boolean);
+ const meaningfulProfile=profileCandidates.find(v=>!isGenericBusinessTerm(v));
+ if(meaningfulProfile)return meaningfulProfile;
+ const serviceCandidates=services.map(v=>String(v||"").trim()).filter(Boolean);
+ return serviceCandidates.find(v=>!isGenericBusinessTerm(v))||profileCandidates[0]||serviceCandidates[0]||"local business";
 }
 function budgetIntent(category,terms,profile={}) {
  const text=[category,...terms,profile.description||"",profile.audience||""].join(" ").toLowerCase();
