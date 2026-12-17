@@ -58,6 +58,7 @@ export function normalizeSearchArea(area){
 }
 function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
+ if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text)) return [];
  const a=normalizeSearchArea(area);
  const clean=(queries)=>[...new Set(queries.map(q=>String(q).replace(/\s+/g," ").trim()))].slice(0,6);
  if(/real estate|property|flat|apartment|residential|housing/.test(text))
@@ -148,6 +149,7 @@ function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
 export function buildBlueskyPostQueries(category, area, terms = [], services = []) {
  const targets = String(area || "India").split(/[;|]/).map(value => normalizeSearchArea(value)).filter(Boolean);
  const context = [category, ...(terms || []), ...(services || [])].map(value => String(value || "").toLowerCase()).join(" ");
+ if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(context)) return [];
  const subject = cleanBusinessTerms([...(terms || []), ...(services || []), category])[0] || "local service";
  let intents = [
   "looking to buy " + subject,
@@ -347,6 +349,7 @@ function regionalBuyerIntents(subject) {
 export function buildTargetedPublicPostQueries(category, area, terms = [], services = []) {
  const targets=String(area||"India").split(/[;|]/).map(value=>normalizeSearchArea(value)).filter(Boolean);
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
+ if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text)) return [];
  const specific=[...new Set([...(terms||[]),...(services||[]),category].map(v=>String(v||"").trim()).filter(v=>v.length>=3&&!isGenericBusinessTerm(v)))];
  const categoryTerm=String(specific[0]||category||"local service").replace(/"/g,"").trim();
  let intents=["looking for","need","request a quote","where can I find"];
