@@ -322,8 +322,7 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
   );
  }
  const constructionCategory=/construction|builder|contractor|house|home building|renovat/i.test(safeCategory+" "+main.join(" "));
- const finalLanes=constructionCategory?lanes:[...lanes.slice(0,1),supplierBuyerLane,...lanes.slice(1)];
- return [...new Set(finalLanes.map(q=>(q+exclude+(q===supplierBuyerLane?" -subcontractor -labour -tender":" -subcontractor -supplier -vendor -labour -tender")).replace(/\s+/g," ").trim()))].slice(0,25);
+ return [...new Set(lanes.map(q=>(q+exclude+" -subcontractor -supplier -vendor -labour -tender").replace(/\\s+/g," ").trim()))].slice(0,25);
 }
 /**
  * Build source-specific search-engine queries for public customer-authored posts.
