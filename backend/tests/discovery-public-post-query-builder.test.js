@@ -471,3 +471,12 @@ test("Bluesky discovery never generates B2B procurement intents", () => {
  assert.ok(queries.every(query => !forbidden.test(query)), "B2B procurement intent leaked into Bluesky queries");
  assert.ok(queries.some(query => /personal use|individual customer|retail price|local shop/i.test(query)), "consumer purchase intent missing");
 });
+
+
+test("B2B marketing-service categories are excluded from B2C public-post discovery", () => {
+ for (const category of ["Digital marketing", "SEO services", "Social media management", "Google Ads agency", "Lead generation"]) {
+  assert.deepEqual(buildPublicPostQueries(category, "Pune", [category], []), [], category + " must not create B2B searches");
+  assert.deepEqual(buildTargetedPublicPostQueries(category, "Pune", [category], []), [], category + " must not create targeted B2B searches");
+  assert.deepEqual(buildBlueskyPostQueries(category, "Pune", [category], []), [], category + " must not create Bluesky B2B searches");
+ }
+});
