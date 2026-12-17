@@ -11,10 +11,12 @@ const aiBlock = source.slice(
   source.indexOf("async function createDailyDraft"),
 );
 
-test("AI qualification accepts genuine buyer demand for suppliers and manufacturers", () => {
-  assert.match(aiBlock, /supplier, vendor, manufacturer, wholesaler, distributor, or stockist/);
-  assert.ok(aiBlock.includes("do not reject a post solely because it uses supplier/vendor wording"));
-  assert.ok(aiBlock.includes("businesses promoting themselves as suppliers/vendors/manufacturers"));
-  assert.match(aiBlock, /subcontractor or labour recruitment/);
-  assert.equal(aiBlock.includes("supplier/vendor/subcontractor/labour requests"), false);
+test("AI qualification is restricted to individual consumer and household demand", () => {
+  assert.ok(aiBlock.includes("individual consumer or household"));
+  assert.ok(aiBlock.includes("personal or household use"));
+  assert.ok(aiBlock.includes("Exclude business procurement"));
+  assert.ok(aiBlock.includes("supplier/vendor/manufacturer/distributor sourcing"));
+  assert.ok(aiBlock.includes("wholesale or bulk purchasing"));
+  assert.ok(aiBlock.includes("purchase orders"));
+  assert.match(aiBlock, /Never classify a seller promoting their own business as a buyer/);
 });
