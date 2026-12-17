@@ -28,14 +28,9 @@ test("buyer intent query does not require the first keyword twice",()=>{
 });
 
 
-test("Bluesky buyer queries use first-person purchase context without duplicate category terms",()=>{
+test("Bluesky B2C discovery excludes digital marketing service procurement",()=>{
  const q=buildBlueskyPostQueries("Digital marketing","Pune",["digital marketing","SEO","social media marketing"]);
- assert.equal(q.length,12);
- assert.ok(q.some(x=>x.includes("looking for a digital marketing agency for my business")));
- assert.ok(q.some(x=>x.includes("need an SEO expert for my business")));
- assert.ok(q.some(x=>x.includes("recommend a social media marketing agency")));
- assert.ok(q.every(x=>(x.match(/digital marketing/gi)||[]).length<=1));
- assert.ok(q.every(x=>x.includes("Pune")));
+ assert.deepEqual(q,[]);
 });
 test("Bluesky construction queries describe homeowner needs rather than seller keywords",()=>{
  const q=buildBlueskyPostQueries("Construction services","Pune",["construction","home builder"]);
