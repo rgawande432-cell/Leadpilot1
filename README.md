@@ -12,7 +12,7 @@ LeadPilot is a local-business enquiry and organic prospecting workspace. It keep
 - Follow-up planner stored in DB; reminder cron every 15 minutes.
 - Content Studio templates, saved/editable drafts; Campaign Planner saved/editable drafts.
 - Live AI content API connector for posts, FAQs, campaigns. Real generation requires `OPENAI_API_KEY` and optionally `OPENAI_MODEL`.
-- Public web search via Brave. Candidates are never auto-verified or treated as CRM leads.
+- Public web search candidates remain separate from genuine CRM enquiries and are never auto-verified.
 - Intent signals: dedupe, scoring, pending/verified/rejected review, source URLs and CSV export.
 - Verified public prospects stored separately, no fabricated contact details, owner-only RLS, unique per signal, contact verification/dismissal, filter/search/export.
 - Discovery scheduler: enqueue every 30 minutes, process every 5 minutes, retry failed jobs every 10 minutes with limits.
@@ -28,12 +28,25 @@ In Supabase Dashboard → Edge Functions → Secrets (do not paste secrets in ch
 
 Facebook/Instagram, Google Business Profile and WhatsApp are not connected. They require authorized platform credentials and applicable terms/consent review. They are not marked live.
 
-## Deployment
+## Deployment architecture
 
-- Frontend: Cloudflare Worker `leadpilot1` is live at `https://leadpilot1.rgawande432.workers.dev/`. Confirm Git-based build/deploy integration before assuming GitHub pushes automatically update this Worker.
-- Supabase Edge Functions deploy separately; the `provider-status` function is deployed independently from the frontend.
-- The custom domain is not changed by this deployment. Verify DNS/alias separately before claiming a custom domain is live.
-- Required optional secrets: `BRAVE_SEARCH_API_KEY` for expanded public-web candidate search and `OPENAI_API_KEY` for real AI content generation. Add them only in Supabase Edge Function Secrets; never commit or paste secrets into chat.
+- **Domain and DNS:** Cloudflare remains the registrar/DNS control plane for `urbanbuying.com`. Keep the Cloudflare zone and existing email/verification records. Do not change nameservers or delete DNS records as part of application hosting.
+- **Website/frontend:** Vercel project `leadpilot1`, linked to this GitHub repository. Production domains attached to the Vercel project are `urbanbuying.com` and `www.urbanbuying.com` (the latter redirects to the apex). Vercel production deployment and domain verification must be checked before each release.
+- **Database and authentication:** Supabase project `hbuttmjdlzqwxlqdkgca`. Supabase Edge Functions deploy independently from the Vercel frontend.
+- **Discovery search gateway:** Existing SearXNG gateway remains on Render; it is a Docker/Python service and is not a static Vercel asset.
+- **Cloudflare Workers:** The repository currently contains no Wrangler configuration or Cloudflare Worker entrypoint. Do not treat a Worker build as the source of truth for the Vercel website, and do not delete or disable existing Cloudflare Worker services until their dashboard bindings/routes and traffic are separately audited. The Worker URL is not the canonical website host.
+
+### Release checks
+
+1. Confirm the Vercel production deployment is `READY` and aliases include `urbanbuying.com` and `www.urbanbuying.com`.
+2. Confirm Cloudflare DNS still serves the Vercel-assigned records for the website while preserving MX/TXT and other unrelated records. Use the exact values shown in the Vercel Domains panel; do not copy stale values from this document.
+3. Smoke-test HTTPS homepage, login/auth, public enquiry intake, API health, and Supabase connectivity.
+4. Check Supabase Edge Function status and the Render search gateway separately.
+5. Do not claim the buyer lead engine is operational until a genuine buyer-authored enquiry is verified into CRM.
+
+## Secrets
+
+Keep provider secrets in the relevant Supabase Edge Function Secrets or Vercel Environment Variables. Never commit them or paste them into chat. Do not expose Supabase service-role keys in browser code or static assets.
 
 ## Integrity
 
