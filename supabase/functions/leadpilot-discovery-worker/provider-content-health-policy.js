@@ -17,6 +17,7 @@ export function evaluateProviderContentHealth(input = {}) {
   const freshPosts = Math.min(publicPosts, count(input.freshPublicPostCount));
   const coolingDown = input.coolingDown === true;
 
+  /** @type {"healthy" | "degraded" | "failed" | "not_connected" | "disabled"} */
   let status = "not_connected";
   let reason = "provider_not_attempted";
 
