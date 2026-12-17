@@ -276,6 +276,8 @@ function budgetIntent(category,terms,profile={}) {
  return '"budget" OR "under ₹500" OR "under ₹1000" OR "under ₹5000" OR "under ₹10000" OR "price range"';
 }
 export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
+ const discoveryContext=[category,...(terms||[])].map(value=>String(value||"").toLowerCase()).join(" ");
+ if(/digital marketing|social media management|social media marketing|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(discoveryContext)) return [];
  const generic=isGenericBusinessTerm(category),safeCategory=generic?"local business":String(category||"local business").trim(),safeArea=String(area||"India").trim(),main=cleanBusinessTerms(terms).slice(0,6);
  if(generic&&!main.length)return [`"${safeArea}" local business ("looking for" OR "need" OR "recommend" OR "request a quote") -news -article -press release`];
  const phrases=main.length?main.map(t=>`"${t}"`).join(" OR "):`"${safeCategory}"`,base=`"${safeArea}" (${phrases})`,sites=["site:quora.com","site:linkedin.com/posts","site:x.com","site:bsky.app/profile"],exclude=" -news -article -press release -market report -tender -government -directory -catalog -review -guide";
