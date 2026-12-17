@@ -59,3 +59,13 @@ test("historical reconciliation clears retry scheduling and removes the watchdog
   assert.match(reconciliation, /error_message = null/);
   assert.match(reconciliation, /status = 'completed'/);
 });
+
+test("eligible unique matches are filtered before LIMIT to prevent starvation", () => {
+  const lockedJobs = reconciliation.split("locked_jobs as (")[1]?.split("),\\n  matched_jobs as")[0] || "";
+  assert.match(lockedJobs, /select count\\(\\*\\)[\\s\\S]*from public\\.ai_discovery_runs candidate/);
+  assert.match(lockedJobs, /candidate\\.business_id = j\\.business_id/);
+  assert.match(lockedJobs, /candidate\\.config_id = j\\.config_id/);
+  assert.match(lockedJobs, /candidate\\.started_at >= j\\.started_at - interval '5 seconds'/);
+  assert.match(lockedJobs, /candidate\\.started_at <= j\\.started_at \\+ interval '2 minutes'/);
+  assert.match(lockedJobs, /\\) = 1[\\s\\S]*limit v_limit/);
+});
