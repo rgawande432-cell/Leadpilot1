@@ -17,16 +17,18 @@ export function assessHumanReview({business={},prospect={},signal={},now=Date.no
   const evidenceAreas = (Array.isArray(prospect.location_evidence)?prospect.location_evidence:[])
     .concat(Array.isArray(signal.location_evidence)?signal.location_evidence:[])
     .map(x=>String(x?.city||x?.locality||"").toLowerCase().trim()).filter(Boolean);
-  const areaMatches = targetAreas.length===0 || evidenceAreas.some(city=>targetAreas.some(area=>area===city||area.includes(city)||city.includes(area)));
+  const areaMatches = targetAreas.length===0 || targetAreas.some(area=>area==="india"||area==="bharat") || evidenceAreas.some(city=>targetAreas.some(area=>area===city||area.includes(city)||city.includes(area)));
   const published = Date.parse(String(signal.signal_date ?? ""));
   const ageDays = Number.isFinite(published) ? Math.floor((now-published)/86400000) : null;
+  const contactVerified = Date.parse(String(prospect.contact_verified_at ?? ""));
+  const contactAgeDays = Number.isFinite(contactVerified) ? Math.floor((now-contactVerified)/86400000) : null;
   const checks = {
     source_url_valid: isHttpsEvidenceUrl(prospect.source_url) && isHttpsEvidenceUrl(signal.source_url || prospect.source_url),
     source_date_fresh: ageDays !== null && ageDays >= 0 && ageDays <= 30,
     explicit_buyer_intent: signal.intent_type === "explicit",
     category_context_present: Boolean(String(business.niche || business.business_type || "").trim()) && !b2bOnly,
     locality_evidence_present: (hasLocalityEvidence(prospect.location_evidence) || hasLocalityEvidence(signal.location_evidence)) && areaMatches,
-    contact_owner_verified: Boolean(prospect.contact_verified_at),
+    contact_owner_verified: contactAgeDays !== null && contactAgeDays >= 0 && contactAgeDays <= 90,
   };
   const warnings = Object.entries(checks).filter(([,ok])=>!ok).map(([key])=>key);
   return {
