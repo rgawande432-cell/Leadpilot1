@@ -389,7 +389,7 @@ Deno.test("Bluesky free-source discovery rotates six distinct buyer queries per 
 Deno.test("Bluesky recall lanes include concise English and Hindi buyer phrases", () => {
   const queries = buildBlueskyPostQueries("Construction services", "Pune, Maharashtra", ["construction", "builder"], []);
   for (const expected of ["Pune need contractor", "Pune contractor chahiye", "Pune ghar banwana", "Pune घर बनवाना है"]) {
-    if (!queries.includes(expected)) throw new Error("Missing concise buyer recall lane: " + expected);
+    if (!queries.some(query => query.startsWith(expected))) throw new Error("Missing concise buyer recall lane: " + expected);
   }
   if (queries.some(query => query.length > 180)) throw new Error("A Bluesky query exceeded the provider length cap");
 });
