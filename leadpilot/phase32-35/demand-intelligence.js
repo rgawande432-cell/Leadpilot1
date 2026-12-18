@@ -11,10 +11,11 @@
    if(url.protocol!=="https:"||!url.hostname||url.username||url.password)return false;
    const host=url.hostname.toLowerCase().replace(/^www\./,""),path=url.pathname.toLowerCase();
    const on=(domain)=>host===domain||host.endsWith("."+domain);
-   if(on("bsky.app"))return /\\/profile\\/[^/]+\\/post\\/[^/]+/.test(path);
-   if(on("linkedin.com"))return /\\/posts\\//.test(path)||/\\/feed\\/update\\/urn:li:activity:/.test(path);
-   if(on("x.com")||on("twitter.com"))return /\\/status\\/\\d+/.test(path);
-   if(on("quora.com"))return path.split("/").filter(Boolean).length>=2;
+   const parts=path.split("/").filter(Boolean);
+   if(on("bsky.app"))return parts.length>=4&&parts[0]==="profile"&&parts[2]==="post";
+   if(on("linkedin.com"))return (parts[0]==="posts"&&parts.length>=2)||(parts[0]==="feed"&&parts[1]==="update"&&path.includes("urn:li:activity:"));
+   if(on("x.com")||on("twitter.com"))return parts.length>=3&&parts[1]==="status"&&/^\d+$/.test(parts[2]);
+   if(on("quora.com"))return parts.length>=2;
    return false;
   }catch{return false;}
  }
