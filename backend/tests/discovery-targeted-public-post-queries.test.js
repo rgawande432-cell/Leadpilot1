@@ -56,7 +56,7 @@ test("B2B-only business eligibility is checked before creating a discovery run o
   const eligibility = source.indexOf("const eligibility=evaluateB2CDiscoveryEligibility({business:biz,category})");
   const skip = source.indexOf('lead_generation_status:"excluded_b2b_business_category"', eligibility);
   const runInsert = source.indexOf('admin.from("ai_discovery_runs").insert', eligibility);
-  const providerSearch = source.indexOf("searchSearxngRawResults(query", eligibility);
+  const providerSearch = source.indexOf("searchSearxngCustomerPosts(query", eligibility);
   assert.ok(eligibility >= 0, "B2C eligibility check must be present");
   assert.ok(skip > eligibility && skip < runInsert, "B2B profiles must be skipped before run creation");
   assert.ok(providerSearch > runInsert, "provider search must occur only after eligibility");
