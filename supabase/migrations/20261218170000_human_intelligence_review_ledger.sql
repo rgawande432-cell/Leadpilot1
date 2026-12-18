@@ -1,4 +1,4 @@
--- Human Intelligence review ledger: owner-attested decisions, never CRM creation or outreach.
+-- Human Intelligence review ledger. It does not create a lead or authorize outreach.
 create table if not exists public.leadpilot_prospect_review_events (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null references public.businesses(id) on delete restrict,
