@@ -493,3 +493,13 @@ test("Bluesky discovery rotates six distinct buyer queries while preserving ever
  }
  assert.equal(checks,25);
 });
+
+
+test("Bluesky residential property queries include direct buyer phrases in English, Hindi and Marathi",()=>{
+ const queries=buildBlueskyPostQueries("real estate","Pune",["flat","2BHK","apartment"],["residential flats","2BHK apartments"]);
+ for(const phrase of ["looking for a flat","need a flat","looking for a 2BHK flat","want to buy an apartment","flat kharedi karaycha aahe","ghar ghaycha aahe","2BHK flat pahije","flat baghaycha aahe","मुझे फ्लैट खरीदना है","घर खरीदना है"]){
+  assert.ok(queries.some(query=>query.includes(phrase)),"missing Bluesky buyer phrase: "+phrase);
+ }
+ assert.ok(queries.every(query=>query.startsWith("Pune ")), "locality prefix missing");
+ assert.ok(queries.every(query=>query.length<=180), "Bluesky query too long");
+});
