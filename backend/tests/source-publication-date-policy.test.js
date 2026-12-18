@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { resolveSourcePublicationDate } from "../../supabase/functions/leadpilot-discovery-worker/source-publication-date-policy.js";
 
 const now = Date.parse("2026-12-17T00:00:00.000Z");
