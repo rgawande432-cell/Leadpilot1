@@ -48,7 +48,7 @@ test("invalid, missing and future publication dates remain rejected", () => {
   for (const [date, reason] of [["not-a-date", "invalid_publication_date"], ["", "missing_publication_date"], ["2027-01-01T00:00:00.000Z", "future_publication_date"]]) {
     const candidate = { ...item, date };
     const h = classify(legacyText, ["construction"], "Pune", date, false);
-    assert.ok(qualificationRejectionReasons({ item: candidate, heuristic: h, score: 100, now }).includes(reason));
+    assert.ok(qualificationRejectionReasons({ item: candidate, heuristic: { ...h, fresh: false }, score: 100, now }).includes(reason));
   }
 });
 test("signal date conversion preserves source date and rejects invalid dates", () => {
