@@ -71,7 +71,16 @@ function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
  const a=normalizeSearchArea(area);
  const clean=(queries)=>[...new Set(queries.map(q=>String(q).replace(/\s+/g," ").trim()))].slice(0,6);
  if(isPropertySalesCategory(category))
-  return clean([\n   `${a} ("looking to buy a flat" OR "looking for an apartment" OR "need a 2BHK")`,\n   `${a} ("looking for 3BHK" OR "buying a house" OR "flat recommendations")`,\n   `${a} ("budget" OR "under budget") (flat OR apartment OR property) (looking OR buy)`,\n   `${a} ("घर खरीदना है" OR "फ्लैट चाहिए" OR "मकान खरीदना है" OR "घर चाहिए")`,\n   `${a} ("recommend a property" OR "suggest a project" OR "builder recommendation")`,\n   `${a} ("ready to move" OR "resale flat") (looking OR need OR buy)`\n  ]);\n if(/construct|builder|contractor|civil|house|home building|renovat/.test(text))\n  return clean([
+  return clean([
+   `${a} ("looking to buy a flat" OR "looking for an apartment" OR "need a 2BHK")`,
+   `${a} ("looking for 3BHK" OR "buying a house" OR "flat recommendations")`,
+   `${a} ("budget" OR "under budget") (flat OR apartment OR property) (looking OR buy)`,
+   `${a} ("घर खरीदना है" OR "फ्लैट चाहिए" OR "मकान खरीदना है" OR "घर चाहिए")`,
+   `${a} ("recommend a property" OR "suggest a project" OR "builder recommendation")`,
+   `${a} ("ready to move" OR "resale flat") (looking OR need OR buy)`
+  ]);
+ if(/construct|builder|contractor|civil|house|home building|renovat/.test(text))
+  return clean([
    `${a} ("looking for a builder" OR "need a contractor" OR "recommend a contractor")`,
    `${a} ("house construction" OR "home construction") (quotation OR estimate OR quote)`,
    `${a} ("ghar banwana hai" OR "ghar banane ke liye" OR "घर बनवाना है" OR "मकान बनवाना है")`,
@@ -166,7 +175,14 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
   "can anyone recommend a local shop for " + subject,
   "what is the price of " + subject
  ];
- if (isPropertySalesCategory(category)) {\n  intents = [\n   "looking to buy a flat",\n   "need a 2BHK apartment within my budget",\n   "looking for property in Pune",\n   "request a property viewing"\n  ];\n } else if (/construct|builder|contractor|civil|house|home building|renovat/.test(context)) {
+ if (isPropertySalesCategory(category)) {
+  intents = [
+   "looking to buy a flat",
+   "need a 2BHK apartment within my budget",
+   "looking for property in Pune",
+   "request a property viewing"
+  ];
+ } else if (/construct|builder|contractor|civil|house|home building|renovat/.test(context)) {
   intents = [
    "looking for a home builder for my house",
    "need a contractor for house construction",
@@ -324,7 +340,16 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  `${base} ("lead" OR "inquiry" OR "enquiry" OR "contact for")`,
  `${base} ("booking" OR "appointment" OR "availability" OR "schedule")`
  ];
- const propertySalesIntent=isPropertySalesCategory(safeCategory);\n if(propertySalesIntent){\n  lanes.unshift(\n   `"${safeArea}" ("looking to buy a flat" OR "looking for an apartment" OR "need a 2BHK")`,\n   `"${safeArea}" ("looking for 3BHK" OR "buying a house" OR "flat recommendations")`,\n   `"${safeArea}" ("property viewing" OR "ready to move" OR "resale flat") (looking OR need OR buy)`,\n   `"${safeArea}" ("budget" OR "under budget") (flat OR apartment OR property) (looking OR buy)`\n  );\n }\n if(!propertySalesIntent && /construction|builder|contractor|house|home building|renovat/i.test(safeCategory+" "+main.join(" "))){
+ const propertySalesIntent=isPropertySalesCategory(safeCategory);
+ if(propertySalesIntent){
+  lanes.unshift(
+   `"${safeArea}" ("looking to buy a flat" OR "looking for an apartment" OR "need a 2BHK")`,
+   `"${safeArea}" ("looking for 3BHK" OR "buying a house" OR "flat recommendations")`,
+   `"${safeArea}" ("property viewing" OR "ready to move" OR "resale flat") (looking OR need OR buy)`,
+   `"${safeArea}" ("budget" OR "under budget") (flat OR apartment OR property) (looking OR buy)`
+  );
+ }
+ if(!propertySalesIntent && /construction|builder|contractor|house|home building|renovat/i.test(safeCategory+" "+main.join(" "))){
   const bookingLane=lanes.find(q=>q.includes('"booking"'));
   lanes.splice(20);
   if(bookingLane&&!lanes.includes(bookingLane))lanes.push(bookingLane);
@@ -362,12 +387,14 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency|manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(text)) return [];
  const specific=[...new Set([...(terms||[]),...(services||[]),category].map(v=>String(v||"").trim()).filter(v=>v.length>=3&&!isGenericBusinessTerm(v)))];
- const propertySalesIntent=isPropertySalesCategory(category);\n const constructionIntent=!propertySalesIntent && /construct|builder|contractor|civil|house|home building|renovat/i.test(text);
+ const propertySalesIntent=isPropertySalesCategory(category);
+ const constructionIntent=!propertySalesIntent && /construct|builder|contractor|civil|house|home building|renovat/i.test(text);
  const preferredSubject=propertySalesIntent?"flat":(specific.find(value=>/construct|builder|contractor|civil|house|home building|renovat/i.test(value))||specific[0]||category);
  // Avoid repeating generic profile labels such as "construction services" in buyer queries.
  // The category-specific intent phrases below carry the actual consumer need.
  const categoryTerm=constructionIntent?"house construction":String(preferredSubject||"local service").replace(/"/g,"").trim();
- let intents=["looking for","need","request a quote","where can I find"];\n if(propertySalesIntent)intents=["looking to buy a flat","need a 2BHK apartment within my budget","looking for property in my budget","request a property viewing"];
+ let intents=["looking for","need","request a quote","where can I find"];
+ if(propertySalesIntent)intents=["looking to buy a flat","need a 2BHK apartment within my budget","looking for property in my budget","request a property viewing"];
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
   intents=["need digital marketing","need SEO services","looking for marketing agency","need social media manager"];
  else if(/construct|builder|contractor|civil|house|home building|renovat/.test(text))
