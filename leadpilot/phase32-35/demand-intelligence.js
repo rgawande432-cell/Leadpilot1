@@ -3,7 +3,7 @@
  const BUYER_INTENT=/(looking for|need a|need an|need someone|need some|want to buy|want to hire|where can i buy|anyone selling|recommend (a|an|some)|suggest (a|an|some)|requirement for|require (a|an)|looking to purchase|price for|quote for|quotation for|request (a |an )?(quote|quotation)|available in|available near|urgent requirement|koi.*chahiye|mujhe.{0,50}chahiye|ghar banwana hai|ghar banane ke liye contractor chahiye|मुझे.{0,50}(चाहिए|खरीदना है|करवाना है)|मला.{0,50}(पाहिजे|हवे|घ्यायचे आहे|करायचे आहे))/iu;
  const EXCLUDE=/(job vacancy|hiring|course|webinar|tutorial|how to become|digital marketing services|agency services|sell your|we offer|our services|press release|news article)/i;
  const STOP=new Set(["looking","need","want","business","services","service","shop","store","company","india","near","with","from","that","this","your","have","under","over","best","good","and","the","for"]);
- function words(value){return String(value||"").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu," ").split(/\s+/u).filter(x=>[...x].length>1&&!STOP.has(x));}
+ function words(value){return String(value||"").toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu," ").split(/\s+/u).filter(x=>[...x].length>1&&!STOP.has(x));}
  function buildReport(rows,business,nowValue){
   const now=nowValue instanceof Date?nowValue:new Date(nowValue||Date.now());
   const source=Array.isArray(rows)?rows:[];
