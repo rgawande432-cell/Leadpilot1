@@ -47,3 +47,32 @@ test("accepts alternate provider publication-date fields and skips blank or inva
 test("derives an X publication date from its post snowflake when provider date is absent", () => {
   assert.equal(resolvePublishedDate({}, "https://x.com/aaaashniiii/status/2111176341735555137"), "2026-10-16T19:23:58.286Z");
 });
+
+test("rejects results from a different host than the query site restriction", async () => {
+  const stats = {};
+  const response = new Response(JSON.stringify({ results: [{
+    url: "https://x.com/example/status/2111176341735555137",
+    title: "Pune construction services",
+    content: "Pune construction services buyer request"
+  }] }), { status: 200, headers: { "content-type": "application/json" } });
+  const results = await searchSearxngRawResults(
+    "Pune construction services site:bsky.app/profile",
+    base, token, async () => response, stats
+  );
+  assert.deepEqual(results, []);
+  assert.equal(stats.rejectedIrrelevantCount, 1);
+});
+
+test("accepts a public post matching the query site host and path", async () => {
+  const response = new Response(JSON.stringify({ results: [{
+    url: "https://bsky.app/profile/example.bsky.social/post/abc123",
+    title: "Pune construction services",
+    content: "Pune construction services buyer request"
+  }] }), { status: 200, headers: { "content-type": "application/json" } });
+  const results = await searchSearxngRawResults(
+    "Pune construction services site:bsky.app/profile",
+    base, token, async () => response
+  );
+  assert.equal(results.length, 1);
+  assert.equal(results[0].domain, "bsky.app");
+});
