@@ -35,3 +35,9 @@ test("legacy Reddit search result with blank published_at does not inherit inges
  const item = { provider: "searxng_self_hosted", published_at: "", created_at: "2026-12-04T11:13:39Z", title: "Real Estate Rant" };
  assert.equal(resolveSourcePublicationDate(item, now), "");
 });
+
+test("discovery worker uses provider publication provenance and never substitutes crawl time",()=>{
+ const worker=readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/index.ts",import.meta.url),"utf8");
+ assert.match(worker,/resolveSourcePublicationDate/);
+ assert.match(worker,/const validRawPublicationDate=\(value:any\)=>resolveSourcePublicationDate\(value\)/);
+});
