@@ -27,7 +27,10 @@ as $function$
         when raw_term ~ '^[1-4]bhk$'
           or raw_term in ('1rk', '2rk', 'flat', 'flats', 'apartment', 'apartments')
           then 'flat'
-        when raw_term = 'residential'\n          and coalesce(p_text, '') ~* '\\mresidential\\M.*\\m(flat|flats|apartment|apartments)\\M'\n          then 'flat'\n        when raw_term in ('home', 'homes', 'house', 'houses', 'residence', 'residences')
+        when raw_term = 'residential'
+          and coalesce(p_text, '') ~* '\mresidential\\M.*\m(flat|flats|apartment|apartments)\\M'
+          then 'flat'
+        when raw_term in ('home', 'homes', 'house', 'houses', 'residence', 'residences')
           then 'home'
         when raw_term in ('property', 'properties')
           then 'property'
