@@ -6,13 +6,13 @@ const source=readFileSync(new URL("../../leadpilot/phase32-35/demand-intelligenc
 const sandbox={window:{},URL};
 runInNewContext(source,sandbox);
 const build=sandbox.window.UrbanLeadsDemandIntelligence.buildReport;
-const buildWithUrls=(rows,business,now)=>build(rows.map((row,i)=>({...row,url:row.url||`https://source-${i}.example/post`})),business,now);
+const buildWithUrls=(rows,business,now)=>build(rows.map((row,i)=>({...row,url:row.url||`https://x.com/source-${i}/status/${1234567890+i}`})),business,now);
 const now=new Date("2026-12-07T12:00:00Z");
 const business={business_type:"Furniture",niche:"sofa",services:["sofa repair"],location:"Pune"};
 test("only dated, fresh, category/location-matched explicit buyer requests are counted",()=>{
  const rows=[
-  {title:"Looking for a sofa in Pune",snippet:"Need a sofa urgently",domain:"a.example",published_at:"2026-12-06T10:00:00Z",url:"https://a.example/1"},
-  {title:"Need a sofa in Pune",snippet:"Recommend a sofa seller",domain:"b.example",published_at:"2026-12-05T10:00:00Z",url:"https://b.example/2"},
+  {title:"Looking for a sofa in Pune",snippet:"Need a sofa urgently",domain:"a.example",published_at:"2026-12-06T10:00:00Z",url:"https://x.com/a/status/12345678901"},
+  {title:"Need a sofa in Pune",snippet:"Recommend a sofa seller",domain:"b.example",published_at:"2026-12-05T10:00:00Z",url:"https://x.com/b/status/12345678902"},
   {title:"We offer sofa sales in Pune",domain:"c.example",published_at:"2026-12-06T10:00:00Z"},
   {title:"Looking for a laptop in Pune",domain:"d.example",published_at:"2026-12-06T10:00:00Z"},
   {title:"Looking for a sofa in Pune",domain:"e.example"},
@@ -106,8 +106,8 @@ test("Demand Intelligence exposes duplicate and invalid source-link exclusions i
 
 test("duplicate source URLs and tracking variants cannot inflate demand or trend counts",()=>{
  const rows=[
-  {title:"Looking for a sofa in Pune",snippet:"Need a sofa",domain:"a.example",published_at:"2026-12-06T10:00:00Z",url:"https://a.example/post?utm_source=feed"},
-  {title:"Looking for a sofa in Pune",snippet:"Need a sofa",domain:"a.example",published_at:"2026-12-06T10:00:00Z",url:"https://a.example/post#discussion"}
+  {title:"Looking for a sofa in Pune",snippet:"Need a sofa",domain:"a.example",published_at:"2026-12-06T10:00:00Z",url:"https://x.com/a/status/12345678903?utm_source=feed"},
+  {title:"Looking for a sofa in Pune",snippet:"Need a sofa",domain:"a.example",published_at:"2026-12-06T10:00:00Z",url:"https://x.com/a/status/12345678903#discussion"}
  ];
  const r=build(rows,business,now);
  assert.equal(r.metrics.scanned,2);
@@ -124,4 +124,54 @@ test("missing or non-http source URLs are excluded from evidence counts",()=>{
  assert.equal(r.metrics.datedRelevant,0);
  assert.equal(r.metrics.invalidSourceUrls,2);
  assert.equal(r.status,"No current evidence");
+});
+
+
+test("state and country names cannot substitute for the configured target city",()=>{
+ const r=buildWithUrls([{title:"Looking for a sofa in Mumbai Maharashtra",snippet:"Need a sofa for my home",domain:"mumbai.example",published_at:"2026-12-06T10:00:00Z"}],business,now);
+ assert.equal(r.metrics.datedRelevant,0);
+ assert.equal(r.metrics.notCategoryOrLocationRelevant,1);
+});
+test("state-only business location remains usable when no city or locality is configured",()=>{
+ const stateBusiness={...business,location:"Maharashtra, India"};
+ const r=buildWithUrls([{title:"Looking for a sofa in Pune Maharashtra",snippet:"Need a sofa",domain:"pune.example",published_at:"2026-12-06T10:00:00Z"}],stateBusiness,now);
+ assert.equal(r.metrics.datedRelevant,1);
+});
+test("Demand Intelligence excludes property listings and profile pages even when text resembles buyer intent",()=>{
+ const r=buildWithUrls([
+  {title:"Looking for a flat in Pune",snippet:"Need an apartment urgently",domain:"99acres.com",published_at:"2026-12-06T10:00:00Z",url:"https://99acres.com/property/example"},
+  {title:"Looking for a sofa in Pune",snippet:"Need a sofa",domain:"linkedin.com",published_at:"2026-12-06T10:00:00Z",url:"https://linkedin.com/in/example"}
+ ],business,now);
+ assert.equal(r.metrics.datedRelevant,0);
+ assert.equal(r.metrics.invalidSourceUrls,2);
+});
+test("Demand Intelligence accepts approved HTTPS public customer-post URLs only",()=>{
+ const r=buildWithUrls([
+  {title:"Looking for a sofa in Pune",snippet:"Need a sofa for my home",domain:"x.com",published_at:"2026-12-06T10:00:00Z",url:"https://x.com/customer/status/1234567890"},
+  {title:"Need a sofa in Pune",snippet:"Recommend a sofa seller",domain:"bsky.app",published_at:"2026-12-06T10:00:00Z",url:"https://bsky.app/profile/customer.bsky.social/post/abc123"}
+ ],business,now);
+ assert.equal(r.metrics.datedRelevant,2);
+});
+
+
+test("Quora profile, topic and directory pages are not treated as buyer-authored posts",()=>{
+ const r=buildWithUrls([
+  {title:"Looking for a sofa in Pune",snippet:"Need a sofa",domain:"quora.com",published_at:"2026-12-06T10:00:00Z",url:"https://www.quora.com/profile/Example-User"},
+  {title:"Looking for a sofa in Pune",snippet:"Need a sofa",domain:"quora.com",published_at:"2026-12-06T10:00:00Z",url:"https://www.quora.com/topic/Furniture"},
+  {title:"Looking for a sofa in Pune",snippet:"Need a sofa",domain:"quora.com",published_at:"2026-12-06T10:00:00Z",url:"https://www.quora.com/What-is-a-good-sofa-for-a-small-flat"}
+ ],business,now);
+ assert.equal(r.metrics.datedRelevant,1);
+ assert.equal(r.metrics.invalidSourceUrls,2);
+});
+
+test("state and country names cannot substitute for a configured target city",()=>{
+ const r=buildWithUrls([{title:"Looking for a sofa in Mumbai Maharashtra",snippet:"Need a sofa for my home",domain:"mumbai.example",published_at:"2026-12-06T10:00:00Z"}],business,now);
+ assert.equal(r.metrics.datedRelevant,0);
+ assert.equal(r.metrics.notCategoryOrLocationRelevant,1);
+});
+
+test("state-only business location remains usable when no city or locality is configured",()=>{
+ const stateBusiness={...business,location:"Maharashtra, India"};
+ const r=buildWithUrls([{title:"Looking for a sofa in Pune Maharashtra",snippet:"Need a sofa",domain:"pune.example",published_at:"2026-12-06T10:00:00Z"}],stateBusiness,now);
+ assert.equal(r.metrics.datedRelevant,1);
 });

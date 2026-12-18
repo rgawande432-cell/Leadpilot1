@@ -2,7 +2,7 @@ name: UrbanLeads Final Quality Checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, urbanleads/consolidated-development]
     paths:
       - "index.html"
       - "buyer-request.html"
@@ -12,7 +12,7 @@ on:
       - "supabase/functions/**"
       - ".github/workflows/urbanleads-quality.yml"
   pull_request:
-    branches: [main, urbanleads-batch1-location-qualification]
+    branches: [main, urbanleads/consolidated-development, urbanleads-batch1-location-qualification]
     paths:
       - "index.html"
       - "buyer-request.html"
@@ -70,7 +70,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Run buyer-intent scoring regression tests
-        run: deno test supabase/functions/submit-lead/buyer-intent-scoring.test.ts supabase/functions/buyer-request/scoring.test.ts supabase/functions/buyer-request/validation.test.ts supabase/functions/buyer-request/identity.test.ts supabase/functions/buyer-request/consent.test.ts supabase/functions/leadpilot-discovery-worker/classifier.test.ts supabase/functions/leadpilot-discovery-worker/query-builder.test.ts supabase/functions/leadpilot-discovery-worker/lead-priority-score.test.ts
+        run: deno test supabase/functions/submit-lead/buyer-intent-scoring.test.ts supabase/functions/buyer-request/scoring.test.ts supabase/functions/buyer-request/validation.test.ts supabase/functions/buyer-request/identity.test.ts supabase/functions/buyer-request/consent.test.ts supabase/functions/leadpilot-discovery-worker/classifier.test.ts supabase/functions/leadpilot-discovery-worker/qualification-diagnostics.test.js supabase/functions/leadpilot-discovery-worker/query-builder.test.ts supabase/functions/leadpilot-discovery-worker/lead-priority-score.test.ts
       - name: Run discovery worker operational policy tests
         run: node --test supabase/functions/leadpilot-discovery-worker/discovery-run-observability-policy.test.js
       - name: Run B2C discovery eligibility tests
@@ -113,6 +113,65 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-client
           python -m pip install "psycopg[binary]"
+      - name: Create isolated owner-scoped CRM grants database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h localhost -U postgres urbanleads_crm_grants_test
+      - name: Create CRM owner RLS fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_crm_grants_test -v ON_ERROR_STOP=1 -f backend/tests/sql/leads-owner-grants-setup.sql
+      - name: Apply owner-scoped CRM grants migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_crm_grants_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209120000_urbanleads_restore_owner_scoped_leads_crud_grants.sql
+      - name: Verify authenticated CRM CRUD and anonymous denial
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_crm_grants_test -v ON_ERROR_STOP=1 -f backend/tests/sql/leads-owner-grants-verify.sql
+      - name: Create isolated fail-closed CRM grants database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h localhost -U postgres urbanleads_crm_grants_fail_closed_test
+      - name: Create CRM fixture without RLS (migration must refuse grants)
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_crm_grants_fail_closed_test -v ON_ERROR_STOP=1 -f backend/tests/sql/leads-owner-grants-fail-closed-setup.sql
+      - name: Assert CRM grants migration fails closed without owner RLS
+        env:
+          PGPASSWORD: postgres
+        run: |
+          if psql -h localhost -U postgres -d urbanleads_crm_grants_fail_closed_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209120000_urbanleads_restore_owner_scoped_leads_crud_grants.sql; then
+            echo "Migration unexpectedly granted CRM access without RLS"
+            exit 1
+          else
+            echo "Expected refusal confirmed"
+          fi
+      - name: Verify failed migration granted no CRM privileges
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_crm_grants_fail_closed_test -v ON_ERROR_STOP=1 -f backend/tests/sql/leads-owner-grants-fail-closed-verify.sql
+      - name: Create isolated Agent Factory migration database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h localhost -U postgres urbanleads_agent_factory_test
+      - name: Create isolated Agent Factory schema fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_agent_factory_test -v ON_ERROR_STOP=1 -f backend/tests/sql/agent-factory-setup.sql
+      - name: Apply Agent Factory schema and model registry migrations
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d urbanleads_agent_factory_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209150000_urbanleads_ai_agent_factory_foundation.sql
+          psql -h localhost -U postgres -d urbanleads_agent_factory_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209230000_urbanleads_model_factory_registry.sql
+          psql -h localhost -U postgres -d urbanleads_agent_factory_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261211030000_urbanleads_agent_event_immutability.sql
+          psql -h localhost -U postgres -d urbanleads_agent_factory_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261211210000_urbanleads_agent_atomic_run_quota.sql
+          psql -h localhost -U postgres -d urbanleads_agent_factory_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261211220000_urbanleads_agent_atomic_terminal_state.sql
+      - name: Verify Agent Factory schema, permissions and disabled model runtime
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_agent_factory_test -v ON_ERROR_STOP=1 -f backend/tests/sql/verify-agent-factory-schema.sql
       - name: Create isolated discovery enqueue database
         env:
           PGPASSWORD: postgres
@@ -201,6 +260,22 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_cadence_test -v ON_ERROR_STOP=1 -f backend/tests/sql/discovery-cadence.test.sql
+      - name: Create isolated discovery retry database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h localhost -U postgres urbanleads_retry_test
+      - name: Create discovery retry test schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_retry_test -v ON_ERROR_STOP=1 -f backend/tests/sql/discovery-retry-setup.sql
+      - name: Apply explicit discovery retry guard migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_retry_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261218181000_retry_only_explicitly_retryable_discovery_jobs.sql
+      - name: Test terminal and scheduled discovery retries
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_retry_test -v ON_ERROR_STOP=1 -f backend/tests/sql/discovery-retry.test.sql
       - name: Test concurrency, idempotency, retention and permissions
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/urbanleads_test

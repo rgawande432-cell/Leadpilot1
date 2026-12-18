@@ -1,6 +1,7 @@
 import {
   normalizeSearchArea,
   buildPublicPostQueries,
+  buildBlueskyPostQueries,
   rotateLocationCoverageQueries,
   queryCoversTargetArea,
   buildDiscoveryQueries,
@@ -375,3 +376,47 @@ Deno.test("targeted category search remains balanced across all approved public-
 });
 
 Deno.test("generic discovery query builder excludes B2B marketing-service procurement categories",()=>{for(const category of ["Digital marketing","SEO services","Social media management","Google Ads agency","Lead generation","Branding services"]){const queries=buildDiscoveryQueries(category,"Pune, Maharashtra, India",[category]);if(queries.length)throw new Error("B2B marketing category generated generic discovery queries: "+category+" => "+queries.join(" | "));}});
+
+Deno.test("Bluesky free-source discovery rotates six distinct buyer queries per scan", () => {
+  const area = "Pune, Maharashtra";
+  const queries = buildBlueskyPostQueries("Construction services", area, ["construction", "builder"], []);
+  const selected = rotateLocationCoverageQueries(queries, area, 11, 6);
+  if (selected.length !== 6) throw new Error("Expected six Bluesky queries, got " + selected.length);
+  if (new Set(selected).size !== selected.length) throw new Error("Bluesky query rotation returned duplicates");
+  if (selected.some(query => !query.startsWith("Pune "))) throw new Error("Bluesky query rotation lost the target city");
+});
+
+Deno.test("Bluesky recall lanes include concise English and Hindi buyer phrases", () => {
+  const queries = buildBlueskyPostQueries("Construction services", "Pune, Maharashtra", ["construction", "builder"], []);
+  for (const expected of ["Pune need contractor", "Pune contractor chahiye", "Pune ghar banwana", "Pune घर बनवाना है"]) {
+    if (!queries.some(query => query.startsWith(expected))) throw new Error("Missing concise buyer recall lane: " + expected);
+  }
+  if (queries.some(query => query.length > 180)) throw new Error("A Bluesky query exceeded the provider length cap");
+});
+
+Deno.test("Bluesky buyer recall never opens marketing-agency procurement lanes", () => {
+  for (const category of ["Digital marketing agency", "SEO services", "Google Ads agency", "Lead generation agency"]) {
+    const queries = buildBlueskyPostQueries(category, "Pune, Maharashtra", [category], []);
+    if (queries.length) throw new Error("B2B marketing category generated Bluesky queries: " + category);
+  }
+});
+
+Deno.test("Bluesky construction recall uses household construction intent, not generic profile labels", () => {
+  const queries = buildBlueskyPostQueries("Construction services", "Pune, Maharashtra", ["construction", "builder"], []);
+  for (const expected of [
+    "Pune need house construction",
+    "Pune looking for house construction",
+    "Pune mujhe house construction chahiye",
+    "Pune ghar banwana",
+  ]) {
+    if (!queries.some((query) => query.startsWith(expected))) {
+      throw new Error("Missing construction-specific Bluesky buyer query: " + expected);
+    }
+  }
+  if (queries.some((query) => query.includes("construction services ka price"))) {
+    throw new Error("Generic construction-services profile wording leaked into buyer queries");
+  }
+  if (queries.some((query) => query.length > 180)) {
+    throw new Error("Construction Bluesky query exceeded provider length cap");
+  }
+});

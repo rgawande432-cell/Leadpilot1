@@ -468,3 +468,10 @@ Deno.test("100-case fresh-date matrix keeps direct buyer intent eligible across 
  }}
  if(cases!==100)throw new Error("Expected 100 fresh buyer cases, got "+cases);
 });
+
+Deno.test("AI intelligence returns explainable qualification trace without relaxing strict gates",()=>{
+ const accepted=classify("Looking for a water purifier for my Pune home. Please send a quotation.",terms,area,today(),false);
+ if(!accepted.qualification?.qualified||!accepted.qualification.reasons.includes("exact_business_terms_found")||!accepted.qualification.reasons.includes("target_locality_found_in_source_text")) throw new Error("Qualified signal lacks explainable evidence trace");
+ const rejected=classify("We provide water purifier services in Pune. Contact us for best price.",terms,area,today(),false);
+ if(rejected.qualification.qualified||rejected.qualification.stage!=="research_only"||!rejected.qualification.reasons.includes("seller_promotion_not_buyer_demand")) throw new Error("Seller promotion was not explainably rejected");
+});

@@ -174,7 +174,9 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  const targets = String(area || "India").split(/[;|]/).map(value => normalizeSearchArea(value)).filter(Boolean);
  const context = [category, ...(terms || []), ...(services || [])].map(value => String(value || "").toLowerCase()).join(" ");
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(context)) return [];
- const subject = isPropertySalesCategory(category) ? "flat" : (cleanBusinessTerms([...(terms || []), ...(services || []), category])[0] || "local service");
+ const constructionDemand = /construct|builder|contractor|civil|house|home building|renovat/.test(context);
+ // Prefer the consumer's actual need over generic profile labels such as "construction services".
+ const subject = isPropertySalesCategory(category) ? "flat" : constructionDemand ? "house construction" : (cleanBusinessTerms([...(terms || []), ...(services || []), category])[0] || "local service");
  let intents = [
   "looking to buy " + subject,
   "need " + subject + " for personal use",
@@ -258,7 +260,32 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  } else if (/jewell|gold|diamond|silver/.test(context)) {
   intents = ["looking to buy gold jewellery","need a jeweller recommendation","looking for a diamond ring","request a jewellery price quote"];
  }
- intents = [...intents, ...regionalBuyerIntents(subject)];
+ // Add price/budget-led buyer searches across categories without assuming one fixed price point.
+ const budgetLanes=[
+  "looking for "+subject+" under my budget",
+  "need "+subject+" under ₹1000",
+  "looking for "+subject+" under ₹5000",
+  "need an affordable "+subject,
+  "what is the price of "+subject+" in my area",
+  "request a "+subject+" quotation within my budget"
+ ];
+ // Shorter Bluesky searches improve recall; the strict classifier still decides whether a post is a real buyer request.
+ const recallLanes=[
+  "need "+subject,
+  "looking for "+subject,
+  "recommend "+subject,
+  subject+" price",
+  subject+" under 5000",
+  "need "+subject+" under 1000",
+  "looking for "+subject+" in my area",
+  "mujhe "+subject+" chahiye",
+  "need "+subject+" chahiye",
+  subject+" kharidna hai"
+ ];
+ if(/construct|builder|contractor|civil|house|home building|renovat/.test(context)){
+  recallLanes.push("need contractor","contractor chahiye","ghar banwana","घर बनवाना है","बिल्डर चाहिए");
+ }
+ intents = [...recallLanes, ...intents, ...budgetLanes, ...regionalBuyerIntents(subject)];
  const queries = [];
  for (const target of targets) {
   for (const intent of intents) {
@@ -465,6 +492,9 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
   intents=["looking for a wedding photographer","need an event decorator","request an event planning quote","looking for a caterer for an event"];
  // Construction already has explicit English, Hindi and Marathi household-buyer phrases.
  // Generic "mujhe <category> ka price chahiye" variants were producing irrelevant social posts.
+ if(!constructionIntent&&!propertySalesIntent){
+  intents=[...intents,"looking for "+categoryTerm+" under ₹1000","need "+categoryTerm+" within my budget","price of "+categoryTerm];
+ }
  if(!constructionIntent)intents=[...intents,...regionalBuyerIntents(categoryTerm)];
  const exclusions="-jobs -careers -vacancies -recruitment -testimonial -completed -portfolio -project-update -inauguration";
  const queries=[];

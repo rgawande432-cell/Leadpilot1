@@ -5,11 +5,27 @@
  const EXCLUDE=/(job vacancy|hiring|course|webinar|tutorial|how to become|digital marketing services|agency services|sell your|we offer|our services|press release|news article)/i;
  const STOP=new Set(["looking","need","want","business","services","service","shop","store","company","india","near","with","from","that","this","your","have","under","over","best","good","and","the","for","request","quote","quotation","available","price","urgent","anyone","selling","recommend","suggest","requirement","buy","purchase","hire","someone","some","where","please","kindly","help","nearby","looking"]);
  function words(value){return String(value||"").toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu," ").split(/\s+/u).filter(x=>[...x].length>1&&!STOP.has(x));}
+ function isPublicPostUrl(value){
+  try{
+   const url=new URL(String(value||""));
+   if(url.protocol!=="https:"||!url.hostname||url.username||url.password)return false;
+   const host=url.hostname.toLowerCase().replace(/^www\./,""),path=url.pathname.toLowerCase();
+   const on=(domain)=>host===domain||host.endsWith("."+domain);
+   const parts=path.split("/").filter(Boolean);
+   if(on("bsky.app"))return parts.length>=4&&parts[0]==="profile"&&parts[2]==="post";
+   if(on("linkedin.com"))return (parts[0]==="posts"&&parts.length>=2)||(parts[0]==="feed"&&parts[1]==="update"&&path.includes("urn:li:activity:"));
+   if(on("x.com")||on("twitter.com"))return parts.length>=3&&parts[1]==="status"&&/^\d+$/.test(parts[2]);
+   if(on("quora.com"))return parts.length>=1&&!["profile","topic","space","search","settings","about","contact","business","login","signup"].includes(parts[0]);
+   return false;
+  }catch{return false;}
+ }
  function buildReport(rows,business,nowValue){
   const now=nowValue instanceof Date?nowValue:new Date(nowValue||Date.now());
   const source=Array.isArray(rows)?rows:[];
   const categoryWords=[...new Set([business?.business_type,business?.niche,...(Array.isArray(business?.services)?business.services:[])].flatMap(words))];
-  const locationWords=words(business?.location);
+  const indiaStates=new Set(["andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat","haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh","maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab","rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh","uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry"]);
+  const locationParts=String(business?.location||"").split(/[;|]/).flatMap(area=>area.split(",")).map(part=>part.trim()).filter(part=>part&& !["india","bharat"].includes(part.toLowerCase())&&!indiaStates.has(part.toLowerCase()));
+  const locationWords=[...new Set(locationParts.flatMap(words))];
   const current=[],previous=[],undated=[],stale=[],future=[],notBuyer=[],notRelevant=[];
   const seenSources=new Set();
   let duplicateSources=0,invalidSourceUrls=0;
@@ -17,7 +33,7 @@
    let sourceKey="";
    try{
     const parsed=new URL(String(row.url||""));
-    if(!/^https?:$/.test(parsed.protocol)||!parsed.hostname)throw new Error("invalid source URL");
+    if(!isPublicPostUrl(parsed.href))throw new Error("not an approved public customer post URL");
     parsed.hash="";
     for(const key of [...parsed.searchParams.keys()])if(/^utm_/i.test(key)||["fbclid","gclid","mc_cid","mc_eid"].includes(key.toLowerCase()))parsed.searchParams.delete(key);
     sourceKey=parsed.href;

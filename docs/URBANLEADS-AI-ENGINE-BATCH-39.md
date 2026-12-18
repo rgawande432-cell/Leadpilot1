@@ -26,3 +26,10 @@ Query coverage is not evidence that real buyer posts exist or that lead volume h
 
 ## Validation
 The new test suite is wired into CI. Batch status is verified only after the latest PR head's required workflows complete successfully.
+
+
+### Follow-up reliability fixes (December 18, 2026)
+- Each discovery run now allocates its four-query SearXNG budget across all four approved public-post hosts (LinkedIn posts, X posts, Quora questions, and Bluesky profile posts), instead of rotating only three hosts and spending the remaining query on a broad unscoped search.
+- The broad unscoped query was removed from this limited search budget to reduce irrelevant result volume; qualification, source URL, freshness, locality, and B2C gates remain unchanged.
+- Human Intelligence review click handlers are now registered after prospect rows are rendered, so dynamically-created review buttons actually invoke the authenticated evidence-review endpoint.
+- Regression tests cover both the four-host query plan and the dynamic Human Intelligence button binding. No production database or deployment was changed.

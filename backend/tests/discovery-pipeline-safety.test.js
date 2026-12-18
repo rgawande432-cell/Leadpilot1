@@ -34,12 +34,12 @@ test("direct enquiry intake validates a real contact channel and bounded message
 
 test("universal buyer-request endpoint enforces consent before RPC and timestamps server-side", () => {
   const endpoint = readFileSync(new URL("../../supabase/functions/buyer-request/index.ts", import.meta.url), "utf8");
-  const consentGuard = endpoint.indexOf("if (!hasExplicitBuyerRequestConsent(body.consent))");
+  const consentGuard = endpoint.indexOf("if (!hasExplicitBuyerRequestConsent(payload.consent))");
   const rpcCall = endpoint.indexOf('db.rpc("submit_urbanleads_buyer_request"');
   assert.ok(consentGuard >= 0 && rpcCall > consentGuard);
-  assert.match(endpoint, /hasExplicitBuyerRequestConsent\(body\.consent\)/);
+  assert.match(endpoint, /hasExplicitBuyerRequestConsent\(payload\.consent\)/);
   assert.match(endpoint, /consent_at: new Date\(\)\.toISOString\(\)/);
-  assert.match(endpoint, /body\.consent/);
+  assert.match(endpoint, /payload\.consent/);
 });
 
 test("buyer-request consent helper accepts only explicit boolean true", () => {
@@ -57,11 +57,10 @@ test("Tavily results append to shared discovery results instead of overwriting e
 });
 
 
-test("worker executes one rotating category-specific public-web buyer lane within its four-query SearXNG budget", () => {
-  assert.match(worker, /buildPublicPostQueries\(category,area,terms,biz\.services\|\|\[\]\)/);
-  assert.match(worker, /selectBalancedPublicPostSearchQueries\(targetedQueries,rotationSeed,3\)/);
-  assert.match(worker, /targetedQueries\.length\?rotateLocationCoverageQueries\(buildPublicPostQueries\(category,area,terms,biz\.services\|\|\[\]\),area,rotationSeed,1\):\[\]/);
-  assert.match(worker, /searxngQueries=\[\.\.\.balancedHostQueries,\.\.\.categoryBuyerLane\]\.slice\(0,4\)/);
+test("worker searches all four approved public-post hosts within its four-query SearXNG budget", () => {
+  assert.match(worker, /selectBalancedPublicPostSearchQueries\(targetedQueries,rotationSeed,4\)/);
+  assert.match(worker, /searxngQueries=balancedHostQueries\.slice\(0,4\)/);
+  assert.doesNotMatch(worker, /categoryBuyerLane/);
 });
 
 test("free-first worker keeps paid Tavily disabled while approved Bluesky and SearXNG execute independently", () => {

@@ -74,3 +74,15 @@ test("reports B2B supplier procurement as a separate rejection reason", () => {
   assert.ok(reasons.includes("not_identified_as_customer"));
   assert.ok(reasons.includes("no_direct_buyer_intent_evidence"));
 });
+
+test("reports unknown AI intent labels instead of treating them as buyer evidence", () => {
+  const reasons = qualificationRejectionReasons({ ...passing, aiItem: { intent_type: "lead" } });
+  assert.ok(reasons.includes("ai_intent_type_invalid"));
+});
+
+test("accepts only documented AI intent labels", () => {
+  for (const intent_type of ["explicit", "question", "research"]) {
+    const reasons = qualificationRejectionReasons({ ...passing, aiItem: { intent_type } });
+    assert.ok(!reasons.includes("ai_intent_type_invalid"));
+  }
+});
