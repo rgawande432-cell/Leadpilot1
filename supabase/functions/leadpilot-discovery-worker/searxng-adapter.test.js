@@ -78,6 +78,17 @@ test("accepts a public post matching the query site host and path", async () => 
 });
 
 
+test("reports zero-result approved engines explicitly on an empty successful response", async () => {
+  const stats = {};
+  await call(valid(), stats);
+  assert.deepEqual(stats.engineCounts, { bing: 0, startpage: 0 });
+});
+test("reports Bing results and an explicit zero for Startpage", async () => {
+  const stats = {};
+  const response = new Response(JSON.stringify({ results: [{ engine: "bing", url: "https://example.org/article", title: "Pune contractor", content: "Pune contractor service" }] }), { status: 200, headers: { "content-type": "application/json" } });
+  await call(response, stats);
+  assert.deepEqual(stats.engineCounts, { bing: 1, startpage: 0 });
+});
 test("SearXNG leaves time-range filtering to the strict local publication-date policy",async()=>{
  let requestedUrl="";
  await searchSearxngRawResults("Pune looking for contractor",base,token,async(url)=>{requestedUrl=String(url);return valid();});
