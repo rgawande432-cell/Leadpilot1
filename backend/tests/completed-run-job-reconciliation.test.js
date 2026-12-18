@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const migration = readFileSync(new URL("../../supabase/migrations/20261216140000_urbanleads_stale_discovery_job_recovery.sql", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../../supabase/migrations/20261218180000_urbanleads_stale_discovery_job_recovery.sql", import.meta.url), "utf8");
 const reconciliation = migration.split("create or replace function public.reconcile_completed_leadpilot_discovery_jobs")[1] || "";
 
 test("historical reconciliation is limited to watchdog-terminalized failed jobs", () => {
