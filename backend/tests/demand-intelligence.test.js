@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
 const source=readFileSync(new URL("../../leadpilot/phase32-35/demand-intelligence.js",import.meta.url),"utf8");
-const sandbox={window:{}};
+const sandbox={window:{},URL};
 runInNewContext(source,sandbox);
 const build=sandbox.window.UrbanLeadsDemandIntelligence.buildReport;
 const now=new Date("2026-12-07T12:00:00Z");

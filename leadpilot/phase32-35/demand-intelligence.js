@@ -11,7 +11,19 @@
   const categoryWords=[...new Set([business?.business_type,business?.niche,...(Array.isArray(business?.services)?business.services:[])].flatMap(words))];
   const locationWords=words(business?.location);
   const current=[],previous=[],undated=[],stale=[],future=[],notBuyer=[],notRelevant=[];
+  const seenSources=new Set();
+  let duplicateSources=0,invalidSourceUrls=0;
   for(const row of source){
+   let sourceKey="";
+   try{
+    const parsed=new URL(String(row.url||""));
+    if(!/^https?:$/.test(parsed.protocol)||!parsed.hostname)throw new Error("invalid source URL");
+    parsed.hash="";
+    for(const key of [...parsed.searchParams.keys()])if(/^utm_/i.test(key)||["fbclid","gclid","mc_cid","mc_eid"].includes(key.toLowerCase()))parsed.searchParams.delete(key);
+    sourceKey=parsed.href;
+   }catch{invalidSourceUrls++;continue;}
+   if(seenSources.has(sourceKey)){duplicateSources++;continue;}
+   seenSources.add(sourceKey);
    const published=row.published_at?new Date(row.published_at):null;
    if(!published||!Number.isFinite(published.getTime())){undated.push(row);continue;}
    const age=now.getTime()-published.getTime();
@@ -64,7 +76,7 @@
   }
   if(trend.direction==="up")recommendations.push({title:"Review the recent increase",detail:"The qualifying post count is higher than the previous period. Confirm the sources manually before increasing marketing spend."});
   if(trend.direction==="down")recommendations.push({title:"Investigate the lower activity",detail:"The qualifying post count is lower than the previous period. Check source coverage before treating this as falling market demand."});
-  return {status,metrics:{scanned:source.length,datedRelevant:current.length,uniqueDomains:domains.length,undated:undated.length,stale:stale.length,future:future.length,notBuyerIntent:notBuyer.length,notCategoryOrLocationRelevant:notRelevant.length,previousPeriodRelevant:previous.length,previousPeriodDomains:previousDomains.length,newestDaysAgo:newest},trend,topics,location,recommendations,candidates:current.slice(0,8).map(x=>({title:String(x.title||"Untitled result").slice(0,180),url:x.url||"",domain:x.domain||"Unknown source",publishedAt:x.published_at,query:x.query||""}))};
+  return {status,metrics:{scanned:source.length,datedRelevant:current.length,uniqueDomains:domains.length,duplicateSources,invalidSourceUrls,undated:undated.length,stale:stale.length,future:future.length,notBuyerIntent:notBuyer.length,notCategoryOrLocationRelevant:notRelevant.length,previousPeriodRelevant:previous.length,previousPeriodDomains:previousDomains.length,newestDaysAgo:newest},trend,topics,location,recommendations,candidates:current.slice(0,8).map(x=>({title:String(x.title||"Untitled result").slice(0,180),url:x.url||"",domain:x.domain||"Unknown source",publishedAt:x.published_at,query:x.query||""}))};
  }
  root.UrbanLeadsDemandIntelligence={buildReport};
 })(typeof window!=="undefined"?window:globalThis);
