@@ -100,3 +100,14 @@ test("Quora question paths are allowed but profile, topic and directory paths ar
  assert.equal(isApprovedPublicPostUrl("https://www.quora.com/topic/Furniture"),false);
  assert.equal(isApprovedPublicPostUrl("https://www.quora.com.evil.example/profile/Example-User"),false);
 });
+
+test("Human Intelligence exposes an explainable evidence confidence and per-check review trace",()=>{
+ const result=assessHumanReview({...fixture,now:Date.parse("2026-12-18T10:00:00Z")});
+ assert.equal(result.evidenceScore,result.evidenceTotal);
+ assert.equal(result.evidenceConfidence,100);
+ assert.equal(result.reviewTrace.length,result.evidenceTotal);
+ assert.ok(result.reviewTrace.every(item=>item.passed===true&&item.check&&item.weight>0));
+ const blocked=assessHumanReview({...fixture,signal:{...fixture.signal,intent_type:"research"},now:Date.parse("2026-12-18T10:00:00Z")});
+ assert.ok(blocked.evidenceConfidence<100);
+ assert.ok(blocked.reviewTrace.some(item=>item.check==="explicit_buyer_intent"&&!item.passed));
+});
