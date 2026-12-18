@@ -125,3 +125,9 @@ test("Human Intelligence blocks timestamp-only contact verification without meth
  const missingStatus=assessHumanReview({...fixture,prospect:{...fixture.prospect,status:"needs_contact_verification"},now:Date.parse("2026-12-18T10:00:00Z")});
  assert.ok(missingStatus.warnings.includes("contact_owner_verified"));
 });
+
+test("Human Intelligence UI displays the numeric evidence confidence and weighted per-check trace",()=>{
+ assert.match(html,/Evidence confidence: '\+confidence\+'%/);
+ assert.match(html,/Array\.isArray\(a\.reviewTrace\)/);
+ assert.match(html,/Number\(x\.weight\|\|0\)\+'%'/);
+});
