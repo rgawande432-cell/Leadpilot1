@@ -174,7 +174,9 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  const targets = String(area || "India").split(/[;|]/).map(value => normalizeSearchArea(value)).filter(Boolean);
  const context = [category, ...(terms || []), ...(services || [])].map(value => String(value || "").toLowerCase()).join(" ");
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(context)) return [];
- const subject = isPropertySalesCategory(category) ? "flat" : (cleanBusinessTerms([...(terms || []), ...(services || []), category])[0] || "local service");
+ const constructionDemand = /construct|builder|contractor|civil|house|home building|renovat/.test(context);
+ // Prefer the consumer's actual need over generic profile labels such as "construction services".
+ const subject = isPropertySalesCategory(category) ? "flat" : constructionDemand ? "house construction" : (cleanBusinessTerms([...(terms || []), ...(services || []), category])[0] || "local service");
  let intents = [
   "looking to buy " + subject,
   "need " + subject + " for personal use",
