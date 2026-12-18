@@ -305,7 +305,7 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
 export function buildBroadBlueskyPostQueries(category, terms = [], services = [], seed = 0, limit = 3) {
  const generated = buildBlueskyPostQueries(category, "India", terms, services);
  const queries = [...new Set(generated
-  .map(query => String(query || "").replace(/^India\\s+/i, "").trim())
+  .map(query => String(query || "").replace(/^India\s+/i, "").trim())
   .filter(query => query.length > 0 && query.length <= 180))];
  if (!queries.length) return [];
  const start = Math.abs(Math.floor(Number(seed) || 0)) % queries.length;
