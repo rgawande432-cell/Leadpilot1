@@ -6,7 +6,7 @@ declare
   marathi text[];
 begin
   hindi := public.urbanleads_buyer_request_terms('मुझे AC चाहिए', 2, 18);
-  if not ('मुझे' = any(hindi)) or not ('चाहिए' = any(hindi)) or not ('AC' = any(hindi)) then
+  if not ('मुझे' = any(hindi)) or not ('चाहिए' = any(hindi)) or not ('ac' = any(hindi)) then
     raise exception 'Hindi tokenizer lost Devanagari or Latin terms: %', hindi;
   end if;
   mixed := public.urbanleads_buyer_request_terms('मुझे modular-kitchen चाहिए', 2, 18);
