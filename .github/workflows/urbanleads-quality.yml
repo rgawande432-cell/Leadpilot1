@@ -276,6 +276,22 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_retry_test -v ON_ERROR_STOP=1 -f backend/tests/sql/discovery-retry.test.sql
+      - name: Create isolated duplicate-response accuracy database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h localhost -U postgres urbanleads_duplicate_accuracy_test
+      - name: Create duplicate-response accuracy fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_duplicate_accuracy_test -v ON_ERROR_STOP=1 -f backend/tests/sql/buyer-request-duplicate-accuracy-setup.sql
+      - name: Apply duplicate-response accuracy migration in isolation
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_duplicate_accuracy_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261218142202_buyer_request_duplicate_response_accuracy.sql
+      - name: Verify duplicate, pending and matched response accuracy
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_duplicate_accuracy_test -v ON_ERROR_STOP=1 -f backend/tests/sql/buyer-request-duplicate-accuracy.test.sql
       - name: Test concurrency, idempotency, retention and permissions
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/urbanleads_test
