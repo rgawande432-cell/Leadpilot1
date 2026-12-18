@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { searchSearxngRawResults } from "./searxng-adapter.js";
+import { resolvePublishedDate, searchSearxngRawResults } from "./searxng-adapter.js";
 
 const base = "https://search.example.org/search";
 const token = "test-token";
@@ -28,3 +28,22 @@ test("does not expose token in errors", async () => { const secret = "secret-tok
 test("records request count on HTTP response", async () => { const s = {}; await assert.rejects(() => call(new Response("x", { status: 502, headers: { "content-type": "text/plain" } }), s)); assert.equal(s.requestCount, 2); assert.equal(s.lastHttpStatus, 502); assert.equal(s.retryCount, 1); });
 test("does not count rejected content type as success", async () => { const s = {}; await assert.rejects(() => call(new Response("{}", { headers: { "content-type": "text/plain" } }), s)); assert.equal(s.successfulResponseCount || 0, 0); });
 test("keeps successful empty-result counter", async () => { const s = {}; await call(valid(), s); assert.equal(s.successfulResponseCount, 1); assert.equal(s.emptyResponseCount, 1); });
+
+
+test("uses only enabled SearXNG engines after Yahoo was disabled", async () => {
+  let requestedUrl;
+  await searchSearxngRawResults("Pune looking for contractor", base, token, async (url) => {
+    requestedUrl = new URL(url);
+    return valid();
+  });
+  assert.equal(requestedUrl.searchParams.get("engines"), "bing,startpage");
+});
+
+test("accepts alternate provider publication-date fields and skips blank or invalid values", () => {
+  assert.equal(resolvePublishedDate({ date: "", publishedDate: "not-a-date", published_at: "2026-12-17T12:00:00.000Z" }, "https://linkedin.com/posts/example"), "2026-12-17T12:00:00.000Z");
+  assert.equal(resolvePublishedDate({ publishedDate: "not-a-date", published_at: "" }, "https://linkedin.com/posts/example"), "");
+});
+
+test("derives an X publication date from its post snowflake when provider date is absent", () => {
+  assert.equal(resolvePublishedDate({}, "https://x.com/aaaashniiii/status/2111176341735555137"), "2026-10-16T19:23:58.286Z");
+});

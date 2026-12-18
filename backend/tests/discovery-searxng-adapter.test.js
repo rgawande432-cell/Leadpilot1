@@ -27,7 +27,7 @@ test("normalizes SearXNG results and keeps only relevant supported public custom
   assert.equal(requested.url.searchParams.get("format"), "json");
   assert.equal(requested.url.searchParams.get("q"), "Pune need a builder construction");
   assert.equal(requested.url.searchParams.get("safesearch"), "2");
-  assert.equal(requested.url.searchParams.get("engines"), "bing,startpage,yahoo");
+  assert.equal(requested.url.searchParams.get("engines"), "bing,startpage");
   assert.equal(results.length, 2);
   assert.equal(results[0].provider, "searxng_self_hosted");
   assert.equal(results[0].domain, "x.com");
@@ -61,7 +61,7 @@ test("caps long provider queries at the gateway's 450-character limit", async ()
   );
   assert.equal(requestedQuery.length, 450);
   assert.equal(requested.searchParams.get("safesearch"), "2");
-  assert.equal(requested.searchParams.get("engines"), "bing,startpage,yahoo");
+  assert.equal(requested.searchParams.get("engines"), "bing,startpage");
 });
 
 test("raw research keeps relevant safe pages but rejects unrelated and unsafe results", async () => {
@@ -153,7 +153,7 @@ test("records the actual SearXNG engines and unresponsive-engine diagnostics", a
     ], 200, { unresponsive_engines: [["yahoo", "timeout"]] }),
     stats,
   );
-  assert.deepEqual(stats.enginesRequested, ["bing", "startpage", "yahoo"]);
+  assert.deepEqual(stats.enginesRequested, ["bing", "startpage"]);
   assert.equal(stats.safeSearchLevel, 2);
   assert.equal(stats.engineCounts.bing, 1);
   assert.equal(stats.engineCounts.startpage, 1);
