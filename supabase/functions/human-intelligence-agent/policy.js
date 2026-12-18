@@ -11,6 +11,23 @@ function localityEvidenceItems(value) {
   if (value && typeof value === "object" && Array.isArray(value.matches)) return value.matches;
   return [];
 }
+const INDIA_STATES_AND_UTS = new Set([
+  "andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat",
+  "haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh",
+  "maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab",
+  "rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh",
+  "uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry",
+  "andaman and nicobar islands","chandigarh","dadra and nagar haveli and daman and diu",
+  "lakshadweep"
+]);
+function targetLocationParts(value) {
+  const parts = String(value || "").toLowerCase().split(/[,;|]/).map(x => x.trim()).filter(Boolean);
+  return {
+    nationwide: parts.some(x => ["india","bharat"].includes(x)),
+    cities: parts.filter(x => !["india","bharat"].includes(x) && !INDIA_STATES_AND_UTS.has(x)),
+    states: parts.filter(x => INDIA_STATES_AND_UTS.has(x))
+  };
+}
 export function hasLocalityEvidence(value) {
   return localityEvidenceItems(value).some(x => x && typeof x === "object" &&
     String(x.city || x.locality || "").trim() && String(x.evidence || "").trim());
@@ -33,11 +50,19 @@ export function isApprovedPublicPostUrl(value) {
 export function assessHumanReview({business={},prospect={},signal={},now=Date.now()}={}) {
   const categoryText = [business.business_type,business.niche].map(x=>String(x||"").toLowerCase()).join(" ");
   const b2bOnly = /digital marketing|marketing agency|wholesale|distributor|industrial supplier|b2b software|enterprise software|bulk supplier|manufacturer|raw material supplier/.test(categoryText);
-  const targetAreas = String(business.location||"").toLowerCase().split(/[,;|]/).map(x=>x.trim()).filter(Boolean);
-  const evidenceAreas = localityEvidenceItems(prospect.location_evidence)
+  const target = targetLocationParts(business.location);
+  const evidenceLocations = localityEvidenceItems(prospect.location_evidence)
     .concat(localityEvidenceItems(signal.location_evidence))
-    .map(x=>String(x?.city||x?.locality||"").toLowerCase().trim()).filter(Boolean);
-  const areaMatches = targetAreas.length===0 || targetAreas.some(area=>area==="india"||area==="bharat") || evidenceAreas.some(city=>targetAreas.some(area=>area===city||area.includes(city)||city.includes(area)));
+    .filter(x => x && typeof x === "object")
+    .map(x => ({
+      city: String(x.city || x.locality || "").toLowerCase().trim(),
+      state: String(x.state || "").toLowerCase().trim()
+    }));
+  // City targets require exact city/locality evidence. A state name appearing
+  // in a city field must never satisfy a city-level target.
+  const areaMatches = target.nationwide ||
+    target.cities.some(city => evidenceLocations.some(item => item.city === city)) ||
+    target.states.some(state => evidenceLocations.some(item => item.state === state));
   const published = Date.parse(String(signal.signal_date ?? ""));
   const ageDays = Number.isFinite(published) ? Math.floor((now-published)/86400000) : null;
   const contactVerified = Date.parse(String(prospect.contact_verified_at ?? ""));
