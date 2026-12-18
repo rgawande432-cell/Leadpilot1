@@ -64,8 +64,9 @@ export function assessHumanReview({business={},prospect={},signal={},now=Date.no
   // City targets require exact city/locality evidence. A state name appearing
   // in a city field must never satisfy a city-level target.
   const areaMatches = target.nationwide ||
-    target.cities.some(city => evidenceLocations.some(item => item.city === city)) ||
-    target.states.some(state => evidenceLocations.some(item => item.state === state));
+    (target.cities.length > 0
+      ? target.cities.some(city => evidenceLocations.some(item => item.city === city))
+      : target.states.some(state => evidenceLocations.some(item => item.state === state)));
   const published = Date.parse(String(signal.signal_date ?? ""));
   const ageDays = Number.isFinite(published) ? Math.floor((now-published)/86400000) : null;
   const contactVerified = Date.parse(String(prospect.contact_verified_at ?? ""));
