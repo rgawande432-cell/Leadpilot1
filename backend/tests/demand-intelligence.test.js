@@ -152,3 +152,14 @@ test("Demand Intelligence accepts approved HTTPS public customer-post URLs only"
  ],business,now);
  assert.equal(r.metrics.datedRelevant,2);
 });
+
+
+test("Quora profile, topic and directory pages are not treated as buyer-authored posts",()=>{
+ const r=buildWithUrls([
+  {title:"Looking for a sofa in Pune",snippet:"Need a sofa",domain:"quora.com",published_at:"2026-12-06T10:00:00Z",url:"https://www.quora.com/profile/Example-User"},
+  {title:"Looking for a sofa in Pune",snippet:"Need a sofa",domain:"quora.com",published_at:"2026-12-06T10:00:00Z",url:"https://www.quora.com/topic/Furniture"},
+  {title:"Looking for a sofa in Pune",snippet:"Need a sofa",domain:"quora.com",published_at:"2026-12-06T10:00:00Z",url:"https://www.quora.com/What-is-a-good-sofa-for-a-small-flat"}
+ ],business,now);
+ assert.equal(r.metrics.datedRelevant,1);
+ assert.equal(r.metrics.invalidSourceUrls,2);
+});
