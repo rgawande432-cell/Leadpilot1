@@ -17,4 +17,10 @@ begin
   if not ('मला' = any(marathi)) or not ('पुण्यात' = any(marathi)) or not ('घर' = any(marathi)) then
     raise exception 'Marathi tokenizer failed: %', marathi;
   end if;
+  if not public.urbanleads_location_matches('पुणे, महाराष्ट्र', 'पुणे, महाराष्ट्र') then
+    raise exception 'Unicode locality comparison failed for identical Marathi locations';
+  end if;
+  if public.urbanleads_location_matches('पुणे, महाराष्ट्र', 'नाशिक, महाराष्ट्र') then
+    raise exception 'Unicode locality comparison incorrectly matched different cities';
+  end if;
 end $$;
