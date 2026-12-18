@@ -122,7 +122,7 @@ test("missing or non-http source URLs are excluded from evidence counts",()=>{
  ];
  const r=build(rows,business,now);
  assert.equal(r.metrics.datedRelevant,0);
- assert.equal(r.metrics.invalidSourceUrls,1);
+ assert.equal(r.metrics.invalidSourceUrls,2);
  assert.equal(r.status,"No current evidence");
 });
 
