@@ -40,3 +40,13 @@ test("property developer with generic construction category is routed from busin
  const queries=buildDiscoveryQueries(category,"Pune",["Construction","development of flats","homes","flats"],{services:["Construction","development of flats"]});
  assert.ok(queries.some(q=>q.includes("flat")&&q.includes("Pune")));
 });
+
+
+test("misspelled real-estate profile is still classified from explicit flat-development service",()=>{
+ const category=chooseBusinessCategory("Construction services","Construction",["Construction","development of flats"],"Creative construction is a reaal estate development company");
+ assert.equal(category,"real estate");
+});
+test("ordinary residential construction contractors remain in construction service category",()=>{
+ const category=chooseBusinessCategory("Construction services","Construction",["home construction","renovation"],"Residential home construction and renovation contractor");
+ assert.equal(category,"Construction services");
+});
