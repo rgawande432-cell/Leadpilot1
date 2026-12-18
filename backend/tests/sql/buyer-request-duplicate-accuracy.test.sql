@@ -28,7 +28,7 @@ BEGIN
   v := public.submit_urbanleads_buyer_request('{"dedupe_key":"attempt-only"}'::jsonb);
   IF (v->>'duplicate')::boolean IS DISTINCT FROM true
      OR v->>'request_id' IS NOT NULL
-     OR (v->>'matched_business_count')::integer <> 0
+     OR (v->>'matched_business_count')::integer IS DISTINCT FROM 0
      OR (v->>'pending_match')::boolean IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'Expected attempt-only duplicate without a request id, got %', v;
   END IF;
