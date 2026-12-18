@@ -57,3 +57,34 @@ This is a technical risk review, not legal advice. Source access does not imply 
 - Tavily's free Researcher allowance is shared across businesses. The worker and manual search endpoint enforce a maximum of one basic query per hour globally (approximately 720 queries per 30-day month) to stay within the stated 1,000-credit allowance. If the usage check fails, search is paused rather than bypassing the limit.
 - The Tavily source remains disabled in the live catalog until the owner deliberately enables the reviewed source and adds the secure TAVILY_API_KEY. No live configuration was changed as part of this branch work.
 - Public social posts are potential buyer signals, not confirmed enquiries. A CRM enquiry requires the customer's explicit consent through a business-owned enquiry channel; a verified public post may be saved as a prospect for owner review, with contact fields left blank until independently verified.
+
+
+## Free-first provider resolution — 18 December 2026
+
+The current free-first implementation and live catalog were rechecked on 18 December 2026.
+
+| Provider | Current role | Live catalog / worker status |
+|---|---|---|
+| Self-hosted SearXNG on Render Free | Primary broad-web discovery fallback replacing DuckDuckGo HTML scraping. It returns raw search results; only allowed public customer-post URLs can proceed to buyer qualification. | Enabled; source health reported healthy. Render service plan is Free. |
+| Bluesky official public search API | Direct public customer-authored post discovery; no API key required. | Enabled; source health reported healthy. |
+| Tavily | Not required by the free-first path. | Disabled in the live catalog; no calls should be made. |
+| DuckDuckGo HTML scraping | Not used. | Disabled. |
+| Google News RSS | Not used for commercial lead discovery. The feed's own copyright text says it is for personal, non-commercial feed-reader use; articles also are not buyer-authored enquiries. | Disabled. |
+| Bing News RSS | Not used for commercial lead discovery. The feed's published copyright notice limits use to personal, non-commercial RSS aggregators unless Microsoft grants written permission; articles are not buyer-authored enquiries. | Disabled. |
+| Reddit/community scraping | Not used without explicit platform permission and review. | Disabled. |
+
+### Why news RSS is not a buyer-lead replacement
+News headlines and publisher articles describe events or market activity; they do not establish that an individual consumer is personally asking to buy. They must never be scored as buyer intent, saved as prospects, or inserted into CRM. Google News RSS's stated personal/non-commercial restriction and Bing News RSS's copyright notice also make them unsuitable for UrbanLeads' commercial automated discovery without written permission. News can only be reconsidered as a separate market-research feature after the feed's current terms and reuse rights are verified; it must remain isolated from buyer qualification and CRM.
+
+### Verified operational state
+- Live source catalog: SearXNG enabled, Bluesky enabled, Tavily disabled, DuckDuckGo disabled, Google News RSS disabled, Bing News RSS disabled.
+- Latest source-health rows observed: SearXNG healthy and Bluesky healthy, both with zero consecutive failures at the check time.
+- SearXNG is hosted on Render's Free plan; it is a metasearch fallback, not a guarantee that upstream engines will return results. Upstream rate limits and indexing coverage still apply.
+- The replacement avoids automated DuckDuckGo HTML scraping. No paid credits, paid search API, or new subscription is required for this path.
+- A healthy provider means the endpoint responded; it does not mean a qualifying buyer post was found. Search results remain unqualified until strict B2C intent, category, location, freshness, deduplication, and consent checks pass.
+
+### References reviewed
+- Google News RSS feed use and its personal/non-commercial copyright notice: https://answerline.dev/blog/google-news-rss/
+- Bing News RSS copyright notice (quoted from the feed response): https://stackoverflow.com/questions/36321826/are-there-limitations-for-using-the-bing-news-rss-feed/36333777
+- Microsoft Bing News Search API documentation (the former API required a subscription key): https://learn.microsoft.com/en-us/bing/search-apis/bing-news-search/how-to/search-for-news
+- SearXNG project documentation: https://docs.searxng.org/
