@@ -15,6 +15,7 @@ import { evaluateDiscoveryRetry } from "./discovery-retry-policy.js";
 import { detectExplicitContactEvidence } from "./contact-evidence-policy.js";
 import { evaluateDiscoveryProviderReadiness } from "./discovery-provider-readiness-policy.js";
 import { toSignalDate } from "./signal-date-policy.js";
+import { resolveSourcePublicationDate } from "./source-publication-date-policy.js";
 import { selectSafeDiscoveryJobBatch, buildRejectedClaimReleasePatch } from "./discovery-job-batch-policy.js";
 import { buildCompletedDiscoveryQueuePatch, buildDiscoveryRetryQueuePatch } from "./discovery-retry-queue-patch.js";
 import { buildDiscoveryRunObservability } from "./discovery-run-observability-policy.js";
@@ -122,6 +123,10 @@ Deno.serve(async(req)=>{
  const token=req.headers.get("x-leadpilot-worker-token")||"";if(token.length<32)return json({error:"Unauthorized"},401);
  const admin=createClient(url,service);
  const auth=await admin.rpc("verify_leadpilot_discovery_worker_token",{p_token:token});if(auth.error||auth.data!==true)return json({error:"Unauthorized"},401);
+ // Recover abandoned claims in a bounded, identity-preserving pass before claiming new work.
+ const staleRecoveryResult=await admin.rpc("recover_stale_leadpilot_discovery_jobs",{p_stale_minutes:10,p_limit:200});
+ if(staleRecoveryResult.error)return json({error:"Stale discovery recovery failed"},500);
+ const staleRecovery=staleRecoveryResult.data||{requeued:0,terminal_failed:0};
  // Authenticate the worker before retrieving any provider credential from Vault.
  const {data:searxngApiKey,error:searxngKeyError}=await admin.rpc("get_urbanleads_searxng_api_key");
  const {data:sources}=await admin.from("ai_discovery_sources").select("source_key,enabled,terms_reviewed").in("source_key",["searxng_self_hosted","bluesky_public_search"]);
@@ -202,7 +207,7 @@ Deno.serve(async(req)=>{
      const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","searxng_self_hosted").maybeSingle();
      searxngCooldown=isSourceCoolingDown(healthRes.data);
      if(searxngCooldown){queryDiagnostics.push({provider:"searxng_self_hosted",status:"cooldown",returned:0});}else{
-      const targetedQueries=[...buildTargetedPublicPostQueries(category,area,terms,biz.services||[]),...buildAdditionalBuyerQueries(category,area,"web")];const categoryBuyerQueries=buildPublicPostQueries(category,area,terms,biz.services||[]);const balancedHostQueries=selectBalancedPublicPostSearchQueries(targetedQueries,rotationSeed,3);const categoryBuyerLane=rotateLocationCoverageQueries(categoryBuyerQueries,area,rotationSeed,1);searxngQueries=[...balancedHostQueries,...categoryBuyerLane].slice(0,4);if(!searxngQueries.length)searxngQueries=rotateLocationCoverageQueries(targetedQueries,area,rotationSeed,4);
+      const targetedQueries=[...buildTargetedPublicPostQueries(category,area,terms,biz.services||[]),...buildAdditionalBuyerQueries(category,area,"web")];const balancedHostQueries=selectBalancedPublicPostSearchQueries(targetedQueries,rotationSeed,3);const categoryBuyerLane=targetedQueries.length?rotateLocationCoverageQueries(buildPublicPostQueries(category,area,terms,biz.services||[]),area,rotationSeed,1):[];searxngQueries=[...balancedHostQueries,...categoryBuyerLane].slice(0,4);if(!searxngQueries.length)searxngQueries=rotateLocationCoverageQueries(targetedQueries,area,rotationSeed,4);
       for(const query of searxngQueries){try{const results=await searchSearxngRawResults(query,searxngEndpoint,searxngApiKey,fetch,searxngStats);all.push(...results);searxngSuccess++;queryDiagnostics.push({provider:"searxng_self_hosted",query,returned:results.length,status:"success"});}catch(e){searxngFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"searxng_self_hosted",query,returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("searxng_self_hosted: "+message);}}
      }
     }else{queryDiagnostics.push({provider:"searxng_self_hosted",status:"skipped",returned:0});}
@@ -219,7 +224,7 @@ Deno.serve(async(req)=>{
      const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","bluesky_public_search").maybeSingle();
      blueskyCooldown=isSourceCoolingDown(healthRes.data);
      if(blueskyCooldown){queryDiagnostics.push({provider:"bluesky_public_search",status:"cooldown",returned:0});}else{
-      blueskyQueries=rotateLocationCoverageQueries([...buildBlueskyPostQueries(category,area,terms,biz.services||[]),...buildAdditionalBuyerQueries(category,area,"bluesky")],area,rotationSeed,3);
+      blueskyQueries=rotateLocationCoverageQueries([...buildBlueskyPostQueries(category,area,terms,biz.services||[]),...buildAdditionalBuyerQueries(category,area,"bluesky")],area,rotationSeed,6);
       for(const query of blueskyQueries){try{const results=await searchBlueskyCustomerPosts(query);all.push(...results);blueskySuccess++;queryDiagnostics.push({provider:"bluesky_public_search",query,returned:results.length,status:"success"});}catch(e){blueskyFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"bluesky_public_search",query,returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("bluesky_public_search: "+message);}}
      }
     }else{queryDiagnostics.push({provider:"bluesky_public_search",status:"skipped",returned:0});}
@@ -231,7 +236,7 @@ Deno.serve(async(req)=>{
    // promote a result into the customer-post candidate pipeline.
    const sourceDateDiagnostics = summarizeSourceDates(all);
    const rawUnique=new Map<string,any>();
-   const validRawPublicationDate=(value:any)=>{for(const candidate of [value?.date,value?.published_at,value?.publishedDate]){if(typeof candidate==="string"&&candidate.trim()&&Number.isFinite(Date.parse(candidate.trim())))return candidate.trim();}return "";};
+   const validRawPublicationDate=(value:any)=>resolveSourcePublicationDate(value);
    for(const item of all){try{const u=new URL(item.url);if(!isSafeRawSearchUrl(u.href))continue;const rawHost=u.hostname.toLowerCase();const host=rawHost.startsWith("www.")?rawHost.slice(4):rawHost;if(host==="facebook.com"||host.endsWith(".facebook.com")||host==="instagram.com"||host.endsWith(".instagram.com"))continue;const prior=rawUnique.get(u.href);if(!prior){rawUnique.set(u.href,{...item,url:u.href});continue;}const itemWins=String(item.description||"").length>String(prior.description||"").length;const winner=itemWins?item:prior;const other=itemWins?prior:item;const date=validRawPublicationDate(winner)||validRawPublicationDate(other);rawUnique.set(u.href,{...winner,url:u.href,...(date?{date}:{})});}catch{}}
    const rawRows=[...rawUnique.values()].slice(0,100).map((item:any)=>({business_id:biz.id,job_id:job.id,run_id:runId,provider:String(item.provider||provider),query:String(item.query||queries[0]||"").slice(0,450),title:String(item.title||item.description||item.domain||"Untitled search result").slice(0,500),url:item.url,snippet:String(item.description||"").slice(0,4000),domain:String(item.domain||"").slice(0,250),published_at:validRawPublicationDate(item).slice(0,100),classification:"research_unqualified"}));
    let rawSearchSaved=0;
@@ -334,7 +339,7 @@ Deno.serve(async(req)=>{
    const message=e instanceof Error?e.message:String(e),now=new Date().toISOString();
    const errorCode=String((e as any)?.errorCode||"").slice(0,8);
    const stage=String((e as any)?.stage||"worker");
-   if(runId)await admin.from("ai_discovery_runs").update({status:"failed",completed_at:now,error_summary:(stage+": "+message).slice(0,700)}).eq("id",runId);
+   if(runId){const failedRunUpdate=await admin.from("ai_discovery_runs").update({status:"failed",completed_at:now,error_summary:(stage+": "+message).slice(0,700)}).eq("id",runId).select("id,status").maybeSingle();const failedRunWrite=verifyDiscoveryRunWrite(failedRunUpdate,"failed");if(!failedRunWrite.ok)console.error("Discovery run failure-state update unverified",runId,failedRunWrite.reason,failedRunUpdate.error?.message||"");}
    const retryDecision=evaluateDiscoveryRetry({jobId:job.id,businessId:job.business_id,attempts:Number(job.attempts||1),error:message,errorCode,permanent:(e as any)?.permanent===true,now:Date.now()});
    const retryQueuePatch=buildDiscoveryRetryQueuePatch(retryDecision,now);
    const observability=buildDiscoveryRunObservability({startedAt:started,completedAt:now,attempt:Number(job.attempts||0),providerError:message,errorKind:"worker_exception",retryDecision,queueState:retryQueuePatch.queueState});
@@ -346,5 +351,5 @@ Deno.serve(async(req)=>{
    reports.push({job_id:job.id,error:message,observability});
   }
  }));
- return json({success:true,claimed:jobs.length,claim_rejected:batchSelection.rejectedCount,claim_released:rejectedClaimedJobs.length,claim_diagnostics:batchSelection.rejected,processed:reports,worker_version:"buyer-intent-engine-v31-safe-multi-business-batches"});
+ return json({success:true,stale_recovery:staleRecovery,claimed:jobs.length,claim_rejected:batchSelection.rejectedCount,claim_released:rejectedClaimedJobs.length,claim_diagnostics:batchSelection.rejected,processed:reports,worker_version:"buyer-intent-engine-v31-safe-multi-business-batches"});
 });

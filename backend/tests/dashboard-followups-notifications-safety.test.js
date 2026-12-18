@@ -63,9 +63,9 @@ test("Raw Searches does not load automatically when the business dashboard opens
 });
 
 test("Demand Intelligence keeps evidence candidates collapsed and limits visible items", () => {
-  assert.match(html, /<details class="stat"><summary>View '\+report\.candidates\.length\+' evidence candidates \(showing up to 5\)<\/summary>/);
-  assert.match(html, /report\.candidates\.slice\(0,5\)/);
-  assert.match(html, /Research candidate only\. It is not a CRM enquiry/);
+  assert.match(html, /<details class="stat"><summary>Review '\+report\.candidates\.length\+' source-backed candidates \(up to 8\)<\/summary>/);
+  assert.match(html, /report\.candidates\.map\(x=>/);
+  assert.match(html, /Research candidate only\. It is not a verified enquiry/);
   assert.doesNotMatch(html, /<small>Query: '\+esc\(x\.query\|\|'Not recorded'\)\+'<\/small>/);
 });
 

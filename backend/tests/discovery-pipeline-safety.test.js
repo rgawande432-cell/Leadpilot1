@@ -60,7 +60,7 @@ test("Tavily results append to shared discovery results instead of overwriting e
 test("worker executes one rotating category-specific public-web buyer lane within its four-query SearXNG budget", () => {
   assert.match(worker, /buildPublicPostQueries\(category,area,terms,biz\.services\|\|\[\]\)/);
   assert.match(worker, /selectBalancedPublicPostSearchQueries\(targetedQueries,rotationSeed,3\)/);
-  assert.match(worker, /rotateLocationCoverageQueries\(categoryBuyerQueries,area,rotationSeed,1\)/);
+  assert.match(worker, /targetedQueries\.length\?rotateLocationCoverageQueries\(buildPublicPostQueries\(category,area,terms,biz\.services\|\|\[\]\),area,rotationSeed,1\):\[\]/);
   assert.match(worker, /searxngQueries=\[\.\.\.balancedHostQueries,\.\.\.categoryBuyerLane\]\.slice\(0,4\)/);
 });
 
@@ -73,7 +73,8 @@ test("free-first worker keeps paid Tavily disabled while approved Bluesky and Se
 
 
 test("raw search duplicate merge preserves valid publication dates from either provider result", () => {
-  assert.match(worker, /validRawPublicationDate=\(value:any\)=>\{for\(const candidate of \[value\?\.date,value\?\.published_at,value\?\.publishedDate\]/);
+  assert.match(worker, /import \{ resolveSourcePublicationDate \} from "\.\/source-publication-date-policy\.js"/);
+  assert.match(worker, /validRawPublicationDate=\(value:any\)=>resolveSourcePublicationDate\(value\)/);
   assert.match(worker, /const date=validRawPublicationDate\(winner\)\|\|validRawPublicationDate\(other\)/);
   assert.match(worker, /rawUnique\.set\(u\.href,\{\.\.\.winner,url:u\.href,\.\.\.\(date\?\{date\}:\{\}\)\}\)/);
 });

@@ -40,3 +40,20 @@ Deno.test("construction intent in configured discovery keywords outranks a gener
   const queries = buildDiscoveryQueries(category, "Pune", configuredKeywords);
   if (!queries.some((query) => /builder|contractor|house construction/i.test(query))) throw new Error("Configured construction buyer lanes missing");
 });
+
+Deno.test("construction targeted queries avoid generic service-price noise", () => {
+  const queries = buildTargetedPublicPostQueries("real estate", "Pune", ["real estate"], ["construction services", "homes"]);
+  if (queries.some((query) => /mujhe construction services ka price chahiye|mala construction services sathi quotation/i.test(query))) {
+    throw new Error("Generic construction-services price query leaked into buyer discovery");
+  }
+  if (!queries.some((query) => /need a builder house construction|house construction quote house construction|ghar banwana hai house construction/i.test(query))) {
+    throw new Error("Specific household construction buyer intent is missing");
+  }
+});
+
+Deno.test("non-construction targeted categories retain regional language query variants", () => {
+  const queries = buildTargetedPublicPostQueries("water purifier", "Pune", ["water purifier"], []);
+  if (!queries.some((query) => /mujhe water purifier chahiye/i.test(query))) {
+    throw new Error("Regional buyer-intent variants should remain for specific product categories");
+  }
+});
