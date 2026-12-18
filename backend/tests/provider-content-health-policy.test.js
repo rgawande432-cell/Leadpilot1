@@ -71,7 +71,8 @@ test("fresh yield is reported independently from raw result volume", () => {
   const result = evaluate({ rawResultCount: 99, publicPostCount: 1, freshPublicPostCount: 1, qualifiedBuyerPostCount: 1 });
   assert.equal(result.rawResults, 99);
   assert.equal(result.approvedPublicPosts, 1);
-  assert.equal(result.qualifiedBuyerPosts, 1);\n  assert.equal(result.hasUsableBuyerPostYield, true);
+  assert.equal(result.qualifiedBuyerPosts, 1);
+  assert.equal(result.hasUsableBuyerPostYield, true);
 });
 test("transport health does not imply buyer-post yield", () => {
   const result = evaluate({ rawResultCount: 79, publicPostCount: 0, freshPublicPostCount: 0, qualifiedBuyerPostCount: 0 });
