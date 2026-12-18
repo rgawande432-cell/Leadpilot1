@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const worker = readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/index.ts", import.meta.url), "utf8");
-const migration = readFileSync(new URL("../../supabase/migrations/20261216140000_urbanleads_stale_discovery_job_recovery.sql", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../../supabase/migrations/20261218180000_urbanleads_stale_discovery_job_recovery.sql", import.meta.url), "utf8");
 
 test("worker recovery threshold is earlier than the 15-minute watchdog cutoff", () => {
   const match = worker.match(/recover_stale_leadpilot_discovery_jobs",\{p_stale_minutes:(\d+),p_limit:200\}/);
