@@ -397,7 +397,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  if(propertySalesIntent)intents=["looking to buy a flat","need a 2BHK apartment within my budget","looking for property in my budget","request a property viewing"];
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
   intents=["need digital marketing","need SEO services","looking for marketing agency","need social media manager"];
- else if(/construct|builder|contractor|civil|house|home building|renovat/.test(text))
+ else if(!propertySalesIntent && /construct|builder|contractor|civil|house|home building|renovat/.test(text))
   intents=["need a builder","need a contractor","house construction quote","need home renovation","looking to build my own house","looking for a contractor to build my house","ghar banwana hai","ghar banane ke liye contractor chahiye","मुझे घर बनवाना है","मकान बनवाना है","मला घर बांधायचे आहे","घर बांधायचं आहे","बांधकामासाठी कंत्राटदार हवा","घराच्या बांधकामासाठी कॉन्ट्रॅक्टर हवा"];
  else if(/shoe|footwear|sneaker|sandals|slipper/.test(text))
   intents=["looking to buy shoes","need sports shoes","where can I buy footwear","shoe shop recommendation"];
