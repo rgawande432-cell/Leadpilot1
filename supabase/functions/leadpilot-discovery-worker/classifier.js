@@ -40,5 +40,20 @@ export function classify(text,terms,area,dateValue="",queryAreaContext=false){
  score+=Math.min(16,matched.length*8)+(areaInEvidence?10:areaMatch?6:0)+(normalized.length>100?5:0)+(fresh?5:0);
  if(intent==="research"||competitor||editorial||sellerPromotion||procurement||b2bServiceProcurement||!fresh||!hasBusinessMatch||!areaMatch)score=0;
  score=Math.min(100,score);
- return{intent,score,matched,areaMatch,areaInEvidence,competitor,editorial,sellerPromotion,procurement,b2bProcurement,b2bServiceProcurement,buyerSupply,buyerProcurement,negatedOrResolved,buyerRole,explicitIntent,questionIntent,fresh,hasBusinessMatch,hasDirectIntent};
+ const decisionReasons=[];
+ if(negatedOrResolved)decisionReasons.push("buyer_need_negated_or_already_resolved");
+ if(competitor)decisionReasons.push("competitor_or_directory_content");
+ if(editorial)decisionReasons.push("editorial_or_news_content");
+ if(sellerPromotion)decisionReasons.push("seller_promotion_not_buyer_demand");
+ if(procurement||b2bProcurement||b2bServiceProcurement)decisionReasons.push("b2b_or_supplier_procurement_excluded");
+ if(!hasBusinessMatch)decisionReasons.push("no_exact_business_term_match");
+ if(!hasDirectIntent)decisionReasons.push("no_explicit_buyer_request");
+ if(!areaMatch)decisionReasons.push("target_locality_not_evidenced");
+ if(!fresh)decisionReasons.push("source_date_missing_stale_or_future");
+ if(areaInEvidence)decisionReasons.push("target_locality_found_in_source_text");
+ if(matched.length)decisionReasons.push("exact_business_terms_found");
+ if(fresh)decisionReasons.push("source_within_freshness_window");
+ const qualified=score>0&&explicitIntent;
+ const confidenceBand=score>=85?"high":score>=70?"medium":score>0?"low":"not_qualified";
+ return{intent,score,matched,areaMatch,areaInEvidence,competitor,editorial,sellerPromotion,procurement,b2bProcurement,b2bServiceProcurement,buyerSupply,buyerProcurement,negatedOrResolved,buyerRole,explicitIntent,questionIntent,fresh,hasBusinessMatch,hasDirectIntent,qualification:{qualified,confidenceBand,stage:qualified?"qualified_buyer_signal":"research_only",reasons:decisionReasons,policy:"b2c_explicit_intent_locality_freshness_v1"}};
 }

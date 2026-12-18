@@ -28,10 +28,11 @@ test("production discovery worker actually uses the targeted query builder", () 
     "utf8",
   );
   assert.match(source, /buildTargetedPublicPostQueries/);
-  assert.ok(source.includes("selectBalancedPublicPostSearchQueries(targetedQueries,rotationSeed,3)"));
-  assert.ok(source.includes("buildPublicPostQueries(category,area,terms,biz.services||[])"));
-  assert.ok(source.includes("targetedQueries.length?rotateLocationCoverageQueries(buildPublicPostQueries(category,area,terms,biz.services||[]),area,rotationSeed,1):[]"));
-  assert.ok(source.includes("searxngQueries=[...balancedHostQueries,...categoryBuyerLane].slice(0,4)"));
+  assert.ok(source.includes("selectBalancedPublicPostSearchQueries(targetedQueries,rotationSeed,4)"));
+  
+  
+  assert.ok(source.includes("searxngQueries=balancedHostQueries.slice(0,4)"));
+  assert.ok(!source.includes("categoryBuyerLane"));
   assert.match(source, /provider_queries:\[\.\.\.searxngQueries,\.\.\.blueskyQueries\]/);
 });
 
@@ -55,7 +56,7 @@ test("B2B-only business eligibility is checked before creating a discovery run o
   const eligibility = source.indexOf("const eligibility=evaluateB2CDiscoveryEligibility({business:biz,category})");
   const skip = source.indexOf('lead_generation_status:"excluded_b2b_business_category"', eligibility);
   const runInsert = source.indexOf('admin.from("ai_discovery_runs").insert', eligibility);
-  const providerSearch = source.indexOf("searchSearxngRawResults(query", eligibility);
+  const providerSearch = source.indexOf("searchSearxngCustomerPosts(query", eligibility);
   assert.ok(eligibility >= 0, "B2C eligibility check must be present");
   assert.ok(skip > eligibility && skip < runInsert, "B2B profiles must be skipped before run creation");
   assert.ok(providerSearch > runInsert, "provider search must occur only after eligibility");
