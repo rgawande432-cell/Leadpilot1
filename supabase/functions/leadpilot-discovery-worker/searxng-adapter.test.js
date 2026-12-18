@@ -78,8 +78,8 @@ test("accepts a public post matching the query site host and path", async () => 
 });
 
 
-test("SearXNG searches request the supported one-month time range",async()=>{
+test("SearXNG leaves time-range filtering to the strict local publication-date policy",async()=>{
  let requestedUrl="";
  await searchSearxngRawResults("Pune looking for contractor",base,token,async(url)=>{requestedUrl=String(url);return valid();});
- assert.equal(new URL(requestedUrl).searchParams.get("time_range"),"month");
+ assert.equal(new URL(requestedUrl).searchParams.get("time_range"),null);
 });
