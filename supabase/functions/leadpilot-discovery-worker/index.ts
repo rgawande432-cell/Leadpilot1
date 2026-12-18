@@ -15,6 +15,7 @@ import { evaluateDiscoveryRetry } from "./discovery-retry-policy.js";
 import { detectExplicitContactEvidence } from "./contact-evidence-policy.js";
 import { evaluateDiscoveryProviderReadiness } from "./discovery-provider-readiness-policy.js";
 import { toSignalDate } from "./signal-date-policy.js";
+import { resolveSourcePublicationDate } from "./source-publication-date-policy.js";
 import { selectSafeDiscoveryJobBatch, buildRejectedClaimReleasePatch } from "./discovery-job-batch-policy.js";
 import { buildCompletedDiscoveryQueuePatch, buildDiscoveryRetryQueuePatch } from "./discovery-retry-queue-patch.js";
 import { buildDiscoveryRunObservability } from "./discovery-run-observability-policy.js";
@@ -122,6 +123,10 @@ Deno.serve(async(req)=>{
  const token=req.headers.get("x-leadpilot-worker-token")||"";if(token.length<32)return json({error:"Unauthorized"},401);
  const admin=createClient(url,service);
  const auth=await admin.rpc("verify_leadpilot_discovery_worker_token",{p_token:token});if(auth.error||auth.data!==true)return json({error:"Unauthorized"},401);
+ // Recover abandoned claims in a bounded, identity-preserving pass before claiming new work.
+ const staleRecoveryResult=await admin.rpc("recover_stale_leadpilot_discovery_jobs",{p_stale_minutes:10,p_limit:200});
+ if(staleRecoveryResult.error)return json({error:"Stale discovery recovery failed"},500);
+ const staleRecovery=staleRecoveryResult.data||{requeued:0,terminal_failed:0};
  // Authenticate the worker before retrieving any provider credential from Vault.
  const {data:searxngApiKey,error:searxngKeyError}=await admin.rpc("get_urbanleads_searxng_api_key");
  const {data:sources}=await admin.from("ai_discovery_sources").select("source_key,enabled,terms_reviewed").in("source_key",["searxng_self_hosted","bluesky_public_search"]);
@@ -231,7 +236,7 @@ Deno.serve(async(req)=>{
    // promote a result into the customer-post candidate pipeline.
    const sourceDateDiagnostics = summarizeSourceDates(all);
    const rawUnique=new Map<string,any>();
-   const validRawPublicationDate=(value:any)=>{for(const candidate of [value?.date,value?.published_at,value?.publishedDate]){if(typeof candidate==="string"&&candidate.trim()&&Number.isFinite(Date.parse(candidate.trim())))return candidate.trim();}return "";};
+   const validRawPublicationDate=(value:any)=>resolveSourcePublicationDate(value);
    for(const item of all){try{const u=new URL(item.url);if(!isSafeRawSearchUrl(u.href))continue;const rawHost=u.hostname.toLowerCase();const host=rawHost.startsWith("www.")?rawHost.slice(4):rawHost;if(host==="facebook.com"||host.endsWith(".facebook.com")||host==="instagram.com"||host.endsWith(".instagram.com"))continue;const prior=rawUnique.get(u.href);if(!prior){rawUnique.set(u.href,{...item,url:u.href});continue;}const itemWins=String(item.description||"").length>String(prior.description||"").length;const winner=itemWins?item:prior;const other=itemWins?prior:item;const date=validRawPublicationDate(winner)||validRawPublicationDate(other);rawUnique.set(u.href,{...winner,url:u.href,...(date?{date}:{})});}catch{}}
    const rawRows=[...rawUnique.values()].slice(0,100).map((item:any)=>({business_id:biz.id,job_id:job.id,run_id:runId,provider:String(item.provider||provider),query:String(item.query||queries[0]||"").slice(0,450),title:String(item.title||item.description||item.domain||"Untitled search result").slice(0,500),url:item.url,snippet:String(item.description||"").slice(0,4000),domain:String(item.domain||"").slice(0,250),published_at:validRawPublicationDate(item).slice(0,100),classification:"research_unqualified"}));
    let rawSearchSaved=0;
