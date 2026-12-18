@@ -37,6 +37,9 @@ test("worker applies source-backed configured service-area evidence before quali
   assert.match(worker, /source_location_not_found/);
   assert.match(worker, /heur=classify\(evidence,terms,area,item\.date,false\)/);
   assert.match(worker, /if\(configuredServiceAreas\.length&&!locationEvidence\.matched\)/);
+  assert.match(worker, /locationEvidence:locationEvidence\.matches/);
+  assert.match(worker, /location_evidence:x\.locationEvidence\|\|\[\]/);
+  assert.match(worker, /location_evidence:x\.locationEvidence\|\|\[\]/);
   assert.doesNotMatch(worker, /const queryAreaCovered=queryCoversTargetArea\(item\.query,area\)/);
 });
 
