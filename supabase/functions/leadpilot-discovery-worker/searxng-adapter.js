@@ -189,6 +189,11 @@ async function requestSearxng(endpoint, accessToken, fetchImpl, stats = null) {
         stats.enginesRequested = APPROVED_ENGINES.split(",");
         stats.safeSearchLevel = 2;
         stats.engineCounts = stats.engineCounts || {};
+        // Report zero-result approved engines explicitly; omission is ambiguous and
+        // made Startpage look unconfigured when Bing alone returned results.
+        for (const engine of APPROVED_ENGINES.split(",")) {
+          stats.engineCounts[engine] = Number(stats.engineCounts[engine] || 0);
+        }
         for (const item of data.results) {
           const engine = String(item?.engine || "unknown").toLowerCase();
           stats.engineCounts[engine] = Number(stats.engineCounts[engine] || 0) + 1;
