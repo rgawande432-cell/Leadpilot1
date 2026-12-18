@@ -22,10 +22,13 @@ const INDIA_STATES_AND_UTS = new Set([
 ]);
 function targetLocationParts(value) {
   const parts = String(value || "").toLowerCase().split(/[,;|]/).map(x => x.trim()).filter(Boolean);
+  const cities = parts.filter(x => !["india","bharat"].includes(x) && !INDIA_STATES_AND_UTS.has(x));
+  const states = parts.filter(x => INDIA_STATES_AND_UTS.has(x));
   return {
-    nationwide: parts.some(x => ["india","bharat"].includes(x)),
-    cities: parts.filter(x => !["india","bharat"].includes(x) && !INDIA_STATES_AND_UTS.has(x)),
-    states: parts.filter(x => INDIA_STATES_AND_UTS.has(x))
+    // India/Bharat is nationwide only when no narrower city or state was supplied.
+    nationwide: parts.some(x => ["india","bharat"].includes(x)) && cities.length === 0 && states.length === 0,
+    cities,
+    states
   };
 }
 export function hasLocalityEvidence(value) {
