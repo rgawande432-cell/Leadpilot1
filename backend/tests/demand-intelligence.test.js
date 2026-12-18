@@ -6,6 +6,7 @@ const source=readFileSync(new URL("../../leadpilot/phase32-35/demand-intelligenc
 const sandbox={window:{},URL};
 runInNewContext(source,sandbox);
 const build=sandbox.window.UrbanLeadsDemandIntelligence.buildReport;
+const buildWithUrls=(rows,business,now)=>build(rows.map((row,i)=>({...row,url:row.url||`https://source-${i}.example/post`})),business,now);
 const now=new Date("2026-12-07T12:00:00Z");
 const business={business_type:"Furniture",niche:"sofa",services:["sofa repair"],location:"Pune"};
 test("only dated, fresh, category/location-matched explicit buyer requests are counted",()=>{
@@ -17,7 +18,7 @@ test("only dated, fresh, category/location-matched explicit buyer requests are c
   {title:"Looking for a sofa in Pune",domain:"e.example"},
   {title:"Looking for a sofa in Pune",domain:"f.example",published_at:"2026-10-01T10:00:00Z"}
  ];
- const r=build(rows,business,now);
+ const r=buildWithUrls(rows,business,now);
  assert.equal(r.metrics.scanned,6);
  assert.equal(r.metrics.datedRelevant,2);
  assert.equal(r.metrics.undated,1);
@@ -27,12 +28,12 @@ test("only dated, fresh, category/location-matched explicit buyer requests are c
  assert.equal(r.status,"Research candidates found");
 });
 test("does not claim a trend from a small or single-source sample",()=>{
- const r=build([{title:"Need a sofa in Pune",domain:"a.example",published_at:"2026-12-06T10:00:00Z"}],business,now);
+ const r=buildWithUrls([{title:"Need a sofa in Pune",domain:"a.example",published_at:"2026-12-06T10:00:00Z"}],business,now);
  assert.equal(r.status,"Research candidates found");
  assert.equal(r.metrics.uniqueDomains,1);
 });
 test("empty and undated research never becomes demand",()=>{
- const r=build([{title:"Need a sofa in Pune",domain:"a.example"}],business,now);
+ const r=buildWithUrls([{title:"Need a sofa in Pune",domain:"a.example"}],business,now);
  assert.equal(r.metrics.datedRelevant,0);
  assert.equal(r.status,"No current evidence");
 });
@@ -49,7 +50,7 @@ test("search query metadata cannot manufacture buyer intent, category or locatio
   {title:"Looking for a service",snippet:"Need help soon",query:'"Pune" need a sofa',domain:"b.example",published_at:"2026-12-06T10:00:00Z"},
   {title:"Looking for a sofa",snippet:"Need a sofa quote",query:'"Pune" looking for a sofa',domain:"c.example",published_at:"2026-12-06T10:00:00Z"}
  ];
- const r=build(rows,business,now);
+ const r=buildWithUrls(rows,business,now);
  assert.equal(r.metrics.datedRelevant,0);
  assert.equal(r.metrics.notBuyerIntent,1);
  assert.equal(r.metrics.notCategoryOrLocationRelevant,2);
@@ -57,7 +58,7 @@ test("search query metadata cannot manufacture buyer intent, category or locatio
 
 test("Hindi and Marathi buyer wording and locality tokens are matched without query metadata",()=>{
  const localBusiness={business_type:"Furniture",niche:"सोफा",services:["सोफा दुरुस्ती"],location:"पुणे, महाराष्ट्र"};
- const r=build([{title:"मला सोफा पाहिजे पुणे",snippet:"घरासाठी सोफा हवा आहे",query:"untrusted search query only",domain:"local.example",published_at:"2026-12-06T10:00:00Z"}],localBusiness,now);
+ const r=buildWithUrls([{title:"मला सोफा पाहिजे पुणे",snippet:"घरासाठी सोफा हवा आहे",query:"untrusted search query only",domain:"local.example",published_at:"2026-12-06T10:00:00Z"}],localBusiness,now);
  assert.equal(r.metrics.datedRelevant,1);
  assert.equal(r.metrics.notCategoryOrLocationRelevant,0);
 });
@@ -78,7 +79,7 @@ test("demand trend requires enough independent evidence in both 30-day periods",
   {title:"Looking for a sofa in Pune",snippet:"Need a sofa",domain:"e.example",published_at:"2026-11-05T10:00:00Z"},
   {title:"Need a sofa in Pune",snippet:"Looking for a sofa",domain:"f.example",published_at:"2026-11-04T10:00:00Z"}
  ];
- const r=build(rows,business,now);
+ const r=buildWithUrls(rows,business,now);
  assert.equal(r.metrics.datedRelevant,3);
  assert.equal(r.metrics.previousPeriodRelevant,3);
  assert.equal(r.trend.status,"measurable_sample");
@@ -93,7 +94,7 @@ test("trend remains unavailable when only one period has evidence",()=>{
   {title:"Need a sofa in Pune",snippet:"Looking for a sofa",domain:"b.example",published_at:"2026-12-05T10:00:00Z"},
   {title:"Looking for a sofa in Pune",snippet:"Need a sofa",domain:"c.example",published_at:"2026-12-04T10:00:00Z"}
  ];
- const r=build(rows,business,now);
+ const r=buildWithUrls(rows,business,now);
  assert.equal(r.trend.status,"insufficient_data");
  assert.equal(r.trend.label,"Insufficient sample");
 });
@@ -101,4 +102,26 @@ test("trend remains unavailable when only one period has evidence",()=>{
 test("Demand Intelligence exposes duplicate and invalid source-link exclusions in the dashboard",()=>{
  assert.ok(page.includes("Duplicate / invalid links"));
  assert.ok(page.includes("m.duplicateSources+m.invalidSourceUrls"));
+});
+
+test("duplicate source URLs and tracking variants cannot inflate demand or trend counts",()=>{
+ const rows=[
+  {title:"Looking for a sofa in Pune",snippet:"Need a sofa",domain:"a.example",published_at:"2026-12-06T10:00:00Z",url:"https://a.example/post?utm_source=feed"},
+  {title:"Looking for a sofa in Pune",snippet:"Need a sofa",domain:"a.example",published_at:"2026-12-06T10:00:00Z",url:"https://a.example/post#discussion"}
+ ];
+ const r=build(rows,business,now);
+ assert.equal(r.metrics.scanned,2);
+ assert.equal(r.metrics.datedRelevant,1);
+ assert.equal(r.metrics.duplicateSources,1);
+ assert.equal(r.trend.status,"insufficient_data");
+});
+test("missing or non-http source URLs are excluded from evidence counts",()=>{
+ const rows=[
+  {title:"Looking for a sofa in Pune",snippet:"Need a sofa",domain:"a.example",published_at:"2026-12-06T10:00:00Z"},
+  {title:"Need a sofa in Pune",snippet:"Looking for a sofa",domain:"b.example",published_at:"2026-12-06T05:00:00Z",url:"javascript:alert(1)"}
+ ];
+ const r=build(rows,business,now);
+ assert.equal(r.metrics.datedRelevant,0);
+ assert.equal(r.metrics.invalidSourceUrls,2);
+ assert.equal(r.status,"No current evidence");
 });
