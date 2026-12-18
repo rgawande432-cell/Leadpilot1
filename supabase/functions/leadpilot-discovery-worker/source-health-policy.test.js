@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateSourceHealth, isSourceCoolingDown, sourceCooldownMs, sourceRunStatus } from "./source-health-policy.js";
+import { evaluateSourceHealth, isSourceCoolingDown, sourceCooldownMs, sourceRunStatus, shouldPersistSourceRunStatus } from "./source-health-policy.js";
 
 const NOW = Date.parse("2026-12-13T12:00:00.000Z");
 const health = (overrides = {}) => ({ status: "failed", consecutive_failures: 2, last_checked_at: new Date(NOW - 60_000).toISOString(), ...overrides });
@@ -64,3 +64,10 @@ test("100-case provider recovery matrix respects cooldown boundaries and eventua
     assert.equal(isSourceCoolingDown(record, NOW), false, "must recover at expiry: " + failures);
   }
 });
+
+
+test("does not overwrite source health when an enabled provider was not attempted", () => assert.equal(shouldPersistSourceRunStatus(true, false, 0, 0), false));
+test("persists source health after a successful provider attempt", () => assert.equal(shouldPersistSourceRunStatus(true, false, 1, 0), true));
+test("persists source health after a failed provider attempt", () => assert.equal(shouldPersistSourceRunStatus(true, false, 0, 1), true));
+test("does not persist source health while the provider is cooling down", () => assert.equal(shouldPersistSourceRunStatus(true, true, 0, 0), false));
+test("does not persist disabled source health", () => assert.equal(shouldPersistSourceRunStatus(false, false, 1, 0), false));

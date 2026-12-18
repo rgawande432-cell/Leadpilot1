@@ -73,6 +73,8 @@ jobs:
         run: deno test supabase/functions/submit-lead/buyer-intent-scoring.test.ts supabase/functions/buyer-request/scoring.test.ts supabase/functions/buyer-request/validation.test.ts supabase/functions/buyer-request/identity.test.ts supabase/functions/buyer-request/consent.test.ts supabase/functions/leadpilot-discovery-worker/classifier.test.ts supabase/functions/leadpilot-discovery-worker/query-builder.test.ts supabase/functions/leadpilot-discovery-worker/lead-priority-score.test.ts
       - name: Run discovery worker operational policy tests
         run: node --test supabase/functions/leadpilot-discovery-worker/discovery-run-observability-policy.test.js
+      - name: Run B2C discovery eligibility tests
+        run: node --test supabase/functions/leadpilot-discovery-worker/discovery-b2c-eligibility-policy.test.js
       - name: Run provider diagnostics privacy tests
         run: node --test supabase/functions/leadpilot-discovery-worker/provider-diagnostics-policy.test.js
       - name: Run provider health cooldown regression tests
@@ -111,6 +113,22 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-client
           python -m pip install "psycopg[binary]"
+      - name: Create isolated discovery enqueue database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h localhost -U postgres urbanleads_discovery_test
+      - name: Create isolated discovery enqueue test schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_discovery_test -v ON_ERROR_STOP=1 -f backend/tests/sql/discovery-enqueue-setup.sql
+      - name: Apply B2B discovery enqueue exclusion migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_discovery_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261218090000_exclude_b2b_configs_from_discovery_queue.sql
+      - name: Test B2C-only scheduled and manual discovery enqueue
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_discovery_test -v ON_ERROR_STOP=1 -f backend/tests/sql/discovery-enqueue-migration.test.sql
       - name: Create isolated UrbanLeads test schema
         env:
           PGPASSWORD: postgres
@@ -131,10 +149,50 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209100000_urbanleads_universal_buyer_qualification.sql
+      - name: Apply Unicode buyer request matching migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261218120000_unicode_buyer_request_matching.sql
       - name: Verify public table privileges and future defaults
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/verify-public-table-privileges.sql
+      - name: Test Hindi and Marathi buyer request tokenization
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/buyer-request-unicode-matching.test.sql
+      - name: Create isolated location evidence database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h localhost -U postgres urbanleads_location_test
+      - name: Create location evidence schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_location_test -v ON_ERROR_STOP=1 -f backend/tests/sql/location-evidence-schema-setup.sql
+      - name: Apply structured location evidence migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_location_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261218150000_persist_discovery_location_evidence.sql
+      - name: Test structured location evidence persistence
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_location_test -v ON_ERROR_STOP=1 -f backend/tests/sql/location-evidence-persistence.test.sql
+      - name: Create isolated discovery cadence database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h localhost -U postgres urbanleads_cadence_test
+      - name: Create discovery cadence test schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_cadence_test -v ON_ERROR_STOP=1 -f backend/tests/sql/discovery-cadence-setup.sql
+      - name: Apply five-minute discovery cadence migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_cadence_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261218160000_default_active_discovery_to_five_minutes.sql
+      - name: Test five-minute cadence and paused config preservation
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_cadence_test -v ON_ERROR_STOP=1 -f backend/tests/sql/discovery-cadence.test.sql
       - name: Test concurrency, idempotency, retention and permissions
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/urbanleads_test

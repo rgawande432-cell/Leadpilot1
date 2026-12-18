@@ -34,3 +34,15 @@ test("never creates CRM lead",()=>assert.equal(selectSafeDiscoveryJobBatch([job(
 test("never sends outreach",()=>assert.equal(selectSafeDiscoveryJobBatch([job("j","b")]).sendsOutreach,false));
 test("reports rejection count",()=>assert.equal(selectSafeDiscoveryJobBatch([job("j","b"),job("j2","b")]).rejectedCount,1));
 test("handles empty queue",()=>assert.equal(selectSafeDiscoveryJobBatch([]).selected,0));
+
+import { buildRejectedClaimReleasePatch } from "./discovery-job-batch-policy.js";
+test("releases a claimed duplicate-business job without consuming an attempt",()=>{
+ const patch=buildRejectedClaimReleasePatch(job("j2","b",{attempts:2,metadata:{kept:true}}),"duplicate_business_in_batch","2026-12-18T00:00:00.000Z");
+ assert.equal(patch.status,"queued");
+ assert.equal(patch.attempts,1);
+ assert.equal(patch.started_at,null);
+ assert.equal(patch.next_retry_at,null);
+ assert.equal(patch.metadata.kept,true);
+ assert.equal(patch.metadata.last_claim_rejection.reason,"duplicate_business_in_batch");
+ assert.equal(patch.scheduled_at,"2026-12-18T00:01:00.000Z");
+});

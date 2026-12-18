@@ -79,3 +79,11 @@ test("keeps provider status as cooldown when no HTTP request was attempted", () 
 
 
 test("reports sanitized error categories separately for each provider", () => { const out=buildDiscoveryRunObservability({...base,queryDiagnostics:[{provider:"searxng_self_hosted",status:"failed",returned:0,error:"SearXNG HTTP 429 rate limit"} ,{provider:"bluesky_public_search",status:"failed",returned:0,error:"request timed out"}]}); assert.deepEqual(out.providers.searxng_self_hosted.error_classes,{rate_limited:1}); assert.deepEqual(out.providers.bluesky_public_search.error_classes,{timeout:1}); const safe=JSON.stringify(out.providers); assert.doesNotMatch(safe,/HTTP 429|timed out/); });
+
+
+import { evaluateB2CDiscoveryEligibility } from "./discovery-b2c-eligibility-policy.js";
+test("B2C discovery excludes digital marketing agencies but keeps consumer businesses", () => {
+  assert.equal(evaluateB2CDiscoveryEligibility({ business: { business_type: "Digital Marketing" } }).reason, "b2b_service_category");
+  assert.equal(evaluateB2CDiscoveryEligibility({ category: "Construction services" }).eligible, true);
+  assert.equal(evaluateB2CDiscoveryEligibility({ category: "Footwear shop" }).eligible, true);
+});

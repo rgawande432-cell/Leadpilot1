@@ -108,3 +108,24 @@ test("preserves stable job identity and business scope as invariants", () => {
   assert.equal(result.requiresSameJobId, true);
   assert.equal(result.preservesBusinessScope, true);
 });
+
+
+test("retries transient PostgreSQL connection and concurrency errors by code", () => {
+  for (const errorCode of ["08006", "08000", "40001", "40P01", "55P03", "57014", "53300", "53400"]) {
+    const result = evaluateDiscoveryRetry({ jobId: "db-transient", attempts: 1, error: "database request failed", errorCode, now });
+    assert.equal(result.retry, true, errorCode + ": " + result.reasons.join(","));
+  }
+});
+
+test("does not retry permanent or unknown database errors by code", () => {
+  for (const errorCode of ["23505", "23503", "42501", "PGRST116", "XX000"]) {
+    const result = evaluateDiscoveryRetry({ jobId: "db-permanent", attempts: 1, error: "database request failed", errorCode, now });
+    assert.equal(result.retry, false, errorCode + ": " + result.reasons.join(","));
+  }
+});
+
+test("keeps permanent missing business/configuration failures terminal", () => {
+  const result = evaluateDiscoveryRetry({ jobId: "missing-config", attempts: 1, error: "active_discovery_config_not_found", permanent: true, now });
+  assert.equal(result.retry, false);
+  assert.ok(result.reasons.includes("failure_non_retryable"));
+});
