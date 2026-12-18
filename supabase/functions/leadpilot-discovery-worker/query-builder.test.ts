@@ -375,3 +375,12 @@ Deno.test("targeted category search remains balanced across all approved public-
 });
 
 Deno.test("generic discovery query builder excludes B2B marketing-service procurement categories",()=>{for(const category of ["Digital marketing","SEO services","Social media management","Google Ads agency","Lead generation","Branding services"]){const queries=buildDiscoveryQueries(category,"Pune, Maharashtra, India",[category]);if(queries.length)throw new Error("B2B marketing category generated generic discovery queries: "+category+" => "+queries.join(" | "));}});
+
+Deno.test("Bluesky free-source discovery rotates six distinct buyer queries per scan", () => {
+  const area = "Pune, Maharashtra";
+  const queries = buildBlueskyPostQueries("Construction services", area, ["construction", "builder"], []);
+  const selected = rotateLocationCoverageQueries(queries, area, 11, 6);
+  if (selected.length !== 6) throw new Error("Expected six Bluesky queries, got " + selected.length);
+  if (new Set(selected).size !== selected.length) throw new Error("Bluesky query rotation returned duplicates");
+  if (selected.some(query => !query.startsWith("Pune "))) throw new Error("Bluesky query rotation lost the target city");
+});
