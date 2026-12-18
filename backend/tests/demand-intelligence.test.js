@@ -61,3 +61,10 @@ test("Hindi and Marathi buyer wording and locality tokens are matched without qu
  assert.equal(r.metrics.datedRelevant,1);
  assert.equal(r.metrics.notCategoryOrLocationRelevant,0);
 });
+
+test("account interface copy is English-only and uses the registered UrbanLeads mark",()=>{
+ assert.ok(page.includes('aria-label="registered trademark">®</sup>'));
+ assert.ok(page.includes("Enter a valid email address."));
+ assert.ok(page.includes("Password must be at least 6 characters."));
+ assert.ok(!/enter karein|kam se kam|nahi hua|pehle se hai|attempts ho gaye|login nahi ho paya|account ban gaya/i.test(page));
+});
