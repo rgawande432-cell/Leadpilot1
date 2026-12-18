@@ -9,7 +9,9 @@
   const now=nowValue instanceof Date?nowValue:new Date(nowValue||Date.now());
   const source=Array.isArray(rows)?rows:[];
   const categoryWords=[...new Set([business?.business_type,business?.niche,...(Array.isArray(business?.services)?business.services:[])].flatMap(words))];
-  const locationWords=words(business?.location);
+  const indiaStates=new Set(["andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat","haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh","maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab","rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh","uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry"]);
+  const locationParts=String(business?.location||"").split(/[;|]/).flatMap(area=>area.split(",")).map(part=>part.trim()).filter(part=>part&&!["india","bharat"].includes(part.toLowerCase())&&!indiaStates.has(part.toLowerCase()));
+  const locationWords=[...new Set(locationParts.flatMap(words))];
   const current=[],previous=[],undated=[],stale=[],future=[],notBuyer=[],notRelevant=[];
   const seenSources=new Set();
   let duplicateSources=0,invalidSourceUrls=0;
