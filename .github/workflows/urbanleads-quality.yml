@@ -177,6 +177,22 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_location_test -v ON_ERROR_STOP=1 -f backend/tests/sql/location-evidence-persistence.test.sql
+      - name: Create isolated discovery cadence database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h localhost -U postgres urbanleads_cadence_test
+      - name: Create discovery cadence test schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_cadence_test -v ON_ERROR_STOP=1 -f backend/tests/sql/discovery-cadence-setup.sql
+      - name: Apply five-minute discovery cadence migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_cadence_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261218160000_default_active_discovery_to_five_minutes.sql
+      - name: Test five-minute cadence and paused config preservation
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_cadence_test -v ON_ERROR_STOP=1 -f backend/tests/sql/discovery-cadence.test.sql
       - name: Test concurrency, idempotency, retention and permissions
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/urbanleads_test
