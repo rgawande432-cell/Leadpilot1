@@ -27,6 +27,6 @@ test("run report exposes provider content health without changing qualification 
   assert.match(worker, /bluesky_content_health:blueskyContentHealth/);
   assert.match(worker, /isPublicCustomerPostUrl/);
   assert.match(worker, /qualificationRejectionCounts/);
-  assert.match(worker, /explicit_consent/);
+  assert.match(worker, /classification:"research_unqualified"/);
   assert.match(worker, /leads_created:0/);
 });
