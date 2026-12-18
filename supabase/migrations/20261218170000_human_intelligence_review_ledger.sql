@@ -1,8 +1,8 @@
 -- Human Intelligence review ledger: owner-attested decisions, never CRM creation or outreach.
 create table if not exists public.leadpilot_prospect_review_events (
   id uuid primary key default gen_random_uuid(),
-  business_id uuid not null references public.businesses(id) on delete cascade,
-  prospect_id uuid not null references public.leadpilot_public_prospects(id) on delete cascade,
+  business_id uuid not null references public.businesses(id) on delete restrict,
+  prospect_id uuid not null references public.leadpilot_public_prospects(id) on delete restrict,
   reviewer_user_id uuid not null references auth.users(id) on delete restrict,
   decision text not null check (decision in ('approved_for_manual_crm_review','rejected')),
   buyer_intent_confirmed boolean not null default false,
@@ -41,7 +41,7 @@ create policy leadpilot_review_events_owner_read
   on public.leadpilot_prospect_review_events for select to authenticated
   using (exists (
     select 1 from public.businesses b
-    where b.id = business_id and b.owner_user_id = auth.uid()
+    where b.id = leadpilot_prospect_review_events.business_id and b.owner_user_id = auth.uid()
   ));
 create or replace function public.reject_leadpilot_review_event_mutation()
 returns trigger language plpgsql set search_path=public,pg_temp as $$
