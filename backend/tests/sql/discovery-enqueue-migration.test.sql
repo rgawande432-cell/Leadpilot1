@@ -15,6 +15,10 @@ do $$ declare enqueued integer; begin
   if not exists(select 1 from public.ai_discovery_jobs where business_id='10000000-0000-4000-8000-000000000001') then raise exception 'Construction consumer config was not enqueued'; end if;
 end $$;
 
+-- The scheduler assertion above intentionally queued both eligible B2C configs.
+-- Clear only this isolated fixture row so the same owner can exercise the manual path.
+delete from public.ai_discovery_jobs where business_id='10000000-0000-4000-8000-000000000003';
+
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',false);
 do $$ declare jid uuid; begin
   jid := public.enqueue_discovery_scan('10000000-0000-4000-8000-000000000003');
