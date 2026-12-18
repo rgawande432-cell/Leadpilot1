@@ -183,9 +183,21 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  if (isResidentialPropertySalesIntent(category,terms,services)) {
   intents = [
    "looking to buy a flat",
+   "looking for a flat",
+   "need a flat in my area",
+   "looking for a 2BHK flat",
+   "want to buy an apartment",
+   "looking for an apartment",
    "need a 2BHK apartment within my budget",
    "looking for property within my budget",
-   "request a property viewing"
+   "request a property viewing",
+   "flat kharedi karaycha aahe",
+   "ghar ghaycha aahe",
+   "2BHK flat pahije",
+   "flat baghaycha aahe",
+   "मुझे फ्लैट खरीदना है",
+   "मुझे 2BHK चाहिए",
+   "घर खरीदना है"
   ];
  } else if (/construct|builder|contractor|civil|house|home building|renovat/.test(context)) {
   intents = [
@@ -403,7 +415,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  // The category-specific intent phrases below carry the actual consumer need.
  const categoryTerm=constructionIntent?"house construction":String(preferredSubject||"local service").replace(/"/g,"").trim();
  let intents=["looking for","need","request a quote","where can I find"];
- if(propertySalesIntent)intents=["looking to buy a flat","need a 2BHK apartment within my budget","looking for property in my budget","request a property viewing"];
+ if(propertySalesIntent)intents=["looking to buy a flat","looking for a flat","need a flat in my area","looking for a 2BHK flat","want to buy an apartment","looking for an apartment","need a 2BHK apartment within my budget","looking for property in my budget","request a property viewing","flat kharedi karaycha aahe","ghar ghaycha aahe","2BHK flat pahije","flat baghaycha aahe","मुझे फ्लैट खरीदना है","मुझे 2BHK चाहिए","घर खरीदना है"];
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
   intents=["need digital marketing","need SEO services","looking for marketing agency","need social media manager"];
  else if(!propertySalesIntent && /construct|builder|contractor|civil|house|home building|renovat/.test(text))
@@ -460,7 +472,8 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
   const location='"'+target.replace(/"/g,"")+'"';
   for(const intent of intents){
    for(const host of hosts){
-    const query=location+' '+intent+' '+categoryTerm+' '+host+' '+exclusions;
+    const subjectClause=intent.toLowerCase().includes(categoryTerm.toLowerCase())?"":" "+categoryTerm;
+    const query=location+' '+intent+subjectClause+' '+host+' '+exclusions;
     if(query.length<=220)queries.push(query);
    }
   }
