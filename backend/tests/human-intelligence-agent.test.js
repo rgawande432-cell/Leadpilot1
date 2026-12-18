@@ -7,7 +7,7 @@ const migration=readFileSync(new URL("../../supabase/migrations/20261218170000_h
 const html=readFileSync(new URL("../../index.html",import.meta.url),"utf8");
 const fixture={
  business:{business_type:"Furniture",niche:"sofa",location:"Pune"},
- prospect:{id:"p1",business_id:"b1",source_url:"https://x.com/customer/status/1234567890",status:"contact_verified",contact_verified_at:"2026-12-17T10:00:00Z",location_evidence:{matched:true,matches:[{city:"Pune",state:"Maharashtra",evidence:"source_text_exact_city"}]}},
+ prospect:{id:"p1",business_id:"b1",source_url:"https://x.com/customer/status/1234567890",status:"contact_verified",contact_verified_at:"2026-12-17T10:00:00Z",contact_verification_method:"phone_call",contact_verification_note:"Owner spoke with customer and confirmed current contact details.",location_evidence:{matched:true,matches:[{city:"Pune",state:"Maharashtra",evidence:"source_text_exact_city"}]}},
  signal:{id:"s1",intent_type:"explicit",signal_date:"2026-12-17",source_url:"https://x.com/customer/status/1234567890",location_evidence:{matched:false,matches:[]}}
 };
 test("HTTPS evidence URLs reject credentials, local hosts and non-HTTPS schemes",()=>{
@@ -117,4 +117,11 @@ test("Human Intelligence review buttons bind after dynamic prospect rendering",(
  const handler=html.indexOf("$('prospectRows').querySelectorAll('[data-humanreview]')");
  const renderEnd=html.indexOf("$('refreshProspects').onclick=loadProspects",renderStart);
  assert.ok(renderStart>=0&&handler>renderStart&&renderEnd>handler,"review click handler must be registered inside the dynamic render function");
+});
+
+test("Human Intelligence blocks timestamp-only contact verification without method and evidence note",()=>{
+ const timestampOnly=assessHumanReview({...fixture,prospect:{...fixture.prospect,contact_verification_method:null,contact_verification_note:null},now:Date.parse("2026-12-18T10:00:00Z")});
+ assert.ok(timestampOnly.warnings.includes("contact_owner_verified"));
+ const missingStatus=assessHumanReview({...fixture,prospect:{...fixture.prospect,status:"needs_contact_verification"},now:Date.parse("2026-12-18T10:00:00Z")});
+ assert.ok(missingStatus.warnings.includes("contact_owner_verified"));
 });
