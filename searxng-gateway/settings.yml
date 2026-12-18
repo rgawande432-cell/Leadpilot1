@@ -3,6 +3,7 @@ use_default_settings:
     keep_only:
       - bing
       - startpage
+      - startpage
 
 general:
   debug: false
