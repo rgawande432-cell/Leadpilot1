@@ -7,11 +7,19 @@ export function sanitizeProviderDiagnostics({ searxngStats = {}, queryDiagnostic
       if (/^[a-z0-9_-]{1,40}$/i.test(key)) engineCounts[key] = safeCount(value);
     }
   }
+  // Keep engine identifiers for diagnosis, but never persist provider error text.
+  const unresponsiveEngines = [...new Set(
+    (Array.isArray(searxngStats.unresponsiveEngines) ? searxngStats.unresponsiveEngines : [])
+      .slice(0, 20)
+      .map((entry) => String(entry || "").split(":")[0].trim().toLowerCase())
+      .filter((name) => /^[a-z0-9_-]{1,40}$/.test(name)),
+  )].slice(0, 12);
   const searxng = {};
   for (const key of ["requestCount","retryCount","successfulResponseCount","emptyResponseCount","failedResponseCount","transientHttpFailureCount","timeoutCount","malformedResponseCount","totalLatencyMs","maxLatencyMs","rawResultCount","rejectedNonPostUrlCount","missingTitleCount","allowedPostUrlCount"]) {
     searxng[key] = safeCount(searxngStats[key]);
   }
   searxng.engineCounts = engineCounts;
+  searxng.unresponsiveEngines = unresponsiveEngines;
   const queries = Array.isArray(queryDiagnostics) ? queryDiagnostics.slice(0, 100).map((item) => ({
     provider: /^[a-z0-9_]{2,64}$/.test(String(item?.provider || "")) ? String(item.provider) : "unknown",
     returned: safeCount(item?.returned),
