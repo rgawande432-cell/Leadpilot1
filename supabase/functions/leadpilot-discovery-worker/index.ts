@@ -26,6 +26,7 @@ import { filterOpportunityRadarEvidence } from "./opportunity-radar-evidence-pol
 import { evaluateB2CDiscoveryEligibility } from "./discovery-b2c-eligibility-policy.js";
 import { verifyDiscoveryJobQueueWrite } from "./discovery-job-queue-write-policy.js";
 import { verifyDiscoveryRunWrite } from "./discovery-run-write-policy.js";
+import { buildStaleRecoveryFailure } from "./stale-recovery-failure-policy.js";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-leadpilot-worker-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -127,7 +128,7 @@ Deno.serve(async(req)=>{
  const auth=await admin.rpc("verify_leadpilot_discovery_worker_token",{p_token:token});if(auth.error||auth.data!==true)return json({error:"Unauthorized"},401);
  // Recover abandoned claims in a bounded, identity-preserving pass before claiming new work.
  const staleRecoveryResult=await admin.rpc("recover_stale_leadpilot_discovery_jobs",{p_stale_minutes:10,p_limit:200});
- if(staleRecoveryResult.error)return json({error:"Stale discovery recovery failed"},500);
+ if(staleRecoveryResult.error){const failure=buildStaleRecoveryFailure(staleRecoveryResult.error);console.error("Stale discovery recovery dependency failed",failure.code);return json(failure,500);}
  const staleRecovery=staleRecoveryResult.data||{requeued:0,terminal_failed:0};
  // Authenticate the worker before retrieving any provider credential from Vault.
  const {data:searxngApiKey,error:searxngKeyError}=await admin.rpc("get_urbanleads_searxng_api_key");
