@@ -28,7 +28,7 @@ as $function$
           or raw_term in ('1rk', '2rk', 'flat', 'flats', 'apartment', 'apartments')
           then 'flat'
         when raw_term = 'residential'
-          and coalesce(p_text, '') ~* '\mresidential\\M.*\m(flat|flats|apartment|apartments)\\M'
+          and coalesce(p_text, '') ~* '\mresidential\M.*\m(flat|flats|apartment|apartments)\M'
           then 'flat'
         when raw_term in ('home', 'homes', 'house', 'houses', 'residence', 'residences')
           then 'home'
