@@ -11,14 +11,21 @@ export function hasLocalityEvidence(value) {
     String(x.city || x.locality || "").trim() && String(x.evidence || "").trim());
 }
 export function assessHumanReview({business={},prospect={},signal={},now=Date.now()}={}) {
+  const categoryText = [business.business_type,business.niche].map(x=>String(x||"").toLowerCase()).join(" ");
+  const b2bOnly = /digital marketing|marketing agency|wholesale|distributor|industrial supplier|b2b software|enterprise software|bulk supplier|manufacturer|raw material supplier/.test(categoryText);
+  const targetAreas = String(business.location||"").toLowerCase().split(/[,;|]/).map(x=>x.trim()).filter(Boolean);
+  const evidenceAreas = (Array.isArray(prospect.location_evidence)?prospect.location_evidence:[])
+    .concat(Array.isArray(signal.location_evidence)?signal.location_evidence:[])
+    .map(x=>String(x?.city||x?.locality||"").toLowerCase().trim()).filter(Boolean);
+  const areaMatches = targetAreas.length===0 || evidenceAreas.some(city=>targetAreas.some(area=>area===city||area.includes(city)||city.includes(area)));
   const published = Date.parse(String(signal.signal_date ?? ""));
   const ageDays = Number.isFinite(published) ? Math.floor((now-published)/86400000) : null;
   const checks = {
     source_url_valid: isHttpsEvidenceUrl(prospect.source_url) && isHttpsEvidenceUrl(signal.source_url || prospect.source_url),
     source_date_fresh: ageDays !== null && ageDays >= 0 && ageDays <= 30,
     explicit_buyer_intent: signal.intent_type === "explicit",
-    category_context_present: Boolean(String(business.niche || business.business_type || "").trim()),
-    locality_evidence_present: hasLocalityEvidence(prospect.location_evidence) || hasLocalityEvidence(signal.location_evidence),
+    category_context_present: Boolean(String(business.niche || business.business_type || "").trim()) && !b2bOnly,
+    locality_evidence_present: (hasLocalityEvidence(prospect.location_evidence) || hasLocalityEvidence(signal.location_evidence)) && areaMatches,
     contact_owner_verified: Boolean(prospect.contact_verified_at),
   };
   const warnings = Object.entries(checks).filter(([,ok])=>!ok).map(([key])=>key);
