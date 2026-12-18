@@ -91,3 +91,14 @@ Deno.test("qualification diagnostics do not require source location for nationwi
  const reasons=qualificationRejectionReasons({item:{date:"2026-12-12"},heuristic:{...base.heuristic,fresh:true},score:90,locationEvidence:{required:false,matched:false},now:Date.parse("2026-12-13T00:00:00Z")});
  if(reasons.includes("source_location_not_found"))throw new Error("Nationwide search was incorrectly location-rejected");
 });
+
+Deno.test("qualification diagnostics reject unknown AI intent labels",()=>{
+ const reasons=qualificationRejectionReasons({...base,item:{published_at:new Date().toISOString()},aiItem:{intent_type:"lead"}});
+ if(!reasons.includes("ai_intent_type_invalid"))throw new Error("Unknown AI intent label was not rejected");
+});
+Deno.test("qualification diagnostics accept only the documented AI intent vocabulary",()=>{
+ for(const intent_type of ["explicit","question","research"]){
+  const reasons=qualificationRejectionReasons({...base,item:{published_at:new Date().toISOString()},aiItem:{intent_type}});
+  if(reasons.includes("ai_intent_type_invalid"))throw new Error("Valid AI intent was rejected: "+intent_type);
+ }
+});
