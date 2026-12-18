@@ -362,6 +362,8 @@ def main():
             "select public.urbanleads_buyer_request_terms('2BHK flat',2,18)"
         ).fetchone()[0]
         assert normalized == ["flat"], f"2BHK and flat should normalize to one residential category: {normalized}"
+        assert conn.execute("select public.urbanleads_buyer_request_terms('residential construction',2,18)").fetchone()[0] == ["residential", "construction"], "residential construction must not collapse to the flat category"
+        assert conn.execute("select public.urbanleads_buyer_request_terms('residential flat',2,18)").fetchone()[0] == ["flat"], "residential flat should normalize to the flat category"
         creative_property = conn.execute(
             """insert into public.businesses
                (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
@@ -392,6 +394,20 @@ def main():
     property_result = call_request(property_payload)
     assert property_result.get("success") is True and property_result.get("matched_business_count") == 2, (
         f"2BHK flat buyer request should match both opted-in Pune property developers: {property_result}"
+    )
+    residential_flat_payload = payload(
+        digest("synthetic-residential-flat-buyer-contact"),
+        "synthetic-residential-flat-buyer-request",
+    )
+    residential_flat_payload.update({
+        "category": "residential flat",
+        "requirement": "Looking for a residential flat in Pune with a 2BHK layout. Please share pricing and viewing details.",
+        "customer_name": "Synthetic Residential Flat Buyer Test",
+        "customer_location": "Pune, Maharashtra, India",
+    })
+    residential_flat_result = call_request(residential_flat_payload)
+    assert residential_flat_result.get("success") is True and residential_flat_result.get("matched_business_count") == 2, (
+        f"residential flat should match property developers without construction-only false positives: {residential_flat_result}"
     )
     with psycopg.connect(DB) as conn:
         property_matches = conn.execute(
