@@ -503,3 +503,12 @@ test("Bluesky residential property queries include direct buyer phrases in Engli
  assert.ok(queries.every(query=>query.startsWith("Pune ")), "locality prefix missing");
  assert.ok(queries.every(query=>query.length<=180), "Bluesky query too long");
 });
+
+test("universal targeted discovery adds budget and price intent lanes for product and service categories",()=>{
+ for(const [category,term] of [["Footwear","shoes"],["Plumbing service","plumbing"],["Electronics","electronics"]]){
+  const queries=buildTargetedPublicPostQueries(category,"Pune, Maharashtra, India",[term],[]);
+  assert.ok(queries.some(q=>q.includes("under ₹1000")||q.includes("under my budget")),category+" missing budget lane");
+  assert.ok(queries.some(q=>q.includes("price of")||q.includes("quotation within my budget")),category+" missing price lane");
+  assert.ok(queries.every(q=>q.length<=180),category+" exceeded source query length");
+ }
+});
