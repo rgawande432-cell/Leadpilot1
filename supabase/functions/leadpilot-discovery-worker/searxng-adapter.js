@@ -296,7 +296,7 @@ export async function searchSearxngRawResults(query, baseUrl, accessToken, fetch
       return null;
     }
 
-    if (!matchesQuerySiteRestriction(query, parsed)) {
+    if (isPublicCustomerPostUrl(parsed.href) && !matchesQuerySiteRestriction(query, parsed))
       if (stats) stats.rejectedIrrelevantCount = Number(stats.rejectedIrrelevantCount || 0) + 1;
       return null;
     }
