@@ -1,4 +1,3 @@
-\\set ON_ERROR_STOP on
 insert into public.ai_discovery_signals(business_id,source_url,evidence,location_evidence)
 values(gen_random_uuid(),'https://example.test/post','Need a contractor in Pune', '[{"city":"Pune","state":"Maharashtra","evidence":"source_text_exact_city"}]'::jsonb);
 insert into public.leadpilot_public_prospects(business_id,source_url,title,location_evidence)
