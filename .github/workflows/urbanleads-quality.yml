@@ -222,6 +222,22 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_cadence_test -v ON_ERROR_STOP=1 -f backend/tests/sql/discovery-cadence.test.sql
+      - name: Create isolated discovery retry database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h localhost -U postgres urbanleads_retry_test
+      - name: Create discovery retry test schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_retry_test -v ON_ERROR_STOP=1 -f backend/tests/sql/discovery-retry-setup.sql
+      - name: Apply explicit discovery retry guard migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_retry_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261218181000_retry_only_explicitly_retryable_discovery_jobs.sql
+      - name: Test terminal and scheduled discovery retries
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_retry_test -v ON_ERROR_STOP=1 -f backend/tests/sql/discovery-retry.test.sql
       - name: Test concurrency, idempotency, retention and permissions
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/urbanleads_test
