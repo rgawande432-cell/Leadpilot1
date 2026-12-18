@@ -97,3 +97,8 @@ test("trend remains unavailable when only one period has evidence",()=>{
  assert.equal(r.trend.status,"insufficient_data");
  assert.equal(r.trend.label,"Insufficient sample");
 });
+
+test("Demand Intelligence exposes duplicate and invalid source-link exclusions in the dashboard",()=>{
+ assert.ok(page.includes("Duplicate / invalid links"));
+ assert.ok(page.includes("m.duplicateSources+m.invalidSourceUrls"));
+});
