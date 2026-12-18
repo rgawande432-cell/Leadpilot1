@@ -32,3 +32,11 @@ test("rotating batches are deterministic, distinct, and cover all query lanes", 
  assert.deepEqual(batches[0],rotateDiscoveryQueries(all,0,3));
  assert.equal(new Set(batches.flat()).size,25);
 });
+
+
+test("property developer with generic construction category is routed from business description",()=>{
+ const category=chooseBusinessCategory("Construction services","Construction",["Construction","development of flats"],"Creative construction is a real estate development company");
+ assert.equal(category,"real estate");
+ const queries=buildDiscoveryQueries(category,"Pune",["Construction","development of flats","homes","flats"],{services:["Construction","development of flats"]});
+ assert.ok(queries.some(q=>q.includes("flat")&&q.includes("Pune")));
+});
