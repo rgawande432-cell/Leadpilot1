@@ -54,6 +54,11 @@ function isPropertySalesBusiness(niche,businessType,services=[]) {
  return /real estate|property developer|property sales|residential real estate/i.test(profile)
   && /\b(flats?|apartments?|2bhk|3bhk|homes?|residential units?)\b/i.test(serviceText);
 }
+function isResidentialPropertySalesIntent(category,terms=[],services=[]) {
+ const text=[...(terms||[]),...(services||[])].map(v=>String(v||"")).join(" ");
+ return isPropertySalesCategory(category)
+  && /\b(flats?|apartments?|2bhk|3bhk|homes?|residential units?)\b/i.test(text);
+}
 export function normalizeSearchArea(area){
  const indiaStates=new Set(["andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat","haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh","maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab","rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh","uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry"]);
  const targets=String(area||"India").split(/[;|]/).map(value=>value.trim()).filter(Boolean);
@@ -70,7 +75,7 @@ function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text)) return [];
  const a=normalizeSearchArea(area);
  const clean=(queries)=>[...new Set(queries.map(q=>String(q).replace(/\s+/g," ").trim()))].slice(0,6);
- if(isPropertySalesCategory(category))
+ if(isResidentialPropertySalesIntent(category,terms,services))
   return clean([
    `${a} ("looking to buy a flat" OR "looking for an apartment" OR "need a 2BHK")`,
    `${a} ("looking for 3BHK" OR "buying a house" OR "flat recommendations")`,
@@ -175,7 +180,7 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
   "can anyone recommend a local shop for " + subject,
   "what is the price of " + subject
  ];
- if (isPropertySalesCategory(category)) {
+ if (isResidentialPropertySalesIntent(category,terms,services)) {
   intents = [
    "looking to buy a flat",
    "need a 2BHK apartment within my budget",
@@ -304,7 +309,7 @@ function budgetIntent(category,terms,profile={}) {
 export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  const discoveryContext=[category,...(terms||[])].map(value=>String(value||"").toLowerCase()).join(" ");
  if(/digital marketing|social media management|social media marketing|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(discoveryContext)) return [];
- const generic=isGenericBusinessTerm(category),safeCategory=generic?"local business":String(category||"local business").trim(),safeArea=String(area||"India").trim(),main=isPropertySalesCategory(safeCategory)?["flat","apartment","residential property","2BHK","3BHK"]:cleanBusinessTerms(terms).slice(0,6);
+ const generic=isGenericBusinessTerm(category),safeCategory=generic?"local business":String(category||"local business").trim(),safeArea=String(area||"India").trim(),main=isResidentialPropertySalesIntent(safeCategory,terms,profile.services||[])?["flat","apartment","residential property","2BHK","3BHK"]:cleanBusinessTerms(terms).slice(0,6);
  if(generic&&!main.length)return [`"${safeArea}" local business ("looking for" OR "need" OR "recommend" OR "request a quote") -news -article -press release`];
  const phrases=main.length?main.map(t=>`"${t}"`).join(" OR "):`"${safeCategory}"`,base=`"${safeArea}" (${phrases})`,sites=["site:quora.com","site:linkedin.com/posts","site:x.com","site:bsky.app/profile"],exclude=" -news -article -press release -market report -tender -government -directory -catalog -review -guide";
  const indiaStates=new Set(["andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat","haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh","maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab","rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh","uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry","india"]);
@@ -341,7 +346,7 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  `${base} ("lead" OR "inquiry" OR "enquiry" OR "contact for")`,
  `${base} ("booking" OR "appointment" OR "availability" OR "schedule")`
  ];
- const propertySalesIntent=isPropertySalesCategory(safeCategory);
+ const propertySalesIntent=isResidentialPropertySalesIntent(safeCategory,terms,profile.services||[]);
  if(propertySalesIntent){
   const bookingLane=lanes.find(q=>q.includes('"booking"'));
   lanes.splice(20);
@@ -391,7 +396,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency|manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(text)) return [];
  const specific=[...new Set([...(terms||[]),...(services||[]),category].map(v=>String(v||"").trim()).filter(v=>v.length>=3&&!isGenericBusinessTerm(v)))];
- const propertySalesIntent=isPropertySalesCategory(category);
+ const propertySalesIntent=isResidentialPropertySalesIntent(category,terms,services);
  const constructionIntent=!propertySalesIntent && /construct|builder|contractor|civil|house|home building|renovat/i.test(text);
  const preferredSubject=propertySalesIntent?"flat":(specific.find(value=>/construct|builder|contractor|civil|house|home building|renovat/i.test(value))||specific[0]||category);
  // Avoid repeating generic profile labels such as "construction services" in buyer queries.
