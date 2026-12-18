@@ -92,3 +92,11 @@ test("dashboard invokes the Human Intelligence endpoint for each active research
  assert.match(html,/functions\.invoke\('human-intelligence-agent'/);
  assert.match(html,/No CRM lead was created and no outreach was sent/);
 });
+
+
+test("Quora question paths are allowed but profile, topic and directory paths are rejected",()=>{
+ assert.equal(isApprovedPublicPostUrl("https://www.quora.com/What-is-a-good-sofa-for-a-small-flat"),true);
+ assert.equal(isApprovedPublicPostUrl("https://www.quora.com/profile/Example-User"),false);
+ assert.equal(isApprovedPublicPostUrl("https://www.quora.com/topic/Furniture"),false);
+ assert.equal(isApprovedPublicPostUrl("https://www.quora.com.evil.example/profile/Example-User"),false);
+});
