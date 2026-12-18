@@ -1,0 +1,67 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {assessHumanReview,validateHumanReviewSubmission,isHttpsEvidenceUrl} from "../../supabase/functions/human-intelligence-agent/policy.js";
+const edge=readFileSync(new URL("../../supabase/functions/human-intelligence-agent/index.ts",import.meta.url),"utf8");
+const migration=readFileSync(new URL("../../supabase/migrations/20261218170000_human_intelligence_review_ledger.sql",import.meta.url),"utf8");
+const html=readFileSync(new URL("../../index.html",import.meta.url),"utf8");
+const fixture={
+ business:{business_type:"Furniture",niche:"sofa",location:"Pune"},
+ prospect:{id:"p1",business_id:"b1",source_url:"https://social.example/post/1",status:"contact_verified",contact_verified_at:"2026-12-17T10:00:00Z",location_evidence:[{city:"Pune",state:"Maharashtra",evidence:"source_text_exact_city"}]},
+ signal:{id:"s1",intent_type:"explicit",signal_date:"2026-12-17",source_url:"https://social.example/post/1",location_evidence:[]}
+};
+test("HTTPS evidence URLs reject credentials, local hosts and non-HTTPS schemes",()=>{
+ assert.equal(isHttpsEvidenceUrl("https://source.example/post"),true);
+ assert.equal(isHttpsEvidenceUrl("http://source.example/post"),false);
+ assert.equal(isHttpsEvidenceUrl("https://user:pass@source.example/post"),false);
+ assert.equal(isHttpsEvidenceUrl("https://localhost/post"),false);
+});
+test("human intelligence assessment is ready only with fresh explicit, local and owner-verified evidence",()=>{
+ const result=assessHumanReview({...fixture,now:Date.parse("2026-12-18T10:00:00Z")});
+ assert.equal(result.recommendation,"ready_for_human_decision");
+ assert.deepEqual(result.warnings,[]);
+ assert.equal(result.sideEffects.createsCrmLead,false);
+});
+test("undated, stale, non-explicit and missing-locality evidence fails closed",()=>{
+ const bad={...fixture,signal:{...fixture.signal,signal_date:null,intent_type:"question"},prospect:{...fixture.prospect,location_evidence:[],contact_verified_at:null}};
+ const result=assessHumanReview({...bad,now:Date.parse("2026-12-18T10:00:00Z")});
+ assert.equal(result.recommendation,"needs_human_verification");
+ for(const reason of ["source_date_fresh","explicit_buyer_intent","locality_evidence_present","contact_owner_verified"]) assert.ok(result.warnings.includes(reason));
+});
+test("approved human review requires fresh checks, intent, source review, consent, channel and HTTPS evidence",()=>{
+ const assessment=assessHumanReview({...fixture,now:Date.parse("2026-12-18T10:00:00Z")});
+ const result=validateHumanReviewSubmission({
+  decision:"approved_for_manual_crm_review",idempotencyKey:"8c16f7bb-16b3-4d0d-a7f9-78c8c5fbd8a1",
+  reasonCode:"owner_confirmed_buyer",assessment,buyerIntentConfirmed:true,sourceEvidenceReviewed:true,
+  consentGranted:true,consentPurpose:"buyer_enquiry_follow_up",consentChannel:"phone",
+  contactEvidenceUrl:"https://evidence.example/contact",consentEvidenceUrl:"https://evidence.example/consent"
+ });
+ assert.equal(result.valid,true);
+ assert.equal(result.createsCrmLead,false);
+ assert.equal(result.sendsOutreach,false);
+});
+test("missing consent or invalid links block approval while rejection remains available",()=>{
+ const assessment=assessHumanReview({...fixture,now:Date.parse("2026-12-18T10:00:00Z")});
+ const common={decision:"approved_for_manual_crm_review",idempotencyKey:"8c16f7bb-16b3-4d0d-a7f9-78c8c5fbd8a1",reasonCode:"reviewed",assessment,buyerIntentConfirmed:true,sourceEvidenceReviewed:true,consentGranted:false,consentPurpose:"buyer_enquiry_follow_up",consentChannel:"phone",contactEvidenceUrl:"https://evidence.example/contact",consentEvidenceUrl:""};
+ assert.ok(validateHumanReviewSubmission(common).reasons.includes("explicit_consent_not_granted"));
+ assert.ok(validateHumanReviewSubmission({...common,decision:"rejected"}).valid);
+});
+test("endpoint verifies authenticated owner and writes only append-only review events",()=>{
+ assert.match(edge,/auth\.getUser\(token\)/);
+ assert.match(edge,/business\.owner_user_id!==user\.id/);
+ assert.match(edge,/leadpilot_prospect_review_events/);
+ assert.doesNotMatch(edge,/from\(["']leads["']\)\.(insert|upsert)/);
+ assert.doesNotMatch(edge,/fetch\(["']https?:/);
+});
+test("review ledger is tenant-readable, service-role-written and append-only",()=>{
+ assert.match(migration,/enable row level security/i);
+ assert.match(migration,/leadpilot_review_events_owner_read/i);
+ assert.match(migration,/before update or delete/i);
+ assert.match(migration,/unique \(business_id,idempotency_key\)/i);
+ assert.match(migration,/does not create a lead or authorize outreach/i);
+});
+test("dashboard invokes the Human Intelligence endpoint for each active research candidate",()=>{
+ assert.match(html,/Review with Human Intelligence/);
+ assert.match(html,/functions\.invoke\('human-intelligence-agent'/);
+ assert.match(html,/No CRM lead was created and no outreach was sent/);
+});
