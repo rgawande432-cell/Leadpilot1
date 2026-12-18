@@ -11,7 +11,7 @@ Status: [x] implemented in branch; [ ] planned. CI must pass before verification
 6. [x] Reject candidates with neither source location evidence nor target-area query coverage.
 7. [x] Record a dedicated source_location_not_found rejection reason.
 8. [x] Add a worker integration regression test.
-9. [ ] Preserve matched city evidence in a structured DB column.
+9. [x] Preserve matched city evidence in structured JSONB columns on signals and prospects.
 10. [ ] Support multiple configured service areas in the UI.
 11. [ ] Support state-only targeting without city ambiguity.
 12. [ ] Add explicit all-India mode semantics.
