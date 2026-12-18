@@ -9,7 +9,7 @@ import { qualificationRejectionReasons } from "./qualification-diagnostics.js";
 import { calculateLeadPriorityScore } from "./lead-priority-score.js";
 import { summarizeSourceDates } from "./source-date-diagnostics.js";
 import { deduplicatePublicPostCandidates } from "./candidate-dedupe-policy.js";
-import { searchSearxngRawResults } from "./searxng-adapter.js";
+import { searchSearxngCustomerPosts } from "./searxng-adapter.js";
 import { parseIndianServiceAreas, matchSourceLocationEvidence } from "./location-evidence-policy.js";
 import { evaluateDiscoveryRetry } from "./discovery-retry-policy.js";
 import { detectExplicitContactEvidence } from "./contact-evidence-policy.js";
@@ -209,7 +209,7 @@ Deno.serve(async(req)=>{
      searxngCooldown=isSourceCoolingDown(healthRes.data);
      if(searxngCooldown){queryDiagnostics.push({provider:"searxng_self_hosted",status:"cooldown",returned:0});}else{
       const targetedQueries=[...buildTargetedPublicPostQueries(category,area,terms,biz.services||[]),...buildAdditionalBuyerQueries(category,area,"web")];const balancedHostQueries=selectBalancedPublicPostSearchQueries(targetedQueries,rotationSeed,4);searxngQueries=balancedHostQueries.slice(0,4);if(!searxngQueries.length)searxngQueries=rotateLocationCoverageQueries(targetedQueries,area,rotationSeed,4);
-      for(const query of searxngQueries){try{const results=await searchSearxngRawResults(query,searxngEndpoint,searxngApiKey,fetch,searxngStats);all.push(...results);searxngSuccess++;queryDiagnostics.push({provider:"searxng_self_hosted",query,returned:results.length,status:"success"});}catch(e){searxngFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"searxng_self_hosted",query,returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("searxng_self_hosted: "+message);}}
+      for(const query of searxngQueries){try{const results=await searchSearxngCustomerPosts(query,searxngEndpoint,searxngApiKey,fetch,searxngStats);all.push(...results);searxngSuccess++;queryDiagnostics.push({provider:"searxng_self_hosted",query,returned:results.length,status:"success"});}catch(e){searxngFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"searxng_self_hosted",query,returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("searxng_self_hosted: "+message);}}
      }
     }else{queryDiagnostics.push({provider:"searxng_self_hosted",status:"skipped",returned:0});}
     if(provider==="tavily_customer_posts"){
