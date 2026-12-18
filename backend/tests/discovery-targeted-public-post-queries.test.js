@@ -60,3 +60,13 @@ test("B2B-only business eligibility is checked before creating a discovery run o
   assert.ok(skip > eligibility && skip < runInsert, "B2B profiles must be skipped before run creation");
   assert.ok(providerSearch > runInsert, "provider search must occur only after eligibility");
 });
+
+
+test("residential property developers receive explicit home-buyer phrases without duplicated subject terms", () => {
+  const queries = buildTargetedPublicPostQueries("real estate", "Pune", ["flat", "2BHK", "apartment"], ["residential flats", "2BHK apartments"]);
+  for (const phrase of ["looking to buy a flat", "looking for a flat", "need a flat in my area", "looking for a 2BHK flat", "want to buy an apartment", "flat kharedi karaycha aahe", "ghar ghaycha aahe", "मुझे फ्लैट खरीदना है"]) {
+    assert.ok(queries.some(query => query.includes(phrase)), "missing residential buyer phrase: " + phrase);
+  }
+  assert.ok(queries.every(query => !query.includes("flat flat")), "duplicate flat token found");
+  assert.ok(queries.every(query => query.length <= 220), "provider query length exceeded");
+});
