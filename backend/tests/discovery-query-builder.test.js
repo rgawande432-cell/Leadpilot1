@@ -51,3 +51,9 @@ test("public-post query ranking downranks B2B procurement terms",()=>{
  const procurement=scorePublicPostQueryIntent('"Pune" need a supplier for bulk quotation site:x.com');
  assert.ok(consumer>procurement);
 });
+
+
+test("production property developer profile is classified from description, not generic construction label",()=>{
+ const category=chooseBusinessCategory("Construction services","Construction",["Construction","development of flats"],"Creative construction is a real estate development company");
+ assert.equal(category,"real estate");
+});

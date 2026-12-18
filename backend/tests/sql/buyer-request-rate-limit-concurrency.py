@@ -356,6 +356,58 @@ def main():
     assert back_office != ac_business
 
 
+    # Regression: residential size and plural/singular terms must match opted-in property developers.
+    with psycopg.connect(DB, autocommit=True) as conn:
+        normalized = conn.execute(
+            "select public.urbanleads_buyer_request_terms('2BHK flat',2,18)"
+        ).fetchone()[0]
+        assert normalized == ["flat"], f"2BHK and flat should normalize to one residential category: {normalized}"
+        creative_property = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Creative Property Developer','Construction','Construction services',
+                 'Creative construction is a real estate development company','Pune, Maharashtra, India',
+                 array['Construction','development of flats'],true,true)
+               returning id"""
+        ).fetchone()[0]
+        hari_property = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Hari Property Developer','real estate','Service',
+                 'Hari Construction company we created building and flat and sell to the customer in Pune',
+                 'Pune, Maharashtra, India',array['construction building','homes','flats'],true,true)
+               returning id"""
+        ).fetchone()[0]
+
+    property_payload = payload(
+        digest("synthetic-property-buyer-contact"),
+        "synthetic-property-buyer-request",
+    )
+    property_payload.update({
+        "category": "2BHK flat",
+        "requirement": "Looking to buy a 2BHK flat in Pune within my budget. Please share current price and site visit details.",
+        "customer_name": "Synthetic Property Buyer Test",
+        "customer_location": "Pune, Maharashtra, India",
+    })
+    property_result = call_request(property_payload)
+    assert property_result.get("success") is True and property_result.get("matched_business_count") == 2, (
+        f"2BHK flat buyer request should match both opted-in Pune property developers: {property_result}"
+    )
+    with psycopg.connect(DB) as conn:
+        property_matches = conn.execute(
+            """select business_id,lead_id from public.urbanleads_buyer_request_matches
+               where request_id=%s""",
+            (property_result.get("request_id"),),
+        ).fetchall()
+        assert {row[0] for row in property_matches} == {creative_property, hari_property}, (
+            f"residential buyer request matched unexpected businesses: {property_matches}"
+        )
+        assert len(property_matches) == 2, f"expected two property developer CRM matches: {property_matches}"
+        assert conn.execute(
+            "select count(*) from public.leads where id = any(%s)",
+            ([row[1] for row in property_matches],),
+        ).fetchone()[0] == 2, "each opted-in property match should create one CRM lead"
+
     # Ranking and five-business cap: exact multi-token category matches outrank a
     # weak one-token overlap, even when the weak candidate was created first.
     with psycopg.connect(DB, autocommit=True) as conn:
