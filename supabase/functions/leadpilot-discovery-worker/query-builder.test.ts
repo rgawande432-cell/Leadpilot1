@@ -385,3 +385,18 @@ Deno.test("Bluesky free-source discovery rotates six distinct buyer queries per 
   if (new Set(selected).size !== selected.length) throw new Error("Bluesky query rotation returned duplicates");
   if (selected.some(query => !query.startsWith("Pune "))) throw new Error("Bluesky query rotation lost the target city");
 });
+
+Deno.test("Bluesky recall lanes include concise English and Hindi buyer phrases", () => {
+  const queries = buildBlueskyPostQueries("Construction services", "Pune, Maharashtra", ["construction", "builder"], []);
+  for (const expected of ["Pune need contractor", "Pune contractor chahiye", "Pune ghar banwana", "Pune घर बनवाना है"]) {
+    if (!queries.includes(expected)) throw new Error("Missing concise buyer recall lane: " + expected);
+  }
+  if (queries.some(query => query.length > 180)) throw new Error("A Bluesky query exceeded the provider length cap");
+});
+
+Deno.test("Bluesky buyer recall never opens marketing-agency procurement lanes", () => {
+  for (const category of ["Digital marketing agency", "SEO services", "Google Ads agency", "Lead generation agency"]) {
+    const queries = buildBlueskyPostQueries(category, "Pune, Maharashtra", [category], []);
+    if (queries.length) throw new Error("B2B marketing category generated Bluesky queries: " + category);
+  }
+});
