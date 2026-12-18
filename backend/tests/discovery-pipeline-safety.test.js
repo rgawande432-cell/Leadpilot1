@@ -37,7 +37,9 @@ test("universal buyer-request endpoint enforces consent before RPC and timestamp
   const consentGuard = endpoint.indexOf("if (!hasExplicitBuyerRequestConsent(payload.consent))");
   const rpcCall = endpoint.indexOf('db.rpc("submit_urbanleads_buyer_request"');
   assert.ok(consentGuard >= 0 && rpcCall > consentGuard);
-  assert.match(endpoint, /hasExplicitBuyerRequestConsent\\(payload\\.consent\\)/);\n  assert.match(endpoint, /consent_at: new Date\\(\\)\\.toISOString\\(\\)/);\n  assert.match(endpoint, /payload\\.consent/);
+  assert.match(endpoint, /hasExplicitBuyerRequestConsent\(payload\.consent\)/);
+  assert.match(endpoint, /consent_at: new Date\(\)\.toISOString\(\)/);
+  assert.match(endpoint, /payload\.consent/);
 });
 
 test("buyer-request consent helper accepts only explicit boolean true", () => {
