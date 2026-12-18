@@ -474,6 +474,9 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
   intents=["looking for a wedding photographer","need an event decorator","request an event planning quote","looking for a caterer for an event"];
  // Construction already has explicit English, Hindi and Marathi household-buyer phrases.
  // Generic "mujhe <category> ka price chahiye" variants were producing irrelevant social posts.
+ if(!constructionIntent&&!propertySalesIntent){
+  intents=[...intents,"looking for "+categoryTerm+" under ₹1000","need "+categoryTerm+" within my budget","price of "+categoryTerm];
+ }
  if(!constructionIntent)intents=[...intents,...regionalBuyerIntents(categoryTerm)];
  const exclusions="-jobs -careers -vacancies -recruitment -testimonial -completed -portfolio -project-update -inauguration";
  const queries=[];
