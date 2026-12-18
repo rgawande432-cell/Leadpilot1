@@ -15,6 +15,20 @@ export function hasLocalityEvidence(value) {
   return localityEvidenceItems(value).some(x => x && typeof x === "object" &&
     String(x.city || x.locality || "").trim() && String(x.evidence || "").trim());
 }
+export function isApprovedPublicPostUrl(value) {
+  try {
+    const u = new URL(String(value ?? "").trim());
+    if (u.protocol !== "https:" || !u.hostname || u.username || u.password) return false;
+    const host = u.hostname.toLowerCase().replace(/^www\./, "");
+    const path = u.pathname.toLowerCase();
+    const on = (domain) => host === domain || host.endsWith("." + domain);
+    if (on("x.com") || on("twitter.com")) return /\\/status\\/\\d+(?:\\/|$)/.test(path);
+    if (on("bsky.app")) return /\\/profile\\/[^/]+\\/post\\/[^/]+(?:\\/|$)/.test(path);
+    if (on("linkedin.com")) return /\\/posts\\//.test(path) || /\\/feed\\/update\\/urn:li:activity:/.test(path);
+    if (on("quora.com")) return path.split("/").filter(Boolean).length >= 2;
+    return false;
+  } catch { return false; }
+}
 export function assessHumanReview({business={},prospect={},signal={},now=Date.now()}={}) {
   const categoryText = [business.business_type,business.niche].map(x=>String(x||"").toLowerCase()).join(" ");
   const b2bOnly = /digital marketing|marketing agency|wholesale|distributor|industrial supplier|b2b software|enterprise software|bulk supplier|manufacturer|raw material supplier/.test(categoryText);
@@ -28,7 +42,7 @@ export function assessHumanReview({business={},prospect={},signal={},now=Date.no
   const contactVerified = Date.parse(String(prospect.contact_verified_at ?? ""));
   const contactAgeDays = Number.isFinite(contactVerified) ? Math.floor((now-contactVerified)/86400000) : null;
   const checks = {
-    source_url_valid: isHttpsEvidenceUrl(prospect.source_url) && isHttpsEvidenceUrl(signal.source_url || prospect.source_url),
+    source_url_valid: isApprovedPublicPostUrl(prospect.source_url) && isApprovedPublicPostUrl(signal.source_url || prospect.source_url),
     source_date_fresh: ageDays !== null && ageDays >= 0 && ageDays <= 30,
     explicit_buyer_intent: signal.intent_type === "explicit",
     category_context_present: Boolean(String(business.niche || business.business_type || "").trim()) && !b2bOnly,
