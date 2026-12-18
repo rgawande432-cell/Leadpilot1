@@ -111,3 +111,10 @@ test("Human Intelligence exposes an explainable evidence confidence and per-chec
  assert.ok(blocked.evidenceConfidence<100);
  assert.ok(blocked.reviewTrace.some(item=>item.check==="explicit_buyer_intent"&&!item.passed));
 });
+
+test("Human Intelligence review buttons bind after dynamic prospect rendering",()=>{
+ const renderStart=html.indexOf("function renderProspects(){");
+ const handler=html.indexOf("$('prospectRows').querySelectorAll('[data-humanreview]')");
+ const renderEnd=html.indexOf("$('refreshProspects').onclick=loadProspects",renderStart);
+ assert.ok(renderStart>=0&&handler>renderStart&&renderEnd>handler,"review click handler must be registered inside the dynamic render function");
+});
