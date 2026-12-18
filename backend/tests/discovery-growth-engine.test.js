@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildDiscoveryQueries, chooseBusinessCategory, cleanBusinessTerms, rotateDiscoveryQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 
-test("generic niche label falls back to useful business type", () => assert.equal(chooseBusinessCategory("Service","Real Estate",["construction building","homes","flats","real estate"]), "construction building"));
+test("residential property developer profile overrides generic service niche and construction terms", () => assert.equal(chooseBusinessCategory("Service","Real Estate",["construction building","homes","flats","real estate"]), "real estate"));
 test("generic terms filtered", () => assert.deepEqual(cleanBusinessTerms(["Service","Pune","construction building","homes","flats","real estate"]), ["construction building","homes","flats","real estate"]));
 test("Growth Engine creates up to 25 buyer-intent lanes with local context", () => {
  const category=chooseBusinessCategory("Service","Real Estate",["construction building","homes","flats"]);
@@ -18,7 +18,7 @@ test("Growth Engine creates up to 25 buyer-intent lanes with local context", () 
  assert.ok(queries.some(q=>q.includes("5 lakh")&&q.includes("per sq ft")));
  assert.ok(queries.some(q=>q.includes("construction budget")||q.includes("estimate")));
  assert.ok(queries.some(q=>q.includes("-vendor")&&q.includes("-supplier")));
- assert.ok(queries.some(q=>q.includes("planning")&&q.includes("renovation")));
+ assert.ok(queries.some(q=>q.includes("ready to move")||q.includes("resale flat")));
 });
 test("all-generic terms safely fall back", () => {
  assert.equal(chooseBusinessCategory("Service","Retail",["Shop"]), "Service");
