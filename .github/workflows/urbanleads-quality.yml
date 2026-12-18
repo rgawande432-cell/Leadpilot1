@@ -113,18 +113,22 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-client
           python -m pip install "psycopg[binary]"
+      - name: Create isolated discovery enqueue database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h localhost -U postgres urbanleads_discovery_test
       - name: Create isolated discovery enqueue test schema
         env:
           PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/discovery-enqueue-setup.sql
+        run: psql -h localhost -U postgres -d urbanleads_discovery_test -v ON_ERROR_STOP=1 -f backend/tests/sql/discovery-enqueue-setup.sql
       - name: Apply B2B discovery enqueue exclusion migration
         env:
           PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261218090000_exclude_b2b_configs_from_discovery_queue.sql
+        run: psql -h localhost -U postgres -d urbanleads_discovery_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261218090000_exclude_b2b_configs_from_discovery_queue.sql
       - name: Test B2C-only scheduled and manual discovery enqueue
         env:
           PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/discovery-enqueue-migration.test.sql
+        run: psql -h localhost -U postgres -d urbanleads_discovery_test -v ON_ERROR_STOP=1 -f backend/tests/sql/discovery-enqueue-migration.test.sql
       - name: Create isolated UrbanLeads test schema
         env:
           PGPASSWORD: postgres
