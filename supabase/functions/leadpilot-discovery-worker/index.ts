@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classify, norm } from "./classifier.js";
 import { buildDiscoveryQueries, buildBlueskyPostQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, queryCoversTargetArea, rotateLocationCoverageQueries, chooseBusinessCategory, cleanBusinessTerms, expandBuyerTerms, rotateDiscoveryQueries, selectBalancedPublicPostSearchQueries } from "./query-builder.js";
 import { buildOpportunityRadar, buildMarketingExperiment, weeklyOpportunityFingerprint } from "./growth-intelligence.js";
-import { isSourceCoolingDown, sourceRunStatus, shouldPersistSourceRunStatus } from "./source-health-policy.js";
+import { isSourceCoolingDown, shouldPersistSourceRunStatus } from "./source-health-policy.js";
 import { evaluateProviderContentHealth } from "./provider-content-health-policy.js";
 import { isPublicCustomerPostUrl, publicPostDedupeKey } from "./public-customer-post-policy.js";
 import { isSafeRawSearchUrl } from "./raw-search-policy.js";
