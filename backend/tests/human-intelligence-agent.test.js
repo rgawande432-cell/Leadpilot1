@@ -22,6 +22,12 @@ test("human intelligence assessment is ready only with fresh explicit, local and
  assert.deepEqual(result.warnings,[]);
  assert.equal(result.sideEffects.createsCrmLead,false);
 });
+test("B2B-only service categories and mismatched target localities are rejected",()=>{
+ const b2b=assessHumanReview({...fixture,business:{...fixture.business,business_type:"Digital Marketing Agency"},now:Date.parse("2026-12-18T10:00:00Z")});
+ assert.ok(b2b.warnings.includes("category_context_present"));
+ const remote=assessHumanReview({...fixture,business:{...fixture.business,location:"Mumbai, Maharashtra"},now:Date.parse("2026-12-18T10:00:00Z")});
+ assert.ok(remote.warnings.includes("locality_evidence_present"));
+});
 test("undated, stale, non-explicit and missing-locality evidence fails closed",()=>{
  const bad={...fixture,signal:{...fixture.signal,signal_date:null,intent_type:"question"},prospect:{...fixture.prospect,location_evidence:[],contact_verified_at:null}};
  const result=assessHumanReview({...bad,now:Date.parse("2026-12-18T10:00:00Z")});
