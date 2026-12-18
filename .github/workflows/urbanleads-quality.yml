@@ -113,6 +113,44 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-client
           python -m pip install "psycopg[binary]"
+      - name: Create isolated owner-scoped CRM grants database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h localhost -U postgres urbanleads_crm_grants_test
+      - name: Create CRM owner RLS fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_crm_grants_test -v ON_ERROR_STOP=1 -f backend/tests/sql/leads-owner-grants-setup.sql
+      - name: Apply owner-scoped CRM grants migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_crm_grants_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209120000_urbanleads_restore_owner_scoped_leads_crud_grants.sql
+      - name: Verify authenticated CRM CRUD and anonymous denial
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_crm_grants_test -v ON_ERROR_STOP=1 -f backend/tests/sql/leads-owner-grants-verify.sql
+      - name: Create isolated fail-closed CRM grants database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h localhost -U postgres urbanleads_crm_grants_fail_closed_test
+      - name: Create CRM fixture without RLS (migration must refuse grants)
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_crm_grants_fail_closed_test -v ON_ERROR_STOP=1 -f backend/tests/sql/leads-owner-grants-fail-closed-setup.sql
+      - name: Assert CRM grants migration fails closed without owner RLS
+        env:
+          PGPASSWORD: postgres
+        run: |
+          if psql -h localhost -U postgres -d urbanleads_crm_grants_fail_closed_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209120000_urbanleads_restore_owner_scoped_leads_crud_grants.sql; then
+            echo "Migration unexpectedly granted CRM access without RLS"
+            exit 1
+          else
+            echo "Expected refusal confirmed"
+          fi
+      - name: Verify failed migration granted no CRM privileges
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_crm_grants_fail_closed_test -v ON_ERROR_STOP=1 -f backend/tests/sql/leads-owner-grants-fail-closed-verify.sql
       - name: Create isolated Agent Factory migration database
         env:
           PGPASSWORD: postgres
