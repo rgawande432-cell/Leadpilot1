@@ -28,8 +28,10 @@ test("worker authenticates before retrieving provider credentials from Vault", (
   assert.ok(auth >= 0 && vault > auth, "token verification must happen before Vault secret retrieval");
 });
 
-test("SearXNG searches broadly while the strict URL allowlist still gates candidates",()=>{
- assert.ok(worker.includes("searchSearxngRawResults(query,searxngEndpoint,searxngApiKey,fetch,searxngStats)"));
+test("SearXNG candidate pipeline keeps only approved customer-authored post URLs",()=>{
+ assert.ok(worker.includes("searchSearxngCustomerPosts(query,searxngEndpoint,searxngApiKey,fetch,searxngStats)"));
+ assert.ok(worker.includes("import { searchSearxngCustomerPosts } from \"./searxng-adapter.js\";"));
+ assert.ok(!worker.includes("searchSearxngRawResults(query"));
  assert.ok(worker.includes("classification:\"research_unqualified\""));
  assert.ok(worker.includes("raw_search_results_saved:rawSearchSaved"));
  assert.ok(worker.includes("searxng_search_diagnostics:safeDiagnostics.searxng"));
