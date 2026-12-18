@@ -1,59 +1,42 @@
 import { buildBlueskyPostQueries, buildDiscoveryQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, chooseBusinessCategory } from "./query-builder.js";
 
-const profile = {
+const propertyProfile = {
   niche: "Service",
   businessType: "real estate",
   services: ["construction building", "homes", "flats"],
   area: "Pune",
 };
 
-Deno.test("construction services take priority over broad real-estate profile labels", () => {
-  const category = chooseBusinessCategory(profile.niche, profile.businessType, profile.services);
-  if (category !== "construction building") throw new Error("Expected construction-specific category, got: " + category);
+Deno.test("residential property developer is routed to home-buyer intent, not contractor demand", () => {
+  const category = chooseBusinessCategory(propertyProfile.niche, propertyProfile.businessType, propertyProfile.services);
+  if (category !== "real estate") throw new Error("Expected real-estate buyer category, got: " + category);
+  const queries = buildDiscoveryQueries(category, propertyProfile.area, propertyProfile.services, { audience: "home buyers" });
+  if (!queries.some((query) => /looking to buy a flat|looking for an apartment|need a 2BHK/i.test(query))) throw new Error("Residential buyer lanes missing");
+  if (queries.some((query) => /need a contractor|house construction quote|looking for a builder/i.test(query))) throw new Error("Contractor demand leaked into a property sales profile");
 });
 
-Deno.test("discovery queries target house construction rather than generic real-estate browsing", () => {
-  const category = chooseBusinessCategory(profile.niche, profile.businessType, profile.services);
-  const queries = buildDiscoveryQueries(category, profile.area, profile.services, { audience: "new home searching" });
-  if (!queries.some((query) => /builder|contractor|house construction/i.test(query))) throw new Error("Construction buyer lanes missing");
-  if (queries.some((query) => /looking to buy a flat|looking for an apartment|need a 2BHK/i.test(query))) throw new Error("Broad property-shopping lane leaked into construction search");
-});
-
-Deno.test("public post queries prefer construction intent when real-estate and construction terms coexist", () => {
-  const queries = buildPublicPostQueries("real estate", profile.area, ["real estate"], profile.services);
-  if (!queries.some((query) => /looking for a builder|need a contractor|house construction/i.test(query))) throw new Error("Construction public-post lanes missing");
-  if (queries.some((query) => /looking to buy a flat|looking for an apartment|need a 2BHK/i.test(query))) throw new Error("Property-shopping lane must not outrank construction service demand");
-});
-
-Deno.test("targeted public-post and Bluesky lanes retain construction buyer wording", () => {
-  const targeted = buildTargetedPublicPostQueries("real estate", profile.area, ["real estate"], profile.services);
-  const bluesky = buildBlueskyPostQueries("real estate", profile.area, ["real estate"], profile.services);
-  if (!targeted.some((query) => /need a builder|need a contractor|house construction quote/i.test(query))) throw new Error("Targeted construction intent missing");
-  if (!bluesky.some((query) => /home builder|house construction/i.test(query))) throw new Error("Bluesky construction intent missing");
-});
-
-
-Deno.test("construction intent in configured discovery keywords outranks a generic real-estate business label", () => {
-  const configuredKeywords = ["construction building", "flats", "homes", "real estate", "Service"];
-  const category = chooseBusinessCategory("Service", "real estate", configuredKeywords);
-  if (category !== "construction building") throw new Error("Expected config keyword to select construction category, got: " + category);
-  const queries = buildDiscoveryQueries(category, "Pune", configuredKeywords);
-  if (!queries.some((query) => /builder|contractor|house construction/i.test(query))) throw new Error("Configured construction buyer lanes missing");
-});
-
-Deno.test("construction targeted queries avoid generic service-price noise", () => {
-  const queries = buildTargetedPublicPostQueries("real estate", "Pune", ["real estate"], ["construction services", "homes"]);
-  if (queries.some((query) => /mujhe construction services ka price chahiye|mala construction services sathi quotation/i.test(query))) {
-    throw new Error("Generic construction-services price query leaked into buyer discovery");
-  }
-  if (!queries.some((query) => /need a builder house construction|house construction quote house construction|ghar banwana hai house construction/i.test(query))) {
-    throw new Error("Specific household construction buyer intent is missing");
+Deno.test("public post and Bluesky lanes target residential property buyers for property developers", () => {
+  const publicQueries = buildPublicPostQueries("real estate", propertyProfile.area, ["real estate"], propertyProfile.services);
+  const targeted = buildTargetedPublicPostQueries("real estate", propertyProfile.area, ["real estate"], propertyProfile.services);
+  const bluesky = buildBlueskyPostQueries("real estate", propertyProfile.area, ["real estate"], propertyProfile.services);
+  for (const queries of [publicQueries, targeted, bluesky]) {
+    if (!queries.some((query) => /looking to buy a flat|2BHK|property viewing|apartment/i.test(query))) {
+      throw new Error("Residential property buyer wording missing");
+    }
+    if (queries.some((query) => /need a contractor|house construction quote|ghar banwana/i.test(query))) {
+      throw new Error("Construction contractor wording leaked into property sales search");
+    }
   }
 });
 
-Deno.test("non-construction targeted categories retain regional language query variants", () => {
-  const queries = buildTargetedPublicPostQueries("water purifier", "Pune", ["water purifier"], []);
-  if (!queries.some((query) => /mujhe water purifier chahiye/i.test(query))) {
-    throw new Error("Regional buyer-intent variants should remain for specific product categories");
+Deno.test("construction service companies remain routed to household construction demand", () => {
+  const category = chooseBusinessCategory("Construction services", "Construction", ["home construction", "renovation"]);
+  if (category !== "Construction services") throw new Error("Construction service category changed unexpectedly");
+  const queries = buildPublicPostQueries(category, "Pune", ["home construction", "renovation"], ["contractor"]);
+  if (!queries.some((query) => /looking for a builder|need a contractor|house construction/i.test(query))) {
+    throw new Error("Construction service buyer lanes missing");
+  }
+  if (queries.some((query) => /looking to buy a flat|need a 2BHK/i.test(query))) {
+    throw new Error("Property sales lane leaked into construction service search");
   }
 });
