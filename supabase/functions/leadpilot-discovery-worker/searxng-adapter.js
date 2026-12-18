@@ -46,6 +46,17 @@ function meaningfulQueryTokens(query) {
     .filter((token) => token.length >= 3 && !QUERY_STOP_WORDS.has(token) && !/^\d+$/.test(token)))];
 }
 
+function matchesQuerySiteRestriction(query, parsedUrl) {
+  const siteToken = String(query || "").split(/\s+/).find((token) => /^site:/i.test(token));
+  if (!siteToken) return true;
+  const restriction = siteToken.slice(5).toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "");
+  const [requiredHost, ...pathParts] = restriction.split("/");
+  const host = parsedUrl.hostname.toLowerCase().replace(/^www\./, "");
+  if (host !== requiredHost && !host.endsWith("." + requiredHost)) return false;
+  const requiredPath = pathParts.length ? "/" + pathParts.join("/") : "";
+  return !requiredPath || parsedUrl.pathname.toLowerCase().startsWith(requiredPath.toLowerCase());
+}
+
 function matchesQueryRelevance(query, title, description) {
   const tokens = meaningfulQueryTokens(query);
   if (tokens.length < 2) return false;
@@ -233,6 +244,10 @@ export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fe
       return null;
     }
     const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    if (!matchesQuerySiteRestriction(query, parsed)) {
+      if (stats) stats.rejectedIrrelevantCount = Number(stats.rejectedIrrelevantCount || 0) + 1;
+      return null;
+    }
     if (parsed.protocol !== "https:" || host === "facebook.com" || host.endsWith(".facebook.com") || host === "instagram.com" || host.endsWith(".instagram.com") || UNSAFE_HOST_PATTERN.test(host) || !isPublicCustomerPostUrl(parsed.href)) {
       if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1;
       return null;
@@ -281,6 +296,10 @@ export async function searchSearxngRawResults(query, baseUrl, accessToken, fetch
       return null;
     }
 
+    if (isPublicCustomerPostUrl(parsed.href) && !matchesQuerySiteRestriction(query, parsed)) {
+      if (stats) stats.rejectedIrrelevantCount = Number(stats.rejectedIrrelevantCount || 0) + 1;
+      return null;
+    }
     const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
     const isPost = isPublicCustomerPostUrl(parsed.href);
     if (stats) {
