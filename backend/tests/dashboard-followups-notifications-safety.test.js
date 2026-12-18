@@ -74,6 +74,7 @@ test("CRM enquiries are loaded from the leads table, separately from public sear
   assert.ok(start >= 0, "CRM reads saved leads");
   const query = html.slice(start, start + 650);
   assert.match(query, /\.eq\('business_id',biz\.id\)/);
+  assert.match(query, /\.neq\('source','DEMO PREVIEW — NOT A REAL LEAD'\)/);
   assert.doesNotMatch(query, /ai_discovery_search_results|leadpilot_public_prospects/);
 });
 
