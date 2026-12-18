@@ -28,6 +28,12 @@ test("B2B-only service categories and mismatched target localities are rejected"
  const remote=assessHumanReview({...fixture,business:{...fixture.business,location:"Mumbai, Maharashtra"},now:Date.parse("2026-12-18T10:00:00Z")});
  assert.ok(remote.warnings.includes("locality_evidence_present"));
 });
+test("India-wide target areas accept verified city evidence while stale contact verification is blocked",()=>{
+ const india=assessHumanReview({...fixture,business:{...fixture.business,location:"India"},now:Date.parse("2026-12-18T10:00:00Z")});
+ assert.equal(india.checks.locality_evidence_present,true);
+ const stale=assessHumanReview({...fixture,prospect:{...fixture.prospect,contact_verified_at:"2026-08-01T10:00:00Z"},now:Date.parse("2026-12-18T10:00:00Z")});
+ assert.ok(stale.warnings.includes("contact_owner_verified"));
+});
 test("undated, stale, non-explicit and missing-locality evidence fails closed",()=>{
  const bad={...fixture,signal:{...fixture.signal,signal_date:null,intent_type:"question"},prospect:{...fixture.prospect,location_evidence:[],contact_verified_at:null}};
  const result=assessHumanReview({...bad,now:Date.parse("2026-12-18T10:00:00Z")});
