@@ -25,3 +25,13 @@ begin
   return n;
 end
 $function$;
+
+-- The retry mutator is privileged; do not leave the default PUBLIC EXECUTE grant in place.
+revoke all on function public.retry_failed_discovery_jobs() from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    execute 'grant execute on function public.retry_failed_discovery_jobs() to service_role';
+  end if;
+end
+$$;
