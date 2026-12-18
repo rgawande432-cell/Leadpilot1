@@ -91,7 +91,22 @@ Deno.serve(async (req: Request) => {
       return respond(req, 500, { success: false, error: "We could not process this request right now. Please try again later." });
     }
     if (data?.rate_limited) return respond(req, 429, { success: false, error: "Daily request limit reached. Please try again tomorrow." });
-    if (data?.duplicate) return respond(req, 200, { success: true, duplicate: true, matched_business_count: 0, message: "This request was already processed today. If no business matched earlier, your saved request will be retried automatically when an opted-in business becomes available." });
+    if (data?.duplicate) {
+      const matchedCount = Number(data?.matched_business_count || 0);
+      const pendingMatch = data?.pending_match === true;
+      return respond(req, 200, {
+        success: true,
+        duplicate: true,
+        matched_business_count: matchedCount,
+        pending_match: pendingMatch,
+        message: matchedCount > 0
+          ? "This request was already processed and shared with relevant opted-in businesses."
+          : pendingMatch
+            ? "This request was already saved. We will retry matching when an opted-in business becomes available; your contact details are not shared until a match is found."
+            : "This request was already processed. Please contact support if you need help with its status.",
+        privacy: "Your contact details are shared only with the businesses matched to this request, up to five.",
+      });
+    }
     const matchedCount = Number(data?.matched_business_count || 0);
     const pendingMatch = data?.pending_match === true || matchedCount === 0;
     return respond(req, 201, {
