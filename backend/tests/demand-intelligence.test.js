@@ -125,3 +125,19 @@ test("missing or non-http source URLs are excluded from evidence counts",()=>{
  assert.equal(r.metrics.invalidSourceUrls,2);
  assert.equal(r.status,"No current evidence");
 });
+
+test("state and country names cannot substitute for the configured target city",()=>{
+ const r=buildWithUrls([
+  {title:"Looking for a sofa in Mumbai Maharashtra",snippet:"Need a sofa for my home",domain:"mumbai.example",published_at:"2026-12-06T10:00:00Z"}
+ ],business,now);
+ assert.equal(r.metrics.datedRelevant,0);
+ assert.equal(r.metrics.notCategoryOrLocationRelevant,1);
+});
+
+test("state-only business location remains usable when no city or locality is configured",()=>{
+ const stateBusiness={...business,location:"Maharashtra, India"};
+ const r=buildWithUrls([
+  {title:"Looking for a sofa in Pune Maharashtra",snippet:"Need a sofa",domain:"pune.example",published_at:"2026-12-06T10:00:00Z"}
+ ],stateBusiness,now);
+ assert.equal(r.metrics.datedRelevant,1);
+});
