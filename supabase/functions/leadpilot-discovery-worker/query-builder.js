@@ -51,7 +51,8 @@ function isPropertySalesCategory(category) {
 function isPropertySalesBusiness(niche,businessType,services=[],description="") {
  const profile=[niche,businessType,description].map(v=>String(v||"")).join(" ");
  const serviceText=(services||[]).map(v=>String(v||"")).join(" ");
- return /real estate|property developer|property sales|residential real estate/i.test(profile)
+ const propertyDevelopment=/real estate|property developer|property sales|residential real estate|development of flats|flat development|property development|sell(?:ing)? flats?/i.test(profile+" "+serviceText);
+ return propertyDevelopment
   && /\b(flats?|apartments?|2bhk|3bhk|homes?|residential units?|development of flats)\b/i.test(serviceText);
 }
 function isResidentialPropertySalesIntent(category,terms=[],services=[]) {
