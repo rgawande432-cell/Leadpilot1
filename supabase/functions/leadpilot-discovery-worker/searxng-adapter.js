@@ -46,6 +46,17 @@ function meaningfulQueryTokens(query) {
     .filter((token) => token.length >= 3 && !QUERY_STOP_WORDS.has(token) && !/^\d+$/.test(token)))];
 }
 
+function matchesQuerySiteRestriction(query, parsedUrl) {
+  const match = String(query || "").match(/(?:^|\\s)site:([^\\s]+)/i);
+  if (!match) return true;
+  const restriction = match[1].toLowerCase().replace(/^https?:\\/\\//, "").replace(/^www\\./, "");
+  const [requiredHost, ...pathParts] = restriction.split("/");
+  const host = parsedUrl.hostname.toLowerCase().replace(/^www\\./, "");
+  if (host !== requiredHost && !host.endsWith("." + requiredHost)) return false;
+  const requiredPath = pathParts.length ? "/" + pathParts.join("/") : "";
+  return !requiredPath || parsedUrl.pathname.toLowerCase().startsWith(requiredPath.toLowerCase());
+}
+
 function matchesQueryRelevance(query, title, description) {
   const tokens = meaningfulQueryTokens(query);
   if (tokens.length < 2) return false;
