@@ -2,7 +2,7 @@ name: UrbanLeads Final Quality Checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, urbanleads/consolidated-development]
     paths:
       - "index.html"
       - "buyer-request.html"
@@ -12,7 +12,7 @@ on:
       - "supabase/functions/**"
       - ".github/workflows/urbanleads-quality.yml"
   pull_request:
-    branches: [main, urbanleads-batch1-location-qualification]
+    branches: [main, urbanleads/consolidated-development, urbanleads-batch1-location-qualification]
     paths:
       - "index.html"
       - "buyer-request.html"
@@ -113,6 +113,27 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-client
           python -m pip install "psycopg[binary]"
+      - name: Create isolated Agent Factory migration database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h localhost -U postgres urbanleads_agent_factory_test
+      - name: Create isolated Agent Factory schema fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_agent_factory_test -v ON_ERROR_STOP=1 -f backend/tests/sql/agent-factory-setup.sql
+      - name: Apply Agent Factory schema and model registry migrations
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d urbanleads_agent_factory_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209150000_urbanleads_ai_agent_factory_foundation.sql
+          psql -h localhost -U postgres -d urbanleads_agent_factory_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209230000_urbanleads_model_factory_registry.sql
+          psql -h localhost -U postgres -d urbanleads_agent_factory_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261211030000_urbanleads_agent_event_immutability.sql
+          psql -h localhost -U postgres -d urbanleads_agent_factory_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261211210000_urbanleads_agent_atomic_run_quota.sql
+          psql -h localhost -U postgres -d urbanleads_agent_factory_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261211220000_urbanleads_agent_atomic_terminal_state.sql
+      - name: Verify Agent Factory schema, permissions and disabled model runtime
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_agent_factory_test -v ON_ERROR_STOP=1 -f backend/tests/sql/verify-agent-factory-schema.sql
       - name: Create isolated discovery enqueue database
         env:
           PGPASSWORD: postgres
@@ -201,6 +222,22 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_cadence_test -v ON_ERROR_STOP=1 -f backend/tests/sql/discovery-cadence.test.sql
+      - name: Create isolated discovery retry database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h localhost -U postgres urbanleads_retry_test
+      - name: Create discovery retry test schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_retry_test -v ON_ERROR_STOP=1 -f backend/tests/sql/discovery-retry-setup.sql
+      - name: Apply explicit discovery retry guard migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_retry_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261218181000_retry_only_explicitly_retryable_discovery_jobs.sql
+      - name: Test terminal and scheduled discovery retries
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_retry_test -v ON_ERROR_STOP=1 -f backend/tests/sql/discovery-retry.test.sql
       - name: Test concurrency, idempotency, retention and permissions
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/urbanleads_test
