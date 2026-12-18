@@ -21,7 +21,7 @@ Deno.serve(async(req:Request)=>{
   const {data:business,error:be}=await db.from("businesses").select("id,owner_user_id,business_type,niche,location").eq("id",businessId).maybeSingle();
   if(be)return respond(500,{success:false,error:"Business access could not be checked"});
   if(!business||business.owner_user_id!==user.id)return respond(403,{success:false,error:"Business owner access required"});
-  const {data:prospect,error:pe}=await db.from("leadpilot_public_prospects").select("id,business_id,signal_id,title,source_url,evidence_summary,score,status,contact_verified_at,location_evidence").eq("id",prospectId).eq("business_id",businessId).maybeSingle();
+  const {data:prospect,error:pe}=await db.from("leadpilot_public_prospects").select("id,business_id,signal_id,title,source_url,evidence_summary,score,status,contact_verified_at,contact_verification_method,contact_verification_note,location_evidence").eq("id",prospectId).eq("business_id",businessId).maybeSingle();
   if(pe)return respond(500,{success:false,error:"Prospect could not be loaded"});
   if(!prospect||prospect.status==="dismissed")return respond(404,{success:false,error:"Active prospect not found"});
   const {data:signal,error:se}=await db.from("ai_discovery_signals").select("id,intent_type,signal_date,verification_status,evidence,source_url,location_evidence").eq("id",prospect.signal_id).eq("business_id",businessId).maybeSingle();
