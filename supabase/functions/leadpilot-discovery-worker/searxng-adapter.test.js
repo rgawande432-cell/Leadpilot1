@@ -76,3 +76,10 @@ test("accepts a public post matching the query site host and path", async () => 
   assert.equal(results.length, 1);
   assert.equal(results[0].domain, "bsky.app");
 });
+
+
+test("SearXNG searches request the supported one-month time range",async()=>{
+ let requestedUrl="";
+ await searchSearxngRawResults("Pune looking for contractor",base,token,async(url)=>{requestedUrl=String(url);return valid();});
+ assert.equal(new URL(requestedUrl).searchParams.get("time_range"),"month");
+});
