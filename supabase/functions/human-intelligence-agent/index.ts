@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { assessHumanReview, validateHumanReviewSubmission, HUMAN_INTELLIGENCE_POLICY_VERSION } from "./policy.js";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -8,24 +9,6 @@ const cors = {
   "Content-Type": "application/json",
 };
 const respond = (status:number, body:unknown) => new Response(JSON.stringify(body), {status,headers:cors});
-const policyVersion = "urbanleads-human-intelligence-v1";
-const validHttps = (value:unknown) => {
-  try {
-    const u = new URL(String(value ?? "").trim());
-    return u.protocol === "https:" && !!u.hostname.includes(".") && !u.username && !u.password &&
-      !["localhost","127.0.0.1","::1"].includes(u.hostname);
-  } catch { return false; }
-};
-const hasLocalityEvidence = (value:unknown) =>
-  Array.isArray(value) && value.some((x:any) => x && typeof x === "object" &&
-    String(x.city || x.locality || "").trim() && String(x.evidence || "").trim());
-const parseDate = (value:unknown) => {
-  const n = Date.parse(String(value ?? ""));
-  return Number.isFinite(n) ? n : NaN;
-};
-const noContactData = (value:string) =>
-  !/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(value) &&
-  !/(?:\+?91[\s-]?)?[6-9]\d{9}\b/.test(value);
 
 Deno.serve(async (req:Request) => {
   if (req.method === "OPTIONS") return new Response("ok",{headers:cors});
