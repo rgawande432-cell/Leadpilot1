@@ -15,7 +15,7 @@
    if(on("bsky.app"))return parts.length>=4&&parts[0]==="profile"&&parts[2]==="post";
    if(on("linkedin.com"))return (parts[0]==="posts"&&parts.length>=2)||(parts[0]==="feed"&&parts[1]==="update"&&path.includes("urn:li:activity:"));
    if(on("x.com")||on("twitter.com"))return parts.length>=3&&parts[1]==="status"&&/^\d+$/.test(parts[2]);
-   if(on("quora.com"))return parts.length>=2;
+   if(on("quora.com"))return parts.length>=1&&!["profile","topic","space","search","settings","about","contact","business","login","signup"].includes(parts[0]);
    return false;
   }catch{return false;}
  }
