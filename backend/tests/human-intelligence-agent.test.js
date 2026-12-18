@@ -7,8 +7,8 @@ const migration=readFileSync(new URL("../../supabase/migrations/20261218170000_h
 const html=readFileSync(new URL("../../index.html",import.meta.url),"utf8");
 const fixture={
  business:{business_type:"Furniture",niche:"sofa",location:"Pune"},
- prospect:{id:"p1",business_id:"b1",source_url:"https://social.example/post/1",status:"contact_verified",contact_verified_at:"2026-12-17T10:00:00Z",location_evidence:[{city:"Pune",state:"Maharashtra",evidence:"source_text_exact_city"}]},
- signal:{id:"s1",intent_type:"explicit",signal_date:"2026-12-17",source_url:"https://social.example/post/1",location_evidence:[]}
+ prospect:{id:"p1",business_id:"b1",source_url:"https://social.example/post/1",status:"contact_verified",contact_verified_at:"2026-12-17T10:00:00Z",location_evidence:{matched:true,matches:[{city:"Pune",state:"Maharashtra",evidence:"source_text_exact_city"}]}},
+ signal:{id:"s1",intent_type:"explicit",signal_date:"2026-12-17",source_url:"https://social.example/post/1",location_evidence:{matched:false,matches:[]}}
 };
 test("HTTPS evidence URLs reject credentials, local hosts and non-HTTPS schemes",()=>{
  assert.equal(isHttpsEvidenceUrl("https://source.example/post"),true);
@@ -21,6 +21,12 @@ test("human intelligence assessment is ready only with fresh explicit, local and
  assert.equal(result.recommendation,"ready_for_human_decision");
  assert.deepEqual(result.warnings,[]);
  assert.equal(result.sideEffects.createsCrmLead,false);
+});
+test("supports the actual discovery worker location-evidence object shape",()=>{
+ const actual={matched:true,matches:[{city:"Pune",state:"Maharashtra",evidence:"source_text_exact_city"}]};
+ const result=assessHumanReview({...fixture,prospect:{...fixture.prospect,location_evidence:actual},now:Date.parse("2026-12-18T10:00:00Z")});
+ assert.equal(result.checks.locality_evidence_present,true);
+ assert.equal(result.warnings.includes("locality_evidence_present"),false);
 });
 test("B2B-only service categories and mismatched target localities are rejected",()=>{
  const b2b=assessHumanReview({...fixture,business:{...fixture.business,business_type:"Digital Marketing Agency"},now:Date.parse("2026-12-18T10:00:00Z")});
@@ -35,7 +41,7 @@ test("India-wide target areas accept verified city evidence while stale contact 
  assert.ok(stale.warnings.includes("contact_owner_verified"));
 });
 test("undated, stale, non-explicit and missing-locality evidence fails closed",()=>{
- const bad={...fixture,signal:{...fixture.signal,signal_date:null,intent_type:"question"},prospect:{...fixture.prospect,location_evidence:[],contact_verified_at:null}};
+ const bad={...fixture,signal:{...fixture.signal,signal_date:null,intent_type:"question"},prospect:{...fixture.prospect,location_evidence:{matched:false,matches:[]},contact_verified_at:null}};
  const result=assessHumanReview({...bad,now:Date.parse("2026-12-18T10:00:00Z")});
  assert.equal(result.recommendation,"needs_human_verification");
  for(const reason of ["source_date_fresh","explicit_buyer_intent","locality_evidence_present","contact_owner_verified"]) assert.ok(result.warnings.includes(reason));
