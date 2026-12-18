@@ -51,8 +51,12 @@ export function assessHumanReview({business={},prospect={},signal={},now=Date.no
     contact_owner_verified: contactAgeDays !== null && contactAgeDays >= 0 && contactAgeDays <= 90,
   };
   const warnings = Object.entries(checks).filter(([,ok])=>!ok).map(([key])=>key);
+  const evidenceScore = Object.values(checks).filter(Boolean).length;
+  const evidenceTotal = Object.keys(checks).length;
+  const evidenceConfidence = Math.round((evidenceScore / evidenceTotal) * 100);
+  const reviewTrace = Object.entries(checks).map(([key,passed])=>({check:key,passed,weight:Math.round(100/evidenceTotal)}));
   return {
-    policyVersion:HUMAN_INTELLIGENCE_POLICY_VERSION,checks,warnings,ageDays,
+    policyVersion:HUMAN_INTELLIGENCE_POLICY_VERSION,checks,warnings,ageDays,evidenceScore,evidenceTotal,evidenceConfidence,reviewTrace,
     recommendation:warnings.length ? "needs_human_verification" : "ready_for_human_decision",
     explanation:warnings.length
       ? "One or more evidence checks are missing. Keep this as a research candidate; do not promote it."
