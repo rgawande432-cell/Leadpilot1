@@ -6,16 +6,21 @@ export function isHttpsEvidenceUrl(value) {
       !u.username && !u.password && !["localhost","127.0.0.1","::1"].includes(u.hostname);
   } catch { return false; }
 }
+function localityEvidenceItems(value) {
+  if (Array.isArray(value)) return value;
+  if (value && typeof value === "object" && Array.isArray(value.matches)) return value.matches;
+  return [];
+}
 export function hasLocalityEvidence(value) {
-  return Array.isArray(value) && value.some(x => x && typeof x === "object" &&
+  return localityEvidenceItems(value).some(x => x && typeof x === "object" &&
     String(x.city || x.locality || "").trim() && String(x.evidence || "").trim());
 }
 export function assessHumanReview({business={},prospect={},signal={},now=Date.now()}={}) {
   const categoryText = [business.business_type,business.niche].map(x=>String(x||"").toLowerCase()).join(" ");
   const b2bOnly = /digital marketing|marketing agency|wholesale|distributor|industrial supplier|b2b software|enterprise software|bulk supplier|manufacturer|raw material supplier/.test(categoryText);
   const targetAreas = String(business.location||"").toLowerCase().split(/[,;|]/).map(x=>x.trim()).filter(Boolean);
-  const evidenceAreas = (Array.isArray(prospect.location_evidence)?prospect.location_evidence:[])
-    .concat(Array.isArray(signal.location_evidence)?signal.location_evidence:[])
+  const evidenceAreas = localityEvidenceItems(prospect.location_evidence)
+    .concat(localityEvidenceItems(signal.location_evidence))
     .map(x=>String(x?.city||x?.locality||"").toLowerCase().trim()).filter(Boolean);
   const areaMatches = targetAreas.length===0 || targetAreas.some(area=>area==="india"||area==="bharat") || evidenceAreas.some(city=>targetAreas.some(area=>area===city||area.includes(city)||city.includes(area)));
   const published = Date.parse(String(signal.signal_date ?? ""));
