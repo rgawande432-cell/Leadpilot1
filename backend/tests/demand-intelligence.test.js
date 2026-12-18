@@ -42,3 +42,22 @@ test("dashboard has an evidence-separated Demand Intelligence panel",()=>{
  assert.ok(page.includes('data-demand-refresh'));
  assert.ok(page.includes("UrbanLeadsDemandIntelligence"));
 });
+
+test("search query metadata cannot manufacture buyer intent, category or location evidence",()=>{
+ const rows=[
+  {title:"Everyone has a price",snippet:"Everyone has a price, bas aukat honi chahiye",query:'"Pune" looking for a sofa',domain:"a.example",published_at:"2026-12-06T10:00:00Z"},
+  {title:"Looking for a service",snippet:"Need help soon",query:'"Pune" need a sofa',domain:"b.example",published_at:"2026-12-06T10:00:00Z"},
+  {title:"Looking for a sofa",snippet:"Need a sofa quote",query:'"Pune" looking for a sofa',domain:"c.example",published_at:"2026-12-06T10:00:00Z"}
+ ];
+ const r=build(rows,business,now);
+ assert.equal(r.metrics.datedRelevant,0);
+ assert.equal(r.metrics.notBuyerIntent,1);
+ assert.equal(r.metrics.notCategoryOrLocationRelevant,2);
+});
+
+test("Hindi and Marathi buyer wording and locality tokens are matched without query metadata",()=>{
+ const localBusiness={business_type:"Furniture",niche:"सोफा",services:["सोफा दुरुस्ती"],location:"पुणे, महाराष्ट्र"};
+ const r=build([{title:"मला सोफा पाहिजे पुणे",snippet:"घरासाठी सोफा हवा आहे",query:"untrusted search query only",domain:"local.example",published_at:"2026-12-06T10:00:00Z"}],localBusiness,now);
+ assert.equal(r.metrics.datedRelevant,1);
+ assert.equal(r.metrics.notCategoryOrLocationRelevant,0);
+});
