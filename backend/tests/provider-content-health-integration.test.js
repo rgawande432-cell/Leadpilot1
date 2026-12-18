@@ -13,6 +13,8 @@ test("provider content health uses raw SearXNG results, approved posts and fresh
   assert.match(worker, /Number\(searxngStats\.rawResultCount\|\|0\)/);
   assert.match(worker, /publicPostCount:providerCandidates\.length/);
   assert.match(worker, /freshPublicPostCount/);
+  assert.match(worker, /qualifiedBuyerPostCount/);
+  assert.match(worker, /result\.qualification\?\.qualified===true/);
 });
 
 test("provider source status is based on buyer-post yield rather than successful HTTP requests alone", () => {
