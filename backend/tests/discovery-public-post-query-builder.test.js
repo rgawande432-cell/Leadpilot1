@@ -475,3 +475,21 @@ test("B2B marketing-service categories are excluded from B2C public-post discove
   assert.deepEqual(buildBlueskyPostQueries(category, "Pune", [category], []), [], category + " must not create Bluesky B2B searches");
  }
 });
+
+test("Bluesky discovery rotates six distinct buyer queries while preserving every configured city",()=>{
+ const categories=["Footwear","RO water purifier","CCTV security cameras","Broadband internet","Interior design"];
+ const cities=["Pune","Mumbai","Nashik","Indore","Jaipur"];
+ let checks=0;
+ for(const category of categories){
+  for(const city of cities){
+   const generated=buildBlueskyPostQueries(category,city,[category],[]);
+   const selected=rotateLocationCoverageQueries(generated,city,checks,6);
+   assert.equal(selected.length,6,category+" should provide six query lanes for "+city);
+   assert.equal(new Set(selected).size,6,category+" produced duplicate Bluesky lanes for "+city);
+   assert.ok(selected.every(query=>query.startsWith(city+" ")),category+" lost city scope for "+city);
+   assert.ok(selected.every(query=>query.length<=180),category+" exceeded the Bluesky query limit");
+   checks++;
+  }
+ }
+ assert.equal(checks,25);
+});
