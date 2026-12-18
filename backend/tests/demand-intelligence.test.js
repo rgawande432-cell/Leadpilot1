@@ -68,3 +68,32 @@ test("account interface copy is English-only and uses the registered UrbanLeads 
  assert.ok(page.includes("Password must be at least 6 characters."));
  assert.ok(!/enter karein|kam se kam|nahi hua|pehle se hai|attempts ho gaye|login nahi ho paya|account ban gaya/i.test(page));
 });
+
+test("demand trend requires enough independent evidence in both 30-day periods",()=>{
+ const rows=[
+  {title:"Looking for a sofa in Pune",snippet:"Need a sofa for my living room",domain:"a.example",published_at:"2026-12-06T10:00:00Z"},
+  {title:"Need a sofa in Pune",snippet:"Looking for a sofa",domain:"b.example",published_at:"2026-12-05T10:00:00Z"},
+  {title:"Looking for a sofa in Pune",snippet:"Need a sofa",domain:"c.example",published_at:"2026-12-04T10:00:00Z"},
+  {title:"Need a sofa in Pune",snippet:"Looking for a sofa",domain:"d.example",published_at:"2026-11-06T10:00:00Z"},
+  {title:"Looking for a sofa in Pune",snippet:"Need a sofa",domain:"e.example",published_at:"2026-11-05T10:00:00Z"},
+  {title:"Need a sofa in Pune",snippet:"Looking for a sofa",domain:"f.example",published_at:"2026-11-04T10:00:00Z"}
+ ];
+ const r=build(rows,business,now);
+ assert.equal(r.metrics.datedRelevant,3);
+ assert.equal(r.metrics.previousPeriodRelevant,3);
+ assert.equal(r.trend.status,"measurable_sample");
+ assert.equal(r.trend.direction,"stable");
+ assert.equal(r.location.matchedPosts,3);
+ assert.ok(r.recommendations.length>=2);
+});
+
+test("trend remains unavailable when only one period has evidence",()=>{
+ const rows=[
+  {title:"Looking for a sofa in Pune",snippet:"Need a sofa",domain:"a.example",published_at:"2026-12-06T10:00:00Z"},
+  {title:"Need a sofa in Pune",snippet:"Looking for a sofa",domain:"b.example",published_at:"2026-12-05T10:00:00Z"},
+  {title:"Looking for a sofa in Pune",snippet:"Need a sofa",domain:"c.example",published_at:"2026-12-04T10:00:00Z"}
+ ];
+ const r=build(rows,business,now);
+ assert.equal(r.trend.status,"insufficient_data");
+ assert.equal(r.trend.label,"Insufficient sample");
+});
