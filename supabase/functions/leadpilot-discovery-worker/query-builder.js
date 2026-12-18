@@ -343,6 +343,9 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  ];
  const propertySalesIntent=isPropertySalesCategory(safeCategory);
  if(propertySalesIntent){
+  const bookingLane=lanes.find(q=>q.includes('"booking"'));
+  lanes.splice(20);
+  if(bookingLane&&!lanes.includes(bookingLane))lanes.push(bookingLane);
   lanes.unshift(
    `"${safeArea}" ("looking to buy a flat" OR "looking for an apartment" OR "need a 2BHK")`,
    `"${safeArea}" ("looking for 3BHK" OR "buying a house" OR "flat recommendations")`,
