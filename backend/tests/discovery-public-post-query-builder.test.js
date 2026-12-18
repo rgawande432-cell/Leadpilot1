@@ -156,7 +156,7 @@ test("regional buyer phrasing is available across local service categories", () 
   ["Furniture", "furniture", "मला furniture पाहिजे"],
   ["Beauty salon", "beauty salon", "मला beauty salon पाहिजे"],
   ["Solar installation", "solar", "मला solar पाहिजे"],
-  ["Construction services", "construction", "मला construction पाहिजे"]
+  ["Construction services", "construction", "मला house construction पाहिजे"]
  ];
  for (const [category, term, phrase] of cases) {
   const queries = buildBlueskyPostQueries(category, "Nashik", [term], []);
