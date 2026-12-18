@@ -252,7 +252,7 @@ body.motion-override:before,body.motion-override:after{content:"";position:fixed
 <body>
 <main class="wrap">
 <nav>
-<div class="logo"><img class="logo-mark" src="/urbanleads-logo.svg" alt="UrbanLeads logo"><span class="logo-text"><span>UrbanLeads<sup class="brand-mark" aria-label="trademark">™</sup></span><span class="logo-sub">BY URBANBUYING</span></span></div>
+<div class="logo"><img class="logo-mark" src="/urbanleads-logo.svg" alt="UrbanLeads logo"><span class="logo-text"><span>UrbanLeads<sup class="brand-mark" aria-label="registered trademark">®</sup></span><span class="logo-sub">BY URBANBUYING</span></span></div>
 <div class="actions">
 <a class="btn alt" href="business-directory.html">Find local businesses</a>
 <a class="btn alt" href="buyer-request.html">Post a buyer requirement</a>
@@ -362,7 +362,7 @@ body.motion-override:before,body.motion-override:after{content:"";position:fixed
 
 <section id="dashboard" class="hidden"><div id="dashboardNav" class="actions" style="position:sticky;top:0;background:#f5f7fc;z-index:2;padding:10px;border:1px solid #dbe5f5;border-radius:12px;overflow:auto;flex-wrap:nowrap"><button class="btn alt" data-nav="overview">Overview</button><button class="btn alt" data-nav="profile">Profile</button><button class="btn alt" data-nav="aiActivation">AI Leads</button><button class="btn alt" data-nav="intentRadar">Intent Radar</button><button class="btn alt" data-nav="crm">CRM</button><button class="btn alt" data-nav="contentStudio">Content</button><button class="btn alt" data-nav="analytics">Analytics</button><button class="btn alt" data-nav="notifications">Notifications</button><button class="btn alt" data-nav="campaignPlanner">Campaigns</button><button class="btn alt" data-nav="sourceConnections">Sources</button><button class="btn alt" data-nav="followupPlanner">Follow-ups</button></div>
 <div class="bar">
-<div><div class="logo" style="font-size:18px;margin-bottom:8px"><img class="logo-mark" src="/urbanleads-logo.svg" alt="UrbanLeads logo"><span class="logo-text"><span>UrbanLeads<sup class="brand-mark" aria-label="trademark">™</sup></span><span class="logo-sub">BY URBANBUYING</span></span></div><span class="tag">Workspace</span><h2 id="welcome">Dashboard</h2></div>
+<div><div class="logo" style="font-size:18px;margin-bottom:8px"><img class="logo-mark" src="/urbanleads-logo.svg" alt="UrbanLeads logo"><span class="logo-text"><span>UrbanLeads<sup class="brand-mark" aria-label="registered trademark">®</sup></span><span class="logo-sub">BY URBANBUYING</span></span></div><span class="tag">Workspace</span><h2 id="welcome">Dashboard</h2></div>
 <div class="actions">
 <button class="btn alt" id="editBtn">Edit profile</button>
 <button class="btn alt layout-option" id="layoutToggleDashboard" type="button">Full width ✓</button><button class="btn" id="logoutBtn">Logout</button>
@@ -1001,8 +1001,8 @@ $('authSwitch').onclick=()=>auth(mode==='signup'?'login':'signup');
 $('authGo').onclick=async()=>{
 const email=$('email').value.trim().toLowerCase();
 const password=$('password').value;
-if(!email||!$('email').checkValidity()){say('authMsg','Valid email address enter karein.');$('email').focus();return;}
-if(password.length<6){say('authMsg','Password kam se kam 6 characters ka hona chahiye.');$('password').focus();return;}
+if(!email||!$('email').checkValidity()){say('authMsg','Enter a valid email address.');$('email').focus();return;}
+if(password.length<6){say('authMsg','Password must be at least 6 characters.');$('password').focus();return;}
 const b=$('authGo');b.disabled=true;b.textContent=mode==='signup'?'Creating account…':'Logging in…';say('authMsg','Please wait…');
 try{
 const result=mode==='signup'
@@ -1010,18 +1010,18 @@ const result=mode==='signup'
 :await db.auth.signInWithPassword({email,password});
 if(result.error){
 const msg=result.error.message||'';
-if(/invalid login credentials/i.test(msg)) say('authMsg','Email ya password match nahi hua. Email spelling check karein. Password yaad nahi hai to “Forgot password?” use karein. Naya account dobara banane ki zaroorat nahi.');
-else if(/already registered|already exists|user already/i.test(msg)) say('authMsg','Is email ka account pehle se hai. “Login” par switch karke sign in karein.');
-else if(/rate limit/i.test(msg)) say('authMsg','Bahut attempts ho gaye. Thoda wait karke dobara try karein.');
-else say('authMsg',msg||'Login nahi ho paya. Dobara try karein.');
+if(/invalid login credentials/i.test(msg)) say('authMsg','The email or password is incorrect. Check the email address or use “Forgot password?” to reset your password.');
+else if(/already registered|already exists|user already/i.test(msg)) say('authMsg','An account already exists for this email. Switch to Login and sign in.');
+else if(/rate limit/i.test(msg)) say('authMsg','Too many attempts. Please wait a moment and try again.');
+else say('authMsg',msg||'Login failed. Please try again.');
 return;
 }
 if(mode==='signup'&&!result.data.session){
-say('authMsg','Account ban gaya, lekin Supabase par email confirmation abhi bhi ON hai. Confirmation OFF setting verify karni hogi; login tabhi hoga jab account confirm ho.');
+say('authMsg','Your account was created, but email confirmation is still enabled. Confirm your email before logging in.');
 return;
 }
 hide('authModal');user=result.data.user;await load();
-}catch(err){say('authMsg','Connection issue. Internet check karke dobara try karein. '+(err?.message||''));}
+}catch(err){say('authMsg','Connection issue. Check your internet connection and try again. '+(err?.message||''));}
 finally{b.disabled=false;b.textContent=mode==='signup'?'Create account':'Login';}
 };
 $('showPassword').onclick=()=>{const p=$('password'),visible=p.type==='password';p.type=visible?'text':'password';$('showPassword').textContent=visible?'Hide':'Show';$('showPassword').setAttribute('aria-label',visible?'Hide password':'Show password');};
