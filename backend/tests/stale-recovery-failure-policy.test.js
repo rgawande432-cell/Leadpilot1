@@ -17,4 +17,3 @@ test("does not expose database messages or private values",()=>{const r=buildSta
 test("does not expose details, hints or arbitrary properties",()=>{const r=buildStaleRecoveryFailure({code:"XX000",details:"secret",hint:"private",table:"users"});assert.deepEqual(Object.keys(r).sort(),["code","error","retryable"]);});
 test("does not classify unrelated permission text",()=>assert.equal(buildStaleRecoveryFailure({code:"XX000",message:"permission denied"}).code,"STALE_RECOVERY_FAILED"));
 test("does not mutate its input",()=>{const x={code:"42883",message:"missing"};const before=JSON.stringify(x);buildStaleRecoveryFailure(x);assert.equal(JSON.stringify(x),before);});
-test("worker uses the sanitized recovery response",()=>{const fs=require("node:fs");});
