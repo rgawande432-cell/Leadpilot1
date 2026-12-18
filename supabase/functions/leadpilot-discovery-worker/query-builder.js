@@ -45,6 +45,15 @@ export function expandBuyerTerms(category,terms=[],services=[]){
   add("refrigerator repair","washing machine repair","AC repair service","appliance technician","home appliance service","appliance installation");
  return cleanBusinessTerms([...(terms||[]),...(services||[]),...extras]);
 }
+function isPropertySalesCategory(category) {
+ return /real estate|property sales|property developer|residential real estate/i.test(String(category||""));
+}
+function isPropertySalesBusiness(niche,businessType,services=[]) {
+ const profile=[niche,businessType].map(v=>String(v||"")).join(" ");
+ const serviceText=(services||[]).map(v=>String(v||"")).join(" ");
+ return /real estate|property developer|property sales|residential real estate/i.test(profile)
+  && /\b(flats?|apartments?|2bhk|3bhk|homes?|residential units?)\b/i.test(serviceText);
+}
 export function normalizeSearchArea(area){
  const indiaStates=new Set(["andhra pradesh","arunachal pradesh","assam","bihar","chhattisgarh","goa","gujarat","haryana","himachal pradesh","jharkhand","karnataka","kerala","madhya pradesh","maharashtra","manipur","meghalaya","mizoram","nagaland","odisha","punjab","rajasthan","sikkim","tamil nadu","telangana","tripura","uttar pradesh","uttarakhand","west bengal","delhi","jammu and kashmir","ladakh","puducherry"]);
  const targets=String(area||"India").split(/[;|]/).map(value=>value.trim()).filter(Boolean);
@@ -61,8 +70,8 @@ function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text)) return [];
  const a=normalizeSearchArea(area);
  const clean=(queries)=>[...new Set(queries.map(q=>String(q).replace(/\s+/g," ").trim()))].slice(0,6);
- if(/construct|builder|contractor|civil|house|home building|renovat/.test(text))
-  return clean([
+ if(isPropertySalesCategory(category))
+  return clean([\n   `${a} ("looking to buy a flat" OR "looking for an apartment" OR "need a 2BHK")`,\n   `${a} ("looking for 3BHK" OR "buying a house" OR "flat recommendations")`,\n   `${a} ("budget" OR "under budget") (flat OR apartment OR property) (looking OR buy)`,\n   `${a} ("घर खरीदना है" OR "फ्लैट चाहिए" OR "मकान खरीदना है" OR "घर चाहिए")`,\n   `${a} ("recommend a property" OR "suggest a project" OR "builder recommendation")`,\n   `${a} ("ready to move" OR "resale flat") (looking OR need OR buy)`\n  ]);\n if(/construct|builder|contractor|civil|house|home building|renovat/.test(text))\n  return clean([
    `${a} ("looking for a builder" OR "need a contractor" OR "recommend a contractor")`,
    `${a} ("house construction" OR "home construction") (quotation OR estimate OR quote)`,
    `${a} ("ghar banwana hai" OR "ghar banane ke liye" OR "घर बनवाना है" OR "मकान बनवाना है")`,
@@ -157,7 +166,7 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
   "can anyone recommend a local shop for " + subject,
   "what is the price of " + subject
  ];
- if (/construct|builder|contractor|civil|house|home building|renovat/.test(context)) {
+ if (isPropertySalesCategory(category)) {\n  intents = [\n   "looking to buy a flat",\n   "need a 2BHK apartment within my budget",\n   "looking for property in Pune",\n   "request a property viewing"\n  ];\n } else if (/construct|builder|contractor|civil|house|home building|renovat/.test(context)) {
   intents = [
    "looking for a home builder for my house",
    "need a contractor for house construction",
@@ -315,7 +324,7 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  `${base} ("lead" OR "inquiry" OR "enquiry" OR "contact for")`,
  `${base} ("booking" OR "appointment" OR "availability" OR "schedule")`
  ];
- if(/construction|builder|contractor|house|home building|renovat/i.test(safeCategory+" "+main.join(" "))){
+ const propertySalesIntent=isPropertySalesCategory(safeCategory);\n if(propertySalesIntent){\n  lanes.unshift(\n   `"${safeArea}" ("looking to buy a flat" OR "looking for an apartment" OR "need a 2BHK")`,\n   `"${safeArea}" ("looking for 3BHK" OR "buying a house" OR "flat recommendations")`,\n   `"${safeArea}" ("property viewing" OR "ready to move" OR "resale flat") (looking OR need OR buy)`,\n   `"${safeArea}" ("budget" OR "under budget") (flat OR apartment OR property) (looking OR buy)`\n  );\n }\n if(!propertySalesIntent && /construction|builder|contractor|house|home building|renovat/i.test(safeCategory+" "+main.join(" "))){
   const bookingLane=lanes.find(q=>q.includes('"booking"'));
   lanes.splice(20);
   if(bookingLane&&!lanes.includes(bookingLane))lanes.push(bookingLane);
@@ -326,7 +335,7 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
    `"${safeArea}" ("planning to build my house" OR "want to construct my home" OR "need home construction" OR "planning a renovation" OR "want to renovate my home")`
   );
  }
- const constructionCategory=/construction|builder|contractor|house|home building|renovat/i.test(safeCategory+" "+main.join(" "));
+ const constructionCategory=!propertySalesIntent && /construction|builder|contractor|house|home building|renovat/i.test(safeCategory+" "+main.join(" "));
  return [...new Set(lanes.map(q=>(q+exclude+" -subcontractor -supplier -vendor -labour -tender").replace(/\\s+/g," ").trim()))].slice(0,25);
 }
 /**
@@ -353,12 +362,12 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency|manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(text)) return [];
  const specific=[...new Set([...(terms||[]),...(services||[]),category].map(v=>String(v||"").trim()).filter(v=>v.length>=3&&!isGenericBusinessTerm(v)))];
- const constructionIntent=/construct|builder|contractor|civil|house|home building|renovat/i.test(text);
+ const propertySalesIntent=isPropertySalesCategory(category);\n const constructionIntent=!propertySalesIntent && /construct|builder|contractor|civil|house|home building|renovat/i.test(text);
  const preferredSubject=specific.find(value=>/construct|builder|contractor|civil|house|home building|renovat/i.test(value))||specific[0]||category;
  // Avoid repeating generic profile labels such as "construction services" in buyer queries.
  // The category-specific intent phrases below carry the actual consumer need.
  const categoryTerm=constructionIntent?"house construction":String(preferredSubject||"local service").replace(/"/g,"").trim();
- let intents=["looking for","need","request a quote","where can I find"];
+ let intents=["looking for","need","request a quote","where can I find"];\n if(propertySalesIntent)intents=["looking to buy a flat","need a 2BHK apartment within my budget","looking for property in my budget","request a property viewing"];
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
   intents=["need digital marketing","need SEO services","looking for marketing agency","need social media manager"];
  else if(/construct|builder|contractor|civil|house|home building|renovat/.test(text))
@@ -399,7 +408,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
   intents=["need home cleaning service","looking for pest control","request a deep cleaning quote","recommend a reliable cleaning company"];
  else if(/packers|movers|relocation|office shifting|搬家/.test(text))
   intents=["need packers and movers","looking for home relocation service","request a moving quote","need office shifting service"];
- else if(/real estate|property|flat|apartment|rental|rent|buy a house/.test(text))
+ else if(!propertySalesIntent && /real estate|property|flat|apartment|rental|rent|buy a house/.test(text))
   intents=["looking to buy a flat","need a rental apartment","looking for property in my budget","request a property viewing"];
  else if(/lawyer|legal|chartered accountant|accountant|tax consultant|consultant|professional service/.test(text))
   intents=["looking for a lawyer","need a chartered accountant","looking for a tax consultant","request a professional service consultation"];
