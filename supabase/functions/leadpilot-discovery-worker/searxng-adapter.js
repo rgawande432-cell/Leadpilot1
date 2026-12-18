@@ -80,7 +80,6 @@ function createSearchEndpoint(baseUrl, query) {
   endpoint.searchParams.set("categories", "general");
   endpoint.searchParams.set("engines", APPROVED_ENGINES);
   endpoint.searchParams.set("safesearch", "2");
-  endpoint.searchParams.set("time_range", "month");
   endpoint.searchParams.set("language", "all");
   return endpoint;
 }
