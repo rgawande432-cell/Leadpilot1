@@ -22,6 +22,7 @@ import { buildCompletedDiscoveryQueuePatch, buildDiscoveryRetryQueuePatch } from
 import { buildDiscoveryRunObservability } from "./discovery-run-observability-policy.js";
 import { sanitizeProviderDiagnostics } from "./provider-diagnostics-policy.js";
 import { buildAdditionalBuyerQueries } from "./additional-buyer-query-policy.js";
+import { buildBlueskyRecallQueries } from "./bluesky-recall-query-policy.js";
 import { filterOpportunityRadarEvidence } from "./opportunity-radar-evidence-policy.js";
 import { evaluateB2CDiscoveryEligibility } from "./discovery-b2c-eligibility-policy.js";
 import { verifyDiscoveryJobQueueWrite } from "./discovery-job-queue-write-policy.js";
