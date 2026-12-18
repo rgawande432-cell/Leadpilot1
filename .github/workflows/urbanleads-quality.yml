@@ -157,6 +157,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261218190000_buyer_request_category_synonyms.sql
+      - name: Apply residential alias precision migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261218191000_buyer_request_residential_alias_precision.sql
       - name: Verify public table privileges and future defaults
         env:
           PGPASSWORD: postgres
