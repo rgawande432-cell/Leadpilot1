@@ -179,7 +179,7 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
   intents = [
    "looking to buy a flat",
    "need a 2BHK apartment within my budget",
-   "looking for property in Pune",
+   "looking for property within my budget",
    "request a property viewing"
   ];
  } else if (/construct|builder|contractor|civil|house|home building|renovat/.test(context)) {
@@ -284,6 +284,7 @@ export function queryCoversTargetArea(query,area){
 
 export function chooseBusinessCategory(niche, businessType, services = []) {
  const candidates=[niche,businessType,...services].map(v=>String(v||"").trim()).filter(Boolean);
+ if(isPropertySalesBusiness(niche,businessType,services))return "real estate";
  return candidates.find(v=>/construct|renovat|building|builder|contractor|civil/i.test(v))||candidates.find(v=>!isGenericBusinessTerm(v))||candidates[0]||"local business";
 }
 function budgetIntent(category,terms,profile={}) {
