@@ -204,3 +204,86 @@ begin
     'request_id', v_request_id, 'matched_business_count', v_count);
 end
 $function$;
+
+
+-- Preserve non-Latin locality names in exact location hierarchy comparisons.
+create or replace function public.urbanleads_location_matches(
+  p_buyer_location text,
+  p_business_location text
+)
+returns boolean
+language plpgsql
+immutable
+strict
+set search_path = pg_catalog, public
+as $location_match$
+declare
+  v_buyer_parts text[];
+  v_business_parts text[];
+  v_buyer_state text;
+  v_business_state text;
+  v_states constant text[] := array[
+    'andhra pradesh','arunachal pradesh','assam','bihar','chhattisgarh',
+    'goa','gujarat','haryana','himachal pradesh','jharkhand','karnataka',
+    'kerala','madhya pradesh','maharashtra','manipur','meghalaya','mizoram',
+    'nagaland','odisha','orissa','punjab','rajasthan','sikkim','tamil nadu',
+    'telangana','tripura','uttar pradesh','uttarakhand','west bengal',
+    'jammu and kashmir','ladakh','puducherry'
+  ];
+  v_admin_parts constant text[] := array[
+    'andhra pradesh','arunachal pradesh','assam','bihar','chhattisgarh',
+    'goa','gujarat','haryana','himachal pradesh','jharkhand','karnataka',
+    'kerala','madhya pradesh','maharashtra','manipur','meghalaya','mizoram',
+    'nagaland','odisha','orissa','punjab','rajasthan','sikkim','tamil nadu',
+    'telangana','tripura','uttar pradesh','uttarakhand','west bengal',
+    'jammu and kashmir','ladakh','puducherry','india','bharat'
+  ];
+begin
+  select part into v_buyer_state
+  from (
+    select btrim(regexp_replace(lower(part), '[[:space:][:punct:][:cntrl:]]+', ' ', 'g')) as part, ord
+    from unnest(string_to_array(p_buyer_location, ',')) with ordinality as x(part, ord)
+  ) normalized
+  where part = any(v_states)
+  order by ord limit 1;
+
+  select part into v_business_state
+  from (
+    select btrim(regexp_replace(lower(part), '[[:space:][:punct:][:cntrl:]]+', ' ', 'g')) as part, ord
+    from unnest(string_to_array(p_business_location, ',')) with ordinality as x(part, ord)
+  ) normalized
+  where part = any(v_states)
+  order by ord limit 1;
+
+  if v_buyer_state is not null and v_business_state is not null
+     and v_buyer_state <> v_business_state then return false; end if;
+
+  select array_agg(part order by ord) into v_buyer_parts
+  from (
+    select btrim(regexp_replace(lower(part), '[[:space:][:punct:][:cntrl:]]+', ' ', 'g')) as part, ord
+    from unnest(string_to_array(p_buyer_location, ',')) with ordinality as x(part, ord)
+  ) normalized
+  where part <> '' and part <> all(v_admin_parts);
+
+  select array_agg(part order by ord) into v_business_parts
+  from (
+    select btrim(regexp_replace(lower(part), '[[:space:][:punct:][:cntrl:]]+', ' ', 'g')) as part, ord
+    from unnest(string_to_array(p_business_location, ',')) with ordinality as x(part, ord)
+  ) normalized
+  where part <> '' and part <> all(v_admin_parts);
+
+  if coalesce(cardinality(v_buyer_parts), 0) = 0
+     or coalesce(cardinality(v_business_parts), 0) = 0 then return false; end if;
+
+  if cardinality(v_buyer_parts) > 1 and cardinality(v_business_parts) > 1 then
+    return v_buyer_parts[1] = v_business_parts[1]
+       and v_buyer_parts[cardinality(v_buyer_parts)] = v_business_parts[cardinality(v_business_parts)];
+  elsif cardinality(v_buyer_parts) > 1 then
+    return v_business_parts[1] = v_buyer_parts[cardinality(v_buyer_parts)];
+  elsif cardinality(v_business_parts) > 1 then
+    return v_buyer_parts[1] = v_business_parts[1]
+        or v_buyer_parts[1] = v_business_parts[cardinality(v_business_parts)];
+  end if;
+  return v_buyer_parts[1] = v_business_parts[1];
+end;
+$location_match$;
