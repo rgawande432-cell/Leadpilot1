@@ -15,6 +15,7 @@ export function evaluateProviderContentHealth(input = {}) {
   const rawResults = count(input.rawResultCount);
   const publicPosts = count(input.publicPostCount);
   const freshPosts = Math.min(publicPosts, count(input.freshPublicPostCount));
+  const qualifiedBuyerPosts = Math.min(freshPosts, count(input.qualifiedBuyerPostCount));
   const coolingDown = input.coolingDown === true;
 
   /** @type {"healthy" | "degraded" | "failed" | "not_connected" | "disabled"} */
@@ -33,9 +34,12 @@ export function evaluateProviderContentHealth(input = {}) {
   } else if (failures > 0) {
     status = "degraded";
     reason = "partial_provider_request_failures";
-  } else if (freshPosts > 0) {
+  } else if (qualifiedBuyerPosts > 0) {
     status = "healthy";
-    reason = "fresh_public_buyer_posts_found";
+    reason = "fresh_qualified_buyer_posts_found";
+  } else if (freshPosts > 0) {
+    status = "degraded";
+    reason = "fresh_public_posts_found_but_none_qualified_as_buyer_requests";
   } else if (publicPosts > 0) {
     status = "degraded";
     reason = "public_posts_found_but_none_fresh";
@@ -56,7 +60,8 @@ export function evaluateProviderContentHealth(input = {}) {
     rawResults,
     approvedPublicPosts: publicPosts,
     freshPublicPosts: freshPosts,
+    qualifiedBuyerPosts,
     staleOrUndatedPublicPosts: Math.max(0, publicPosts - freshPosts),
-    hasUsableBuyerPostYield: freshPosts > 0,
+    hasUsableBuyerPostYield: qualifiedBuyerPosts > 0,
   };
 }
