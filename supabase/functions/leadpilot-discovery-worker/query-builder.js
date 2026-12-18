@@ -258,7 +258,16 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  } else if (/jewell|gold|diamond|silver/.test(context)) {
   intents = ["looking to buy gold jewellery","need a jeweller recommendation","looking for a diamond ring","request a jewellery price quote"];
  }
- intents = [...intents, ...regionalBuyerIntents(subject)];
+ // Add price/budget-led buyer searches across categories without assuming one fixed price point.
+ const budgetLanes=[
+  "looking for "+subject+" under my budget",
+  "need "+subject+" under ₹1000",
+  "looking for "+subject+" under ₹5000",
+  "need an affordable "+subject,
+  "what is the price of "+subject+" in my area",
+  "request a "+subject+" quotation within my budget"
+ ];
+ intents = [...intents, ...budgetLanes, ...regionalBuyerIntents(subject)];
  const queries = [];
  for (const target of targets) {
   for (const intent of intents) {
