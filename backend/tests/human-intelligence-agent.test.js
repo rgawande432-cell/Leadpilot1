@@ -1,17 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {assessHumanReview,validateHumanReviewSubmission,isHttpsEvidenceUrl} from "../../supabase/functions/human-intelligence-agent/policy.js";
+import {assessHumanReview,validateHumanReviewSubmission,isHttpsEvidenceUrl,isApprovedPublicPostUrl} from "../../supabase/functions/human-intelligence-agent/policy.js";
 const edge=readFileSync(new URL("../../supabase/functions/human-intelligence-agent/index.ts",import.meta.url),"utf8");
 const migration=readFileSync(new URL("../../supabase/migrations/20261218170000_human_intelligence_review_ledger.sql",import.meta.url),"utf8");
 const html=readFileSync(new URL("../../index.html",import.meta.url),"utf8");
 const fixture={
  business:{business_type:"Furniture",niche:"sofa",location:"Pune"},
- prospect:{id:"p1",business_id:"b1",source_url:"https://social.example/post/1",status:"contact_verified",contact_verified_at:"2026-12-17T10:00:00Z",location_evidence:{matched:true,matches:[{city:"Pune",state:"Maharashtra",evidence:"source_text_exact_city"}]}},
- signal:{id:"s1",intent_type:"explicit",signal_date:"2026-12-17",source_url:"https://social.example/post/1",location_evidence:{matched:false,matches:[]}}
+ prospect:{id:"p1",business_id:"b1",source_url:"https://x.com/customer/status/1234567890",status:"contact_verified",contact_verified_at:"2026-12-17T10:00:00Z",location_evidence:{matched:true,matches:[{city:"Pune",state:"Maharashtra",evidence:"source_text_exact_city"}]}},
+ signal:{id:"s1",intent_type:"explicit",signal_date:"2026-12-17",source_url:"https://x.com/customer/status/1234567890",location_evidence:{matched:false,matches:[]}}
 };
 test("HTTPS evidence URLs reject credentials, local hosts and non-HTTPS schemes",()=>{
- assert.equal(isHttpsEvidenceUrl("https://source.example/post"),true);
+ assert.equal(isHttpsEvidenceUrl("https://source.example/post"),true);\n assert.equal(isApprovedPublicPostUrl("https://x.com/customer/status/1234567890"),true);\n assert.equal(isApprovedPublicPostUrl("https://bsky.app/profile/customer.bsky.social/post/abc123"),true);\n assert.equal(isApprovedPublicPostUrl("https://linkedin.com/in/customer"),false);\n assert.equal(isApprovedPublicPostUrl("https://99acres.com/property/example"),false);\n assert.equal(isApprovedPublicPostUrl("https://x.com/customer"),false);
  assert.equal(isHttpsEvidenceUrl("http://source.example/post"),false);
  assert.equal(isHttpsEvidenceUrl("https://user:pass@source.example/post"),false);
  assert.equal(isHttpsEvidenceUrl("https://localhost/post"),false);
@@ -22,7 +22,7 @@ test("human intelligence assessment is ready only with fresh explicit, local and
  assert.deepEqual(result.warnings,[]);
  assert.equal(result.sideEffects.createsCrmLead,false);
 });
-test("supports the actual discovery worker location-evidence object shape",()=>{
+test("rejects arbitrary HTTPS pages as Human Intelligence source evidence",()=>{\n const bad=assessHumanReview({...fixture,prospect:{...fixture.prospect,source_url:"https://99acres.com/property/example"},signal:{...fixture.signal,source_url:"https://99acres.com/property/example"},now:Date.parse("2026-12-18T10:00:00Z")});\n assert.ok(bad.warnings.includes("source_url_valid"));\n});\ntest("supports the actual discovery worker location-evidence object shape",()=>{
  const actual={matched:true,matches:[{city:"Pune",state:"Maharashtra",evidence:"source_text_exact_city"}]};
  const result=assessHumanReview({...fixture,prospect:{...fixture.prospect,location_evidence:actual},now:Date.parse("2026-12-18T10:00:00Z")});
  assert.equal(result.checks.locality_evidence_present,true);
