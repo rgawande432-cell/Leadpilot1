@@ -22,6 +22,7 @@ import { sanitizeProviderDiagnostics } from "./provider-diagnostics-policy.js";
 import { buildAdditionalBuyerQueries } from "./additional-buyer-query-policy.js";
 import { filterOpportunityRadarEvidence } from "./opportunity-radar-evidence-policy.js";
 import { evaluateB2CDiscoveryEligibility } from "./discovery-b2c-eligibility-policy.js";
+import { verifyDiscoveryJobQueueWrite } from "./discovery-job-queue-write-policy.js";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-leadpilot-worker-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -178,8 +179,9 @@ Deno.serve(async(req)=>{
     const skippedAt=new Date().toISOString();
     const queuePatch=buildCompletedDiscoveryQueuePatch(skippedAt);
     const report={business_name:biz.name,category:eligibility.category,lead_generation_status:"excluded_b2b_business_category",skip_reason:eligibility.reason,provider_queries:[],provider_results_returned:0,verified_leads_created:0,creates_crm_lead:false};
-    const skipped=await admin.from("ai_discovery_jobs").update({...queuePatch.update,metadata:{...(job.metadata||{}),report,skip_reason:eligibility.reason}}).eq("id",job.id);
-    if(skipped.error)throw skipped.error;
+    const skipped=await admin.from("ai_discovery_jobs").update({...queuePatch.update,metadata:{...(job.metadata||{}),report,skip_reason:eligibility.reason}}).eq("id",job.id).select("id,status").maybeSingle();
+    const skipWrite=verifyDiscoveryJobQueueWrite(skipped,"completed");
+    if(!skipWrite.ok){const failure=new Error("discovery_job_queue_update_unverified:"+skipWrite.reason);(failure as any).stage="job_queue_update";throw failure;}
     reports.push({job_id:job.id,status:"skipped",reason:eligibility.reason,category:eligibility.category});
     return;
    }
@@ -321,8 +323,9 @@ Deno.serve(async(req)=>{
    const retryQueuePatch=providerFailed?buildDiscoveryRetryQueuePatch(retryDecision,now):buildCompletedDiscoveryQueuePatch(now);
    const observability=buildDiscoveryRunObservability({startedAt:started,completedAt:now,attempt:Number(job.attempts||0),queryDiagnostics,providerResults:all.length,publicPosts:candidates.length,qualifiedCandidates:eligible.length,prospectsCreated,providerError:providerErrors.join(" | "),retryDecision,queueState:retryQueuePatch.queueState,searchDiagnostics:searxngStats,sourceDateDiagnostics,qualificationRejectionCounts,duplicatePublicPosts:candidateDedupe.duplicateUrlCount,rejectedPublicPostUrls:candidateDedupe.rejectedUrlCount,locationRejected:qualificationRejectionCounts.source_location_not_found||0});
    report.observability=observability;
-   const jobUpdate=await admin.from("ai_discovery_jobs").update({...retryQueuePatch.update,metadata:{...(job.metadata||{}),report,observability,retry_decision:retryDecision,retry_queue_state:retryQueuePatch.queueState}}).eq("id",job.id);
-   if(jobUpdate.error)throw jobUpdate.error;
+   const jobUpdate=await admin.from("ai_discovery_jobs").update({...retryQueuePatch.update,metadata:{...(job.metadata||{}),report,observability,retry_decision:retryDecision,retry_queue_state:retryQueuePatch.queueState}}).eq("id",job.id).select("id,status").maybeSingle();
+   const queueWrite=verifyDiscoveryJobQueueWrite(jobUpdate,retryQueuePatch.update.status);
+   if(!queueWrite.ok){const failure=new Error("discovery_job_queue_update_unverified:"+queueWrite.reason);(failure as any).stage="job_queue_update";throw failure;}
    reports.push({job_id:job.id,run_id:runId,report,status:runStatus});
   }catch(e){
    const message=e instanceof Error?e.message:String(e),now=new Date().toISOString();
@@ -334,8 +337,9 @@ Deno.serve(async(req)=>{
    const observability=buildDiscoveryRunObservability({startedAt:started,completedAt:now,attempt:Number(job.attempts||0),providerError:message,errorKind:"worker_exception",retryDecision,queueState:retryQueuePatch.queueState});
    (observability as any).failure_stage=stage;
    (observability as any).error_code=errorCode||null;
-   const failureUpdate=await admin.from("ai_discovery_jobs").update({...retryQueuePatch.update,metadata:{...(job.metadata||{}),observability,retry_decision:retryDecision,retry_queue_state:retryQueuePatch.queueState}}).eq("id",job.id);
-   if(failureUpdate.error)console.error("Discovery job failure-state update failed",job.id,failureUpdate.error.message);
+   const failureUpdate=await admin.from("ai_discovery_jobs").update({...retryQueuePatch.update,metadata:{...(job.metadata||{}),observability,retry_decision:retryDecision,retry_queue_state:retryQueuePatch.queueState}}).eq("id",job.id).select("id,status").maybeSingle();
+   const failureWrite=verifyDiscoveryJobQueueWrite(failureUpdate,retryQueuePatch.update.status);
+   if(!failureWrite.ok)console.error("Discovery job failure-state update unverified",job.id,failureWrite.reason,failureUpdate.error?.message||"");
    reports.push({job_id:job.id,error:message,observability});
   }
  }));
