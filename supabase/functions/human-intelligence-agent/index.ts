@@ -7,7 +7,7 @@ Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return respond(405,{success:false,error:"POST required"});
  const raw=await req.text();if(raw.length>16000)return respond(413,{success:false,error:"Request too large"});
- const token=(req.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"").trim();
+ const token=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
  if(!token)return respond(401,{success:false,error:"Authentication required"});
  const url=Deno.env.get("SUPABASE_URL"),anonKey=Deno.env.get("SUPABASE_ANON_KEY"),serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
  if(!url||!anonKey||!serviceKey)return respond(500,{success:false,error:"Server configuration unavailable"});
