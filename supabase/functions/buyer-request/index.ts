@@ -91,13 +91,16 @@ Deno.serve(async (req: Request) => {
       return respond(req, 500, { success: false, error: "We could not process this request right now. Please try again later." });
     }
     if (data?.rate_limited) return respond(req, 429, { success: false, error: "Daily request limit reached. Please try again tomorrow." });
-    if (data?.duplicate) return respond(req, 200, { success: true, duplicate: true, matched_business_count: 0, message: "This request was already processed today. If no business matched earlier, try another area or submit again tomorrow." });
+    if (data?.duplicate) return respond(req, 200, { success: true, duplicate: true, matched_business_count: 0, message: "This request was already processed today. If no business matched earlier, your saved request will be retried automatically when an opted-in business becomes available." });
+    const matchedCount = Number(data?.matched_business_count || 0);
+    const pendingMatch = data?.pending_match === true || matchedCount === 0;
     return respond(req, 201, {
       success: true,
-      matched_business_count: Number(data?.matched_business_count || 0),
-      message: Number(data?.matched_business_count || 0) > 0
+      matched_business_count: matchedCount,
+      pending_match: pendingMatch,
+      message: matchedCount > 0
         ? "Your requirement was shared with relevant opted-in local businesses."
-        : "No opted-in matching business was found in this area, so this request was not saved or shared. Try a nearby area or check again later.",
+        : "Your request and consent were saved securely. We will retry matching when an opted-in business becomes available; your contact details are not shared until a match is found.",
       privacy: "Your contact details are shared only with the businesses matched to this request, up to five.",
     });
   } catch {
