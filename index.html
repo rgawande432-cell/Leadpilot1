@@ -736,7 +736,7 @@ $('prospectRows').querySelectorAll('[data-humanreview]').forEach(b=>b.onclick=as
   const a=analysis.data||{};
   const checkText=Object.entries(a.checks||{}).map(([k,v])=>(v?'✓ ':'✕ ')+k.replace(/_/g,' ')).join('\\n');
   alert('Human Intelligence Review\\n\\n'+(a.explanation||'No assessment returned.')+'\\n\\n'+checkText+'\\n\\nThis assistant does not create CRM leads or contact buyers.');
-  const decision=prompt('Enter APPROVE only if you personally confirmed buyer intent, contact evidence and explicit consent. Enter REJECT to dismiss this candidate from human review.');
+  const decision=prompt('Enter APPROVE only if you personally confirmed buyer intent, contact evidence and explicit consent. Enter REJECT to record a human rejection decision.');
   if(!decision)return;
   const approved=decision.trim().toUpperCase()==='APPROVE',rejected=decision.trim().toUpperCase()==='REJECT';
   if(!approved&&!rejected){alert('No review saved. Enter APPROVE or REJECT.');return;}
@@ -757,7 +757,7 @@ $('prospectRows').querySelectorAll('[data-humanreview]').forEach(b=>b.onclick=as
   const saved=await db.functions.invoke('human-intelligence-agent',{body:payload});
   if(saved.error)throw saved.error;
   if(!saved.data?.success)throw new Error(saved.data?.error||'Review was not saved');
-  alert('Human review saved. '+(approved?'Eligible for a separate manual CRM decision only.':'Candidate rejected.')+' No CRM lead was created and no outreach was sent.');
+  alert('Human review saved. '+(approved?'Eligible for a separate manual CRM decision only.':'Candidate rejection recorded.')+' No CRM lead was created and no outreach was sent.');
   loadProspects();
  }catch(e){alert('Human Intelligence review failed: '+(e.message||'Please retry.'));}
  finally{b.disabled=false;}
