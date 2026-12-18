@@ -133,7 +133,7 @@ Deno.serve(async (req: Request) => {
     await event("started");
     const [leads, buyerRequestLeads, buyerRequestMatches, signals, prospects, discoveryRuns, discoveryJobs, sourceHealth, agentRuns] = await Promise.all([
       admin.from("leads").select("id", { count: "exact", head: true }).eq("business_id", businessId),
-      admin.from("leads").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("source", "UrbanLeads Buyer Request"),
+      admin.from("leads").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("source", "UrbanLeads Buyer Request").not("consent_at", "is", null),
       admin.from("urbanleads_buyer_request_matches").select("lead_id", { count: "exact", head: true }).eq("business_id", businessId),
       admin.from("ai_discovery_signals").select("id", { count: "exact", head: true }).eq("business_id", businessId),
       admin.from("leadpilot_public_prospects").select("id", { count: "exact", head: true }).eq("business_id", businessId),
@@ -146,7 +146,7 @@ Deno.serve(async (req: Request) => {
     if (queryErrors.length) throw new Error("BUSINESS_AUDIT_QUERY_FAILED");
     const [buyerRequestLeadRows, buyerRequestMatchRows] = await Promise.all([
       readAllPages((from, to) => admin.from("leads").select("id")
-        .eq("business_id", businessId).eq("source", "UrbanLeads Buyer Request")
+        .eq("business_id", businessId).eq("source", "UrbanLeads Buyer Request").not("consent_at", "is", null)
         .order("id", { ascending: true }).range(from, to)),
       readAllPages((from, to) => admin.from("urbanleads_buyer_request_matches").select("lead_id")
         .eq("business_id", businessId).order("lead_id", { ascending: true }).range(from, to)),

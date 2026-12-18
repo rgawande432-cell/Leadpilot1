@@ -91,6 +91,8 @@ test("Agent Factory returns and safely renders persisted execution history", () 
 test("Lead Quality Audit distinguishes consent-based buyer-request leads from discovery signals", () => {
   assert.ok(orchestrator.includes('consented_buyer_request_leads'));
   assert.ok(orchestrator.includes('.eq("source", "UrbanLeads Buyer Request")'));
+  assert.ok(orchestrator.includes('.eq("source", "UrbanLeads Buyer Request").not("consent_at", "is", null)'));
+  assert.ok(orchestrator.includes('.eq("business_id", businessId).eq("source", "UrbanLeads Buyer Request").not("consent_at", "is", null)'));
   assert.ok(orchestrator.includes('urbanleads_buyer_request_matches'));
   assert.ok(orchestrator.includes('buyer_request_matches'));
   assert.ok(client.includes('Consent-based buyer-request leads'));
