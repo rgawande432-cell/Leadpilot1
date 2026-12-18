@@ -267,7 +267,23 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
   "what is the price of "+subject+" in my area",
   "request a "+subject+" quotation within my budget"
  ];
- intents = [...intents, ...budgetLanes, ...regionalBuyerIntents(subject)];
+ // Shorter Bluesky searches improve recall; the strict classifier still decides whether a post is a real buyer request.
+ const recallLanes=[
+  "need "+subject,
+  "looking for "+subject,
+  "recommend "+subject,
+  subject+" price",
+  subject+" under 5000",
+  "need "+subject+" under 1000",
+  "looking for "+subject+" in my area",
+  "mujhe "+subject+" chahiye",
+  "need "+subject+" chahiye",
+  subject+" kharidna hai"
+ ];
+ if(/construct|builder|contractor|civil|house|home building|renovat/.test(context)){
+  recallLanes.push("need contractor","contractor chahiye","ghar banwana","घर बनवाना है","बिल्डर चाहिए");
+ }
+ intents = [...recallLanes, ...intents, ...budgetLanes, ...regionalBuyerIntents(subject)];
  const queries = [];
  for (const target of targets) {
   for (const intent of intents) {
