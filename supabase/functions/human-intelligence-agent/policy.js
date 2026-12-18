@@ -15,7 +15,21 @@ export function hasLocalityEvidence(value) {
   return localityEvidenceItems(value).some(x => x && typeof x === "object" &&
     String(x.city || x.locality || "").trim() && String(x.evidence || "").trim());
 }
-export function isApprovedPublicPostUrl(value) {\n  try {\n    const u = new URL(String(value ?? "").trim());\n    if (u.protocol !== "https:" || !u.hostname || u.username || u.password) return false;\n    const host = u.hostname.toLowerCase().replace(/^www\\./, "");\n    const path = u.pathname.toLowerCase();\n    const on = (domain) => host === domain || host.endsWith("." + domain);\n    if (on("x.com") || on("twitter.com")) return /\\/status\\/\\d+(?:\\/|$)/.test(path);\n    if (on("bsky.app")) return /\\/profile\\/[^/]+\\/post\\/[^/]+(?:\\/|$)/.test(path);\n    if (on("linkedin.com")) return /\\/posts\\//.test(path) || /\\/feed\\/update\\/urn:li:activity:/.test(path);\n    if (on("quora.com")) return path.split("/").filter(Boolean).length >= 2;\n    return false;\n  } catch { return false; }\n}\nexport function assessHumanReview({business={},prospect={},signal={},now=Date.now()}={}) {
+export function isApprovedPublicPostUrl(value) {
+  try {
+    const u = new URL(String(value ?? "").trim());
+    if (u.protocol !== "https:" || !u.hostname || u.username || u.password) return false;
+    const host = u.hostname.toLowerCase().replace(/^www\./, "");
+    const path = u.pathname.toLowerCase();
+    const on = (domain) => host === domain || host.endsWith("." + domain);
+    if (on("x.com") || on("twitter.com")) return /\/status\/\d+(?:\/|$)/.test(path);
+    if (on("bsky.app")) return /\/profile\/[^/]+\/post\/[^/]+(?:\/|$)/.test(path);
+    if (on("linkedin.com")) return /\/posts\//.test(path) || /\/feed\/update\/urn:li:activity:/.test(path);
+    if (on("quora.com")) return path.split("/").filter(Boolean).length >= 2;
+    return false;
+  } catch { return false; }
+}
+export function assessHumanReview({business={},prospect={},signal={},now=Date.now()}={}) {
   const categoryText = [business.business_type,business.niche].map(x=>String(x||"").toLowerCase()).join(" ");
   const b2bOnly = /digital marketing|marketing agency|wholesale|distributor|industrial supplier|b2b software|enterprise software|bulk supplier|manufacturer|raw material supplier/.test(categoryText);
   const targetAreas = String(business.location||"").toLowerCase().split(/[,;|]/).map(x=>x.trim()).filter(Boolean);
