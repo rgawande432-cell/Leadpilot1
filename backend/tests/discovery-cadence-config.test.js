@@ -29,3 +29,13 @@ test("active discovery configurations and new activations default to five minute
   assert.match(fiveMinuteMigration, /scan_interval_minutes is distinct from 5/);
   assert.match(dashboard, /id="aiScanInterval" type="number" min="5" max="1440" step="5" value="5"/);
 });
+
+
+test("owner UI explains pipe-separated multi-city discovery areas", () => {
+  assert.match(dashboard, /Discovery target area\(s\)/);
+  assert.match(dashboard, /Pune, Maharashtra \| Mumbai, Maharashtra/);
+  const locationPolicy = readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/location-evidence-policy.js", import.meta.url), "utf8");
+  const queryBuilder = readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/query-builder.js", import.meta.url), "utf8");
+  assert.match(locationPolicy, /split\(\/\[;\|\]\//);
+  assert.match(queryBuilder, /split\(\/\[;\|\]\//);
+});
