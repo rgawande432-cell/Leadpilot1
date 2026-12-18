@@ -49,6 +49,27 @@ test("India-wide target areas accept verified city evidence while stale contact 
  const stale=assessHumanReview({...fixture,prospect:{...fixture.prospect,contact_verified_at:"2026-08-01T10:00:00Z"},now:Date.parse("2026-12-18T10:00:00Z")});
  assert.ok(stale.warnings.includes("contact_owner_verified"));
 });
+
+test("state-only evidence cannot satisfy a city-level target",()=>{
+ const stateOnly={matched:true,matches:[{city:"Maharashtra",state:"India",evidence:"state_mention_only"}]};
+ const result=assessHumanReview({...fixture,prospect:{...fixture.prospect,location_evidence:stateOnly},now:Date.parse("2026-12-18T10:00:00Z")});
+ assert.ok(result.warnings.includes("locality_evidence_present"));
+});
+
+test("state-only target requires a matching state field and a city-bearing evidence record",()=>{
+ const stateTarget={...fixture,business:{...fixture.business,location:"Maharashtra"}};
+ const matching=assessHumanReview({...stateTarget,now:Date.parse("2026-12-18T10:00:00Z")});
+ assert.equal(matching.checks.locality_evidence_present,true);
+ const wrongState={...fixture.prospect,location_evidence:{matched:true,matches:[{city:"Pune",state:"Gujarat",evidence:"city_mention"}]}};
+ const rejected=assessHumanReview({...stateTarget,prospect:wrongState,now:Date.parse("2026-12-18T10:00:00Z")});
+ assert.ok(rejected.warnings.includes("locality_evidence_present"));
+});
+
+test("city-level targets use exact city evidence and reject partial city-name matches",()=>{
+ const partial={...fixture.prospect,location_evidence:{matched:true,matches:[{city:"Pune Camp",state:"Maharashtra",evidence:"weak_partial_match"}]}};
+ const result=assessHumanReview({...fixture,prospect:partial,now:Date.parse("2026-12-18T10:00:00Z")});
+ assert.ok(result.warnings.includes("locality_evidence_present"));
+});
 test("undated, stale, non-explicit and missing-locality evidence fails closed",()=>{
  const bad={...fixture,signal:{...fixture.signal,signal_date:null,intent_type:"question"},prospect:{...fixture.prospect,location_evidence:{matched:false,matches:[]},contact_verified_at:null}};
  const result=assessHumanReview({...bad,now:Date.parse("2026-12-18T10:00:00Z")});
