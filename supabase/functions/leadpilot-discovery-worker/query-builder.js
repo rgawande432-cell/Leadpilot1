@@ -48,11 +48,11 @@ export function expandBuyerTerms(category,terms=[],services=[]){
 function isPropertySalesCategory(category) {
  return /real estate|property sales|property developer|residential real estate/i.test(String(category||""));
 }
-function isPropertySalesBusiness(niche,businessType,services=[]) {
- const profile=[niche,businessType].map(v=>String(v||"")).join(" ");
+function isPropertySalesBusiness(niche,businessType,services=[],description="") {
+ const profile=[niche,businessType,description].map(v=>String(v||"")).join(" ");
  const serviceText=(services||[]).map(v=>String(v||"")).join(" ");
  return /real estate|property developer|property sales|residential real estate/i.test(profile)
-  && /\b(flats?|apartments?|2bhk|3bhk|homes?|residential units?)\b/i.test(serviceText);
+  && /\b(flats?|apartments?|2bhk|3bhk|homes?|residential units?|development of flats)\b/i.test(serviceText);
 }
 function isResidentialPropertySalesIntent(category,terms=[],services=[]) {
  const text=[...(terms||[]),...(services||[])].map(v=>String(v||"")).join(" ");
@@ -299,9 +299,9 @@ export function queryCoversTargetArea(query,area){
  return targets.some(target=>target.split(/\s+/).filter(Boolean).every(token=>text.includes(" "+token+" ")));
 }
 
-export function chooseBusinessCategory(niche, businessType, services = []) {
+export function chooseBusinessCategory(niche, businessType, services = [], description = "") {
  const candidates=[niche,businessType,...services].map(v=>String(v||"").trim()).filter(Boolean);
- if(isPropertySalesBusiness(niche,businessType,services))return "real estate";
+ if(isPropertySalesBusiness(niche,businessType,services,description))return "real estate";
  return candidates.find(v=>/construct|renovat|building|builder|contractor|civil/i.test(v))||candidates.find(v=>!isGenericBusinessTerm(v))||candidates[0]||"local business";
 }
 function budgetIntent(category,terms,profile={}) {
