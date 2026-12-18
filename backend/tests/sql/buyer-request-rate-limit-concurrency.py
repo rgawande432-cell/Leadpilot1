@@ -356,7 +356,7 @@ def main():
     assert back_office != ac_business
 
 
-    # Residential size and plural/singular terms must match opted-in property developers.
+    # Regression: residential size and plural/singular terms must match opted-in property developers.
     with psycopg.connect(DB, autocommit=True) as conn:
         normalized = conn.execute(
             "select public.urbanleads_buyer_request_terms('2BHK flat',2,18)"
