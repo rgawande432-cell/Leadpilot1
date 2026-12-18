@@ -15,11 +15,12 @@ export function qualificationRejectionReasons({ item, heuristic, score, aiItem, 
   if (heuristic?.hasDirectIntent === false) reasons.push("no_direct_buyer_intent_evidence");
   if (!["explicit", "question"].includes(heuristic?.intent)) reasons.push("no_explicit_buyer_intent");
   if (aiItem && aiItem.intent_type === "research") reasons.push("ai_classified_as_research");
+  if (aiItem && !["explicit", "question", "research"].includes(String(aiItem.intent_type || "").toLowerCase())) reasons.push("ai_intent_type_invalid");
   if (!Number.isFinite(Number(score)) || Number(score) < 70) reasons.push("score_below_70");
   if (!Array.isArray(heuristic?.matched) || heuristic.matched.length === 0) reasons.push("no_business_term_match");
   if (!heuristic?.fresh) {
     const dateValues = [item?.published_at, item?.publishedDate, item?.date];
-    const suppliedDates = dateValues.filter((value) => value !== null && value !== undefined && value !== "");
+    const suppliedDates = dateValues.filter((value) => value !== null && value !== undefined && (typeof value !== "string" || value.trim() !== ""));
     const validDate = dateValues.find((value) => typeof value === "string" && value.trim() && Number.isFinite(Date.parse(value.trim())));
     const publicationDate = typeof validDate === "string" ? validDate.trim() : "";
     const publicationTime = publicationDate ? Date.parse(publicationDate) : NaN;
