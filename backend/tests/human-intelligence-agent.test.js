@@ -152,3 +152,11 @@ test("Human Intelligence UI displays the numeric evidence confidence and weighte
  assert.match(html,/Array\.isArray\(a\.reviewTrace\)/);
  assert.match(html,/Number\(x\.weight\|\|0\)\+'%'/);
 });
+
+test("Human Intelligence source evidence accepts only approved public customer posts",()=>{
+ assert.equal(isApprovedPublicPostUrl("https://x.com/customer/status/1234567890"),true);
+ assert.equal(isApprovedPublicPostUrl("https://bsky.app/profile/customer.bsky.social/post/abc123"),true);
+ assert.equal(isApprovedPublicPostUrl("https://linkedin.com/posts/customer-activity-123"),true);
+ assert.equal(isApprovedPublicPostUrl("https://www.quora.com/What-is-a-good-sofa-for-a-small-flat"),true);
+ for(const url of ["https://x.com/customer","https://linkedin.com/in/customer","https://99acres.com/property/example","https://www.quora.com/profile/example","http://x.com/customer/status/1234567890","https://x.com.evil.example/customer/status/1234567890"]) assert.equal(isApprovedPublicPostUrl(url),false,url);
+});
