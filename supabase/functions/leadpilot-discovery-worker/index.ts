@@ -231,7 +231,7 @@ Deno.serve(async(req)=>{
     }else{queryDiagnostics.push({provider:"bluesky_public_search",status:"skipped",returned:0});}
     const providerQueryCount=searxngQueries.length+blueskyQueries.length+(provider==="tavily_customer_posts"&&tavilyApproved&&!tavilyCooldown&&!quotaDeferred?1:0);
     const noQueriesGenerated=providerQueryCount===0&&!quotaDeferred&&!searxngCooldown&&!tavilyCooldown&&!blueskyCooldown&&provider!=="none";
-    if(all.length===0&&providerErrors.length===0&&providerQueryCount>0&&!quotaDeferred&&!searxngCooldown&&!tavilyCooldown&&!blueskyCooldown)providerErrors.push("No matching customer-authored public posts returned. News and article sources are disabled.");
+    // A successful search with zero qualifying posts is a completed zero-result run, not a provider failure.
     // Save every safe, in-scope public web result to Raw Searches as research only.
    // These rows are not buyer signals; only the strict public-post policy below can
    // promote a result into the customer-post candidate pipeline.
