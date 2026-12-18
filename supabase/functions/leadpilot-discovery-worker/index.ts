@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classify, norm } from "./classifier.js";
-import { buildDiscoveryQueries, buildBlueskyPostQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, queryCoversTargetArea, rotateLocationCoverageQueries, chooseBusinessCategory, cleanBusinessTerms, expandBuyerTerms, rotateDiscoveryQueries, selectBalancedPublicPostSearchQueries } from "./query-builder.js";
+import { buildDiscoveryQueries, buildBlueskyPostQueries, buildBroadBlueskyPostQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, queryCoversTargetArea, rotateLocationCoverageQueries, chooseBusinessCategory, cleanBusinessTerms, expandBuyerTerms, rotateDiscoveryQueries, selectBalancedPublicPostSearchQueries } from "./query-builder.js";
 import { buildOpportunityRadar, buildMarketingExperiment, weeklyOpportunityFingerprint } from "./growth-intelligence.js";
 import { isSourceCoolingDown, shouldPersistSourceRunStatus } from "./source-health-policy.js";
 import { evaluateProviderContentHealth } from "./provider-content-health-policy.js";
@@ -204,7 +204,7 @@ Deno.serve(async(req)=>{
    // Rotate a small query subset per job attempt: fewer external requests, broader coverage over successive scans.
    const rotationSeed=(Number(job.attempts||0)+Number(String(job.id||"").slice(-2).replace(/\D/g,"")||0)+new Date().getUTCDate())%allQueries.length;
    const queries=rotateDiscoveryQueries(allQueries,rotationSeed,6);
-   let all:any[]=[],providerErrors:string[]=[],searxngQueries:string[]=[],blueskyQueries:string[]=[],queryDiagnostics:any[]=[],searxngStats:any={rawResultCount:0,allowedPostUrlCount:0,rejectedNonPostUrlCount:0,missingTitleCount:0},searxngSuccess=0,searxngFailure=0,tavilySuccess=0,tavilyFailure=0,blueskySuccess=0,blueskyFailure=0;
+   let all:any[]=[],blueskyResults:any[]=[],providerErrors:string[]=[],searxngQueries:string[]=[],blueskyQueries:string[]=[],queryDiagnostics:any[]=[],searxngStats:any={rawResultCount:0,allowedPostUrlCount:0,rejectedNonPostUrlCount:0,missingTitleCount:0},searxngSuccess=0,searxngFailure=0,tavilySuccess=0,tavilyFailure=0,blueskySuccess=0,blueskyFailure=0;
     let searxngCooldown=false,tavilyCooldown=false,blueskyCooldown=false,quotaDeferred=false,quotaDeferredReason="";
     if(searxngApproved){
      const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","searxng_self_hosted").maybeSingle();
@@ -228,7 +228,17 @@ Deno.serve(async(req)=>{
      blueskyCooldown=isSourceCoolingDown(healthRes.data);
      if(blueskyCooldown){queryDiagnostics.push({provider:"bluesky_public_search",status:"cooldown",returned:0});}else{
       blueskyQueries=rotateLocationCoverageQueries([...buildBlueskyPostQueries(category,area,terms,biz.services||[]),...buildAdditionalBuyerQueries(category,area,"bluesky")],area,rotationSeed,6);
-      for(const query of blueskyQueries){try{const results=await searchBlueskyCustomerPosts(query);all.push(...results);blueskySuccess++;queryDiagnostics.push({provider:"bluesky_public_search",query,returned:results.length,status:"success"});}catch(e){blueskyFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"bluesky_public_search",query,returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("bluesky_public_search: "+message);}}
+      for(const query of blueskyQueries){try{const results=await searchBlueskyCustomerPosts(query);all.push(...results);blueskyResults.push(...results);blueskySuccess++;queryDiagnostics.push({provider:"bluesky_public_search",query,returned:results.length,status:"success"});}catch(e){blueskyFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"bluesky_public_search",query,returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("bluesky_public_search: "+message);}}
+      // Retry once with category-specific buyer phrases but without a locality token.
+      // The downstream location-evidence policy still enforces the configured service area.
+      if(blueskySuccess===blueskyQueries.length&&blueskyResults.length===0){
+       const broadQueries=buildBroadBlueskyPostQueries(category,terms,biz.services||[],rotationSeed,3);
+       for(const query of broadQueries){
+        blueskyQueries.push(query);
+        try{const results=await searchBlueskyCustomerPosts(query);all.push(...results);blueskyResults.push(...results);blueskySuccess++;queryDiagnostics.push({provider:"bluesky_public_search",query,returned:results.length,status:"success",query_mode:"broad_recall_fallback"});}
+        catch(e){blueskyFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"bluesky_public_search",query,returned:0,status:"failed",query_mode:"broad_recall_fallback",error:message.slice(0,240)});providerErrors.push("bluesky_public_search: "+message);}
+       }
+      }
      }
     }else{queryDiagnostics.push({provider:"bluesky_public_search",status:"skipped",returned:0});}
     const providerQueryCount=searxngQueries.length+blueskyQueries.length+(provider==="tavily_customer_posts"&&tavilyApproved&&!tavilyCooldown&&!quotaDeferred?1:0);
