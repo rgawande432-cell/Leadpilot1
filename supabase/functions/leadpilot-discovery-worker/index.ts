@@ -290,21 +290,21 @@ Deno.serve(async(req)=>{
     const score=priority.priorityScore;
     const priorityEvidence=priority.signals.length?priority.signals.map(x=>x.label).join(", "):"No additional urgency, budget, timeline or quantity stated";
     const summary=String(aiItem?.summary||item.title||"Public web intent signal").slice(0,500),reason=("Matched business terms: "+matched.join(", ")+"; buyer role: "+heur.buyerRole+"; location evidence: "+(locationEvidence.matched?"present in source post text":"not applicable for nationwide scope")+"; source publication date: "+item.date+"; review priority: "+score+"/100; explicit buying signals: "+priorityEvidence).slice(0,650),dedupe=publicPostDedupeKey(item.url);
-    eligible.push({item,evidence,intent,score,qualificationScore,prioritySignals:priority.signalKeys,summary,reason,dedupe});
+    eligible.push({item,evidence,intent,score,qualificationScore,prioritySignals:priority.signalKeys,summary,reason,dedupe,locationEvidence:locationEvidence.matches});
    }
    for(let start=0;start<eligible.length;start+=20){
     const batch=eligible.slice(start,start+20),keys=batch.map(x=>x.dedupe);
     const existingRes=await admin.from("ai_discovery_signals").select("dedupe_key,verification_status").eq("business_id",biz.id).in("dedupe_key",keys);
     if(existingRes.error)throw existingRes.error;
     const existingByKey=new Map((existingRes.data||[]).map((x:any)=>[x.dedupe_key,x.verification_status]));
-    const payloads=batch.map(x=>({business_id:biz.id,run_id:runId,source_name:(x.item.domain||"Public search")+" (automatic discovery)",source_url:x.item.url,evidence:(x.summary+" — "+x.reason+" — "+x.evidence).slice(0,2000),intent_type:x.intent,signal_date:toSignalDate(x.item.date),score:x.score,verification_status:existingByKey.get(x.dedupe)||"pending",dedupe_key:x.dedupe}));
+    const payloads=batch.map(x=>({business_id:biz.id,run_id:runId,source_name:(x.item.domain||"Public search")+" (automatic discovery)",source_url:x.item.url,evidence:(x.summary+" — "+x.reason+" — "+x.evidence).slice(0,2000),intent_type:x.intent,signal_date:toSignalDate(x.item.date),score:x.score,verification_status:existingByKey.get(x.dedupe)||"pending",dedupe_key:x.dedupe,location_evidence:x.locationEvidence||[]}));
     const saved=await admin.from("ai_discovery_signals").upsert(payloads,{onConflict:"business_id,dedupe_key"}).select("id,dedupe_key");
     if(saved.error)throw saved.error;
     savedCount+=saved.data?.length||0;newCount+=batch.filter(x=>!existingByKey.has(x.dedupe)).length;explicitCount+=batch.filter(x=>x.intent==="explicit").length;questionCount+=batch.filter(x=>x.intent==="question").length;
     // Every qualified signal must appear in the owner-facing prospects review queue.
     // These are potential prospects only; no CRM lead or contact is fabricated.
     const signalByKey=new Map((saved.data||[]).map((row:any)=>[row.dedupe_key,row.id]));
-    const prospectRows=batch.map(x=>({business_id:biz.id,signal_id:signalByKey.get(x.dedupe),title:x.summary.slice(0,500),source_url:x.item.url,evidence_summary:(x.reason+" — "+x.evidence).slice(0,2000),score:x.score,status:"needs_contact_verification"})).filter((row:any)=>!!row.signal_id);
+    const prospectRows=batch.map(x=>({business_id:biz.id,signal_id:signalByKey.get(x.dedupe),title:x.summary.slice(0,500),source_url:x.item.url,evidence_summary:(x.reason+" — "+x.evidence).slice(0,2000),score:x.score,status:"needs_contact_verification",location_evidence:x.locationEvidence||[]})).filter((row:any)=>!!row.signal_id);
     if(prospectRows.length){
      const prospectSave=await admin.from("leadpilot_public_prospects").upsert(prospectRows,{onConflict:"business_id,signal_id",ignoreDuplicates:true}).select("id");
      if(prospectSave.error)throw prospectSave.error;
