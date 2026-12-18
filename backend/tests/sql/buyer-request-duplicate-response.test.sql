@@ -33,7 +33,7 @@ BEGIN
 
   INSERT INTO public.urbanleads_buyer_request_attempts(dedupe_key) VALUES ('attempt-only');
   v_result := public.submit_urbanleads_buyer_request(jsonb_build_object('dedupe_key','attempt-only'));
-  IF v_result ? 'request_id'
+  IF (v_result->>'request_id') IS NOT NULL
      OR (v_result->>'matched_business_count')::integer <> 0
      OR (v_result->>'pending_match')::boolean IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'Attempt-only duplicate response inaccurate: %', v_result;
