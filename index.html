@@ -734,8 +734,10 @@ $('prospectRows').querySelectorAll('[data-humanreview]').forEach(b=>b.onclick=as
   const analysis=await db.functions.invoke('human-intelligence-agent',{body:{action:'analyze',businessId:biz.id,prospectId}});
   if(analysis.error)throw analysis.error;
   const a=analysis.data||{};
-  const checkText=Object.entries(a.checks||{}).map(([k,v])=>(v?'✓ ':'✕ ')+k.replace(/_/g,' ')).join('\n');
-  alert('Human Intelligence Review\n\n'+(a.explanation||'No assessment returned.')+'\n\n'+checkText+'\n\nThis assistant does not create CRM leads or contact buyers.');
+  const checkText=Object.entries(a.checks||{}).map(([k,v])=>(v?'✓ ':'✕ ')+k.replace(/_/g,' ')).join('\\n');
+  const traceText=Array.isArray(a.reviewTrace)?a.reviewTrace.map(x=>(x.passed?'✓ ':'✕ ')+String(x.check||'').replace(/_/g,' ')+' · '+Number(x.weight||0)+'%').join('\\n'):checkText;
+  const confidence=Number.isFinite(Number(a.evidenceConfidence))?Number(a.evidenceConfidence):0;
+  alert('Human Intelligence Review\\n\\nEvidence confidence: '+confidence+'% ('+Number(a.evidenceScore||0)+'/'+Number(a.evidenceTotal||0)+' checks)\\n\\n'+(a.explanation||'No assessment returned.')+'\\n\\n'+traceText+'\\n\\nThis assistant does not create CRM leads or contact buyers.');
   const decision=prompt('Enter APPROVE only if you personally confirmed buyer intent, contact evidence and explicit consent. Enter REJECT to record a human rejection decision.');
   if(!decision)return;
   const approved=decision.trim().toUpperCase()==='APPROVE',rejected=decision.trim().toUpperCase()==='REJECT';
