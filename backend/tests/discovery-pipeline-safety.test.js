@@ -60,7 +60,7 @@ test("Tavily results append to shared discovery results instead of overwriting e
 test("worker executes one rotating category-specific public-web buyer lane within its four-query SearXNG budget", () => {
   assert.match(worker, /buildPublicPostQueries\(category,area,terms,biz\.services\|\|\[\]\)/);
   assert.match(worker, /selectBalancedPublicPostSearchQueries\(targetedQueries,rotationSeed,3\)/);
-  assert.match(worker, /rotateLocationCoverageQueries\(categoryBuyerQueries,area,rotationSeed,1\)/);
+  assert.match(worker, /targetedQueries\.length\?rotateLocationCoverageQueries\(buildPublicPostQueries\(category,area,terms,biz\.services\|\|\[\]\),area,rotationSeed,1\):\[\]/);
   assert.match(worker, /searxngQueries=\[\.\.\.balancedHostQueries,\.\.\.categoryBuyerLane\]\.slice\(0,4\)/);
 });
 
