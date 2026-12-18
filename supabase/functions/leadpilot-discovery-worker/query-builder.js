@@ -353,8 +353,11 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  const text=[category,...(terms||[]),...(services||[])].map(v=>String(v||"").toLowerCase()).join(" ");
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency|manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b/.test(text)) return [];
  const specific=[...new Set([...(terms||[]),...(services||[]),category].map(v=>String(v||"").trim()).filter(v=>v.length>=3&&!isGenericBusinessTerm(v)))];
+ const constructionIntent=/construct|builder|contractor|civil|house|home building|renovat/i.test(text);
  const preferredSubject=specific.find(value=>/construct|builder|contractor|civil|house|home building|renovat/i.test(value))||specific[0]||category;
- const categoryTerm=String(preferredSubject||"local service").replace(/"/g,"").trim();
+ // Avoid repeating generic profile labels such as "construction services" in buyer queries.
+ // The category-specific intent phrases below carry the actual consumer need.
+ const categoryTerm=constructionIntent?"house construction":String(preferredSubject||"local service").replace(/"/g,"").trim();
  let intents=["looking for","need","request a quote","where can I find"];
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
   intents=["need digital marketing","need SEO services","looking for marketing agency","need social media manager"];
@@ -402,7 +405,9 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
   intents=["looking for a lawyer","need a chartered accountant","looking for a tax consultant","request a professional service consultation"];
  else if(/event|wedding|photograph|cameraman|decorator|party planner/.test(text))
   intents=["looking for a wedding photographer","need an event decorator","request an event planning quote","looking for a caterer for an event"];
- intents=[...intents,...regionalBuyerIntents(categoryTerm)];
+ // Construction already has explicit English, Hindi and Marathi household-buyer phrases.
+ // Generic "mujhe <category> ka price chahiye" variants were producing irrelevant social posts.
+ if(!constructionIntent)intents=[...intents,...regionalBuyerIntents(categoryTerm)];
  const exclusions="-jobs -careers -vacancies -recruitment -testimonial -completed -portfolio -project-update -inauguration";
  const queries=[];
  const hosts=["site:linkedin.com/posts","site:x.com","site:quora.com","site:bsky.app/profile"];
