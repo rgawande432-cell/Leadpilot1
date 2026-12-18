@@ -297,6 +297,22 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  }
  return [...new Set(queries)];
 }
+/**
+ * Broad recall fallback for the official Bluesky public search API.
+ * Locality is intentionally omitted from the query (not from qualification):
+ * public posts often omit city names, and location evidence is checked later.
+ */
+export function buildBroadBlueskyPostQueries(category, terms = [], services = [], seed = 0, limit = 3) {
+ const generated = buildBlueskyPostQueries(category, "India", terms, services);
+ const queries = [...new Set(generated
+  .map(query => String(query || "").replace(/^India\\s+/i, "").trim())
+  .filter(query => query.length > 0 && query.length <= 180))];
+ if (!queries.length) return [];
+ const start = Math.abs(Math.floor(Number(seed) || 0)) % queries.length;
+ const rotated = [...queries.slice(start), ...queries.slice(0, start)];
+ return rotated.slice(0, Math.max(1, Math.min(Number(limit) || 3, queries.length)));
+}
+
 export function buildPublicPostQueries(category,area,terms=[],services=[]){
  const targets=String(area||"India").split(/[;|]/).map(value=>value.trim()).filter(Boolean);
  const queries=targets.flatMap(target=>buildPublicPostQueriesForArea(category,normalizeSearchArea(target),terms,services));
