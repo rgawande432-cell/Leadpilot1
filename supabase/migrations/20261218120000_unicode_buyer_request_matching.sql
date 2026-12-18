@@ -14,7 +14,7 @@ set search_path to 'public'
 as $function$
   select coalesce(array(
     select distinct lower(term)
-    from regexp_split_to_table(coalesce(p_text, ''), '[[:space:][:punct:][:cntrl:]]+') as terms(term)
+    from regexp_split_to_table(replace(coalesce(p_text, ''), '-', ' '), '[[:space:][:cntrl:]]+') as terms(term)
     where length(term) >= greatest(1, p_min_length)
       and lower(term) <> all(coalesce(p_stopwords, '{}'::text[]))
     limit greatest(1, least(p_limit, 100))
