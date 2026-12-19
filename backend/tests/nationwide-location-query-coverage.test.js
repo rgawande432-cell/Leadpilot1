@@ -28,7 +28,7 @@ test("multi-area public-post queries preserve every explicitly configured locali
   for (const city of ["Pune", "Nashik", "Mumbai"]) {
     assert.ok(queries.some(query => query.startsWith('"'+city+'"')), city + " locality missing");
   }
-  assert.ok(queries.every(query => approvedHost.test(query)));
+  assert.ok(queries.every(query => approvedHost(query)));
   assert.ok(queries.every(query => !/site:(reddit|facebook|instagram)\\.com/i.test(query)));
 });
 
