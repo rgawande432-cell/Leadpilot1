@@ -87,3 +87,29 @@ test("B2C discovery excludes digital marketing agencies but keeps consumer busin
   assert.equal(evaluateB2CDiscoveryEligibility({ category: "Construction services" }).eligible, true);
   assert.equal(evaluateB2CDiscoveryEligibility({ category: "Footwear shop" }).eligible, true);
 });
+
+test("reports bounded SearXNG irrelevant-result counts by domain and engine", () => {
+  const out = buildDiscoveryRunObservability({...base, searchDiagnostics:{
+    rejectedIrrelevantByDomain:{"linkedin.com":807,"x.com":653,"magicbricks.com":143},
+    rejectedIrrelevantByEngine:{bing:12,startpage:3}
+  }});
+  assert.deepEqual(out.rejection_stages.irrelevant_by_domain,{"linkedin.com":807,"x.com":653,"magicbricks.com":143});
+  assert.deepEqual(out.rejection_stages.irrelevant_by_engine,{bing:12,startpage:3});
+});
+test("drops unsafe domain keys and caps domain and engine diagnostics", () => {
+  const out = buildDiscoveryRunObservability({...base, searchDiagnostics:{
+    rejectedIrrelevantByDomain:{"linkedin.com":2,"https://evil.example/path":9,".bad.example":4,"safe.example":999999999},
+    rejectedIrrelevantByEngine:{"bing":4,"bad-engine!":99}
+  }});
+  assert.deepEqual(out.rejection_stages.irrelevant_by_domain,{"linkedin.com":2,"safe.example":10000});
+  assert.deepEqual(out.rejection_stages.irrelevant_by_engine,{bing:4});
+});
+test("domain and engine diagnostics never include queries, URLs, or contact data", () => {
+  const out = JSON.stringify(buildDiscoveryRunObservability({...base, searchDiagnostics:{
+    rejectedIrrelevantByDomain:{"linkedin.com":1,"buyer+919876543210.example":3},
+    rejectedIrrelevantByEngine:{bing:2},
+    privateQuery:"need a builder Baner Pune",
+    sourceUrl:"https://private.example/profile"
+  }}));
+  assert.doesNotMatch(out,/buyer|9876543210|privateQuery|private\\.example|Baner Pune/);
+});
