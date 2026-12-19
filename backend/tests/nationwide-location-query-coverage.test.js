@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildTargetedPublicPostQueries,
   rotateLocationCoverageQueries,
+  scorePublicPostQueryIntent,
 } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 
 const categories = [
