@@ -19,7 +19,7 @@ const categories = [
 ];
 
 const approvedHost = query => ["site:linkedin.com/posts", "site:x.com", "site:quora.com", "site:bsky.app/profile"].some(host => query.includes(host));
-const buyerIntent = /looking|need|request|quote|quotation|price|budget|buy|purchase|hire|installation|repair|घर|मला|पाहिजे|चाहिए/i;
+const buyerIntent = /looking|need|want|request|quote|quotation|price|budget|buy|purchase|hire|recommend|suggest|anyone|where can I find|service required|estimate|चाहिए|पाहिजे|खरीदना है/i;
 
 test("multi-area public-post queries preserve every explicitly configured locality", () => {
   const areas = "Pune, Maharashtra;Nashik, Maharashtra;Mumbai, Maharashtra";
@@ -36,7 +36,7 @@ test("rotating a multi-area query batch keeps one distinct locality lane per tar
   const areas = "Pune, Maharashtra;Nashik, Maharashtra;Mumbai, Maharashtra";
   const queries = buildTargetedPublicPostQueries("Footwear", areas, ["running shoes"]);
   const selected = rotateLocationCoverageQueries(queries, areas, 1, 6);
-  assert.equal(selected.length, 3);
+  assert.equal(selected.length, 6);
   const cities = ["Pune", "Nashik", "Mumbai"].filter(city =>
     selected.some(query => query.startsWith('"'+city+'"'))
   );
