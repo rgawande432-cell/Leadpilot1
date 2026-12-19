@@ -16,6 +16,22 @@ test("verification requires consent, supported method and an evidence note", () 
   assert.match(migration, /v_lead\.consent_at is null[\s\S]*?consent_text/i);
 });
 
+test("verification audit fields reject direct authenticated updates", () => {
+  assert.match(migration, /create or replace function public\.guard_buyer_request_contact_verification_fields\(\)/);
+  assert.match(migration, /before update of contact_verified_at, contact_verification_method, contact_verification_note, contact_verified_by/i);
+  assert.match(migration, /current_user <> 'postgres'/);
+  assert.match(migration, /Contact verification fields can only be changed through the owner verification workflow/);
+});
+
+test("privileged implementation stays in private schema behind an invoker RPC", () => {
+  assert.match(migration, /create schema if not exists private/i);
+  assert.match(migration, /create or replace function private\.mark_buyer_request_lead_contact_verified/i);
+  assert.match(migration, /private\.mark_buyer_request_lead_contact_verified\(uuid,text,text\) owner to postgres/i);
+  assert.match(migration, /create or replace function public\.mark_buyer_request_lead_contact_verified[\s\S]*?security invoker[\s\S]*?select private\.mark_buyer_request_lead_contact_verified/i);
+  assert.match(migration, /revoke all on schema private from public, anon/i);
+  assert.match(migration, /grant usage on schema private to authenticated/i);
+});
+
 test("public and anonymous roles cannot invoke verification", () => {
   assert.match(migration, /revoke all on function public\.mark_buyer_request_lead_contact_verified\(uuid,text,text\) from public/i);
   assert.match(migration, /revoke all on function public\.mark_buyer_request_lead_contact_verified\(uuid,text,text\) from anon/i);
