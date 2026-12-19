@@ -34,7 +34,7 @@ test("worker applies source-backed configured service-area evidence before quali
   const worker = await readFile(new URL("./index.ts", import.meta.url), "utf8");
   assert.match(worker, /parseIndianServiceAreas\(cfg\.area\|\|biz\.location\|\|""\)/);
   assert.match(worker, /matchSourceLocationEvidence.*authorProfileDescription/);
-  assert.match(worker, /enrichBlueskyAuthorProfiles\\(candidates\\)/);
+  assert.ok(worker.includes("enrichBlueskyAuthorProfiles(candidates)"));
   assert.match(worker, /source_location_not_found/);
   assert.match(worker, /heur=classify\(evidence,terms,area,item\.date,false\)/);
   assert.match(worker, /if\(configuredServiceAreas\.length&&!locationEvidence\.matched\)/);
