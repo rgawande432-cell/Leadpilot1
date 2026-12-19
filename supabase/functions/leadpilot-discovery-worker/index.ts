@@ -57,12 +57,31 @@ async function searchBlueskyCustomerPosts(query:string){
    return data.posts.map((post:any)=>{
     const text=String(post?.record?.text||"").trim(),handle=String(post?.author?.handle||"").trim(),uri=String(post?.uri||""),rkey=uri.split("/").pop();
     if(!text||!handle||!rkey)return null;
-    return {title:text.slice(0,300),url:"https://bsky.app/profile/"+encodeURIComponent(handle)+"/post/"+encodeURIComponent(rkey),date:post.record?.createdAt||"",description:text,domain:"bsky.app",provider:"bluesky_public_search",query};
+    return {title:text.slice(0,300),url:"https://bsky.app/profile/"+encodeURIComponent(handle)+"/post/"+encodeURIComponent(rkey),date:post.record?.createdAt||"",description:text,authorHandle:handle,domain:"bsky.app",provider:"bluesky_public_search",query};
    }).filter((x:any)=>!!x);
   }catch(e){errors.push(host+" "+String((e as any)?.message||e));}
   finally{clearTimeout(timer);}
  }
  throw new Error(errors.join(" | ").slice(0,700));
+}
+
+
+async function enrichBlueskyAuthorProfiles(items:any[]){
+ const handles=[...new Set(items.filter((item:any)=>item.provider==="bluesky_public_search").map((item:any)=>String(item.authorHandle||"").trim()).filter(Boolean))].slice(0,25);
+ if(!handles.length)return;
+ for(const host of ["https://public.api.bsky.app","https://api.bsky.app"]){
+  const endpoint=new URL(host+"/xrpc/app.bsky.actor.getProfiles");
+  for(const handle of handles)endpoint.searchParams.append("actors",handle);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
+  try{
+   const response=await fetch(endpoint.toString(),{method:"GET",headers:{"Accept":"application/json","User-Agent":"UrbanLeadsAI/1.0 (+https://urbanbuying.com)"},signal:controller.signal});
+   if(!response.ok)continue;
+   const data=await response.json();if(!Array.isArray(data?.profiles))continue;
+   const descriptions=new Map(data.profiles.map((profile:any)=>[String(profile?.handle||"").toLowerCase(),String(profile?.description||"").slice(0,500)]));
+   for(const item of items){const description=descriptions.get(String(item.authorHandle||"").toLowerCase());if(description)item.authorProfileDescription=description;}
+   return;
+  }catch{}finally{clearTimeout(timer);}
+ }
 }
 
 async function aiAnalyze(items:any[],business:any,area:string){
@@ -257,6 +276,8 @@ Deno.serve(async(req)=>{
    if(rawRows.length){const rawSave=await admin.from("ai_discovery_search_results").upsert(rawRows,{onConflict:"business_id,url,job_id"});if(rawSave.error)providerErrors.push("raw search save failed: "+rawSave.error.message);else rawSearchSaved=rawRows.length;}
    const candidateDedupe=deduplicatePublicPostCandidates(all);
    const candidates=candidateDedupe.items.slice(0,60);
+   // Keep author bios separate from post text so they cannot add buyer-intent evidence.
+   await enrichBlueskyAuthorProfiles(candidates);
    // Separate provider transport success from useful, fresh customer-post yield.
    const providerYieldStats=(providerKey:string)=>{
     const providerCandidates=candidates.filter((item:any)=>item.provider===providerKey);
@@ -317,7 +338,7 @@ Deno.serve(async(req)=>{
    for(let i=0;i<candidates.length;i++){
     const item=candidates[i],evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000),heur=classify(evidence,terms,area,item.date,false),aiItem=ai?.find((x:any)=>Number(x.id)===i);
     const intent=heur.intent,heuristicScore=Math.round(Math.max(0,Math.min(100,heur.score))),matched=heur.matched;
-    const locationEvidence=matchSourceLocationEvidence([item.title,item.description].filter(Boolean).join(" "),configuredServiceAreas);
+    const locationEvidence=matchSourceLocationEvidence([item.title,item.description].filter(Boolean).join(" "),configuredServiceAreas,item.authorProfileDescription||"");
     // AI enrichment is conservative: it may lower a heuristic score, never promote a weak signal.
     const aiRelevance=Number(aiItem?.relevance_score);
     const qualificationScore=Number.isFinite(aiRelevance)?Math.min(heuristicScore,Math.max(0,Math.min(100,Math.round(aiRelevance)))):heuristicScore;
