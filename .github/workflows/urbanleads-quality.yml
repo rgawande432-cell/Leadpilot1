@@ -81,6 +81,10 @@ jobs:
         run: node --test supabase/functions/leadpilot-discovery-worker/source-health-policy.test.js
       - name: Run opportunity radar locality evidence tests
         run: node --test supabase/functions/leadpilot-discovery-worker/opportunity-radar-evidence-policy.test.js
+      - name: Run Pune locality evidence boundary tests
+        run: node --test backend/tests/location-evidence-boundaries.test.js
+      - name: Run strict public-intent city evidence tests
+        run: deno test supabase/functions/public-intent-search/area-evidence.test.ts
       - name: Run additional buyer query coverage tests
         run: node --test backend/tests/additional-buyer-query-policy.test.js
       - name: Run SearXNG provider reliability and retry tests
