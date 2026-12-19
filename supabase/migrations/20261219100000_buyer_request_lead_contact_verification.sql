@@ -6,14 +6,49 @@ alter table public.leads
   add column if not exists contact_verification_note text,
   add column if not exists contact_verified_by uuid references auth.users(id);
 
-create or replace function public.mark_buyer_request_lead_contact_verified(
+-- Protect the audit columns even though authenticated owners have table-level
+-- UPDATE permission for other CRM fields. Only the private, owner-checked RPC
+-- (owned by postgres) can write these four columns.
+create or replace function public.guard_buyer_request_contact_verification_fields()
+returns trigger
+language plpgsql
+security invoker
+set search_path = pg_catalog
+as $guard$
+begin
+  if current_user <> 'postgres' then
+    if new.contact_verified_at is distinct from old.contact_verified_at
+       or new.contact_verification_method is distinct from old.contact_verification_method
+       or new.contact_verification_note is distinct from old.contact_verification_note
+       or new.contact_verified_by is distinct from old.contact_verified_by then
+      raise exception 'Contact verification fields can only be changed through the owner verification workflow';
+    end if;
+  end if;
+  return new;
+end
+$guard$;
+
+drop trigger if exists guard_buyer_request_contact_verification_fields on public.leads;
+create trigger guard_buyer_request_contact_verification_fields
+before update of contact_verified_at, contact_verification_method, contact_verification_note, contact_verified_by
+on public.leads
+for each row execute function public.guard_buyer_request_contact_verification_fields();
+
+-- Keep the SECURITY DEFINER implementation in a non-exposed schema. The
+-- public RPC below is SECURITY INVOKER and delegates to this fully checked
+-- function. Do not expose the private schema through the Supabase API.
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+
+create or replace function private.mark_buyer_request_lead_contact_verified(
   p_lead_id uuid,
   p_method text,
   p_note text
 ) returns uuid
 language plpgsql
-security invoker
-set search_path = public, pg_temp
+security definer
+set search_path = pg_catalog, public, auth, pg_temp
 as $function$
 declare
   v_lead public.leads%rowtype;
@@ -66,10 +101,23 @@ begin
   return p_lead_id;
 end
 $function$;
+alter function private.mark_buyer_request_lead_contact_verified(uuid,text,text) owner to postgres;
+revoke all on function private.mark_buyer_request_lead_contact_verified(uuid,text,text) from public, anon;
+grant execute on function private.mark_buyer_request_lead_contact_verified(uuid,text,text) to authenticated;
 
-revoke all on function public.mark_buyer_request_lead_contact_verified(uuid,text,text) from public;
-revoke all on function public.mark_buyer_request_lead_contact_verified(uuid,text,text) from anon;
+create or replace function public.mark_buyer_request_lead_contact_verified(
+  p_lead_id uuid,
+  p_method text,
+  p_note text
+) returns uuid
+language sql
+security invoker
+set search_path = pg_catalog, public, private, pg_temp
+as $wrapper$
+  select private.mark_buyer_request_lead_contact_verified(p_lead_id, p_method, p_note);
+$wrapper$;
+revoke all on function public.mark_buyer_request_lead_contact_verified(uuid,text,text) from public, anon;
 grant execute on function public.mark_buyer_request_lead_contact_verified(uuid,text,text) to authenticated;
 
 comment on function public.mark_buyer_request_lead_contact_verified(uuid,text,text) is
-'Owner-attested contact verification for consented UrbanLeads Buyer Request leads. Not OTP verification; requires actual buyer contact and a human evidence note.';
+'Owner-attested contact verification for consented UrbanLeads Buyer Request leads. Not OTP verification; requires actual buyer contact and a human evidence note. Direct writes to verification audit fields are blocked by a trigger.';
