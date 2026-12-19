@@ -40,3 +40,12 @@ test("CRM loads and displays owner verification state for buyer-request leads", 
   assert.match(html, /mark_buyer_request_lead_contact_verified/);
   assert.match(html, /Verification evidence \(10–500 characters\)/);
 });
+
+test("dashboard separates consented buyer requests from owner-verified contacts", () => {
+  assert.match(html, /Consented buyer requests/);
+  assert.match(html, /Awaiting owner contact verification/);
+  assert.match(html, /Owner-verified buyer contacts/);
+  assert.match(html, /l\.source==='UrbanLeads Buyer Request'&&l\.consent_at/);
+  assert.match(html, /l\.contact_verified_at&&l\.contact_verification_method&&l\.contact_verification_note&&l\.contact_verified_by/);
+  assert.match(html, /not OTP or purchase reconfirmation/i);
+});
