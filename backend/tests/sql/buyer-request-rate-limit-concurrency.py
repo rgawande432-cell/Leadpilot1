@@ -107,7 +107,23 @@ def main():
             "select count(*) from public.urbanleads_buyer_requests where contact_hash=%s",
             (contact,),
         ).fetchone()[0]
-        assert request_count == 0, "no-match request rows should not be retained"
+        assert request_count == 1, "consented no-match request must remain pending for retry matching"
+        retained = conn.execute(
+            """select id, consent_at, consent_text, matched_business_count
+               from public.urbanleads_buyer_requests where contact_hash=%s""",
+            (contact,),
+        ).fetchone()
+        assert retained is not None and retained[1] is not None and retained[2], (
+            "pending request must retain explicit consent evidence"
+        )
+        assert retained[3] == 0, "unmatched request must remain at zero business matches"
+        accepted_response = next(r for r in accepted if r.get("success"))
+        assert accepted_response.get("request_id") == str(retained[0]), (
+            "accepted pending response must return the retained request id"
+        )
+        assert accepted_response.get("pending_match") is True, (
+            "accepted unmatched request must be marked pending_match"
+        )
 
     # A retry of the accepted dedupe key remains a duplicate even at the limit.
     duplicate = call_request(payload(contact, f"concurrent-attempt-{accepted_attempt}"))
@@ -121,10 +137,15 @@ def main():
     independent_retry = call_request(payload(other_contact, "independent-contact-attempt"))
     assert independent_retry.get("duplicate") is True, f"unmatched retry should be idempotent: {independent_retry}"
     with psycopg.connect(DB) as conn:
-        assert conn.execute(
-            "select count(*) from public.urbanleads_buyer_requests where contact_hash=%s",
+        retained_other = conn.execute(
+            """select consent_at, consent_text, matched_business_count
+               from public.urbanleads_buyer_requests where contact_hash=%s""",
             (other_contact,),
-        ).fetchone()[0] == 0, "unmatched buyer request must not retain contact details"
+        ).fetchone()
+        assert retained_other is not None and retained_other[0] is not None and retained_other[1], (
+            "independent consented unmatched request must be retained for retry matching"
+        )
+        assert retained_other[2] == 0, "unmatched request must not be marked as matched"
 
     # Hash-only retention cleanup deletes rows older than 48 hours.
     old_hash, old_key = digest("old-contact"), digest("old-attempt")
