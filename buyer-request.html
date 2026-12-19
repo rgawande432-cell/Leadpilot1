@@ -42,7 +42,8 @@
 <div class="field"><label for="timeline">When do you need it? (optional)</label><input id="timeline" name="timeline" maxlength="120" placeholder="e.g. This week"></div>
 <div class="field"><label for="name">Your name *</label><input id="name" name="name" maxlength="100" required autocomplete="name"></div>
 <div class="field"><label for="phone">Mobile number</label><input id="phone" name="phone" maxlength="24" autocomplete="tel" inputmode="tel" placeholder="+91"></div>
-<div class="field full"><label for="email">Email (if no mobile number)</label><input id="email" name="email" type="email" maxlength="254" autocomplete="email"></div>
+<div class="field"><label for="preferred_contact_method">How should businesses contact you?</label><select id="preferred_contact_method" name="preferred_contact_method"><option value="no_preference" selected>No preference</option><option value="phone_call">Phone call</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option></select></div>
+<div class="field"><label for="email">Email (if no mobile number)</label><input id="email" name="email" type="email" maxlength="254" autocomplete="email"></div>
 </div>
 <label class="consent"><input id="consent" type="checkbox" required><span>I agree that UrbanLeads may share this requirement and my contact details with up to five relevant local businesses that have opted in to receive enquiries, only so they can respond to this request. *</span></label>
 <div class="trap" aria-hidden="true"><label>Leave this field empty<input id="website_check" tabindex="-1" autocomplete="off"></label></div>
@@ -67,7 +68,7 @@ form.addEventListener('submit',async event=>{
   budget:document.getElementById('budget').value.trim(),
   timeline:document.getElementById('timeline').value.trim(),
   customer_name:document.getElementById('name').value.trim(),
-  phone,email,consent:true,
+  phone,email,preferred_contact_method:document.getElementById('preferred_contact_method').value,consent:true,
   website_check:document.getElementById('website_check').value
  };
  btn.disabled=true;btn.textContent='Finding relevant businesses…';notice.className='notice';
