@@ -33,7 +33,8 @@ test("worker applies source-backed configured service-area evidence before quali
   const { readFile } = await import("node:fs/promises");
   const worker = await readFile(new URL("./index.ts", import.meta.url), "utf8");
   assert.match(worker, /parseIndianServiceAreas\(cfg\.area\|\|biz\.location\|\|""\)/);
-  assert.match(worker, /matchSourceLocationEvidence\(\[item\.title,item\.description\]/);
+  assert.match(worker, /matchSourceLocationEvidence.*authorProfileDescription/);
+  assert.match(worker, /enrichBlueskyAuthorProfiles\\(candidates\\)/);
   assert.match(worker, /source_location_not_found/);
   assert.match(worker, /heur=classify\(evidence,terms,area,item\.date,false\)/);
   assert.match(worker, /if\(configuredServiceAreas\.length&&!locationEvidence\.matched\)/);
@@ -218,4 +219,17 @@ Deno.test("recognizes Hindi, Marathi, and regional-script aliases for 25 Indian 
   checks++;
  }
  if (checks !== 25) throw new Error("Expected 25 regional city alias checks, received " + checks);
+});
+
+Deno.test("uses explicit author profile bio as separately labelled locality evidence", () => {
+ const result=matchSourceLocationEvidence("Need a contractor for my house.",["Pune, Maharashtra"],"Pune-based homeowner");
+ if(!result.matched||result.matches[0]?.evidence!=="author_profile_bio_city") throw new Error("Author profile locality evidence not labelled: "+JSON.stringify(result));
+});
+Deno.test("does not accept city substrings in author profile bios", () => {
+ const result=matchSourceLocationEvidence("Need a contractor for my house.",["Pune, Maharashtra"],"Puneet based elsewhere");
+ if(result.matched) throw new Error("Embedded city substring in author bio was accepted");
+});
+Deno.test("post locality evidence takes precedence over profile bio evidence", () => {
+ const result=matchSourceLocationEvidence("Need a contractor in Pune.",["Pune, Maharashtra"],"Mumbai-based");
+ if(!result.matched||result.matches[0]?.evidence!=="source_text_exact_city") throw new Error("Post evidence should take precedence");
 });
