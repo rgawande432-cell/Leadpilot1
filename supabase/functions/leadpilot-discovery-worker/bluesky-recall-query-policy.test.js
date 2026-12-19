@@ -32,7 +32,5 @@ test("property recall does not change qualification state", () => {
   if (!queries.some(query => /looking to buy|need a 2bhk|want to buy/i.test(query))) {
     throw new Error("Buyer-intent recall lane missing");
   }
-  if (Object.keys(queries).some(key => ["qualified", "score", "lead"].includes(key))) {
-    throw new Error("Recall policy unexpectedly emits qualification state");
-  }
+  if (!Array.isArray(queries)) throw new Error("Recall policy must return query strings only, not qualification records");
 });
