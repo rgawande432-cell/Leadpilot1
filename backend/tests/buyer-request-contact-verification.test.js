@@ -33,8 +33,7 @@ test("privileged implementation stays in private schema behind an invoker RPC", 
 });
 
 test("public and anonymous roles cannot invoke verification", () => {
-  assert.match(migration, /revoke all on function public\.mark_buyer_request_lead_contact_verified\(uuid,text,text\) from public/i);
-  assert.match(migration, /revoke all on function public\.mark_buyer_request_lead_contact_verified\(uuid,text,text\) from anon/i);
+  assert.match(migration, /revoke all on function public\.mark_buyer_request_lead_contact_verified\(uuid,text,text\) from public, anon/i);
   assert.match(migration, /grant execute on function public\.mark_buyer_request_lead_contact_verified\(uuid,text,text\) to authenticated/i);
 });
 
