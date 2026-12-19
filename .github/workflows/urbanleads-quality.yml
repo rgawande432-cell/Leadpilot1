@@ -12,7 +12,7 @@ on:
       - "supabase/functions/**"
       - ".github/workflows/urbanleads-quality.yml"
   pull_request:
-    branches: [main, urbanleads/consolidated-development, urbanleads-batch1-location-qualification, fix/retain-pending-buyer-requests]
+    branches: [main, urbanleads/consolidated-development, urbanleads-batch1-location-qualification, fix/retain-pending-buyer-requests, feat/owner-verified-buyer-request-leads]
     paths:
       - "index.html"
       - "buyer-request.html"
