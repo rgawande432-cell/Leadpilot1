@@ -18,7 +18,7 @@ const categories = [
   ["Tuition classes", ["home tutor", "coaching"]],
 ];
 
-const approvedHost = /site:(linkedin\\.com\\/posts|x\\.com|quora\\.com|bsky\\.app\\/profile)/i;
+const approvedHost = query => ["site:linkedin.com/posts", "site:x.com", "site:quora.com", "site:bsky.app/profile"].some(host => query.includes(host));
 const buyerIntent = /looking|need|request|quote|quotation|price|budget|buy|purchase|hire|installation|repair|घर|मला|पाहिजे|चाहिए/i;
 
 test("multi-area public-post queries preserve every explicitly configured locality", () => {
@@ -29,7 +29,7 @@ test("multi-area public-post queries preserve every explicitly configured locali
     assert.ok(queries.some(query => query.startsWith('"'+city+'"')), city + " locality missing");
   }
   assert.ok(queries.every(query => approvedHost(query)));
-  assert.ok(queries.every(query => !/site:(reddit|facebook|instagram)\\.com/i.test(query)));
+  assert.ok(queries.every(query => !["site:reddit.com", "site:facebook.com", "site:instagram.com"].some(host => query.includes(host))));
 });
 
 test("rotating a multi-area query batch keeps one distinct locality lane per target", () => {
@@ -54,8 +54,8 @@ test("100 category-by-rotation cases retain buyer intent and approved host scopi
       assert.ok(selected.length > 0, category + " seed " + seed + " returned no query");
       assert.ok(selected.every(query => query.startsWith('"Pune"')));
       assert.ok(selected.every(query => buyerIntent.test(query)), category + " seed " + seed + " lost buyer intent");
-      assert.ok(selected.every(query => approvedHost.test(query)));
-      assert.ok(selected.every(query => !/site:(reddit|facebook|instagram)\\.com/i.test(query)));
+      assert.ok(selected.every(query => approvedHost(query)));
+      assert.ok(selected.every(query => !["site:reddit.com", "site:facebook.com", "site:instagram.com"].some(host => query.includes(host))));
       cases += 1;
     }
   }
