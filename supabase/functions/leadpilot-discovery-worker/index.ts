@@ -256,7 +256,8 @@ Deno.serve(async(req)=>{
    let savedCount=0,explicitCount=0,questionCount=0,newCount=0,prospectsCreated=0;
    // Prepare eligible records, then duplicate-check and write in batches instead of serial DB round-trips.
    const eligible:any[]=[];
-   const qualificationRejectionCounts:Record<string,number>={};\n   const qualificationRejectionSamples:any[]=[];
+   const qualificationRejectionCounts:Record<string,number>={};
+   const qualificationRejectionSamples:any[]=[];
    for(let i=0;i<candidates.length;i++){
     const item=candidates[i],evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000),heur=classify(evidence,terms,area,item.date,false),aiItem=ai?.find((x:any)=>Number(x.id)===i);
     const intent=heur.intent,heuristicScore=Math.round(Math.max(0,Math.min(100,heur.score))),matched=heur.matched;
