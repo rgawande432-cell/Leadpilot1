@@ -20,11 +20,15 @@ LeadPilot is a local-business enquiry and organic prospecting workspace. It keep
 
 ## External source/API setup
 
-In Supabase Dashboard → Edge Functions → Secrets (do not paste secrets in chat or commit them):
+The currently approved free-first discovery path uses the self-hosted SearXNG gateway on Render and the public Bluesky search API. These are configured through the central `ai_discovery_sources` registry; the scheduled worker does not use Brave as its active provider. Search hits remain unverified research candidates until buyer intent, locality, freshness and other qualification checks pass. They are not CRM leads.
 
-- `BRAVE_SEARCH_API_KEY`: public-web candidates and scheduled external search.
-- `OPENAI_API_KEY`: real AI content generation.
-- Optional `OPENAI_MODEL`: model enabled for that API key. Default: `gpt-6.2-astra`.
+Optional provider/API configuration:
+
+- `OPENAI_API_KEY`: enables API-backed content generation. Without it, Content Studio uses clearly labelled local templates.
+- `OPENAI_MODEL`: optional model override for Content Studio (the function's fallback is `gpt-6-luna`). The discovery worker's optional AI enrichment requires both `OPENAI_API_KEY` and `OPENAI_MODEL`; otherwise it continues with deterministic qualification logic.
+- Tavily and Brave are not active discovery providers in the current free-first worker configuration. Do not add their keys or enable them without separately reviewing provider terms, permissions and costs.
+
+Set secrets only in Supabase Dashboard → Edge Functions → Secrets. Never paste secrets in chat or commit them.
 
 Facebook/Instagram, Google Business Profile and WhatsApp are not connected. They require authorized platform credentials and applicable terms/consent review. They are not marked live.
 
