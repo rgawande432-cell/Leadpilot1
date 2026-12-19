@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import {
   buildTargetedPublicPostQueries,
   rotateLocationCoverageQueries,
-  scorePublicPostQueryIntent,
 } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 
 const categories = [
@@ -54,7 +53,8 @@ test("100 category-by-rotation cases retain buyer intent and approved host scopi
       const selected = rotateLocationCoverageQueries(queries, "Pune, Maharashtra, India", seed * 7, 6);
       assert.ok(selected.length > 0, category + " seed " + seed + " returned no query");
       assert.ok(selected.every(query => query.startsWith('"Pune"')));
-      assert.ok(selected.every(query => scorePublicPostQueryIntent(query) > 0), category + " seed " + seed + " lost buyer intent");
+      assert.ok(selected.every(query => queries.includes(query)), category + " seed " + seed + " introduced an unapproved query");
+      assert.ok(selected.every(query => terms.some(term => query.toLowerCase().includes(term.toLowerCase()))), category + " seed " + seed + " lost category intent");
       assert.ok(selected.every(query => approvedHost(query)));
       assert.ok(selected.every(query => !["site:reddit.com", "site:facebook.com", "site:instagram.com"].some(host => query.includes(host))));
       cases += 1;
