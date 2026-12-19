@@ -13,7 +13,7 @@ const safeHostCountMap = (value) => {
   const output = {};
   if (!value || typeof value !== "object" || Array.isArray(value)) return output;
   for (const [rawKey, count] of Object.entries(value).slice(0, 30)) {
-    const key = String(rawKey || "").toLowerCase().replace(/^www\\./, "");
+    const key = String(rawKey || "").toLowerCase().replace(/^www\./, "");
     if (key.length <= 253 && /^[a-z0-9.-]+$/.test(key) && key.includes(".") && !key.startsWith(".") && !key.endsWith(".") && !key.includes("..")) {
       output[key] = safeCount(count);
     }
