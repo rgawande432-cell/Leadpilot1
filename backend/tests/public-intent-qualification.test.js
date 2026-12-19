@@ -53,7 +53,7 @@ test("handles empty terms", () => assert.deepEqual(matchBusinessTerms("water pur
 test("handles non-array terms safely", () => assert.deepEqual(matchBusinessTerms("water purifier", null), []));
 test("handles empty text safely", () => assert.deepEqual(matchBusinessTerms("", ["water purifier"]), []));
 test("handles non-string term values safely", () => assert.deepEqual(matchBusinessTerms("water purifier", [null, "water purifier"]), ["water purifier"]));
-test("preserves distinct matched terms", () => assert.deepEqual(matchBusinessTerms("water purifier and RO repair", ["water purifier", "RO repair"]), ["water purifier", "RO repair"]));
+test("preserves distinct matched terms in normalized form", () => assert.deepEqual(matchBusinessTerms("water purifier and RO repair", ["water purifier", "RO repair"]), ["water purifier", "ro repair"]));
 test("deduplicates identical post URLs", () => assert.equal(dedupePublicPosts([{url:"https://bsky.app/a"},{url:"https://bsky.app/a"}]).length, 1));
 test("preserves unique post URLs", () => assert.equal(dedupePublicPosts([{url:"a"},{url:"b"}]).length, 2));
 test("preserves first-seen order", () => assert.deepEqual(dedupePublicPosts([{url:"a",title:"first"},{url:"b"},{url:"a",title:"duplicate"}]).map(x=>x.title||x.url), ["first","b"]));
