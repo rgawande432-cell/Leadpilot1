@@ -1,0 +1,31 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const migration = readFileSync(new URL("../../supabase/migrations/20261219100000_buyer_request_lead_contact_verification.sql", import.meta.url), "utf8");
+
+test("buyer-request verification is owner-authenticated and source-scoped", () => {
+  assert.match(migration, /if auth\.uid\(\) is null then[\s\S]*?Authentication required/i);
+  assert.match(migration, /source = 'UrbanLeads Buyer Request'/);
+  assert.match(migration, /owner_user_id[\s\S]*?is distinct from auth\.uid\(\)/i);
+});
+
+test("verification requires consent, supported method and an evidence note", () => {
+  assert.match(migration, /p_method not in \('phone_call','email_reply','customer_form','other'\)/);
+  assert.match(migration, /length\(btrim\(p_note\)\) < 10/);
+  assert.match(migration, /v_lead\.consent_at is null[\s\S]*?consent_text/i);
+});
+
+test("public and anonymous roles cannot invoke verification", () => {
+  assert.match(migration, /revoke all on function public\.mark_buyer_request_lead_contact_verified\(uuid,text,text\) from public/i);
+  assert.match(migration, /revoke all on function public\.mark_buyer_request_lead_contact_verified\(uuid,text,text\) from anon/i);
+  assert.match(migration, /grant execute on function public\.mark_buyer_request_lead_contact_verified\(uuid,text,text\) to authenticated/i);
+});
+
+test("verification is auditable and explicitly not represented as OTP", () => {
+  assert.match(migration, /contact_verified_at/);
+  assert.match(migration, /contact_verification_method/);
+  assert.match(migration, /contact_verification_note/);
+  assert.match(migration, /contact_verified_by/);
+  assert.match(migration, /Not OTP verification/i);
+});
