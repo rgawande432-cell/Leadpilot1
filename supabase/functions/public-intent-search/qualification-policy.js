@@ -33,25 +33,59 @@ export function evaluatePublicIntentCandidate({ post = {}, text = "", matched = 
   return { eligible, fresh: freshnessReason === "fresh", freshness_reason: freshnessReason, buyer_supply: buyerSupply || buyerProcurement, seller_or_procurement: seller || labourProcurement, review_reason: reviewReason };
 }
 
-/** Match a full service phrase or all meaningful words; never qualify on one stray token. */
+/** Normalize text consistently without losing Indian-language letters or short product acronyms. */
+export function normalizeBusinessSearchText(value = "") {
+  return String(value ?? "").normalize("NFC").toLocaleLowerCase("en-IN")
+    .replace(/[\p{Z}\s]+/gu, " ").trim();
+}
+
+function businessSearchTokens(value = "") {
+  return normalizeBusinessSearchText(value).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+}
+
+/** Match complete words (including short terms such as AC/RO), never arbitrary substrings. */
 export function matchBusinessTerms(text = "", terms = []) {
-  const haystack = String(text || "").toLowerCase().replace(/\s+/g, " ").trim();
-  const tokens = new Set(haystack.split(/[^a-z0-9]+/).filter(Boolean));
-  return [...new Set((Array.isArray(terms) ? terms : []).map(v => String(v || "").toLowerCase().replace(/\s+/g, " ").trim()).filter(Boolean))]
-    .filter(term => {
-      if (haystack.includes(term)) return true;
-      const words = term.split(/[^a-z0-9]+/).filter(word => word.length >= 3);
-      return words.length > 0 && words.every(word => tokens.has(word));
-    });
+  const textTokens = new Set(businessSearchTokens(text));
+  const normalizedTerms = [...new Set((Array.isArray(terms) ? terms : [])
+    .filter(value => typeof value === "string" || typeof value === "number")
+    .map(value => normalizeBusinessSearchText(value))
+    .filter(Boolean))];
+  return normalizedTerms.filter(term => {
+    const termTokens = businessSearchTokens(term);
+    return termTokens.length > 0 && termTokens.every(token => textTokens.has(token));
+  });
+}
+
+/** Canonicalize URL variants so tracking parameters/fragments do not inflate public-post counts. */
+export function canonicalizePublicPostUrl(value = "") {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  try {
+    const url = new URL(raw);
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return "";
+    url.hostname = url.hostname.toLowerCase().replace(/^www\./, "");
+    url.hash = "";
+    for (const key of [...url.searchParams.keys()]) {
+      if (/^(?:utm_.+|fbclid|gclid|dclid|mc_cid|mc_eid|ref|ref_src|source)$/i.test(key)) {
+        url.searchParams.delete(key);
+      }
+    }
+    url.searchParams.sort();
+    if (url.pathname.length > 1) url.pathname = url.pathname.replace(/\/+$/, "");
+    return url.toString();
+  } catch {
+    // Keep legacy opaque test/provider identifiers stable; public URL policy runs before this helper.
+    return raw;
+  }
 }
 
 /** Deduplicate repeated provider hits by canonical URL while preserving first-seen order. */
 export function dedupePublicPosts(posts = []) {
   const seen = new Set();
   return (Array.isArray(posts) ? posts : []).filter(post => {
-    const url = String(post?.url || "").trim();
-    if (!url || seen.has(url)) return false;
-    seen.add(url);
+    const key = canonicalizePublicPostUrl(post?.url);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
     return true;
   });
 }
