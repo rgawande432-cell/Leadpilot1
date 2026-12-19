@@ -22,7 +22,26 @@ export function buildBlueskyRecallQueries(category, terms = [], services = []) {
     "want to buy " + subject,
   ];
 
-  if (/construct|builder|contractor|civil|house|home building|renovat/.test(context)) {
+  if (/real estate|property sales|property developer|residential real estate|flats?|apartments?|2bhk|3bhk/.test(context)) {
+    // Public-post recall should ask for residential purchase demand, not generic
+    // "real estate" research or developer/seller promotions. Locality evidence
+    // remains a separate mandatory downstream qualification gate.
+    queries = [
+      "looking to buy a flat",
+      "need a 2BHK flat",
+      "want to buy an apartment",
+      "looking for a resale flat",
+      "need a flat within my budget",
+      "request a property viewing",
+      "ghar kharidna hai",
+      "flat kharedi karaycha aahe",
+      "ghar ghaycha aahe",
+      "मुझे फ्लैट खरीदना है",
+      "मुझे 2BHK चाहिए",
+      "मला फ्लॅट घ्यायचा आहे",
+      "घर खरेदी करायचे आहे",
+    ];
+  } else if (/construct|builder|contractor|civil|house|home building|renovat/.test(context)) {
     queries = [
       "need builder",
       "need contractor",
