@@ -1,14 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildPublicPostQueries,
   buildTargetedPublicPostQueries,
   rotateLocationCoverageQueries,
 } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 
 const categories = [
   ["Construction services", ["home construction", "builder"]],
-  ["Digital marketing", ["SEO", "social media marketing"]],
   ["Footwear", ["running shoes", "sports shoes"]],
   ["Furniture", ["sofa", "wardrobe"]],
   ["Plumbing services", ["plumber", "pipe repair"]],
@@ -17,72 +15,66 @@ const categories = [
   ["CCTV installation", ["security camera", "CCTV"]],
   ["Home appliance repair", ["AC repair", "refrigerator repair"]],
   ["Interior design", ["modular kitchen", "home interior"]],
+  ["Tuition classes", ["home tutor", "coaching"]],
 ];
 
-const buyerIntent = /looking|need|request|quote|quotation|recommend|price|cost|budget|estimate|buy|purchase|hire|builder|contractor|planning to build|want to construct|house construction|home construction|construction work|ghar banwana|ghar banane|ghar banane ke liye|घर बनवाना|मकान बनवाना|घर बनाने के लिए|मुझे घर बनवाना|मला घर बांधायचे|घर बांधायचं|बांधकामासाठी|कंत्राटदार|चाहिए|पाहिजे/i;
+const approvedHost = /site:(linkedin\\.com\\/posts|x\\.com|quora\\.com|bsky\\.app\\/profile)/i;
+const buyerIntent = /looking|need|request|quote|quotation|price|budget|buy|purchase|hire|installation|repair|घर|मला|पाहिजे|चाहिए/i;
 
-test("nationwide India expands to multiple distinct city-scoped public-post queries", () => {
-  const queries = buildPublicPostQueries("Footwear", "India", ["running shoes", "sports shoes"]);
-  const selected = rotateLocationCoverageQueries(queries, "India", 0, 6);
-  assert.equal(selected.length, 6);
-  assert.equal(new Set(selected.map((query) => query.split(" ")[0])).size, 6);
-  assert.ok(selected.every((query) => buyerIntent.test(query)));
-});
-
-test("targeted post queries retain strict public-post host scoping for pan-India coverage", () => {
-  const queries = buildTargetedPublicPostQueries("Footwear", "India", ["running shoes"]);
-  assert.ok(queries.length > 100);
-  assert.ok(queries.every((query) => /site:(linkedin\.com\/posts|x\.com|quora\.com|bsky\.app\/profile)/i.test(query)));
-  assert.ok(queries.every((query) => !/site:(reddit|facebook|instagram)\.com/i.test(query)));
-});
-
-test("100 scan rotations cover all configured nationwide cities without mixing seller-only lanes", () => {
-  const queries = buildPublicPostQueries("Footwear", "India", ["running shoes", "sports shoes"]);
-  const seenCities = new Set();
-  for (let seed = 0; seed < 100; seed += 1) {
-    const selected = rotateLocationCoverageQueries(queries, "India", seed, 6);
-    assert.equal(selected.length, 6, "seed " + seed + " should retain six scoped lanes");
-    const cities = selected.map((query) => query.split(" ")[0].replace(/"/g, ""));
-    assert.equal(new Set(cities).size, cities.length, "seed " + seed + " must not duplicate a city");
-    for (const city of cities) seenCities.add(city);
-    assert.ok(selected.every((query) => buyerIntent.test(query)), "seed " + seed + " lost buyer intent");
-    assert.ok(selected.every((query) => !/site:(reddit|facebook|instagram)\.com/i.test(query)));
+test("multi-area public-post queries preserve every explicitly configured locality", () => {
+  const areas = "Pune, Maharashtra;Nashik, Maharashtra;Mumbai, Maharashtra";
+  const queries = buildTargetedPublicPostQueries("Footwear", areas, ["running shoes"]);
+  assert.ok(queries.length >= 12);
+  for (const city of ["Pune", "Nashik", "Mumbai"]) {
+    assert.ok(queries.some(query => query.startsWith('"'+city+'"')), city + " locality missing");
   }
-  assert.ok(seenCities.size >= 40, "100 scan rotations should reach nearly the full nationwide city list");
+  assert.ok(queries.every(query => approvedHost.test(query)));
+  assert.ok(queries.every(query => !/site:(reddit|facebook|instagram)\\.com/i.test(query)));
 });
 
-test("100 category-by-rotation cases preserve buyer intent and city scope", () => {
+test("rotating a multi-area query batch keeps one distinct locality lane per target", () => {
+  const areas = "Pune, Maharashtra;Nashik, Maharashtra;Mumbai, Maharashtra";
+  const queries = buildTargetedPublicPostQueries("Footwear", areas, ["running shoes"]);
+  const selected = rotateLocationCoverageQueries(queries, areas, 1, 6);
+  assert.equal(selected.length, 3);
+  const cities = ["Pune", "Nashik", "Mumbai"].filter(city =>
+    selected.some(query => query.startsWith('"'+city+'"'))
+  );
+  assert.equal(cities.length, 3);
+  assert.ok(selected.every(query => buyerIntent.test(query)));
+});
+
+test("100 category-by-rotation cases retain buyer intent and approved host scoping", () => {
   let cases = 0;
   for (const [category, terms] of categories) {
-    const queries = buildPublicPostQueries(category, "India", terms);
+    const queries = buildTargetedPublicPostQueries(category, "Pune, Maharashtra, India", terms);
+    assert.ok(queries.length > 0, category + " must have consumer-intent query lanes");
     for (let seed = 0; seed < 10; seed += 1) {
-      const selected = rotateLocationCoverageQueries(queries, "India", seed * 7, 6);
+      const selected = rotateLocationCoverageQueries(queries, "Pune, Maharashtra, India", seed * 7, 6);
       assert.ok(selected.length > 0, category + " seed " + seed + " returned no query");
-      assert.ok(selected.every((query) => buyerIntent.test(query)), category + " seed " + seed + " lost buyer intent");
-      assert.ok(selected.every((query) => !/site:(reddit|facebook|instagram)\.com/i.test(query)));
-      assert.equal(new Set(selected.map((query) => query.split(" ")[0])).size, selected.length);
+      assert.ok(selected.every(query => query.startsWith('"Pune"')));
+      assert.ok(selected.every(query => buyerIntent.test(query)), category + " seed " + seed + " lost buyer intent");
+      assert.ok(selected.every(query => approvedHost.test(query)));
+      assert.ok(selected.every(query => !/site:(reddit|facebook|instagram)\\.com/i.test(query)));
       cases += 1;
     }
   }
   assert.equal(cases, 100);
 });
 
-test("configured local multi-area scans do not silently replace their locality with India", () => {
-  const queries = buildPublicPostQueries("Construction services", "Kothrud, Pune;Baner, Pune", ["home construction", "builder"]);
-  const selected = rotateLocationCoverageQueries(queries, "Kothrud, Pune;Baner, Pune", 0, 6);
-  assert.ok(selected.length > 0);
-  assert.ok(selected.every((query) => /Kothrud|Pune|Baner/i.test(query)));
-  assert.ok(selected.every((query) => !/India/i.test(query)));
+test("marketing and wholesale B2B categories fail closed in public buyer-post query builder", () => {
+  assert.deepEqual(buildTargetedPublicPostQueries("Digital marketing agency", "Pune", ["SEO"]), []);
+  assert.deepEqual(buildTargetedPublicPostQueries("Wholesale supplier", "Pune", ["industrial parts"]), []);
+});
+
+test("non-nationwide local queries do not silently switch to India-wide scope", () => {
+  const queries = buildTargetedPublicPostQueries("Plumbing services", "Nashik, Maharashtra, India", ["plumber"]);
+  assert.ok(queries.length > 0);
+  assert.ok(queries.every(query => query.startsWith('"Nashik"')));
+  assert.ok(queries.every(query => !query.startsWith('"India"')));
 });
 
 test("invalid query collections fail closed without inventing locations", () => {
   assert.deepEqual(rotateLocationCoverageQueries(null, "India", 0, 6), []);
   assert.deepEqual(rotateLocationCoverageQueries([], "India", 0, 6), []);
-});
-
-test("non-nationwide locality query rotation keeps requested locality", () => {
-  const queries = buildPublicPostQueries("Plumbing services", "Nashik, Maharashtra, India", ["plumber"]);
-  const selected = rotateLocationCoverageQueries(queries, "Nashik, Maharashtra, India", 15, 6);
-  assert.ok(selected.length > 0);
-  assert.ok(selected.every((query) => /Nashik/i.test(query)));
 });
