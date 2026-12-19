@@ -1,7 +1,7 @@
 name: Validate inline JavaScript
 on:
   push:
-    branches: [main]
+    branches: [main, fix/retain-pending-buyer-requests, feat/owner-verified-buyer-request-leads]
   pull_request:
     branches: [main]
 jobs:
