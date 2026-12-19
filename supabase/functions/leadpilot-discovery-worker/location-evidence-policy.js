@@ -15,10 +15,10 @@ const CITY_ALIASES = {
  "patna":["पटना"],"ranchi":["रांची"],"guwahati":["गुवाहाटी"],"mysuru":["ಮೈಸೂರು","मैसूर"],
  "pimpri-chinchwad":["पिंपरी चिंचवड","पिंपरी-चिंचवड"]
 };
-export function matchSourceLocationEvidence(sourceText,serviceAreas=[]) {
- const text=normalize(sourceText); const areas=parseIndianServiceAreas(serviceAreas); const matches=[];
- const hasWholeTerm=(term)=>{const value=normalize(term);if(!value)return false;const index=text.indexOf(value);if(index<0)return false;const before=index===0?"":Array.from(text.slice(0,index)).at(-1);const after=Array.from(text.slice(index+value.length))[0]||"";const isWord=(ch)=>!!ch&&/[\p{L}\p{N}]/u.test(ch);return !isWord(before)&&!isWord(after);};
- for(const area of areas){const key=normalize(area.city);const aliases=CITY_ALIASES[key]||[];if(hasWholeTerm(area.city)){matches.push({city:area.city,state:area.state,evidence:"source_text_exact_city"});continue;}if(aliases.some(hasWholeTerm))matches.push({city:area.city,state:area.state,evidence:"source_text_city_alias"});}
+export function matchSourceLocationEvidence(sourceText,serviceAreas=[],authorProfileText="") {
+ const text=normalize(sourceText); const profileText=normalize(authorProfileText); const areas=parseIndianServiceAreas(serviceAreas); const matches=[];
+ const hasWholeTerm=(haystack,term)=>{const value=normalize(term);if(!value)return false;const index=haystack.indexOf(value);if(index<0)return false;const before=index===0?"":Array.from(haystack.slice(0,index)).at(-1);const after=Array.from(haystack.slice(index+value.length))[0]||"";const isWord=(ch)=>!!ch&&/[\\p{L}\\p{N}]/u.test(ch);return !isWord(before)&&!isWord(after);};
+ for(const area of areas){const aliases=CITY_ALIASES[normalize(area.city)]||[];if(hasWholeTerm(text,area.city)){matches.push({city:area.city,state:area.state,evidence:"source_text_exact_city"});continue;}if(aliases.some(alias=>hasWholeTerm(text,alias))){matches.push({city:area.city,state:area.state,evidence:"source_text_city_alias"});continue;}if(hasWholeTerm(profileText,area.city)){matches.push({city:area.city,state:area.state,evidence:"author_profile_bio_city"});continue;}if(aliases.some(alias=>hasWholeTerm(profileText,alias)))matches.push({city:area.city,state:area.state,evidence:"author_profile_bio_city_alias"});}
  return {matched:matches.length>0,matches,reason:matches.length?"source_location_matched":"source_location_not_found"};
 }
 export function isExplicitIndianPincode(value){ const match=String(value??"").match(/(?:^|\D)([1-9]\d{5})(?:$|\D)/); return match?match[1]:null; }
