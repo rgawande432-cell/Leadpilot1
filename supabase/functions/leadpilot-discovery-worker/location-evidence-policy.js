@@ -17,7 +17,7 @@ const CITY_ALIASES = {
 };
 export function matchSourceLocationEvidence(sourceText,serviceAreas=[]) {
  const text=normalize(sourceText); const areas=parseIndianServiceAreas(serviceAreas); const matches=[];
- const hasWholeTerm=(term)=>{const value=normalize(term);if(!value)return false;const index=text.indexOf(value);if(index<0)return false;const before=index===0?"":Array.from(text.slice(0,index)).at(-1);const after=Array.from(text.slice(index+value.length))[0]||"";const isWord=(ch)=>!!ch&&/[\\p{L}\\p{N}]/u.test(ch);return !isWord(before)&&!isWord(after);};
+ const hasWholeTerm=(term)=>{const value=normalize(term);if(!value)return false;const index=text.indexOf(value);if(index<0)return false;const before=index===0?"":Array.from(text.slice(0,index)).at(-1);const after=Array.from(text.slice(index+value.length))[0]||"";const isWord=(ch)=>!!ch&&/[\p{L}\p{N}]/u.test(ch);return !isWord(before)&&!isWord(after);};
  for(const area of areas){const key=normalize(area.city);const aliases=CITY_ALIASES[key]||[];if(hasWholeTerm(area.city)){matches.push({city:area.city,state:area.state,evidence:"source_text_exact_city"});continue;}if(aliases.some(hasWholeTerm))matches.push({city:area.city,state:area.state,evidence:"source_text_city_alias"});}
  return {matched:matches.length>0,matches,reason:matches.length?"source_location_matched":"source_location_not_found"};
 }
