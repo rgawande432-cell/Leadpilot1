@@ -19,7 +19,7 @@ const categories = [
 ];
 
 const approvedHost = query => ["site:linkedin.com/posts", "site:x.com", "site:quora.com", "site:bsky.app/profile"].some(host => query.includes(host));
-const buyerIntent = /looking|need|want|request|quote|quotation|price|budget|buy|purchase|hire|recommend|suggest|anyone|where can I find|service required|estimate|planning|build|construction work|चाहिए|पाहिजे|खरीदना है/i;
+const buyerIntent = /looking|need|want|request|quote|quotation|price|budget|buy|purchase|hire|recommend|suggest|anyone|where can I find|service required|estimate|planning|build|construction work|house construction|contractor|ghar banwana|ghar banane|बांधकाम|कंत्राटदार|घर बांधायचं|घर बांधायचे|चाहिए|पाहिजे|खरीदना है/i;
 
 test("multi-area public-post queries preserve every explicitly configured locality", () => {
   const areas = "Pune, Maharashtra;Nashik, Maharashtra;Mumbai, Maharashtra";
