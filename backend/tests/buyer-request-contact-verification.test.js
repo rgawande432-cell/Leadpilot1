@@ -29,3 +29,14 @@ test("verification is auditable and explicitly not represented as OTP", () => {
   assert.match(migration, /contact_verified_by/);
   assert.match(migration, /Not OTP verification/i);
 });
+
+const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+
+test("CRM loads and displays owner verification state for buyer-request leads", () => {
+  assert.match(html, /contact_verified_at,contact_verification_method,contact_verification_note,contact_verified_by/);
+  assert.match(html, /Contact not verified/);
+  assert.match(html, /Owner-verified/);
+  assert.match(html, /data-verify-contact/);
+  assert.match(html, /mark_buyer_request_lead_contact_verified/);
+  assert.match(html, /Verification evidence \(10–500 characters\)/);
+});
