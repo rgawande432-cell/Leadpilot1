@@ -12,7 +12,7 @@ create or replace function public.mark_buyer_request_lead_contact_verified(
   p_note text
 ) returns uuid
 language plpgsql
-security definer
+security invoker
 set search_path = public, pg_temp
 as $function$
 declare
