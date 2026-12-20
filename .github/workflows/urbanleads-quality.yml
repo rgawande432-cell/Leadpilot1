@@ -228,6 +228,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/buyer-request-unicode-matching.test.sql
+      - name: Test buyer-request locality and specialization precision
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/buyer-request-locality-specialization.test.sql
       - name: Create isolated location evidence database
         env:
           PGPASSWORD: postgres
