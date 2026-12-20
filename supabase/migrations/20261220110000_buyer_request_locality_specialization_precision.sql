@@ -236,7 +236,7 @@ begin
     'request_id', v_request_id, 'matched_business_count', v_count);
 end
 $function$
-
+;
 
 CREATE OR REPLACE FUNCTION public.match_pending_urbanleads_buyer_requests(p_batch_size integer DEFAULT 50)
  RETURNS jsonb
@@ -361,5 +361,4 @@ BEGIN
 
   RETURN jsonb_build_object('processed_requests',v_requests,'new_matches',v_total_matches);
 END;
-$function$
-
+$function$;
