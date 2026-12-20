@@ -8,6 +8,7 @@ import {
   expandBuyerTerms,
   buildTargetedPublicPostQueries,
   selectBalancedPublicPostSearchQueries,
+  scorePublicPostQueryIntent,
 } from "./query-builder.js";
 
 Deno.test("normalizes locality and city while removing state and country", () => {
@@ -419,4 +420,22 @@ Deno.test("Bluesky construction recall uses household construction intent, not g
   if (queries.some((query) => query.length > 180)) {
     throw new Error("Construction Bluesky query exceeded provider length cap");
   }
+});
+
+Deno.test("balanced query ranking prioritizes direct buyer requests over research-only wording", () => {
+ const queries = [
+  '"Pune" recommend a contractor site:x.com',
+  '"Pune" price of house construction site:x.com',
+  '"Pune" need a contractor for house construction site:x.com',
+  '"Pune" looking to build my own house site:x.com',
+ ];
+ const selected = selectBalancedPublicPostSearchQueries(queries, 0, 1);
+ if (selected[0] !== queries[3] && selected[0] !== queries[2]) {
+  throw new Error("Research-only recommendation/price query outranked a direct buyer request");
+ }
+});
+Deno.test("research-only query lanes receive a lower score than explicit purchase intent", () => {
+ const direct = scorePublicPostQueryIntent('"Pune" looking to buy a 2BHK flat site:x.com');
+ const research = scorePublicPostQueryIntent('"Pune" recommend a flat under budget site:x.com');
+ if (direct <= research) throw new Error("Research-only query scored at or above direct buyer intent");
 });
