@@ -8,12 +8,14 @@ LANGUAGE sql IMMUTABLE SET search_path TO 'public'
 AS $function$
   SELECT coalesce(array(
     SELECT term FROM unnest(public.urbanleads_buyer_request_terms(
-      p_requirement, 4, 40,
+      regexp_replace(coalesce(p_requirement,''), '[[:punct:]]', ' ', 'g'), 4, 40,
       ARRAY['need','want','looking','please','share','quotation','quote','price',
         'from','with','this','that','have','home','near','your','their',
         'for','and','the','our','some','any']
     )) AS terms(term)
-    WHERE NOT (term = ANY(public.urbanleads_buyer_request_terms(p_location, 2, 30)))
+    WHERE NOT (term = ANY(public.urbanleads_buyer_request_terms(
+      regexp_replace(coalesce(p_location,''), '[[:punct:]]', ' ', 'g'), 2, 30
+    )))
   ), '{}'::text[]);
 $function$;
 
