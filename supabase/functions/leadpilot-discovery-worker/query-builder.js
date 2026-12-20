@@ -552,6 +552,7 @@ const WEAK_OR_NOISY_QUERY_SIGNALS = [
 ];
 export function scorePublicPostQueryIntent(query){
  const value=String(query||"").toLowerCase();
+ if(!value.trim())return 0;
  let score=0;
  let hasDirectBuyerSignal=false;
  const explicitBuyerSignals=["looking to buy","want to buy","looking to purchase","want to purchase","looking to hire","want to hire","looking to build","looking for a contractor","looking for a builder","looking for a home builder","request a quote","request a property viewing","quotation required","service required","need a","need an","need someone","need a contractor","need a builder","need a dentist appointment","need home cleaning","ghar banwana hai","मुझे","मला","चाहिए","पाहिजे","खरीदना है"];
