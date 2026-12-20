@@ -53,6 +53,11 @@ Deno.serve(async (req: Request) => {
     const email = clean(payload.email, 254).toLowerCase();
     const budget = clean(payload.budget, 120);
     const timeline = clean(payload.timeline, 120);
+    const preferredContactMethod = clean(payload.preferred_contact_method, 32) || "no_preference";
+    const allowedContactMethods = new Set(["phone_call", "whatsapp", "email", "no_preference"]);
+    if (!allowedContactMethods.has(preferredContactMethod)) {
+      return respond(req, 400, { success: false, error: "Choose phone call, WhatsApp, email or no preference." });
+    }
     if (!hasExplicitBuyerRequestConsent(payload.consent)) return respond(req, 400, { success: false, error: "Please agree to share your request with relevant opted-in businesses." });
     if (!hasMeaningfulBuyerCategory(category) || location.length < 2 || requirement.length < 15 || name.length < 2 || (!phone && !email)) {
       return respond(req, 400, { success: false, error: "Please provide category, location, requirement, name and phone or email." });
@@ -91,6 +96,18 @@ Deno.serve(async (req: Request) => {
       return respond(req, 500, { success: false, error: "We could not process this request right now. Please try again later." });
     }
     if (data?.rate_limited) return respond(req, 429, { success: false, error: "Daily request limit reached. Please try again tomorrow." });
+
+    // Persist the explicit preference against the deterministic request key.
+    // This also updates an idempotent duplicate retry; legacy clients default safely.
+    const { error: preferenceError } = await db
+      .from("urbanleads_buyer_requests")
+      .update({ preferred_contact_method: preferredContactMethod })
+      .eq("dedupe_key", dedupeKey);
+    if (preferenceError) {
+      console.error("buyer contact preference persistence failed", preferenceError.message);
+      return respond(req, 500, { success: false, error: "Your request was received, but the contact preference could not be saved. Please retry the same request." });
+    }
+
     if (data?.duplicate) {
       const matchedCount = Number(data?.matched_business_count || 0);
       const pendingMatch = data?.pending_match === true;
