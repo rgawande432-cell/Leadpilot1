@@ -551,7 +551,8 @@ const WEAK_OR_NOISY_QUERY_SIGNALS = [
  ["portfolio",-5],["project update",-5],["inauguration",-5],["we offer",-7],["our services",-7],["our company",-6],["contact us",-5],["dm to order",-7],["available now",-4],["limited offer",-6],["special discount",-6],["promotional offer",-7],["call now",-5],["book now",-3],["we are a supplier",-7],["our latest project",-6],["now selling",-6],["promote our",-7]
 ];
 export function scorePublicPostQueryIntent(query){
- const value=String(query||"").toLowerCase();
+ if(typeof query!=="string")return 0;
+ const value=query.toLowerCase();
  if(!value.trim())return 0;
  let score=0;
  let hasDirectBuyerSignal=false;
