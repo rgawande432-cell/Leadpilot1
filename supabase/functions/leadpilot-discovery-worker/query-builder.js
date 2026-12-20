@@ -553,8 +553,14 @@ const WEAK_OR_NOISY_QUERY_SIGNALS = [
 export function scorePublicPostQueryIntent(query){
  const value=String(query||"").toLowerCase();
  let score=0;
+ let hasDirectBuyerSignal=false;
+ const explicitBuyerSignals=["looking to buy","want to buy","looking to purchase","want to purchase","looking to hire","want to hire","request a quote","quotation required","service required","need a","need an","need someone","need a contractor","need a builder","ghar banwana hai","मुझे","मला","चाहिए","पाहिजे","खरीदना है"];
+ for(const signal of explicitBuyerSignals)if(value.includes(signal))hasDirectBuyerSignal=true;
  for(const [signal,weight] of DIRECT_BUYER_QUERY_SIGNALS)if(value.includes(signal))score+=weight;
  for(const [signal,weight] of WEAK_OR_NOISY_QUERY_SIGNALS)if(value.includes(signal))score+=weight;
+ // Recommendation, price-comparison and generic research lanes are useful for
+ // Raw Searches, but should not outrank direct purchase/service requests.
+ if(!hasDirectBuyerSignal)score-=10;
  return score;
 }
 export function selectBalancedPublicPostSearchQueries(queries,seed=0,hostsLimit=4){
