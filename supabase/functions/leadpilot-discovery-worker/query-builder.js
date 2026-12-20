@@ -556,6 +556,7 @@ export function scorePublicPostQueryIntent(query){
  let hasDirectBuyerSignal=false;
  const explicitBuyerSignals=["looking to buy","want to buy","looking to purchase","want to purchase","looking to hire","want to hire","looking to build","looking for a contractor","looking for a builder","looking for a home builder","request a quote","request a property viewing","quotation required","service required","need a","need an","need someone","need a contractor","need a builder","need a dentist appointment","need home cleaning","ghar banwana hai","मुझे","मला","चाहिए","पाहिजे","खरीदना है"];
  for(const signal of explicitBuyerSignals)if(value.includes(signal))hasDirectBuyerSignal=true;
+ for(const [signal,weight] of DIRECT_BUYER_QUERY_SIGNALS)if(weight>0&&value.includes(signal))hasDirectBuyerSignal=true;
  for(const [signal,weight] of DIRECT_BUYER_QUERY_SIGNALS)if(value.includes(signal))score+=weight;
  for(const [signal,weight] of WEAK_OR_NOISY_QUERY_SIGNALS)if(value.includes(signal))score+=weight;
  // Recommendation, price-comparison and generic research lanes are useful for
