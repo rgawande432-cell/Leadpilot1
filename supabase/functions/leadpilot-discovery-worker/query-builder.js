@@ -301,14 +301,13 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  return [...new Set(queries)];
 }
 /**
- * Broad recall fallback for the official Bluesky public search API.
- * Locality is intentionally omitted from the query (not from qualification):
- * public posts often omit city names, and location evidence is checked later.
+ * Recall fallback for Bluesky remains scoped to the business's configured service area.
+ * An unscoped query cannot supply locality evidence and only adds unrelated public posts.
  */
-export function buildBroadBlueskyPostQueries(category, terms = [], services = [], seed = 0, limit = 3) {
- const generated = buildBlueskyPostQueries(category, "India", terms, services);
+export function buildBroadBlueskyPostQueries(category, terms = [], services = [], seed = 0, limit = 3, area = "India") {
+ const generated = buildBlueskyPostQueries(category, area, terms, services);
  const queries = [...new Set(generated
-  .map(query => String(query || "").replace(/^India\s+/i, "").trim())
+  .map(query => String(query || "").trim())
   .filter(query => query.length > 0 && query.length <= 180))];
  if (!queries.length) return [];
  const start = Math.abs(Math.floor(Number(seed) || 0)) % queries.length;
