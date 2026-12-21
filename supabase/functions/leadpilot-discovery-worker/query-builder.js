@@ -406,14 +406,22 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  ];
  const propertySalesIntent=isResidentialPropertySalesIntent(safeCategory,terms,profile.services||[]);
  if(propertySalesIntent){
-  const bookingLane=lanes.find(q=>q.includes('"booking"'));
-  lanes.splice(20);
-  if(bookingLane&&!lanes.includes(bookingLane))lanes.push(bookingLane);
-  lanes.unshift(
-   `"${safeArea}" ("looking to buy a flat" OR "looking for an apartment" OR "need a 2BHK")`,
-   `"${safeArea}" ("looking for 3BHK" OR "buying a house" OR "flat recommendations")`,
-   `"${safeArea}" ("property viewing" OR "ready to move" OR "resale flat") (looking OR need OR buy)`,
-   `"${safeArea}" ("budget" OR "under budget") (flat OR apartment OR property) (looking OR buy)`
+  // Property discovery must express an actual household purchase requirement.
+  // Avoid price-only, recommendation-only and seller inventory queries that
+  // repeatedly surface broker promotions, auction notices and listings.
+  lanes.splice(0,lanes.length,
+   `"${safeArea}" ("I am looking to buy" OR "looking to buy") (flat OR apartment OR 2BHK OR 3BHK)`,
+   `"${safeArea}" ("want to purchase" OR "planning to buy") (flat OR apartment OR house)`,
+   `"${safeArea}" ("need a flat" OR "need an apartment") ("for my family" OR "for my home")`,
+   `"${safeArea}" ("looking for a 2BHK" OR "looking for a 3BHK") ("my budget" OR "within my budget")`,
+   `"${safeArea}" ("buyer requirement" OR "home buyer") ("looking to buy" OR "need a flat")`,
+   `"${safeArea}" ("resale flat" OR "ready to move apartment") ("looking to buy" OR "want to purchase")`,
+   `"${safeArea}" ("property viewing" OR "site visit") ("I am looking" OR "looking to buy" OR "need a flat")`,
+   `"${safeArea}" ("घर खरीदना है" OR "मुझे फ्लैट खरीदना है" OR "मुझे 2BHK चाहिए")`,
+   `"${safeArea}" ("flat kharedi karaycha aahe" OR "ghar ghaycha aahe" OR "2BHK flat pahije")`,
+   `"${safeArea}" ("buying a home for my family" OR "need a family home") (flat OR apartment OR house)`,
+   `"${safeArea}" ("budget is" OR "budget around") (flat OR apartment OR 2BHK) ("looking to buy" OR "need")`,
+   `"${safeArea}" ("want to buy my first home" OR "looking to purchase a home")`
   );
  }
  if(!propertySalesIntent && /construction|builder|contractor|house|home building|renovat/i.test(safeCategory+" "+main.join(" "))){
