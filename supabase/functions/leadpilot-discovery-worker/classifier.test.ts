@@ -475,3 +475,28 @@ Deno.test("AI intelligence returns explainable qualification trace without relax
  const rejected=classify("We provide water purifier services in Pune. Contact us for best price.",terms,area,today(),false);
  if(rejected.qualification.qualified||rejected.qualification.stage!=="research_only"||!rejected.qualification.reasons.includes("seller_promotion_not_buyer_demand")) throw new Error("Seller promotion was not explainably rejected");
 });
+
+
+Deno.test("property seller advertisements are rejected even when they mimic buyer wording", () => {
+  const promotionalPosts = [
+    "Looking for your dream home? A 2BHK flat in Pal, Surat is the ultimate blend of quality and reliability! Enjoy modern amenities, a vibrant community, and a prime location. Don't miss out! Check it out.",
+    "Looking for a smart investment? A 2BHK flat in Manjalpur offers great value! Enjoy modern amenities and a prime location. Secure your future today.",
+    "Looking for the perfect 2BHK flat in Manjalpur? Explore diverse options that cater to your lifestyle and budget. Don't miss out."
+  ];
+  for (const post of promotionalPosts) {
+    const result = classify(post, ["2bhk flat"], "Surat, Gujarat, India; Vadodara, Gujarat, India", today(), false);
+    if (result.score !== 0 || result.buyerRole !== "seller_or_promotion" || result.hasDirectIntent) {
+      throw new Error("Property seller advertisement passed buyer qualification: " + post);
+    }
+  }
+});
+
+Deno.test("personal property purchase request is not rejected as a seller advertisement", () => {
+  const result = classify(
+    "Looking for a 2BHK flat in Pune for my family to move next month. Please share genuine owner options and a viewing appointment.",
+    ["2bhk flat"], "Pune, Maharashtra, India", today(), false,
+  );
+  if (result.score < 70 || result.buyerRole !== "customer_or_buyer" || result.intent !== "explicit") {
+    throw new Error("Personal property purchase request was rejected: " + JSON.stringify(result));
+  }
+});
