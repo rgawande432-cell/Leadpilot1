@@ -48,7 +48,8 @@ async function searchBlueskyCustomerPosts(query:string){
  for(const host of hosts){
   const endpoint=new URL(host+"/xrpc/app.bsky.feed.searchPosts");
   endpoint.searchParams.set("q",query.slice(0,300));endpoint.searchParams.set("limit","25");endpoint.searchParams.set("sort","latest");
-  endpoint.searchParams.set("since",new Date(Date.now()-30*24*60*60*1000).toISOString());
+  // Match the downstream 21-day qualification window so stale posts are not fetched and re-audited on every run.
+  endpoint.searchParams.set("since",new Date(Date.now()-21*24*60*60*1000).toISOString());
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
   try{
    const response=await fetch(endpoint.toString(),{method:"GET",headers:{"Accept":"application/json","User-Agent":"UrbanLeadsAI/1.0 (+https://urbanbuying.com)","Origin":"https://bsky.app","Referer":"https://bsky.app/"},signal:controller.signal});
