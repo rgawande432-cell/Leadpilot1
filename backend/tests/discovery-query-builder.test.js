@@ -57,3 +57,14 @@ test("production property developer profile is classified from description, not 
  const category=chooseBusinessCategory("Construction services","Construction",["Construction","development of flats"],"Creative construction is a real estate development company");
  assert.equal(category,"real estate");
 });
+
+test("residential property discovery uses explicit household buyer intent, not price-only or seller discovery",()=>{
+ const queries=buildDiscoveryQueries("real estate","Pune, Maharashtra, India",["flat","apartment","2BHK"],{audience:"home buyers"});
+ assert.ok(queries.length>=10 && queries.length<=12);
+ assert.ok(queries.some(q=>q.includes("looking to buy")&&q.includes("2BHK")));
+ assert.ok(queries.some(q=>q.includes("for my family")));
+ assert.ok(queries.some(q=>q.includes("flat kharedi karaycha aahe")));
+ assert.ok(queries.some(q=>q.includes("घर खरीदना है")));
+ assert.ok(queries.every(q=>q.includes("Pune")&&q.includes("-news -article -press release")));
+ assert.ok(queries.every(q=>!/price of|price for|flat recommendations|recommend a|we offer|contact us/i.test(q)));
+});
