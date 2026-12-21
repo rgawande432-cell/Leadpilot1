@@ -48,7 +48,8 @@ async function searchBlueskyCustomerPosts(query:string){
  for(const host of hosts){
   const endpoint=new URL(host+"/xrpc/app.bsky.feed.searchPosts");
   endpoint.searchParams.set("q",query.slice(0,300));endpoint.searchParams.set("limit","25");endpoint.searchParams.set("sort","latest");
-  endpoint.searchParams.set("since",new Date(Date.now()-30*24*60*60*1000).toISOString());
+  // Match the downstream 21-day qualification window so stale posts are not fetched and re-audited on every run.
+  endpoint.searchParams.set("since",new Date(Date.now()-21*24*60*60*1000).toISOString());
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
   try{
    const response=await fetch(endpoint.toString(),{method:"GET",headers:{"Accept":"application/json","User-Agent":"UrbanLeadsAI/1.0 (+https://urbanbuying.com)","Origin":"https://bsky.app","Referer":"https://bsky.app/"},signal:controller.signal});
@@ -252,7 +253,7 @@ Deno.serve(async(req)=>{
       // Retry once with category-specific buyer phrases but without a locality token.
       // The downstream location-evidence policy still enforces the configured service area.
       if(blueskySuccess===blueskyQueries.length&&blueskyResults.length===0){
-       const broadQueries=buildBroadBlueskyPostQueries(category,terms,biz.services||[],rotationSeed,3);
+       const broadQueries=buildBroadBlueskyPostQueries(category,terms,biz.services||[],rotationSeed,3,area);
        for(const query of broadQueries){
         blueskyQueries.push(query);
         try{const results=await searchBlueskyCustomerPosts(query);all.push(...results);blueskyResults.push(...results);blueskySuccess++;queryDiagnostics.push({provider:"bluesky_public_search",query,returned:results.length,status:"success",query_mode:"broad_recall_fallback"});}

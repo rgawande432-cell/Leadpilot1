@@ -103,11 +103,18 @@ def main():
             (contact,),
         ).fetchone()[0]
         assert count == 5, f"unmatched attempt must count toward limit; got {count}"
-        request_count = conn.execute(
-            "select count(*) from public.urbanleads_buyer_requests where contact_hash=%s",
+        pending_rows = conn.execute(
+            """select id, matched_business_count, phone, consent_at
+               from public.urbanleads_buyer_requests where contact_hash=%s""",
             (contact,),
-        ).fetchone()[0]
-        assert request_count == 0, "no-match request rows should not be retained"
+        ).fetchall()
+        assert len(pending_rows) == 1, f"accepted unmatched request must be retained for scheduled matching: {pending_rows}"
+        assert pending_rows[0][1] == 0 and pending_rows[0][2] == "9000000001" and pending_rows[0][3] is not None, (
+            f"pending request must retain its consented matching data: {pending_rows}"
+        )
+        assert all(r.get("pending_match") is True for r in accepted), (
+            f"unmatched accepted submission must explicitly report pending_match: {accepted}"
+        )
 
     # A retry of the accepted dedupe key remains a duplicate even at the limit.
     duplicate = call_request(payload(contact, f"concurrent-attempt-{accepted_attempt}"))
@@ -121,10 +128,18 @@ def main():
     independent_retry = call_request(payload(other_contact, "independent-contact-attempt"))
     assert independent_retry.get("duplicate") is True, f"unmatched retry should be idempotent: {independent_retry}"
     with psycopg.connect(DB) as conn:
-        assert conn.execute(
-            "select count(*) from public.urbanleads_buyer_requests where contact_hash=%s",
+        pending = conn.execute(
+            """select id, matched_business_count, phone, consent_at
+               from public.urbanleads_buyer_requests where contact_hash=%s""",
             (other_contact,),
-        ).fetchone()[0] == 0, "unmatched buyer request must not retain contact details"
+        ).fetchall()
+        assert len(pending) == 1, f"unmatched buyer request must remain queued for retry: {pending}"
+        assert pending[0][1] == 0 and pending[0][2] == "9000000001" and pending[0][3] is not None, (
+            f"pending request must retain its consented matching payload: {pending}"
+        )
+        assert independent.get("pending_match") is True and independent.get("request_id") == str(pending[0][0]), (
+            f"unmatched submission should return its pending request reference: {independent}"
+        )
 
     # Hash-only retention cleanup deletes rows older than 48 hours.
     old_hash, old_key = digest("old-contact"), digest("old-attempt")
