@@ -395,6 +395,13 @@ Deno.test("Bluesky recall lanes include concise English and Hindi buyer phrases"
   if (queries.some(query => query.length > 180)) throw new Error("A Bluesky query exceeded the provider length cap");
 });
 
+Deno.test("Bluesky recall prioritizes explicit buyer and quote intent over research phrases", () => {
+ const queries=buildBlueskyPostQueries("Home furniture","Pune, Maharashtra",["sofa"],[]);
+ for(const phrase of ["Pune want to buy sofa","Pune looking to buy sofa","Pune request sofa quote","Pune मला sofa पाहिजे"]) {
+  if(!queries.some(query=>query.startsWith(phrase))) throw new Error("Missing buyer recall lane: "+phrase);
+ }
+ if(queries.some(query=>query.startsWith("Pune recommend sofa")||query.startsWith("Pune sofa price"))) throw new Error("Research-only Bluesky lane remained");
+});
 Deno.test("Bluesky buyer recall never opens marketing-agency procurement lanes", () => {
   for (const category of ["Digital marketing agency", "SEO services", "Google Ads agency", "Lead generation agency"]) {
     const queries = buildBlueskyPostQueries(category, "Pune, Maharashtra", [category], []);
