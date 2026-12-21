@@ -500,3 +500,31 @@ Deno.test("personal property purchase request is not rejected as a seller advert
     throw new Error("Personal property purchase request was rejected: " + JSON.stringify(result));
   }
 });
+
+Deno.test("bank auction and foreclosure property advertisements are never buyer leads", () => {
+  const sellerListings = [
+    "Pune 2BHK flat bank auction. Reserve price ₹42 lakh. Contact us for inspection details.",
+    "Foreclosure property in Pune available for sale through e-auction. Auction notice and reserve price published.",
+    "Bank repossessed property in Pune. SARFAESI auction notice, possession details and bidding information.",
+    "Looking for a dream home? Explore this bank seized 2BHK property in Pune at an attractive reserve price."
+  ];
+  for (const post of sellerListings) {
+    const result = classify(post, ["2bhk flat"], area, today(), false);
+    if (result.score !== 0 || result.buyerRole !== "seller_or_promotion" || result.hasDirectIntent) {
+      throw new Error("Auction/foreclosure listing passed buyer qualification: " + post);
+    }
+    if (!result.qualification.reasons.includes("seller_promotion_not_buyer_demand")) {
+      throw new Error("Auction listing rejection lacked an explainable seller reason");
+    }
+  }
+});
+
+Deno.test("genuine family home purchase request remains eligible after auction filtering", () => {
+  const result = classify(
+    "Looking to buy a 2BHK flat in Pune for my family. Need an owner-direct viewing next month.",
+    ["2bhk flat"], area, today(), false,
+  );
+  if (result.score < 70 || result.buyerRole !== "customer_or_buyer" || result.intent !== "explicit") {
+    throw new Error("Genuine family purchase request was blocked by auction filter");
+  }
+});
