@@ -439,3 +439,11 @@ Deno.test("research-only query lanes receive a lower score than explicit purchas
  const research = scorePublicPostQueryIntent('"Pune" recommend a flat under budget site:x.com');
  if (direct <= research) throw new Error("Research-only query scored at or above direct buyer intent");
 });
+
+Deno.test("targeted public-post search excludes recommendation-only research lanes", () => {
+ const queries=buildTargetedPublicPostQueries("Construction services","Pune, Maharashtra",["builder"],[]);
+ if(queries.some(query=>/\\b(recommend|recommendation|suggest|suggestions)\\b/i.test(query)))
+  throw new Error("Recommendation-only research query remained in targeted buyer search");
+ if(!queries.some(query=>/need a contractor|house construction quote|घर बनवाना|मुझे घर बनवाना/i.test(query)))
+  throw new Error("Direct household construction buyer queries were removed");
+});
