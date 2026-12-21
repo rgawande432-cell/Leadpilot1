@@ -253,7 +253,7 @@ Deno.serve(async(req)=>{
       // Retry once with category-specific buyer phrases but without a locality token.
       // The downstream location-evidence policy still enforces the configured service area.
       if(blueskySuccess===blueskyQueries.length&&blueskyResults.length===0){
-       const broadQueries=buildBroadBlueskyPostQueries(category,terms,biz.services||[],rotationSeed,3);
+       const broadQueries=buildBroadBlueskyPostQueries(category,terms,biz.services||[],rotationSeed,3,area);
        for(const query of broadQueries){
         blueskyQueries.push(query);
         try{const results=await searchBlueskyCustomerPosts(query);all.push(...results);blueskyResults.push(...results);blueskySuccess++;queryDiagnostics.push({provider:"bluesky_public_search",query,returned:results.length,status:"success",query_mode:"broad_recall_fallback"});}
