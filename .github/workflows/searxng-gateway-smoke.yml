@@ -47,11 +47,11 @@ jobs:
           grep -q '"status":"ok"' /tmp/health.json
           unauthorized_status=$(curl --silent --output /dev/null --write-out '%{http_code}' 'http://127.0.0.1:10000/search?q=urban+buyer&format=json')
           test "$unauthorized_status" = "401"
-          authorized_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+          authorized_status=$(curl --silent --output /tmp/search.json --write-out '%{http_code}' \
             -H "Authorization: Bearer $SEARXNG_API_KEY" \
             'http://127.0.0.1:10000/search?q=urban+buyer&format=json')
-          test "$authorized_status" != "401"
-          test "$authorized_status" != "404"
+          test "$authorized_status" = "200"
+          python -c 'import json; data=json.load(open("/tmp/search.json")); assert isinstance(data, dict); assert "results" in data'
 
       - name: Print container logs on failure
         if: failure()
