@@ -189,7 +189,8 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
   // generic "flat price" phrases mostly return broker inventory and promotions.
   intents = [
    "looking to buy a flat",
-   "I want to purchase an apartment",
+   "looking for a flat",
+   "want to buy an apartment",
    "need a flat for my family",
    "looking for a 2BHK flat within my budget",
    "looking for a 3BHK apartment for my family",
