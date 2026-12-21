@@ -287,7 +287,9 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  if(/construct|builder|contractor|civil|house|home building|renovat/.test(context)){
   recallLanes.push("need contractor","contractor chahiye","ghar banwana","घर बनवाना है","बिल्डर चाहिए");
  }
- intents = propertySalesIntent\n  ? [...intents]\n  : [...recallLanes, ...intents, ...budgetLanes, ...regionalBuyerIntents(subject)];
+ intents = propertySalesIntent
+  ? [...intents]
+  : [...recallLanes, ...intents, ...budgetLanes, ...regionalBuyerIntents(subject)];
  const queries = [];
  for (const target of targets) {
   for (const intent of intents) {
