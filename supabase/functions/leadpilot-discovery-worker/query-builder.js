@@ -273,14 +273,17 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  const recallLanes=[
   "need "+subject,
   "looking for "+subject,
-  "recommend "+subject,
-  subject+" price",
-  subject+" under 5000",
+  "want to buy "+subject,
+  "looking to buy "+subject,
+  "request "+subject+" quote",
   "need "+subject+" under 1000",
   "looking for "+subject+" in my area",
   "mujhe "+subject+" chahiye",
   "need "+subject+" chahiye",
-  subject+" kharidna hai"
+  subject+" kharidna hai",
+  subject+" pahije",
+  "मुझे "+subject+" चाहिए",
+  "मला "+subject+" पाहिजे"
  ];
  if(/construct|builder|contractor|civil|house|home building|renovat/.test(context)){
   recallLanes.push("need contractor","contractor chahiye","ghar banwana","घर बनवाना है","बिल्डर चाहिए");
