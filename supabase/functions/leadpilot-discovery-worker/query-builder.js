@@ -525,7 +525,9 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
    }
   }
  }
- return [...new Set(queries)];
+ // Recommendation-only queries disproportionately retrieve seller promotions and research guides.
+ // Keep the direct buyer, price, quote, and personal-need lanes; those remain gated by qualification.
+ return [...new Set(queries)].filter(query=>! /\\b(recommend|recommendation|suggest|suggestions)\\b/i.test(query));
 }
 export function rotateDiscoveryQueries(queries,seed=0,limit=6){const list=[...queries];if(!list.length)return[];const start=Math.abs(Number(seed)||0)%list.length;const rotated=[...list.slice(start),...list.slice(0,start)];return rotated.slice(0,Math.max(1,Math.min(Number(limit)||6,list.length)));}
 /**
