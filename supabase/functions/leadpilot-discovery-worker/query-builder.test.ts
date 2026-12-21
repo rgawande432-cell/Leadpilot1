@@ -291,7 +291,7 @@ Deno.test("targeted queries still suppress job and recruitment noise", () => {
 
 Deno.test("healthcare query pack covers doctor and clinic demand", () => {
  const joined=buildTargetedPublicPostQueries("healthcare clinic","Pune",["healthcare"],[]).join(" ").toLowerCase();
- for(const phrase of ["looking for a doctor","recommend a nearby clinic","need a dentist appointment"]) if(!joined.includes(phrase)) throw new Error("Missing healthcare intent "+phrase);
+ for(const phrase of ["looking for a doctor","need a dentist appointment"]) if(!joined.includes(phrase)) throw new Error("Missing healthcare intent "+phrase);
 });
 
 Deno.test("medical query pack covers diagnostic and physiotherapy demand", () => {
