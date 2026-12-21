@@ -14,13 +14,19 @@ search:
   formats:
     - json
 
+# Keep engine requests below the gateway's request lifecycle budget.
+# This reduces late timeout callbacks after SearXNG has closed a result container.
+outgoing:
+  request_timeout: 3.0
+  max_request_timeout: 4.0
+
 engines:
   - name: bing
     disabled: false
-    timeout: 5.0
+    timeout: 3.0
   - name: startpage
     disabled: false
-    timeout: 5.0
+    timeout: 3.0
 
 server:
   secret_key: "UL_SEARXNG_SECRET_PLACEHOLDER"

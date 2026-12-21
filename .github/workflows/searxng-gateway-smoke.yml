@@ -1,0 +1,62 @@
+name: SearXNG gateway container smoke test
+
+on:
+  pull_request:
+    branches:
+      - urbanleads-secure-searxng-gateway
+    paths:
+      - "searxng-gateway/**"
+      - ".github/workflows/searxng-gateway-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gateway-container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build gateway image
+        run: docker build --pull -t urbanleads-searxng-gateway:test ./searxng-gateway
+
+      - name: Start gateway with ephemeral test secrets
+        run: |
+          echo "SEARXNG_API_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "SEARXNG_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+
+      - name: Run container
+        run: |
+          docker run -d --name urbanleads-searxng-gateway \
+            -e PORT=10000 \
+            -e SEARXNG_API_KEY="$SEARXNG_API_KEY" \
+            -e SEARXNG_SECRET="$SEARXNG_SECRET" \
+            -p 10000:10000 urbanleads-searxng-gateway:test
+
+      - name: Verify health and authentication boundary
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:10000/healthz >/tmp/health.json; then
+              break
+            fi
+            sleep 2
+          done
+          grep -q '"status":"ok"' /tmp/health.json
+          unauthorized_status=$(curl --silent --output /dev/null --write-out '%{http_code}' 'http://127.0.0.1:10000/search?q=urban+buyer&format=json')
+          test "$unauthorized_status" = "401"
+          authorized_status=$(curl --silent --output /tmp/search.json --write-out '%{http_code}' \
+            -H "Authorization: Bearer $SEARXNG_API_KEY" \
+            'http://127.0.0.1:10000/search?q=urban+buyer&format=json')
+          test "$authorized_status" = "200"
+          python -c 'import json; data=json.load(open("/tmp/search.json")); assert isinstance(data, dict); assert "results" in data'
+
+      - name: Print container logs on failure
+        if: failure()
+        run: docker logs urbanleads-searxng-gateway || true
+
+      - name: Cleanup
+        if: always()
+        run: docker rm -f urbanleads-searxng-gateway || true
