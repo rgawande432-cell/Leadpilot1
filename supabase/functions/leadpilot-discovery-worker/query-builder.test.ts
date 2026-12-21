@@ -440,6 +440,11 @@ Deno.test("research-only query lanes receive a lower score than explicit purchas
  if (direct <= research) throw new Error("Research-only query scored at or above direct buyer intent");
 });
 
+Deno.test("generic targeted queries avoid price-only research lanes", () => {
+ const queries=buildTargetedPublicPostQueries("home furniture","Pune, Maharashtra",["sofa"],[]);
+ if(queries.some(query=>/\\bprice of\\b/i.test(query))) throw new Error("Price-only research query remained in buyer search");
+ if(!queries.some(query=>/looking to buy .*under ₹1000/i.test(query))) throw new Error("Budget-qualified purchase query missing");
+});
 Deno.test("targeted public-post search excludes recommendation-only research lanes", () => {
  const queries=buildTargetedPublicPostQueries("Construction services","Pune, Maharashtra",["builder"],[]);
  if(queries.some(query=>/\b(recommend|recommendation|suggest|suggestions)\b/i.test(query)))
