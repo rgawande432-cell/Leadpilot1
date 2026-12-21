@@ -531,7 +531,7 @@ test("broad Bluesky fallback removes locality from search text but keeps buyer-i
 
 
 test("Bluesky broad-recall fallback preserves every configured service-area prefix",()=>{
- const queries=buildBroadBlueskyPostQueries("Real estate","flat",[],0,3,"Pune, Maharashtra, India");
+ const queries=buildBroadBlueskyPostQueries("Real estate",["flat"],[],0,3,"Pune, Maharashtra, India");
  assert.ok(queries.length>0);
  assert.ok(queries.every(query=>query.startsWith("Pune ")));
  assert.ok(queries.every(query=>!query.startsWith("India ")));
