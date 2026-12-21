@@ -888,8 +888,8 @@ async function loadRawSearches(){
  box.innerHTML='<div class="stat">Loading saved raw search results…</div>';
  const {data,error}=await db.from('ai_discovery_search_results').select('id,provider,query,title,url,snippet,domain,published_at,classification,created_at').eq('business_id',biz.id).order('created_at',{ascending:false}).limit(20);
  if(error){box.innerHTML='<div class="stat">Raw search records are temporarily unavailable. Please retry.</div>';if(badge)badge.textContent='Retry';return;}
- const rows=data||[];
- if(badge)badge.textContent=rows.length+' saved result'+(rows.length===1?'':'s');
+ const rows=dedupeRawSearchRows(data||[]);
+ if(badge)badge.textContent=rows.length+' unique result'+(rows.length===1?'':'s');
  if(!rows.length){box.innerHTML='<div class="stat"><b>No raw search results saved yet</b><small>Background discovery has not stored results for this business. No leads are fabricated.</small></div>';return;}
  box.innerHTML=rows.map(r=>{
   let link='';
