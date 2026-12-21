@@ -68,3 +68,12 @@ test("residential property discovery uses explicit household buyer intent, not p
  assert.ok(queries.every(q=>q.includes("Pune")&&q.includes("-news -article -press release")));
  assert.ok(queries.every(q=>!/price of|price for|flat recommendations|recommend a|we offer|contact us/i.test(q)));
 });
+
+test("Bluesky property recall excludes generic price-only and broker-promotion phrases",()=>{
+ const q=buildBlueskyPostQueries("real estate","Pune, Maharashtra, India",["flat","apartment","2BHK"],["flats"]);
+ assert.ok(q.length>0);
+ assert.ok(q.some(x=>x.includes("looking to buy a flat")));
+ assert.ok(q.some(x=>x.includes("ghar ghaycha aahe")));
+ assert.ok(q.every(x=>!/price of|price chahiye|under 1000|flat price|recommend a local shop|recommend a property|suggest a project/i.test(x)));
+ assert.ok(q.every(x=>!/-jobs/.test(x) || x.includes("Pune")));
+});
