@@ -183,21 +183,20 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
   "can anyone recommend a local shop for " + subject,
   "what is the price of " + subject
  ];
- if (isResidentialPropertySalesIntent(category,terms,services)) {
+ const propertySalesIntent = isResidentialPropertySalesIntent(category,terms,services);
+ if (propertySalesIntent) {
+  // Search only explicit household purchase/viewing requirements; price-only and
+  // generic "flat price" phrases mostly return broker inventory and promotions.
   intents = [
    "looking to buy a flat",
-   "looking for a flat",
-   "need a flat in my area",
-   "looking for a 2BHK flat",
-   "want to buy an apartment",
-   "looking for an apartment",
-   "need a 2BHK apartment within my budget",
-   "looking for property within my budget",
-   "request a property viewing",
+   "I want to purchase an apartment",
+   "need a flat for my family",
+   "looking for a 2BHK flat within my budget",
+   "looking for a 3BHK apartment for my family",
+   "request a property viewing because I want to buy",
    "flat kharedi karaycha aahe",
    "ghar ghaycha aahe",
    "2BHK flat pahije",
-   "flat baghaycha aahe",
    "मुझे फ्लैट खरीदना है",
    "मुझे 2BHK चाहिए",
    "घर खरीदना है"
@@ -288,7 +287,7 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  if(/construct|builder|contractor|civil|house|home building|renovat/.test(context)){
   recallLanes.push("need contractor","contractor chahiye","ghar banwana","घर बनवाना है","बिल्डर चाहिए");
  }
- intents = [...recallLanes, ...intents, ...budgetLanes, ...regionalBuyerIntents(subject)];
+ intents = propertySalesIntent\n  ? [...intents]\n  : [...recallLanes, ...intents, ...budgetLanes, ...regionalBuyerIntents(subject)];
  const queries = [];
  for (const target of targets) {
   for (const intent of intents) {
