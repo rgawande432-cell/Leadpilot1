@@ -252,7 +252,14 @@ Deno.serve(async(req)=>{
       for(const query of blueskyQueries){try{const results=await searchBlueskyCustomerPosts(query);all.push(...results);blueskyResults.push(...results);blueskySuccess++;queryDiagnostics.push({provider:"bluesky_public_search",query,returned:results.length,status:"success"});}catch(e){blueskyFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"bluesky_public_search",query,returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("bluesky_public_search: "+message);}}
       // Retry once with category-specific buyer phrases but without a locality token.
       // The downstream location-evidence policy still enforces the configured service area.
-      if(blueskySuccess===blueskyQueries.length&&blueskyResults.length===0){
+      // Raw API responses are not useful-yield evidence. Retry broad recall when none of the
+      // targeted posts passes the same strict buyer qualification gate used downstream.
+      const blueskyHasQualifiedBuyerPost=blueskyResults.some((item:any)=>{
+       const evidence=(String(item.title||"")+" — "+String(item.description||"")+" — "+String(item.domain||"")+" — "+String(item.date||"")).slice(0,2000);
+       const result=classify(evidence,terms,area,item.date,false);
+       return result.qualification?.qualified===true;
+      });
+      if(blueskySuccess===blueskyQueries.length&&!blueskyHasQualifiedBuyerPost){
        const broadQueries=buildBroadBlueskyPostQueries(category,terms,biz.services||[],rotationSeed,3,area);
        for(const query of broadQueries){
         blueskyQueries.push(query);
