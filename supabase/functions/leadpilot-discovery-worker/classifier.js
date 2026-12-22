@@ -22,6 +22,8 @@ const buyerSupplyPattern=/(?:looking for|need|seeking|require|requiring|want|req
 const buyerProcurementPattern=/(?:\b(?:rfq|eoi)\b|\b(?:seeking|requesting|need|require)\b.{0,80}\b(?:proposals?|bids?)\b|\bpurchase order\b.{0,60}\b(?:for|to buy|to procure)\b)/i;
 const procurementPattern=/(subcontractors?|labou?rs?|manpower|workforce|tender(?: notice)?)/i;
 const b2bServiceProcurementPattern=/(?:digital marketing|marketing agency|seo (?:agency|services|expert)|social media marketing|google ads management|ppc management|lead generation services|website development|branding services|advertising agency).{0,100}(?:for my (?:business|shop|company|brand)|for our (?:business|shop|company|brand)|for the business|for my clients)|(?:need|looking for|seeking|want|recommend(?:ation)? for).{0,90}(?:digital marketing agency|seo (?:agency|services|expert)|social media marketing agency|google ads management|lead generation services|website development agency)/i;
+const priceResearchOnlyPattern=/(?:\bprice\s+(?:for|of)\b|\bcost\s+of\b|\bhow much\b|\bbudget\s+(?:for|is|around|under)\b)/i;
+const purchaseAnchorPattern=/(?:looking for|searching for|in need of|need help finding|need (?:a|an|some|one|to)|looking to (?:buy|hire|get|find|purchase)|want (?:a|an|to buy|to purchase|to hire)|want to (?:buy|purchase|hire)|planning to buy|trying to buy|request a quote|quote for|quotation for|buy (?:a|an|some)|kharid(?:n|na|ni)|खरीदना है|खरीदनी है|लेना है|मुझे .* चाहिए|मला .* पाहिजे)/i;
 const negatedOrResolvedIntentPattern=/(\bnot looking for\b|\bno longer need\b|\bdon.t need\b|\bdo not need\b|\balready (?:purchased|bought|hired|booked)\b|\bfound (?:a|the) (?:builder|contractor|supplier|vendor)\b|\bneed(?:s)? (?:are|is) already met\b)/i;
 export function classify(text,terms,area,dateValue="",queryAreaContext=false){
  const normalized=norm(text),matched=(terms||[]).filter(t=>t&&norm(t).length>=3&&!generic.has(norm(t))&&containsWholePhrase(normalized,norm(t))).slice(0,8);
@@ -33,7 +35,8 @@ export function classify(text,terms,area,dateValue="",queryAreaContext=false){
  const areaInEvidence=areaTargets.some(target=>{const phrase=target.replace(/[^a-z0-9]+/g," ").trim();return !!phrase&&containsWholePhrase(evidenceAreaText,phrase);});
  const areaMatch=areaInEvidence||(areaTargets.length>0&&queryAreaContext);
  const parsedSourceDate=dateValue?Date.parse(dateValue):NaN;const sourceAgeMs=Date.now()-parsedSourceDate;const fresh=Number.isFinite(parsedSourceDate)&&sourceAgeMs>=0&&sourceAgeMs<=21*86400000;
- const hasBusinessMatch=matched.length>0,hasDirectIntent=!negatedOrResolved&&(explicit||question)&&!editorial&&!competitor&&!sellerPromotion&&!procurement&&!b2bProcurement&&!b2bServiceProcurement;
+ const priceResearchOnly=priceResearchOnlyPattern.test(normalized)&&!purchaseAnchorPattern.test(normalized);
+ const hasBusinessMatch=matched.length>0,hasDirectIntent=!negatedOrResolved&&(explicit||question)&&!priceResearchOnly&&!editorial&&!competitor&&!sellerPromotion&&!procurement&&!b2bProcurement&&!b2bServiceProcurement;
  const explicitIntent=hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch,questionIntent=question&&hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch;
  const intent=explicitIntent?(question&&!/(need|want to buy|want to purchase|want to hire|request a quote|quote for|quotation for|budget|under (?:₹|rs.?\s*)?\d)/i.test(normalized)?"question":"explicit"):"research";
  let score=intent==="explicit"?75:intent==="question"?68:0;
