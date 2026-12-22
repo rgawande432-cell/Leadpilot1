@@ -58,7 +58,7 @@ Deno.serve(async (req: Request) => {
       return respond(req, 400, { success: false, error: "Choose phone call, WhatsApp, email or no preference." });
     }
     const validationError = validateBuyerRequestInput({
-      category, location, requirement, name, phone, email, consent: payload.consent,
+      category, location, requirement, name, phone, email, consent: payload.consent, preferredContactMethod,
     });
     if (validationError) {
       return respond(req, validationError.status, { success: false, error: validationError.error });
