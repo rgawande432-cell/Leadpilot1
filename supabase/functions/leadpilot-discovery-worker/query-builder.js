@@ -92,7 +92,7 @@ function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
    `${a} ("need bricks" OR "looking to buy bricks" OR "bricks required") (pieces OR truck OR price)`,
    `${a} ("need construction sand" OR "looking to buy sand" OR "sand required") (brass OR truck OR delivery)`,
    `${a} ("need aggregate" OR "metal required for construction" OR "crushed stone required") (brass OR truck OR price)`,
-   `${a} ("cement quotation" OR "TMT rate" OR "bricks price" OR "sand rate") ("my house" OR "my site" OR "construction")`
+   `${a} ("cement quotation" OR "TMT rate" OR "bricks price" OR "sand rate" OR "need a contractor" OR "looking for a builder" OR "house construction quote") ("my house" OR "my site" OR "construction")`
   ]);
  if(/real estate|property|flat|apartment|residential|housing/.test(text))
   return clean([
