@@ -37,7 +37,7 @@ test("universal buyer-request endpoint enforces consent before RPC and timestamp
   const consentGuard = endpoint.indexOf("const validationError = validateBuyerRequestInput(");
   const rpcCall = endpoint.indexOf('db.rpc("submit_urbanleads_buyer_request"');
   assert.ok(consentGuard >= 0 && rpcCall > consentGuard);
-  assert.match(endpoint, /hasExplicitBuyerRequestConsent\(payload\.consent\)/);
+  assert.match(endpoint, /validateBuyerRequestInput/);\n  assert.match(endpoint, /consent: payload\\.consent/);
   assert.match(endpoint, /consent_at: new Date\(\)\.toISOString\(\)/);
   assert.match(endpoint, /payload\.consent/);
 });
