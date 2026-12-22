@@ -28,7 +28,7 @@ export function validateBuyerRequestInput(input: BuyerRequestValidationInput): B
     return { status: 400, error: "Please provide category, location, requirement, name and phone or email." };
   }
   const phoneDigits = input.phone.replace(/\D/g, "");
-  if (input.phone && (!/^[+\d\s()-]{7,24}$/.test(input.phone) || phoneDigits.length < 7 || phoneDigits.length > 15)) {
+  if (input.phone && (!/^\+?[\d\s()-]{6,23}$/.test(input.phone) || phoneDigits.length < 7 || phoneDigits.length > 15)) {
     return { status: 400, error: "Please enter a valid phone number with 7 to 15 digits." };
   }
   if (input.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)) {
