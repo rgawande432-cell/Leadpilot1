@@ -208,3 +208,28 @@ test("customer-post adapter rejects search pages and unsupported URL shapes with
   assert.equal(stats.rejectedIrrelevantCount, 1);
   assert.equal(JSON.stringify(stats).includes("Need a home builder"), false);
 });
+
+
+test("customer-post stage counters are grouped by engine without storing query text or URLs", async () => {
+  const stats = {};
+  await searchSearxngCustomerPosts(
+    "Pune need a builder construction",
+    "https://search.example.org",
+    "test-token",
+    async () => response([
+      { engine: "bing", title: "Need a builder in Pune", url: "https://bsky.app/profile/p.bsky.social/post/abc", content: "Need a builder for construction in Pune" },
+      { engine: "startpage", title: "Pune construction guide", url: "https://example.org/blog/pune", content: "Pune construction guide and builder overview" },
+      { engine: "bing", title: "No title", url: "https://x.com/person/status/12345", content: "Need a builder for construction in Pune" },
+      { engine: "startpage", title: "Pune builder", url: "https://bsky.app.example.org/profile/p/post/abc", content: "Need a builder construction in Pune" }
+    ]),
+    stats,
+  );
+  assert.equal(stats.publicPostStageCountsByEngine.bing.raw_result, 2);
+  assert.equal(stats.publicPostStageCountsByEngine.bing.approved_post_url, 1);
+  assert.equal(stats.publicPostStageCountsByEngine.bing.missing_title, 1);
+  assert.equal(stats.publicPostStageCountsByEngine.startpage.raw_result, 2);
+  assert.equal(stats.publicPostStageCountsByEngine.startpage.unsupported_or_unsafe_post_url, 1);
+  const serialized = JSON.stringify(stats);
+  assert.equal(serialized.includes("Pune need a builder"), false);
+  assert.equal(serialized.includes("https://"), false);
+});
