@@ -2,6 +2,22 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildBlueskyRecallQueries, selectBlueskyRecallQueries } from "../../supabase/functions/leadpilot-discovery-worker/bluesky-recall-query-policy.js";
 
+test("residential property developer profile gets home-buyer recall, not contractor procurement", () => {
+  const q = buildBlueskyRecallQueries("real estate", [
+    "construction", "residential construction", "home construction", "property development",
+    "flat construction", "2BHK", "3BHK", "builder", "contractor",
+  ], ["Construction", "development of flats"]);
+  for (const phrase of [
+    "looking to buy a flat", "need a 2bhk flat within budget",
+    "looking for a 2bhk apartment", "ready possession flat required",
+    "request a residential property site visit", "घर खरीदना है",
+    "मुझे फ्लैट चाहिए", "घर घ्यायचे आहे", "मला 2bhk फ्लॅट पाहिजे",
+    "ghar ghaycha aahe", "flat kharedi karaycha aahe",
+  ]) assert.ok(q.includes(phrase), "missing residential buyer phrase: " + phrase);
+  assert.ok(!q.some(x => /need contractor|need builder|house renovation|construction quote/i.test(x)));
+  assert.equal(q.length, 16);
+});
+
 test("construction searches use short high-recall homeowner phrases", () => {
   const q = buildBlueskyRecallQueries("Construction services", ["home construction", "builder"]);
   assert.ok(q.includes("need builder"));
