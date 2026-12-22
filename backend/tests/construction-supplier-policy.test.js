@@ -52,3 +52,69 @@ test("allows a construction supplier to opt in with a declared stocked material"
   });
   assert.equal(result.valid, true);
 });
+
+
+test("complete supplier onboarding round-trip preserves materials, service areas and both opt-ins", () => {
+  const submitted = {
+    existingServices: ["Cement retail", "Bulk delivery"],
+    materials: ["cement", "aggregate"],
+    serviceAreas: ["Baner, Pune", "  Wakad   Pune "],
+    publicListingEnabled: true,
+    buyerRequestsEnabled: true
+  };
+  const persistedServices = policy.buildConstructionSupplierServices(
+    submitted.existingServices,
+    submitted.materials,
+    submitted.serviceAreas
+  );
+  const reloaded = policy.parseConstructionSupplierTags(persistedServices);
+  const eligibility = policy.validateConstructionSupplierOptIn({
+    businessType: "Building materials",
+    niche: "Construction materials supplier",
+    services: persistedServices,
+    materials: reloaded.materials,
+    buyerRequestsEnabled: submitted.buyerRequestsEnabled,
+    publicListingEnabled: submitted.publicListingEnabled
+  });
+
+  assert.equal(eligibility.valid, true);
+  assert.deepEqual(Array.from(reloaded.materials), ["cement", "aggregate"]);
+  assert.deepEqual(Array.from(reloaded.serviceAreas), ["Baner, Pune", "Wakad Pune"]);
+  assert.ok(persistedServices.includes("Cement retail"));
+  assert.ok(persistedServices.includes("construction_material:cement"));
+  assert.ok(persistedServices.includes("construction_material:aggregate"));
+  assert.ok(persistedServices.includes("service_area:Baner, Pune"));
+  assert.ok(persistedServices.includes("service_area:Wakad Pune"));
+});
+
+test("blocks buyer-request opt-in when public listing is disabled", () => {
+  const result = policy.validateConstructionSupplierOptIn({
+    businessType: "Building materials",
+    niche: "Cement supplier",
+    services: ["cement retail"],
+    materials: ["cement"],
+    buyerRequestsEnabled: true,
+    publicListingEnabled: false
+  });
+  assert.equal(result.valid, false);
+  assert.match(result.reason, /public business profile/i);
+});
+
+test("does not require construction material selection when supplier has not opted in", () => {
+  const result = policy.validateConstructionSupplierOptIn({
+    businessType: "Building materials",
+    niche: "Cement supplier",
+    services: ["cement retail"],
+    materials: [],
+    buyerRequestsEnabled: false,
+    publicListingEnabled: false
+  });
+  assert.equal(result.valid, true);
+});
+
+test("rejects unsupported material labels instead of persisting a false construction tag", () => {
+  const services = policy.buildConstructionSupplierServices([], ["cement", "ready-mix concrete", "unknown"], []);
+  const parsed = policy.parseConstructionSupplierTags(services);
+  assert.deepEqual(Array.from(parsed.materials), ["cement"]);
+  assert.equal(services.some(tag => tag.includes("ready-mix concrete")), false);
+});
