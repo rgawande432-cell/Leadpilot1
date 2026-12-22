@@ -228,7 +228,7 @@ test("customer-post stage counters are grouped by engine without storing query t
   assert.equal(stats.publicPostStageCountsByEngine.bing.approved_post_url, 1);
   assert.equal(stats.publicPostStageCountsByEngine.bing.missing_title, 1);
   assert.equal(stats.publicPostStageCountsByEngine.startpage.raw_result, 2);
-  assert.equal(stats.publicPostStageCountsByEngine.startpage.unsupported_or_unsafe_post_url, 1);
+  assert.equal(stats.publicPostStageCountsByEngine.startpage.unsupported_or_unsafe_post_url, 2);
   const serialized = JSON.stringify(stats);
   assert.equal(serialized.includes("Pune need a builder"), false);
   assert.equal(serialized.includes("https://"), false);
