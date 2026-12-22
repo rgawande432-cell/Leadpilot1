@@ -504,6 +504,14 @@ test("Bluesky residential property queries include direct buyer phrases in Engli
  assert.ok(queries.every(query=>query.length<=180), "Bluesky query too long");
 });
 
+
+test("retail Bluesky budget searches stay anchored to explicit personal purchase intent",()=>{
+ const queries=buildBlueskyPostQueries("Footwear","Pune",["shoes"],[]);
+ assert.ok(queries.some(q=>/looking to buy shoes within my budget/i.test(q)));
+ assert.ok(queries.every(q=>!(/what is the price of shoes|price of shoes in my area/i.test(q))));
+ assert.ok(queries.every(q=>q.startsWith("Pune ")));
+});
+
 test("universal targeted discovery adds budget and price intent lanes for product and service categories",()=>{
  for(const [category,term] of [["Footwear","shoes"],["Plumbing service","plumbing"],["Electronics","electronics"]]){
   const queries=buildTargetedPublicPostQueries(category,"Pune, Maharashtra, India",[term],[]);
