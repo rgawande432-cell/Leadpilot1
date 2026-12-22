@@ -62,6 +62,8 @@ form.addEventListener('submit',async event=>{
  if(!document.getElementById('consent').checked){show('Please confirm the sharing consent to continue.','err');return;}
  const quantity=document.getElementById('quantity').value.trim(),unit=document.getElementById('unit').value.trim();
  const payload={
+  vertical:'construction',
+  quantity,unit,
   category:document.getElementById('category').value.trim(),
   customer_location:document.getElementById('location').value.trim(),
   requirement:'Quantity: '+quantity+' '+unit+'. '+document.getElementById('requirement').value.trim(),
