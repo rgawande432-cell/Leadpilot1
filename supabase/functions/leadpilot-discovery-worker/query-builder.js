@@ -174,7 +174,7 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  const targets = String(area || "India").split(/[;|]/).map(value => normalizeSearchArea(value)).filter(Boolean);
  const context = [category, ...(terms || []), ...(services || [])].map(value => String(value || "").toLowerCase()).join(" ");
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(context)) return [];
- const constructionDemand = /construct|builder|contractor|civil|house|home building|renovat/.test(context);
+ const constructionDemand = /construct|builder|contractor|civil|house|home building|renovat|cement|tmt(?:\\s+steel)?|bricks|sand|aggregate/.test(context);
  const constructionMaterialCatalog = ["cement", "tmt steel", "bricks", "sand", "aggregate"];
  const matchedConstructionMaterials = constructionMaterialCatalog.filter(material => context.includes(material));
  const constructionMaterials = constructionDemand && matchedConstructionMaterials.length === 0 ? constructionMaterialCatalog : matchedConstructionMaterials;
