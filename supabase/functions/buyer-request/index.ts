@@ -2,8 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { scoreBuyerRequest } from "./scoring.ts";
 import { createBuyerRequestDedupeKey } from "./identity.ts";
-import { hasExplicitBuyerRequestConsent } from "./consent.ts";
-import { hasMeaningfulBuyerCategory } from "./validation.ts";
+import { validateBuyerRequestInput } from "./validation.ts";
 
 const allowedOrigins = new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"]);
 const isAllowedOrigin = (origin: string | null) => {
@@ -58,19 +57,13 @@ Deno.serve(async (req: Request) => {
     if (!allowedContactMethods.has(preferredContactMethod)) {
       return respond(req, 400, { success: false, error: "Choose phone call, WhatsApp, email or no preference." });
     }
-    if (!hasExplicitBuyerRequestConsent(payload.consent)) return respond(req, 400, { success: false, error: "Please agree to share your request with relevant opted-in businesses." });
-    if (!hasMeaningfulBuyerCategory(category) || location.length < 2 || requirement.length < 15 || name.length < 2 || (!phone && !email)) {
-      return respond(req, 400, { success: false, error: "Please provide category, location, requirement, name and phone or email." });
+    const validationError = validateBuyerRequestInput({
+      category, location, requirement, name, phone, email, consent: payload.consent, preferredContactMethod,
+    });
+    if (validationError) {
+      return respond(req, validationError.status, { success: false, error: validationError.error });
     }
     const phoneDigits = phone.replace(/\D/g, "");
-    if (phone && (!/^[+\d\s()-]{7,24}$/.test(phone) || phoneDigits.length < 7 || phoneDigits.length > 15)) {
-      return respond(req, 400, { success: false, error: "Please enter a valid phone number with 7 to 15 digits." });
-    }
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return respond(req, 400, { success: false, error: "Please enter a valid email address." });
-    if (/^(.)\1{19,}$/.test(requirement) || (requirement.match(/https?:\/\//gi) || []).length > 2 ||
-      /\b(casino|lottery|crypto giveaway|earn money fast|click here now)\b/i.test(requirement)) {
-      return respond(req, 422, { success: false, error: "This request could not pass our spam checks." });
-    }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");

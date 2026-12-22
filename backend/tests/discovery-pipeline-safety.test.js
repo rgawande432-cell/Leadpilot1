@@ -34,11 +34,15 @@ test("direct enquiry intake validates a real contact channel and bounded message
 
 test("universal buyer-request endpoint enforces consent before RPC and timestamps server-side", () => {
   const endpoint = readFileSync(new URL("../../supabase/functions/buyer-request/index.ts", import.meta.url), "utf8");
-  const consentGuard = endpoint.indexOf("if (!hasExplicitBuyerRequestConsent(payload.consent))");
+  const consentGuard = endpoint.indexOf("const validationError = validateBuyerRequestInput(");
   const rpcCall = endpoint.indexOf('db.rpc("submit_urbanleads_buyer_request"');
   assert.ok(consentGuard >= 0 && rpcCall > consentGuard);
-  assert.match(endpoint, /hasExplicitBuyerRequestConsent\(payload\.consent\)/);
+  assert.match(endpoint, /validateBuyerRequestInput/);
+  assert.match(endpoint, /consent: payload\.consent/);
   assert.match(endpoint, /consent_at: new Date\(\)\.toISOString\(\)/);
+  assert.match(endpoint, /const email = clean\(payload\.email, 254\)\.toLowerCase\(\)/);
+  const preferenceGuard = endpoint.indexOf("if (!allowedContactMethods.has(preferredContactMethod))");
+  assert.ok(preferenceGuard >= 0 && rpcCall > preferenceGuard);
   assert.match(endpoint, /payload\.consent/);
 });
 
