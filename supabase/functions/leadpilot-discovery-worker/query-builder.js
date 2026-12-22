@@ -320,7 +320,12 @@ export function buildBroadBlueskyPostQueries(category, terms = [], services = []
  const homeownerConstructionIntents = /construct|builder|contractor|civil|house|home building|renovat/.test(context)
   ? ["need house construction", "looking for house construction", "ghar banwana hai", "looking to build my own house", "मुझे घर बनवाना है", "मला घर बांधायचे आहे"]
   : [];
- const queries = [...new Set([...homeownerConstructionIntents, ...generated
+ const categoryFallbackIntents = /shoe|footwear|sneaker|sandals|slipper/.test(context)
+  ? ["need footwear", "looking for footwear"]
+  : /mobile|smartphone|phone|laptop|computer|electronics|gadget/.test(context)
+    ? ["need electronics", "looking for electronics"]
+    : [];
+ const queries = [...new Set([...homeownerConstructionIntents, ...categoryFallbackIntents, ...generated
   .map(query => String(query || "").replace(/^India\s+/i, "").trim())]
   .filter(query => query.length > 0 && query.length <= 180))];
  if (!queries.length) return [];
