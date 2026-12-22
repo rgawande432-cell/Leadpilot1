@@ -37,11 +37,10 @@ test("shoe category includes Hindi buyer queries", () => {
   assert.ok(q.includes("जूते खरीदने हैं"));
   assert.ok(q.includes("जूते चाहिए"));
 });
-test("supplier category searches buyer-side sourcing phrases", () => {
-  const q = buildBlueskyRecallQueries("Wholesale supplier", ["industrial parts"]);
-  assert.ok(q.some(x => x.startsWith("need supplier")));
-  assert.ok(q.some(x => x.startsWith("bulk quotation")));
-  assert.ok(q.some(x => x.startsWith("looking for manufacturer")));
+test("B2B supplier and industrial procurement categories generate no B2C queries", () => {
+  for (const category of ["Wholesale supplier", "Industrial Manufacturing", "Raw material distributor", "B2B procurement"]) {
+    assert.deepEqual(buildBlueskyRecallQueries(category, ["industrial parts"]), []);
+  }
 });
 test("generic services use dynamic business terms", () => {
   const q = buildBlueskyRecallQueries("Plumbing services", ["plumbing"]);
