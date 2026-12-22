@@ -315,9 +315,13 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  * public posts often omit city names, and location evidence is checked later.
  */
 export function buildBroadBlueskyPostQueries(category, terms = [], services = [], seed = 0, limit = 3) {
+ const context = [category, ...(terms || []), ...(services || [])].map(value => String(value || "").toLowerCase()).join(" ");
  const generated = buildBlueskyPostQueries(category, "India", terms, services);
- const queries = [...new Set(generated
-  .map(query => String(query || "").replace(/^India\s+/i, "").trim())
+ const homeownerConstructionIntents = /construct|builder|contractor|civil|house|home building|renovat/.test(context)
+  ? ["need house construction", "looking for house construction", "ghar banwana hai", "looking to build my own house", "मुझे घर बनवाना है", "मला घर बांधायचे आहे"]
+  : [];
+ const queries = [...new Set([...homeownerConstructionIntents, ...generated
+  .map(query => String(query || "").replace(/^India\s+/i, "").trim())]
   .filter(query => query.length > 0 && query.length <= 180))];
  if (!queries.length) return [];
  const start = Math.abs(Math.floor(Number(seed) || 0)) % queries.length;
