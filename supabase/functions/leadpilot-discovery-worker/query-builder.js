@@ -263,12 +263,12 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  }
  // Add price/budget-led buyer searches across categories without assuming one fixed price point.
  const budgetLanes=[
-  "looking for "+subject+" under my budget",
-  "need "+subject+" under ₹1000",
-  "looking for "+subject+" under ₹5000",
-  "need an affordable "+subject,
-  "what is the price of "+subject+" in my area",
-  "request a "+subject+" quotation within my budget"
+  "looking to buy "+subject+" within my budget",
+  "need "+subject+" for my home within my budget",
+  "looking for an affordable "+subject+" for personal use",
+  "want to purchase "+subject+" under my budget",
+  "need a quote for "+subject+" for my home",
+  "looking to buy "+subject+" under ₹5000"
  ];
  // Shorter Bluesky searches improve recall; the strict classifier still decides whether a post is a real buyer request.
  const recallLanes=[
@@ -384,8 +384,8 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
 
  `${base} (buy OR purchase OR "want to buy" OR "where can I buy" OR "where to buy")`,
  `${base} ("anyone recommend" OR "recommend a" OR "suggest a" OR "trusted" OR "reliable")`,
- `${base} ("price for" OR "price of" OR "cost" OR "quotation" OR "quote" OR "estimate")`,
- `${base} (${budgets})`,
+ `${base} ("looking to buy" OR "want to purchase" OR "need for my home") ("price" OR "cost" OR "quotation" OR "quote" OR "estimate")`,
+ `${base} ("looking to buy" OR "want to purchase" OR "need for personal use") (${budgets})`,
  `${base} ("chahiye" OR "mujhe chahiye" OR "kharidna hai" OR "buy karna" OR "mangwana hai")`,
  `${base} ("मुझे चाहिए" OR "खरीदना है" OR "कहाँ मिलेगा" OR "कहां मिलेगा" OR "कीमत" OR "बजट")`,
  `${base} ("need a" OR "need an" OR "need some" OR "need someone")`,
@@ -401,10 +401,8 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  `${sites[2]} ${publicPostBase} ("looking for" OR "need" OR "quotation" OR "recommend")`,
  `${sites[3]} ${publicPostBase} ("looking for" OR "need" OR "request" OR "buy")`,
  `${base} ("budget" OR "within my budget" OR "price range" OR "affordable")`,
- `${base} ("compare price" OR "price comparison" OR "best price" OR "cost estimate")`,
  `${base} ("customer requirement" OR "buyer requirement" OR "looking to hire")`,
  `${base} ("कितने का" OR "कीमत" OR "दाम" OR "बजट" OR "चाहिए")`,
- `${base} ("lead" OR "inquiry" OR "enquiry" OR "contact for")`,
  `${base} ("booking" OR "appointment" OR "availability" OR "schedule")`
  ];
  const propertySalesIntent=isResidentialPropertySalesIntent(safeCategory,terms,profile.services||[]);
