@@ -114,6 +114,7 @@ def assert_concurrent_buyer_otp_verification():
 
 
 def main():
+    assert_concurrent_buyer_otp_verification()
     with psycopg.connect(DB) as conn:
         assert_location_matching(conn)
 
