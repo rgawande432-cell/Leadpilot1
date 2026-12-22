@@ -51,9 +51,11 @@ function isPropertySalesCategory(category) {
 function isPropertySalesBusiness(niche,businessType,services=[],description="") {
  const profile=[niche,businessType,description].map(v=>String(v||"")).join(" ");
  const serviceText=(services||[]).map(v=>String(v||"")).join(" ");
- const propertyDevelopment=/real estate|property developer|property sales|residential real estate|development of flats|flat development|property development|sell(?:ing)? flats?/i.test(profile+" "+serviceText);
- return propertyDevelopment
-  && /\b(flats?|apartments?|2bhk|3bhk|homes?|residential units?|development of flats)\b/i.test(serviceText);
+ // A construction contractor may build flats without selling residential property.
+ // Require an explicit property-sales/developer identity in the business profile.
+ const propertySalesIdentity=/real estate|property developer|property sales|residential real estate|realty|sell(?:ing)? flats?|sell(?:ing)? apartments?/i.test(profile);
+ return propertySalesIdentity
+  && /\b(flats?|apartments?|2bhk|3bhk|homes?|residential units?)\b/i.test(serviceText);
 }
 function isResidentialPropertySalesIntent(category,terms=[],services=[]) {
  const text=[...(terms||[]),...(services||[])].map(v=>String(v||"")).join(" ");
