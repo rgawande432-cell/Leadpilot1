@@ -43,6 +43,26 @@ begin
     raise exception 'A later buyer preference change did not propagate';
   end if;
 
+  -- Exercise the actual background matcher: its INSERT must copy the stored channel.
+  insert into public.urbanleads_buyer_requests(
+    category,requirement,customer_location,customer_name,phone,contact_hash,dedupe_key,
+    consent_at,consent_text,preferred_contact_method
+  ) values (
+    'Furniture','Need a wooden dining table for a family home','Baner, Pune','Matcher Test Buyer',
+    '+910000000001',repeat('e',64),repeat('f',64),now(),'Explicit test consent','whatsapp'
+  ) returning id into v_request_id;
+
+  perform public.match_pending_urbanleads_buyer_requests(50);
+
+  select l.preferred_contact_method into v_value
+    from public.urbanleads_buyer_request_matches m
+    join public.leads l on l.id=m.lead_id
+   where m.request_id=v_request_id;
+
+  if v_value <> 'whatsapp' then
+    raise exception 'Pending matcher did not copy the buyer preference to the CRM lead';
+  end if;
+
   begin
     update public.leads set preferred_contact_method='sms' where id=v_lead_id;
     raise exception 'Unsupported CRM preference unexpectedly accepted';
