@@ -93,3 +93,24 @@ test("revoked-consent scenario is fail-closed in the mocked matcher; production 
   assert.doesNotMatch(requestSchema, /consent_revoked_at|consent_revoked/i);
   assert.doesNotMatch(matcher, /consent_revoked_at|consent_revoked/i);
 });
+
+
+test("current consent revocation limitation is asserted against the live matcher contract", () => {
+  assert.match(requestSchema, /consent_at timestamptz NOT NULL/);
+  assert.match(requestSchema, /consent_text text NOT NULL/);
+  assert.doesNotMatch(requestSchema, /consent_revoked_at|consent_status|revocation_reason/i);
+  assert.match(matcher, /WHERE r\.consent_at IS NOT NULL[\s\S]*AND r\.consent_text IS NOT NULL/);
+  assert.doesNotMatch(matcher, /consent_revoked_at|consent_status/i);
+  assert.match(matcher, /REVOKE EXECUTE ON FUNCTION public\.match_pending_urbanleads_buyer_requests\(integer\) FROM PUBLIC, anon, authenticated/);
+  assert.match(matcher, /GRANT EXECUTE ON FUNCTION public\.match_pending_urbanleads_buyer_requests\(integer\) TO service_role/);
+});
+
+test("CRM matcher rejects non-opted-in businesses and duplicate matches in the mocked path", () => {
+  const request = { id: "r-eligibility", consent_at: "2026-12-22T00:00:00Z", consent_text: "Explicit consent", location: "Pune" };
+  const optedIn = { id: "eligible", location: "Pune", public_listing_enabled: true, buyer_requests_enabled: true };
+  const disabledListing = { ...optedIn, public_listing_enabled: false };
+  const disabledRequests = { ...optedIn, buyer_requests_enabled: false };
+  assert.equal(mockMatch(request, disabledListing), false);
+  assert.equal(mockMatch(request, disabledRequests), false);
+  assert.equal(mockMatch(request, optedIn, [{request_id: request.id, business_id: optedIn.id}]), false);
+});
