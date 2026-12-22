@@ -60,3 +60,15 @@ export function classify(text,terms,area,dateValue="",queryAreaContext=false){
  const confidenceBand=score>=85?"high":score>=70?"medium":score>0?"low":"not_qualified";
  return{intent,score,matched,areaMatch,areaInEvidence,competitor,editorial,sellerPromotion,procurement,b2bProcurement,b2bServiceProcurement,buyerSupply,buyerProcurement,negatedOrResolved,buyerRole,explicitIntent,questionIntent,fresh,hasBusinessMatch,hasDirectIntent,qualification:{qualified,confidenceBand,stage:qualified?"qualified_buyer_signal":"research_only",reasons:decisionReasons,policy:"b2c_explicit_intent_locality_freshness_v1"}};
 }
+
+// A provider has useful buyer yield only when the same strict classifier and
+// configured service-area evidence both pass. Raw result count is never sufficient.
+export function hasQualifiedBuyerPostYield(items,terms,area,matchLocationEvidence){
+ return (items||[]).some((item)=>{
+  const text=[item.title,item.description].filter(Boolean).join(" — ");
+  const evidence=(text+" — "+String(item.domain||"")+" — "+String(item.date||"")).slice(0,2000);
+  const result=classify(evidence,terms,area,item.date,false);
+  if(!result.qualification?.qualified||!result.fresh||!result.hasBusinessMatch||!result.areaMatch||result.negatedOrResolved||result.competitor||result.editorial||result.sellerPromotion||result.procurement||result.b2bProcurement||result.b2bServiceProcurement)return false;
+  return typeof matchLocationEvidence==="function"?matchLocationEvidence(text,item):true;
+ });
+}
