@@ -311,6 +311,7 @@ export async function searchSearxngRawResults(query, baseUrl, accessToken, fetch
 
   return results.map((item) => {
     const rawUrl = String(item?.url || "").trim();
+    bumpEngineDiagnostic(stats, item, "rawResults", (() => { try { return new URL(rawUrl).hostname; } catch { return ""; } })());
     bumpEngineDiagnostic(stats, item, "rawResults");
     let parsed;
     try { parsed = new URL(rawUrl); } catch {
