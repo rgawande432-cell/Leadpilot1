@@ -23,3 +23,10 @@ test("Bluesky query is bounded without altering locality or buyer wording", () =
   assert.ok(url.toString().startsWith("https://public.api.bsky.app/"));
   assert.ok(!url.searchParams.has("author"));
 });
+
+
+test("Bluesky fallback uses the second approved public AppView host", () => {
+  const now = Date.parse("2026-12-22T00:00:00.000Z");
+  assert.equal(buildBlueskySearchUrl("buyer", now, "https://api.bsky.app").origin, "https://api.bsky.app");
+  assert.throws(() => buildBlueskySearchUrl("buyer", now, "https://unapproved.example"), /Unsupported Bluesky public API host/);
+});
