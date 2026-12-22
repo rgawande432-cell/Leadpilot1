@@ -85,7 +85,7 @@ form.addEventListener('submit',async event=>{
   else if(result.pending_match===true){show(result.message||'Your request and consent were saved securely. We will retry matching when an opted-in business becomes available; your contact details are not shared until a match is found.','ok');form.reset();}
   else{show('Your request could not be matched right now. Please try a nearby area or contact support for help.','err');}
  }catch(error){show(error.message||'Something went wrong. Please try again.','err');}
- finally{btn.disabled=false;btn.textContent='Find matching businesses';}
+ finally{btn.disabled=false;btn.textContent='Find construction suppliers';}
 });
 </script>
 </body>
