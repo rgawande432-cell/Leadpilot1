@@ -526,6 +526,18 @@ body.motion-override:before,body.motion-override:after{content:"";position:fixed
 </div>
 <div class="field"><label>Products / services (comma separated) *</label><input name="services" required placeholder="Main products or services"></div>
 <div class="field"><label>Business description</label><textarea name="description"></textarea></div>
+<section class="field" aria-labelledby="constructionSupplierHeading">
+<h3 id="constructionSupplierHeading">Construction material supplier profile (optional)</h3>
+<p class="small">Select only materials you actually stock or supply. These details are used for category matching, not public contact scraping.</p>
+<div class="grid">
+<label class="field"><input type="checkbox" name="construction_material" value="cement"> Cement</label>
+<label class="field"><input type="checkbox" name="construction_material" value="tmt steel"> TMT steel</label>
+<label class="field"><input type="checkbox" name="construction_material" value="bricks"> Bricks</label>
+<label class="field"><input type="checkbox" name="construction_material" value="sand"> Sand</label>
+<label class="field"><input type="checkbox" name="construction_material" value="aggregate"> Aggregate</label>
+</div>
+<div class="field"><label>Additional delivery / service areas (comma separated)</label><input name="construction_service_areas" maxlength="500" placeholder="e.g. Baner, Pune; Wakad, Pune; Hinjewadi, Pune"></div>
+</section>
 <div class="field public-profile-optin"><label><input name="public_listing_enabled" type="checkbox"> Display full business profile on the public enquiry link</label><p class="small">Optional. When enabled, your description, services and website may be shown to visitors who open your enquiry link.</p></div>
 <div class="field public-profile-optin"><label><input name="public_phone_enabled" type="checkbox" disabled> Show business phone on the public enquiry link</label><p class="small">Optional and only available when the full profile display is enabled.</p></div>
 <div class="field public-profile-optin"><label><input name="buyer_requests_enabled" type="checkbox"> Receive relevant UrbanLeads buyer requests</label><p class="small">Optional permission, separate from public profile visibility. To receive matched buyer requests, you must also enable “Display full business profile on the public enquiry link” above. You can turn either permission off at any time. Customer contact details are shared only when the customer explicitly consents.</p></div>
@@ -539,6 +551,7 @@ body.motion-override:before,body.motion-override:after{content:"";position:fixed
 <script src="/leadpilot/phase32-35/demand-intelligence.js"></script>
 <script src="/leadpilot/phase32-35/sales-copilot.js"></script>
 <script src="/leadpilot/phase32-35/lead-recovery.js"></script>
+<script src="/leadpilot/construction-supplier-policy.js"></script>
 <script>
 function ensureSupabaseSDK(){
  if(window.supabase&&typeof window.supabase.createClient==='function')return Promise.resolve(true);
@@ -627,7 +640,10 @@ finally{$('publicSubmit').disabled=false;}
 function fill(){
 const f=$('businessForm');
 ['name','business_type','niche','location','phone','email','website','audience','description'].forEach(k=>f.elements[k].value=biz?.[k]||'');
-f.elements.services.value=(biz?.services||[]).join(', ');
+f.elements.services.value=(biz?.services||[]).filter(x=>! /^(construction_material|service_area):/i.test(String(x))).join(', ');
+const constructionTags=window.ConstructionSupplierPolicy.parseConstructionSupplierTags(biz?.services||[]);
+f.querySelectorAll('input[name="construction_material"]').forEach(input=>{input.checked=constructionTags.materials.includes(input.value);});
+f.elements.construction_service_areas.value=constructionTags.serviceAreas.join(', ');
 f.elements.public_listing_enabled.checked=!!biz?.public_listing_enabled;
 f.elements.public_phone_enabled.checked=!!biz?.public_listing_enabled&&!!biz?.public_phone_enabled;
 f.elements.public_phone_enabled.disabled=!f.elements.public_listing_enabled.checked;
@@ -1113,7 +1129,11 @@ audience:v('audience')||null,
 website:v('website')||null,
 phone:v('phone')||null,
 email:v('email')||null,
-services:v('services').split(',').map(x=>x.trim()).filter(Boolean),
+services:window.ConstructionSupplierPolicy.buildConstructionSupplierServices(
+  v('services').split(',').map(x=>x.trim()).filter(Boolean),
+  Array.from($('businessForm').querySelectorAll('input[name="construction_material"]:checked')).map(input=>input.value),
+  v('construction_service_areas').split(/[;,]/).map(x=>x.trim()).filter(Boolean)
+),
 public_listing_enabled:$('businessForm').elements.public_listing_enabled.checked,
 public_phone_enabled:$('businessForm').elements.public_listing_enabled.checked&&$('businessForm').elements.public_phone_enabled.checked,
 buyer_requests_enabled:$('businessForm').elements.buyer_requests_enabled.checked,
