@@ -25,8 +25,8 @@ const rotate = (values, seed) => {
   return [...list.slice(offset), ...list.slice(0, offset)];
 };
 
-/** Reserve part of the bounded Bluesky request budget for explicit category-specific buyer phrases. */
-export function selectBlueskyQueryMix(primaryQueries, recallQueries, seed = 0, limit = 6, recallSlots = 3) {
+/** Keep most of the bounded request budget on locality-targeted primary buyer queries. */
+export function selectBlueskyQueryMix(primaryQueries, recallQueries, seed = 0, limit = 6, recallSlots = 1) {
   const max = Math.max(1, Math.min(6, Math.floor(Number(limit) || 6)));
   const recallCount = Math.max(0, Math.min(max, Math.floor(Number(recallSlots) || 0)));
   const recall = rotate(recallQueries, seed).slice(0, recallCount);
