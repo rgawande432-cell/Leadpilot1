@@ -643,7 +643,7 @@ const f=$('businessForm');
 f.elements.services.value=(biz?.services||[]).filter(x=>! /^(construction_material|service_area):/i.test(String(x))).join(', ');
 const constructionTags=window.ConstructionSupplierPolicy.parseConstructionSupplierTags(biz?.services||[]);
 f.querySelectorAll('input[name="construction_material"]').forEach(input=>{input.checked=constructionTags.materials.includes(input.value);});
-f.elements.construction_service_areas.value=constructionTags.serviceAreas.join(', ');
+f.elements.construction_service_areas.value=constructionTags.serviceAreas.join('; ');
 f.elements.public_listing_enabled.checked=!!biz?.public_listing_enabled;
 f.elements.public_phone_enabled.checked=!!biz?.public_listing_enabled&&!!biz?.public_phone_enabled;
 f.elements.public_phone_enabled.disabled=!f.elements.public_listing_enabled.checked;
