@@ -182,3 +182,46 @@ test("records rejected result domains and engines in run diagnostics", async () 
   assert.equal(stats.rejectedIrrelevantByEngine.yahoo, 1);
   assert.equal(JSON.stringify(stats).includes("Dictionary entry"), false);
 });
+
+
+test("location-only tokens cannot satisfy SearXNG query relevance", async () => {
+  const stats = {};
+  const results = await searchSearxngRawResults(
+    '"Pune" "looking for" "need" site:x.com "home builder" -jobs -tender',
+    "https://search.example.org", "test-token",
+    async () => response([
+      { title: "Pune community update", url: "https://x.com/person/status/12345", content: "A community update from Pune today." },
+      { title: "Home builder requirement", url: "https://x.com/person/status/12346", content: "Looking for a home builder and construction quote." }
+    ]), stats
+  );
+  assert.equal(results.length, 1);
+  assert.equal(results[0].url, "https://x.com/person/status/12346");
+  assert.equal(stats.rejectedIrrelevantCount, 1);
+});
+
+test("SearXNG numeric epoch publication dates normalize deterministically", async () => {
+  const expected = Date.parse("2026-12-10T10:00:00.000Z");
+  const results = await searchSearxngRawResults(
+    '"Pune" need "home builder" site:x.com',
+    "https://search.example.org", "test-token",
+    async () => response([
+      { title: "Home builder request", url: "https://x.com/person/status/123456789", content: "Need a home builder", publishedDate: expected / 1000 }
+    ])
+  );
+  assert.equal(results.length, 1);
+  assert.equal(results[0].date, new Date(expected).toISOString());
+});
+
+test("future SearXNG dates are rejected and cannot mask a valid X snowflake date", async () => {
+  const expected = Date.parse("2026-12-05T12:00:00.000Z");
+  const snowflake = ((BigInt(expected - 1288834974657) << 22n) + 7n).toString();
+  const results = await searchSearxngRawResults(
+    '"Pune" need "home builder" site:x.com',
+    "https://search.example.org", "test-token",
+    async () => response([
+      { title: "Home builder request", url: "https://x.com/person/status/" + snowflake, content: "Need a home builder in Pune", published_at: "2099-01-01T00:00:00.000Z" }
+    ])
+  );
+  assert.equal(results.length, 1);
+  assert.equal(Date.parse(results[0].date), expected);
+});

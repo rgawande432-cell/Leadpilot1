@@ -2,14 +2,19 @@ import { isPublicCustomerPostUrl } from "./public-customer-post-policy.js";
 
 const X_SNOWFLAKE_EPOCH_MS = 1288834974657;
 
-export function resolvePublishedDate(item, value) {
+export function resolvePublishedDate(item, value, now = Date.now()) {
   const suppliedCandidates = [item?.publishedDate, item?.published_date, item?.publishedAt, item?.published_at, item?.date];
   for (const candidate of suppliedCandidates) {
+    if (typeof candidate === "number" && Number.isFinite(candidate)) {
+      const timestamp = candidate < 100000000000 ? candidate * 1000 : candidate;
+      if (timestamp >= Date.UTC(2010, 0, 1) && timestamp <= now + 5 * 60 * 1000) return new Date(timestamp).toISOString();
+      continue;
+    }
     if (typeof candidate !== "string") continue;
     const supplied = candidate.trim();
     if (!supplied) continue;
     const timestamp = Date.parse(supplied);
-    if (Number.isFinite(timestamp) && timestamp <= Date.now() + 5 * 60 * 1000) return supplied.slice(0, 100);
+    if (Number.isFinite(timestamp) && timestamp <= now + 5 * 60 * 1000) return new Date(timestamp).toISOString();
   }
   try {
     const url = new URL(String(value || ""));
@@ -22,7 +27,7 @@ export function resolvePublishedDate(item, value) {
     const timestamp = Number((snowflake >> 22n) + BigInt(X_SNOWFLAKE_EPOCH_MS));
     const date = new Date(timestamp);
     if (!Number.isFinite(timestamp) || Number.isNaN(date.getTime())) return "";
-    if (timestamp < Date.UTC(2010, 0, 1) || timestamp > Date.now() + 5 * 60 * 1000) return "";
+    if (timestamp < Date.UTC(2010, 0, 1) || timestamp > now + 5 * 60 * 1000) return "";
     return date.toISOString();
   } catch {
     return "";
@@ -32,7 +37,7 @@ export function resolvePublishedDate(item, value) {
 
 const APPROVED_ENGINES = "bing,startpage";
 const QUERY_STOP_WORDS = new Set([
-  "site","com","posts","profile","looking","need","want","buy","hire","recommend","request","quote","quotation","enquiry","estimate","where","can","find","for","the","and","with","from","near","under","within","please","anyone","best","local","what","who","you","your","are","to","of","in","is","a","an","or","not"
+  "site","com","posts","profile","looking","need","want","buy","hire","recommend","request","quote","quotation","enquiry","estimate","where","can","find","for","the","and","with","from","near","under","within","please","anyone","best","local","what","who","you","your","are","to","of","in","is","a","an","or","not","looking","need","want","seeking","request","quote","quotation","price","budget","recommend","suggest","hire","buy","purchase","under","within","personal","my"
 ]);
 const UNSAFE_HOST_PATTERN = /(?:^|[.-])(?:porn|xxx|xvideos|xhamster|youporn|pornhub|xnxx|redtube|hentai|adult|bokep|onlyfans)(?:[.-]|$)/i;
 
