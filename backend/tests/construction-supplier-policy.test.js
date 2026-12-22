@@ -27,3 +27,28 @@ test("supplier service area tags are normalized and blank areas are ignored", ()
   assert.deepEqual(Array.from(parsed.materials), ["sand"]);
   assert.deepEqual(Array.from(parsed.serviceAreas), ["Kharadi Pune"]);
 });
+
+test("requires stocked material opt-in for building-material suppliers", () => {
+  const result = policy.validateConstructionSupplierOptIn({
+    businessType: "Retail shop",
+    niche: "Building materials supplier",
+    services: ["cement retail"],
+    materials: [],
+    buyerRequestsEnabled: true,
+    publicListingEnabled: true
+  });
+  assert.equal(result.valid, false);
+  assert.match(result.reason, /actually stock or supply/i);
+});
+
+test("allows a construction supplier to opt in with a declared stocked material", () => {
+  const result = policy.validateConstructionSupplierOptIn({
+    businessType: "Retail shop",
+    niche: "Building materials supplier",
+    services: ["cement retail"],
+    materials: ["cement"],
+    buyerRequestsEnabled: true,
+    publicListingEnabled: true
+  });
+  assert.equal(result.valid, true);
+});
