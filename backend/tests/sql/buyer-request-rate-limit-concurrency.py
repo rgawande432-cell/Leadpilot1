@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import threading
+import uuid
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 
@@ -62,6 +63,53 @@ def assert_location_matching(conn):
         assert actual is expected, (
             f"location matcher failed ({label}): buyer={buyer_location!r}, "
             f"business={business_location!r}, expected={expected}, actual={actual}"
+        )
+
+
+
+def assert_concurrent_buyer_otp_verification():
+    """Two independent sessions racing the same valid OTP may verify it only once."""
+    challenge_id = str(uuid.uuid4())
+    channel_hash = digest("synthetic-otp-channel-" + challenge_id)
+    code_hash = digest("synthetic-otp-code-" + challenge_id)
+    with psycopg.connect(DB, autocommit=True) as conn:
+        conn.execute(
+            "select public.create_urbanleads_buyer_otp_challenge(%s,%s,%s,%s)",
+            (challenge_id, "email", channel_hash, code_hash),
+        )
+
+    barrier = threading.Barrier(2)
+
+    def verify_once():
+        barrier.wait(timeout=10)
+        with psycopg.connect(DB) as conn:
+            status = conn.execute(
+                "select public.verify_urbanleads_buyer_otp_challenge(%s,%s,%s)",
+                (challenge_id, channel_hash, code_hash),
+            ).fetchone()[0]
+            conn.commit()
+            return status
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        statuses = list(pool.map(lambda _: verify_once(), range(2)))
+
+    assert sorted(statuses) == ["consumed", "verified"], (
+        f"concurrent correct OTP verification must have one winner and one consumed replay: {statuses}"
+    )
+    with psycopg.connect(DB) as conn:
+        row = conn.execute(
+            """select attempt_count, consumed_at is not null, verified_at is not null
+               from public.urbanleads_buyer_otp_challenges where id=%s""",
+            (challenge_id,),
+        ).fetchone()
+        assert row == (1, True, True), (
+            f"OTP race must make exactly one state transition and consume once: {row}"
+        )
+
+    with psycopg.connect(DB, autocommit=True) as conn:
+        conn.execute(
+            "delete from public.urbanleads_buyer_otp_challenges where id=%s",
+            (challenge_id,),
         )
 
 
