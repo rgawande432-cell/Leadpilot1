@@ -5,7 +5,7 @@ const UNIT_RULES: Record<string, string[]> = {
   sand: ["cubic feet", "cubic metres", "truck loads"],
   aggregate: ["cubic feet", "cubic metres", "truck loads"],
   "ready-mix concrete": ["cubic metres", "truck loads"],
-  "concrete / aac blocks": ["pieces", "truck loads"],
+  "concrete/aac blocks": ["pieces", "truck loads"],
   "other construction material": ["bags", "kg", "metric tons", "pieces", "cubic feet", "cubic metres", "truck loads"],
 };
 const normalize = (value: string) => value.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
