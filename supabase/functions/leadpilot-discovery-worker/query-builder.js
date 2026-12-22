@@ -53,7 +53,7 @@ function isPropertySalesBusiness(niche,businessType,services=[],description="") 
  const serviceText=(services||[]).map(v=>String(v||"")).join(" ");
  // A construction contractor may build flats without selling residential property.
  // Require an explicit property-sales/developer identity in the business profile.
- const propertySalesIdentity=/real estate|property developer|property sales|residential real estate|realty|sell(?:ing)? flats?|sell(?:ing)? apartments?/i.test(profile);
+ const propertySalesIdentity=/re[a]+l[- ]estate|property developer|property sales|residential real estate|realty|sell(?:ing)? flats?|sell(?:ing)? apartments?/i.test(profile);
  return propertySalesIdentity
   && /\b(flats?|apartments?|2bhk|3bhk|homes?|residential units?)\b/i.test(serviceText);
 }
