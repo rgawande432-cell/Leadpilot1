@@ -47,7 +47,7 @@ async function searchTavilyCustomerPosts(query:string){
 async function searchBlueskyCustomerPosts(query:string){
  const hosts=["https://public.api.bsky.app","https://api.bsky.app"],errors:string[]=[];
  for(const host of hosts){
-  const endpoint=buildBlueskySearchUrl(query);
+  const endpoint=buildBlueskySearchUrl(query,Date.now(),host);
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
   try{
    const response=await fetch(endpoint.toString(),{method:"GET",headers:{"Accept":"application/json","User-Agent":"UrbanLeadsAI/1.0 (+https://urbanbuying.com)","Origin":"https://bsky.app","Referer":"https://bsky.app/"},signal:controller.signal});
