@@ -228,6 +228,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/buyer-request-preferred-contact-method.test.sql
+      - name: Apply CRM buyer contact preference propagation migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261222180000_buyer_contact_preference_crm_propagation.sql
+      - name: Test CRM buyer contact preference propagation
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/buyer-contact-preference-crm.test.sql
       - name: Verify public table privileges and future defaults
         env:
           PGPASSWORD: postgres
