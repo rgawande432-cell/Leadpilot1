@@ -9,7 +9,6 @@ CREATE TABLE IF NOT EXISTS public.urbanleads_buyer_otp_challenges (
   consumed_at timestamptz,
   verified_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
-  CHECK (expires_at > created_at),
   CHECK (verified_at IS NULL OR consumed_at IS NOT NULL)
 );
 
