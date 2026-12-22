@@ -16,3 +16,25 @@ export function buildBlueskySearchUrl(query, now = Date.now(), host = "https://p
   endpoint.searchParams.set("since", new Date(timestamp - BLUESKY_FRESHNESS_WINDOW_DAYS * DAY_MS).toISOString());
   return endpoint;
 }
+
+
+const rotate = (values, seed) => {
+  const list = [...new Set((Array.isArray(values) ? values : []).map(value => String(value || "").trim()).filter(Boolean))];
+  if (!list.length) return [];
+  const offset = ((Math.floor(Number(seed) || 0) % list.length) + list.length) % list.length;
+  return [...list.slice(offset), ...list.slice(0, offset)];
+};
+
+/** Reserve part of the bounded Bluesky request budget for explicit category-specific buyer phrases. */
+export function selectBlueskyQueryMix(primaryQueries, recallQueries, seed = 0, limit = 6, recallSlots = 3) {
+  const max = Math.max(1, Math.min(6, Math.floor(Number(limit) || 6)));
+  const recallCount = Math.max(0, Math.min(max, Math.floor(Number(recallSlots) || 0)));
+  const recall = rotate(recallQueries, seed).slice(0, recallCount);
+  const primary = rotate(primaryQueries, seed).filter(query => !recall.includes(query));
+  const selected = [...recall, ...primary].slice(0, max);
+  if (selected.length < max) {
+    const remaining = rotate(recallQueries, seed + recall.length).filter(query => !selected.includes(query));
+    selected.push(...remaining.slice(0, max - selected.length));
+  }
+  return selected;
+}
