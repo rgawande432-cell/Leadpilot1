@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildDiscoveryQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, selectPublicPostSearchQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
+import { buildDiscoveryQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, selectPublicPostSearchQueries, selectBalancedPublicPostSearchQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 
 test("SearXNG search rotates across public community post domains before generic web queries",()=>{
  const queries=buildDiscoveryQueries("construction","Pune",["construction","builder"]);
