@@ -1,6 +1,27 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildBlueskyPostQueries, buildBroadBlueskyPostQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, expandBuyerTerms, normalizeSearchArea, queryCoversTargetArea, rotateLocationCoverageQueries, scorePublicPostQueryIntent, selectBalancedPublicPostSearchQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
+import { buildBlueskyPostQueries, buildBroadBlueskyPostQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, chooseBusinessCategory, expandBuyerTerms, normalizeSearchArea, queryCoversTargetArea, rotateLocationCoverageQueries, scorePublicPostQueryIntent, selectBalancedPublicPostSearchQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
+
+
+test("construction business identity is not overridden by real-estate words in discovery keywords", () => {
+ const category = chooseBusinessCategory(
+  "Construction services",
+  "Construction",
+  ["construction", "residential construction", "property development", "flat construction", "builder", "contractor"],
+  "Home construction and renovation services in Pune"
+ );
+ assert.equal(category, "Construction services");
+});
+
+test("residential property businesses still classify as real estate when identity and services support it", () => {
+ const category = chooseBusinessCategory(
+  "Real Estate",
+  "Property Developer",
+  ["flats", "2BHK apartments", "residential units"],
+  "Residential property sales and development"
+ );
+ assert.equal(category, "real estate");
+});
 
 test("B2B digital marketing categories keep their synonyms but never create B2C lead searches",()=>{
  const terms=expandBuyerTerms("Digital Marketing",["digital marketing","lead generation"],["social media marketing"]);
