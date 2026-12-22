@@ -110,12 +110,12 @@ jobs:
         shell: bash
         run: |
           supabase --version
-          supabase --version | grep -Eq '^3\\.'
+          supabase --version | grep -Eq '^3\.'
           supabase migration new ci_migration_generation_smoke
           migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_ci_migration_generation_smoke.sql' -print -quit)"
           test -n "$migration_file"
           test -f "$migration_file"
-          printf 'Generated migration scaffold: %s\\n' "$migration_file"
+          printf 'Generated migration scaffold: %s\n' "$migration_file"
       - name: Verify disposable PostgreSQL 16 service
         env:
           PGPASSWORD: postgres
