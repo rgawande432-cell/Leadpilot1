@@ -11,6 +11,7 @@ export interface BuyerRequestValidationInput {
   phone: string;
   email: string;
   consent: unknown;
+  preferredContactMethod: string;
 }
 
 export interface BuyerRequestValidationError {
@@ -26,6 +27,14 @@ export function validateBuyerRequestInput(input: BuyerRequestValidationInput): B
   if (!hasMeaningfulBuyerCategory(input.category) || input.location.length < 2 ||
       input.requirement.length < 15 || input.name.length < 2 || (!input.phone && !input.email)) {
     return { status: 400, error: "Please provide category, location, requirement, name and phone or email." };
+  }
+  if (
+    (input.preferredContactMethod === "phone_call" || input.preferredContactMethod === "whatsapp") && !input.phone
+  ) {
+    return { status: 400, error: "The selected contact method requires a phone number." };
+  }
+  if (input.preferredContactMethod === "email" && !input.email) {
+    return { status: 400, error: "The selected contact method requires an email address." };
   }
   const phoneDigits = input.phone.replace(/\D/g, "");
   if (input.phone && (!/^\+?[\d\s()-]{6,23}$/.test(input.phone) || phoneDigits.length < 7 || phoneDigits.length > 15)) {
