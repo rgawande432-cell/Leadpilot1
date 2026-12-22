@@ -48,3 +48,27 @@ test("construction query lanes preserve household intent and exclude news/articl
   assert.ok(queries.every(query => !/\bnews\b|\barticle\b|press release/i.test(query)));
   assert.ok(queries.some(query => /house construction/i.test(query)));
 });
+
+test("buyer-authored construction demand uses household-first phrases in each approved lane", () => {
+  const category = "Construction services";
+  const area = "Pune, Maharashtra, India";
+  const terms = ["house construction", "home builder", "renovation", "contractor"];
+  const publicQueries = buildPublicPostQueries(category, area, terms, []);
+  const blueskyQueries = buildBlueskyPostQueries(category, area, terms, []);
+  assert.ok(publicQueries.length > 0 && publicQueries.length <= 6);
+  assert.ok(blueskyQueries.length > 0 && blueskyQueries.length <= 6);
+  assert.ok(publicQueries.some(query => /ghar banwana hai/i.test(query)));
+  assert.ok(publicQueries.some(query => /घर बनवाना है/.test(query)));
+  assert.ok(blueskyQueries.some(query => /looking for a home builder for my house/i.test(query)));
+  assert.ok(blueskyQueries.some(query => /need a contractor for house construction/i.test(query)));
+  assert.ok([...publicQueries, ...blueskyQueries].every(query => /Pune/i.test(query)));
+});
+
+test("construction buyer query lanes do not turn seller or procurement phrases into demand", () => {
+  const publicQueries = buildPublicPostQueries("Construction services", "Pune", ["house construction", "contractor"], []);
+  const blueskyQueries = buildBlueskyPostQueries("Construction services", "Pune", ["house construction", "contractor"], []);
+  const all = [...publicQueries, ...blueskyQueries].join(" ").toLowerCase();
+  assert.doesNotMatch(all, /supplier|manufacturer|wholesale|distributor|purchase order|\brfq\b|tender|subcontractor/);
+  assert.match(all, /looking for a home builder/);
+  assert.match(all, /need a contractor for house construction/);
+});
