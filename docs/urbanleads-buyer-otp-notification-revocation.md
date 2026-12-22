@@ -1,38 +1,23 @@
-# Buyer OTP and notification delivery safety
+# Buyer OTP persistence and delivery safety
 
-## OTP status in this branch
+The feature branch contains an isolated OTP helper and a draft database migration/RPC design. Nothing here is enabled in the live buyer-request endpoint.
 
-The buyer-request endpoint still does **not** accept an OTP verification claim and does not send codes. The isolated `otp.ts` module is a tested cryptographic challenge primitive only; it is not connected to the live form, database, Supabase Auth, SMS or email.
+## Persistence and atomic verification
 
-Policy implemented in the isolated helper:
-- Six-digit code generated with Web Crypto randomness and rejection sampling.
-- Ten-minute expiry.
-- Five-attempt maximum.
-- SHA-256 challenge-bound digest; the persisted challenge should contain only the digest, expiry, attempt count and channel metadata.
-- Constant-time digest comparison.
-- The caller must atomically increment attempts and consume a successful challenge in persistent storage.
+`urbanleads_buyer_otp_challenges` stores a UUID, channel kind, keyed channel hash, keyed code hash, ten-minute expiry, attempt count, and consumed/verified timestamps. Plaintext OTP codes and destinations are not stored. Public/anon/authenticated table access is revoked; only the service role is granted access where that role exists.
 
-Before connecting it to a delivery provider, implement an atomic challenge table/RPC with per-contact and per-IP rate limits, resend cooldown, one-time consumption, channel ownership binding, and strict RLS/service-role-only access. The delivery adapter must send the plaintext code and never log it. A request must be rejected unless the verified channel exactly matches the submitted phone/email. OTP verification must precede buyer consent capture and request submission. Consent remains a separate explicit action.
+The create RPC stores a challenge hash and fixed expiry. The verify RPC uses one conditional UPDATE to increment the attempt counter and consume a successful challenge in the same transaction. PostgreSQL row locking serializes concurrent attempts: only one request can transition a challenge to verified. Five wrong attempts lock the challenge. Expired and already-consumed challenges cannot be reused.
 
-Provider integration is intentionally deferred: no SMTP/SMS provider is configured or proven, no credentials were added, and no production configuration was changed. Supabase Auth OTP or a vetted transactional provider can be evaluated after delivery availability, pricing, abuse controls and data-processing terms are reviewed.
+The HMAC signing key must be generated and held only by a trusted Edge Function secret manager. It is deliberately not configured in this repository or production. The endpoint must reject all OTP operations while this key and a delivery adapter are absent. Before production use, add per-contact/IP issuance throttles, resend cooldown, retention cleanup, destination verification and concurrency tests against the deployed Postgres version.
 
-## Supplier opt-out/revocation semantics
+## Provider-neutral delivery adapter
 
-- New matches and pending retries must require both current public-listing and buyer-request opt-in.
-- If a supplier opts out before a pending retry, the supplier must not receive a match, CRM lead or notification.
-- If a supplier opts out after a match has already been created, preserve the historical match and CRM record as an audit trail; do not silently delete business history.
-- Do not create any new notification or re-deliver an existing lead after opt-out. Existing in-app notification rows may remain visible as historical records; an external delivery adapter must check current opt-in immediately before sending and cancel queued unsent deliveries.
-- Buyer contact disclosure that already occurred cannot be technically recalled. The product should record the opt-out time and stop future access/delivery where possible. A future revocation workflow should distinguish historical CRM ownership from new delivery authorization.
+The interface requires a provider message/receipt ID before reporting acceptance. With no configured adapter it returns `provider_not_configured`; this does not send or claim delivery. Provider errors must be retried by a future outbox worker and never logged with OTP or destination.
 
-## Notification delivery reality
+## Revocation and notification delivery
 
-The current buyer matching SQL inserts `leadpilot_notifications` records and `leadpilot_followups`. The dashboard notification center reads and updates those records. This proves database/in-app notification creation only. The inspected matching function contains no email/SMS/push send, delivery receipt, retry counter, dead-letter queue or external delivery provider. Do not describe these rows as delivered push/email notifications.
+Existing in-app notification and CRM rows are historical records. Supplier opt-out blocks future matching. Preserve historical matches and CRM records; do not delete them. An external delivery system does not currently exist, so no outbox or dead-letter table is added. If one is introduced later, it must cancel queued unsent deliveries on opt-out, re-check opt-in immediately before send, record provider receipt IDs, retry bounded transient failures with exponential backoff, and move terminal failures to a dead-letter state.
 
-A future external delivery layer should use a transactional outbox, idempotency key, attempt counter, next-attempt time, bounded exponential backoff, terminal/dead-letter state, provider message ID, and a pre-send supplier opt-in recheck. Delivery failures must never roll back or delete the buyer's CRM match.
+## Public self-service
 
-## Lawful Pune pilot onboarding
-
-- Buyer route: `https://urbanbuying.com/buyer-request.html` is the existing public self-service construction request form. It requires explicit sharing consent. It currently accepts contact details but does not verify ownership by OTP.
-- Supplier route: use the existing UrbanLeads business-owner registration/profile flow. Supplier must choose stocked construction material(s), service area(s), public listing, and buyer-request opt-in. Do not activate a supplier on behalf of its owner.
-- Share the two existing public routes with real Pune buyers/suppliers through the business's own channels. No scraping, unsolicited contact, or fabricated records.
-- Pilot success remains one genuine buyer-authored request with explicit consent matched to at least one genuinely opted-in and serviceable construction supplier.
+The public buyer form is `https://urbanbuying.com/buyer-request.html`; the business-owner route is `https://urbanbuying.com/`. Buyer requests still require explicit consent. Supplier matching requires the owner to select materials/service areas and opt into both public listing and buyer requests. No OTP is claimed as active and no supplier is activated automatically.
