@@ -87,12 +87,12 @@ function buildPublicPostQueriesForArea(category,area,terms=[],services=[]){
   ]);
  if(/construct|builder|contractor|civil|house|home building|renovat/.test(text))
   return clean([
-   `${a} ("looking for a builder" OR "need a contractor" OR "recommend a contractor")`,
-   `${a} ("house construction" OR "home construction") (quotation OR estimate OR quote)`,
-   `${a} ("ghar banwana hai" OR "ghar banane ke liye" OR "घर बनवाना है" OR "मकान बनवाना है")`,
-   `${a} ("looking for a civil contractor" OR "need home renovation" OR "renovation contractor")`,
-   `${a} ("planning to build my house" OR "want to construct my home")`,
-   `${a} ("need a builder" OR "construction work") (recommend OR suggest OR quote)`
+   `${a} ("need cement" OR "cement bags required" OR "looking to buy cement") (bags OR quantity OR delivery OR price)`,
+   `${a} ("need TMT steel" OR "looking to buy steel rods" OR "steel required") (ton OR kg OR quotation OR delivery)`,
+   `${a} ("need bricks" OR "looking to buy bricks" OR "bricks required") (pieces OR truck OR price)`,
+   `${a} ("need construction sand" OR "looking to buy sand" OR "sand required") (brass OR truck OR delivery)`,
+   `${a} ("need aggregate" OR "metal required for construction" OR "crushed stone required") (brass OR truck OR price)`,
+   `${a} ("cement quotation" OR "TMT rate" OR "bricks price" OR "sand rate") ("my house" OR "my site" OR "construction")`
   ]);
  if(/real estate|property|flat|apartment|residential|housing/.test(text))
   return clean([
@@ -175,8 +175,9 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  const context = [category, ...(terms || []), ...(services || [])].map(value => String(value || "").toLowerCase()).join(" ");
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(context)) return [];
  const constructionDemand = /construct|builder|contractor|civil|house|home building|renovat/.test(context);
- // Prefer the consumer's actual need over generic profile labels such as "construction services".
- const subject = isPropertySalesCategory(category) ? "flat" : constructionDemand ? "house construction" : (cleanBusinessTerms([...(terms || []), ...(services || []), category])[0] || "local service");
+ const constructionMaterials = ["cement", "tmt steel", "bricks", "sand", "aggregate"].filter(material => context.includes(material));
+ // Prefer buyer material requirements over generic builder/contractor profile labels.
+ const subject = isPropertySalesCategory(category) ? "flat" : constructionMaterials[0] || (constructionDemand ? "house construction" : (cleanBusinessTerms([...(terms || []), ...(services || []), category])[0] || "local service"));
  let intents = [
   "looking to buy " + subject,
   "need " + subject + " for personal use",
@@ -202,8 +203,12 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
    "मुझे 2BHK चाहिए",
    "घर खरीदना है"
   ];
- } else if (/construct|builder|contractor|civil|house|home building|renovat/.test(context)) {
-  intents = [
+ } else if (constructionDemand) {
+  intents = constructionMaterials.length ? constructionMaterials.flatMap(material => [
+   "need " + material + " for my own construction site",
+   "looking to buy " + material + " for house construction",
+   "request " + material + " price and delivery for my site"
+  ]) : [
    "looking for a home builder for my house",
    "need a contractor for house construction",
    "request a home construction quote",
@@ -282,8 +287,13 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
   "need "+subject+" chahiye",
   subject+" kharidna hai"
  ];
- if(/construct|builder|contractor|civil|house|home building|renovat/.test(context)){
+ if(constructionDemand){
   recallLanes.push("need contractor","contractor chahiye","ghar banwana","घर बनवाना है","बिल्डर चाहिए");
+  for(const material of constructionMaterials) recallLanes.push(
+   "need "+material+" for my site",
+   "looking to buy "+material,
+   material+" quantity price delivery"
+  );
  }
  intents = [...recallLanes, ...intents, ...budgetLanes, ...regionalBuyerIntents(subject)];
  const queries = [];
