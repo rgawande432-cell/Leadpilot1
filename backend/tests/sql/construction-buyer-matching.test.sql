@@ -125,14 +125,14 @@ BEGIN
       (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
     VALUES
       ('Exact Category Supplier '||v_category,'Building materials',v_category||' supplier',
-       'Stocks and supplies '||v_category||' for local construction projects','Baner, Pune, Maharashtra, India',
+       'Stocks and supplies '||v_category||' for local construction projects','Gangapur Road, Nashik, Maharashtra, India',
        ARRAY['construction_material:'||v_category,'service_area:Baner, Pune'],true,true)
     RETURNING id INTO v_category_supplier;
 
     v_category_result := public.submit_urbanleads_buyer_request(jsonb_build_object(
       'category',v_category,
-      'requirement','I need to purchase '||v_category||' for my residential construction project in Baner Pune. Please share a quotation.',
-      'customer_location','Baner, Pune, Maharashtra, India',
+      'requirement','I need to purchase '||v_category||' for my residential construction project in Nashik. Please share a quotation.',
+      'customer_location','Gangapur Road, Nashik, Maharashtra, India',
       'customer_name','Synthetic Category Buyer',
       'phone','9000000099',
       'contact_hash',md5('category-contact-'||v_category)||md5('category-contact-extra-'||v_category),
