@@ -6,7 +6,7 @@ const key = "isolated-test-key-not-a-production-secret-32chars";
 Deno.test("buyer OTP uses six digits, keyed hash and ten-minute expiry", async () => {
   const now = Date.parse("2026-12-22T10:00:00.000Z");
   const challenge = await createBuyerOtpChallenge("synthetic-challenge", key, now);
-  assertMatch(challenge.code, /^\\d{6}$/);
+  assertMatch(challenge.code, /^\d{6}$/);
   assertMatch(challenge.codeHash, /^[0-9a-f]{64}$/);
   assertEquals(challenge.expiresAt, new Date(now + 600_000).toISOString());
   assertEquals(BUYER_OTP_POLICY.maxAttempts, 5);
