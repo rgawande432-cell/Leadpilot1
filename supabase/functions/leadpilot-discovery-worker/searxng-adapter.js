@@ -240,15 +240,6 @@ function incrementEngineStage(stats, stage, item) {
   counts[stage] = Number(counts[stage] || 0) + 1;
 }
 
-function incrementEngineStage(stats, stage, item) {
-  if (!stats) return;
-  const raw = String(item?.engine || "unknown").toLowerCase();
-  const engine = /^[a-z0-9_-]{1,40}$/.test(raw) ? raw : "other";
-  const stages = stats.publicPostStageCountsByEngine || (stats.publicPostStageCountsByEngine = {});
-  const counts = stages[engine] || (stages[engine] = {});
-  counts[stage] = Number(counts[stage] || 0) + 1;
-}
-
 /**
  * Query a self-hosted SearXNG instance for publicly indexed customer-authored posts.
  * URLs must still pass the strict post policy and buyer-intent checks.
