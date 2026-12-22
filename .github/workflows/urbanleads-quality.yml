@@ -224,6 +224,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261222110000_construction_supplier_service_area_matching.sql
+      - name: Apply buyer OTP challenge migration in isolated PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261222150000_buyer_otp_challenges.sql
       - name: Test construction supplier opt-in matching, retry cap and notifications
         env:
           PGPASSWORD: postgres
