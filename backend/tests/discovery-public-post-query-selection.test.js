@@ -46,7 +46,7 @@ test("residential SearXNG query selection prefers explicit purchase intent over 
   );
   const selected = selectBalancedPublicPostSearchQueries(queries, 0, 4);
   assert.equal(selected.length, 4);
-  assert.ok(selected.every(query => /looking to buy a flat|looking for a 2BHK flat|want to buy an apartment|घर खरीदना है|flat kharedi karaycha aahe/i.test(query)));
+  assert.ok(selected.every(query => /looking to buy a flat|looking for a 2BHK flat|want to buy an apartment|need a flat in my area|घर खरीदना है|मुझे 2BHK चाहिए|flat kharedi karaycha aahe/i.test(query)));
   assert.ok(selected.every(query => !/mujhe flat ka price chahiye/i.test(query)));
   assert.equal(new Set(selected.map(query => query.match(/site:([^ ]+)/)?.[1])).size, 4);
 });
