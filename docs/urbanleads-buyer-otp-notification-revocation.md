@@ -21,3 +21,8 @@ Existing in-app notification and CRM rows are historical records. Supplier opt-o
 ## Public self-service
 
 The public buyer form is `https://urbanbuying.com/buyer-request.html`; the business-owner route is `https://urbanbuying.com/`. Buyer requests still require explicit consent. Supplier matching requires the owner to select materials/service areas and opt into both public listing and buyer requests. No OTP is claimed as active and no supplier is activated automatically.
+
+
+## Supplier opt-out revocation contract (tested, not yet wired to a queue)
+
+The current schema has no external notification outbox or provider delivery state, so there is no real queued delivery to cancel and no dead-letter queue to operate. A provider-neutral policy test now defines the safe future transition: queued/pending/retry-wait records with no provider receipt become cancelled; a send already in progress is marked for reconciliation and must not be falsely reported as cancelled; provider-accepted, sent, delivered, terminal-failure and historical CRM/match records remain unchanged. A real worker must re-check current supplier opt-in immediately before each provider call and must never retry a revoked supplier. The policy module is a tested contract only; it does not mutate database rows or claim external delivery.
