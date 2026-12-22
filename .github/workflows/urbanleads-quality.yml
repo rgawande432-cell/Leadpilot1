@@ -2,7 +2,7 @@ name: UrbanLeads Final Quality Checks
 
 on:
   push:
-    branches: [main, urbanleads/consolidated-development]
+    branches: [main, urbanleads/consolidated-development, test/buyer-request-validation-sync-dec22]
     paths:
       - "index.html"
       - "buyer-request.html"
