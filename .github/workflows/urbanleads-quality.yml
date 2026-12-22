@@ -244,6 +244,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/buyer-contact-preference-crm.test.sql
+      - name: Test concurrency, idempotency, retention and permissions
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/urbanleads_test
+        run: python backend/tests/sql/buyer-request-rate-limit-concurrency.py
       - name: Roll back CRM contact preference migration in isolation
         env:
           PGPASSWORD: postgres
@@ -328,7 +332,3 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_duplicate_accuracy_test -v ON_ERROR_STOP=1 -f backend/tests/sql/buyer-request-duplicate-accuracy.test.sql
-      - name: Test concurrency, idempotency, retention and permissions
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/urbanleads_test
-        run: python backend/tests/sql/buyer-request-rate-limit-concurrency.py
