@@ -451,3 +451,19 @@ Deno.test("generic construction discovery automatically covers all five material
     if (joined.includes("looking for a supplier of " + material)) throw new Error("Construction discovery became supplier sourcing");
   }
 });
+
+
+Deno.test("construction material categories generate buyer-side material discovery queries", () => {
+  for (const material of ["cement", "tmt steel", "bricks", "sand", "aggregate"]) {
+    const queries = buildBlueskyPostQueries(material, "Pune", [material], []);
+    if (!queries.some(query => /need .* for my own construction site/i.test(query))) {
+      throw new Error(material + " is missing own-site buying intent");
+    }
+    if (!queries.some(query => /looking to buy .* for house construction/i.test(query))) {
+      throw new Error(material + " is missing house-construction buying intent");
+    }
+    if (queries.some(query => /supplier|wholesale|distributor/i.test(query))) {
+      throw new Error(material + " leaked supplier-side intent into buyer discovery");
+    }
+  }
+});
