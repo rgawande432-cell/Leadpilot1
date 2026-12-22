@@ -175,7 +175,9 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  const context = [category, ...(terms || []), ...(services || [])].map(value => String(value || "").toLowerCase()).join(" ");
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(context)) return [];
  const constructionDemand = /construct|builder|contractor|civil|house|home building|renovat/.test(context);
- const constructionMaterials = ["cement", "tmt steel", "bricks", "sand", "aggregate"].filter(material => context.includes(material));
+ const constructionMaterialCatalog = ["cement", "tmt steel", "bricks", "sand", "aggregate"];
+ const matchedConstructionMaterials = constructionMaterialCatalog.filter(material => context.includes(material));
+ const constructionMaterials = constructionDemand && matchedConstructionMaterials.length === 0 ? constructionMaterialCatalog : matchedConstructionMaterials;
  // Prefer buyer material requirements over generic builder/contractor profile labels.
  const subject = isPropertySalesCategory(category) ? "flat" : constructionMaterials[0] || (constructionDemand ? "house construction" : (cleanBusinessTerms([...(terms || []), ...(services || []), category])[0] || "local service"));
  let intents = [
