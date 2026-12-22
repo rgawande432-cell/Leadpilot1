@@ -16,12 +16,14 @@ const localizedQuestionPattern=/(?:koi\s+.{1,50}\s+suggest\s+kar(?:e|ega)|kisi\s
 const localizedNegationPattern=/(?:mujhe\s+.{0,55}nahi\s+chahiye|.{0,55}nahi\s+chahiye|ab\s+nahi\s+chahiye|pehle\s+hi\s+le\s+liya|already\s+le\s+liya|kaam\s+ho\s+gaya|mil\s+gaya|nako\s+aahe|garaj\s+nahi|आता\s+गरज\s+नाही|मिळाले\s+आहे|काम\s+झाले|नको\s+आहे|नहीं\s+चाहिए|पहले\s+ही\s+खरीद\s+लिया|काम\s+हो\s+गया)/i;
 const newsOrEditorial=/(breaking news|press release|news article|news report|market report|industry news|project announced|announced|announcement|government|disrupt|affected|rail block|train service|traffic (?:update|news)|weather (?:update|news)|election|incident|report|update|launch(?:ed)?|opens?|closes?|inaugurat|festival|event(?!\s+(?:decorator|planner|photographer|management|organizer))|cricket|sports|accident|strike|protest|case study|success story|trend(?:s)?|what is|explained|definition|top\s*\d+|best\s*\d+|list of|guide to|how to|tips for|product list|shopping list|price list|catalog|catalogue|product review|review of|comparison|ranked|directory)/i;
 const competitorPattern=/(?:agency|consultant)\s+directory|directory\s+(?:of\s+)?(?:digital\s+)?(?:marketing|seo|advertising|social media)?\s*(?:agencies|companies|providers)|top\s*\d+\s+.{0,70}\b(?:agencies|companies|providers)\b|list of (?:top )?(?:digital\s+)?(?:marketing|seo|advertising|social media)?\s*(?:agencies|companies|providers)|compare (?:local )?(?:agencies|companies|providers)|competitor(?:s| analysis)?/i;
-const sellerPromotionPattern=/(?:hum\s+.{1,60}\s+provide\s+karte\s+hain|ham\s+.{1,60}\s+provide\s+karte\s+hain|we\s+provide|contact us for|we provide|we offer|our services|our company|call now|dm us|whatsapp us|book now|available now|for sale|limited offer|special offer|visit our (?:store|shop|website)|follow us|message us|free consultation|best price guaranteed|looking for your dream home|explore (?:our )?(?:diverse )?options|offers? great value|secure your future|enjoy modern amenities|prime location|don.t miss out|check it out|visit us|subcontractors? required|need subcontractors?|looking for subcontractors?|labou?rs? required|material required|tender(?: notice)?)/i;
+const sellerPromotionPattern=/(?:hum\s+.{1,60}\s+provide\s+karte\s+hain|ham\s+.{1,60}\s+provide\s+karte\s+hain|we\s+provide|contact us for|we provide|we offer|our services|our company|call now|dm us|whatsapp us|book now|available now|for sale|limited offer|special offer|visit our (?:store|shop|website)|follow us|message us|free consultation|best price guaranteed|looking for your dream home|explore (?:our )?(?:diverse )?options|offers? great value|secure your future|enjoy modern amenities|prime location|don.t miss out|check it out|visit us|bank auction|property auction|e-?auction|foreclosure|foreclosed property|reserve price|auction notice|auction property|bank seized|bank repossessed|sarfaesi|npa property|possession notice|subcontractors? required|need subcontractors?|looking for subcontractors?|labou?rs? required|material required|tender(?: notice)?)/i;
 const supplierIdentityPattern=/(?:we are|we're|we manufacture|we supply|we distribute|manufacturer of|supplier of|authorized dealer|official dealer|as a supplier|as a manufacturer|as a dealer)\b/i;
 const buyerSupplyPattern=/(?:looking for|need|seeking|require|requiring|want|request(?:ing)?|searching for)\s+(?:(?:a|an|some|reliable|trusted|local|bulk|wholesale)\s+)*(?:suppliers?|vendors?|manufacturers?|wholesalers?|distributors?|dealers?|stockists?)/i;
 const buyerProcurementPattern=/(?:\b(?:rfq|eoi)\b|\b(?:seeking|requesting|need|require)\b.{0,80}\b(?:proposals?|bids?)\b|\bpurchase order\b.{0,60}\b(?:for|to buy|to procure)\b)/i;
 const procurementPattern=/(subcontractors?|labou?rs?|manpower|workforce|tender(?: notice)?)/i;
 const b2bServiceProcurementPattern=/(?:digital marketing|marketing agency|seo (?:agency|services|expert)|social media marketing|google ads management|ppc management|lead generation services|website development|branding services|advertising agency).{0,100}(?:for my (?:business|shop|company|brand)|for our (?:business|shop|company|brand)|for the business|for my clients)|(?:need|looking for|seeking|want|recommend(?:ation)? for).{0,90}(?:digital marketing agency|seo (?:agency|services|expert)|social media marketing agency|google ads management|lead generation services|website development agency)/i;
+const priceResearchOnlyPattern=/(?:\bprice\s+(?:for|of)\b|\bcost\s+of\b|\bhow much\b|\bbudget\s+(?:for|is|around|under)\b)/i;
+const purchaseAnchorPattern=/(?:looking for|searching for|in need of|need help finding|need (?:a|an|some|one|to)|looking to (?:buy|hire|get|find|purchase)|want (?:a|an|to buy|to purchase|to hire)|want to (?:buy|purchase|hire)|planning to buy|trying to buy|request a quote|quote for|quotation for|buy (?:a|an|some)|kharid(?:n|na|ni)|खरीदना है|खरीदनी है|लेना है|मुझे .* चाहिए|मला .* पाहिजे)/i;
 const negatedOrResolvedIntentPattern=/(\bnot looking for\b|\bno longer need\b|\bdon.t need\b|\bdo not need\b|\balready (?:purchased|bought|hired|booked)\b|\bfound (?:a|the) (?:builder|contractor|supplier|vendor)\b|\bneed(?:s)? (?:are|is) already met\b)/i;
 export function classify(text,terms,area,dateValue="",queryAreaContext=false){
  const normalized=norm(text),matched=(terms||[]).filter(t=>t&&norm(t).length>=3&&!generic.has(norm(t))&&containsWholePhrase(normalized,norm(t))).slice(0,8);
@@ -33,7 +35,8 @@ export function classify(text,terms,area,dateValue="",queryAreaContext=false){
  const areaInEvidence=areaTargets.some(target=>{const phrase=target.replace(/[^a-z0-9]+/g," ").trim();return !!phrase&&containsWholePhrase(evidenceAreaText,phrase);});
  const areaMatch=areaInEvidence||(areaTargets.length>0&&queryAreaContext);
  const parsedSourceDate=dateValue?Date.parse(dateValue):NaN;const sourceAgeMs=Date.now()-parsedSourceDate;const fresh=Number.isFinite(parsedSourceDate)&&sourceAgeMs>=0&&sourceAgeMs<=21*86400000;
- const hasBusinessMatch=matched.length>0,hasDirectIntent=!negatedOrResolved&&(explicit||question)&&!editorial&&!competitor&&!sellerPromotion&&!procurement&&!b2bProcurement&&!b2bServiceProcurement;
+ const priceResearchOnly=priceResearchOnlyPattern.test(normalized)&&!purchaseAnchorPattern.test(normalized);
+ const hasBusinessMatch=matched.length>0,hasDirectIntent=!negatedOrResolved&&(explicit||question)&&!priceResearchOnly&&!editorial&&!competitor&&!sellerPromotion&&!procurement&&!b2bProcurement&&!b2bServiceProcurement;
  const explicitIntent=hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch,questionIntent=question&&hasDirectIntent&&hasBusinessMatch&&fresh&&areaMatch;
  const intent=explicitIntent?(question&&!/(need|want to buy|want to purchase|want to hire|request a quote|quote for|quotation for|budget|under (?:₹|rs.?\s*)?\d)/i.test(normalized)?"question":"explicit"):"research";
  let score=intent==="explicit"?75:intent==="question"?68:0;
@@ -56,4 +59,16 @@ export function classify(text,terms,area,dateValue="",queryAreaContext=false){
  const qualified=score>0&&explicitIntent;
  const confidenceBand=score>=85?"high":score>=70?"medium":score>0?"low":"not_qualified";
  return{intent,score,matched,areaMatch,areaInEvidence,competitor,editorial,sellerPromotion,procurement,b2bProcurement,b2bServiceProcurement,buyerSupply,buyerProcurement,negatedOrResolved,buyerRole,explicitIntent,questionIntent,fresh,hasBusinessMatch,hasDirectIntent,qualification:{qualified,confidenceBand,stage:qualified?"qualified_buyer_signal":"research_only",reasons:decisionReasons,policy:"b2c_explicit_intent_locality_freshness_v1"}};
+}
+
+// A provider has useful buyer yield only when the same strict classifier and
+// configured service-area evidence both pass. Raw result count is never sufficient.
+export function hasQualifiedBuyerPostYield(items,terms,area,matchLocationEvidence){
+ return (items||[]).some((item)=>{
+  const text=[item.title,item.description].filter(Boolean).join(" — ");
+  const evidence=(text+" — "+String(item.domain||"")+" — "+String(item.date||"")).slice(0,2000);
+  const result=classify(evidence,terms,area,item.date,false);
+  if(!result.qualification?.qualified||!result.fresh||!result.hasBusinessMatch||!result.areaMatch||result.negatedOrResolved||result.competitor||result.editorial||result.sellerPromotion||result.procurement||result.b2bProcurement||result.b2bServiceProcurement)return false;
+  return typeof matchLocationEvidence==="function"?matchLocationEvidence(text,item):true;
+ });
 }

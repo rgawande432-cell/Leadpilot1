@@ -1,4 +1,4 @@
-import { classify } from "./classifier.js";
+import { classify, hasQualifiedBuyerPostYield } from "./classifier.js";
 
 const today = () => new Date().toISOString();
 const terms = ["water purifier"];
@@ -499,4 +499,51 @@ Deno.test("personal property purchase request is not rejected as a seller advert
   if (result.score < 70 || result.buyerRole !== "customer_or_buyer" || result.intent !== "explicit") {
     throw new Error("Personal property purchase request was rejected: " + JSON.stringify(result));
   }
+});
+
+Deno.test("bank auction and foreclosure property advertisements are never buyer leads", () => {
+  const sellerListings = [
+    "Pune 2BHK flat bank auction. Reserve price ₹42 lakh. Contact us for inspection details.",
+    "Foreclosure property in Pune available for sale through e-auction. Auction notice and reserve price published.",
+    "Bank repossessed property in Pune. SARFAESI auction notice, possession details and bidding information.",
+    "Looking for a dream home? Explore this bank seized 2BHK property in Pune at an attractive reserve price."
+  ];
+  for (const post of sellerListings) {
+    const result = classify(post, ["2bhk flat"], area, today(), false);
+    if (result.score !== 0 || result.buyerRole !== "seller_or_promotion" || result.hasDirectIntent) {
+      throw new Error("Auction/foreclosure listing passed buyer qualification: " + post);
+    }
+    if (!result.qualification.reasons.includes("seller_promotion_not_buyer_demand")) {
+      throw new Error("Auction listing rejection lacked an explainable seller reason");
+    }
+  }
+});
+
+Deno.test("genuine family home purchase request remains eligible after auction filtering", () => {
+  const result = classify(
+    "Looking to buy a 2BHK flat in Pune for my family. Need an owner-direct viewing next month.",
+    ["2bhk flat"], area, today(), false,
+  );
+  if (result.score < 70 || result.buyerRole !== "customer_or_buyer" || result.intent !== "explicit") {
+    throw new Error("Genuine family purchase request was blocked by auction filter");
+  }
+});
+
+Deno.test("raw irrelevant Bluesky results do not count as qualified buyer yield", () => {
+ const raw=[{title:"Water purifier price comparison",description:"Compare prices and features",domain:"bsky.app",date:today()}];
+ if(hasQualifiedBuyerPostYield(raw,terms,area,()=>true)) throw new Error("Research-only raw result counted as buyer yield");
+});
+Deno.test("broad recall is justified when raw results exist but none pass buyer qualification", () => {
+ const raw=[{title:"Water purifier price comparison",description:"How much does it cost?",domain:"bsky.app",date:today()}];
+ if(hasQualifiedBuyerPostYield(raw,terms,area,()=>true)) throw new Error("Price-only research suppressed buyer recall");
+});
+Deno.test("qualified buyer yield requires configured service-area evidence", () => {
+ const post={title:"Looking for a water purifier for my home in Pune. Please share a quotation.",description:"",domain:"bsky.app",date:today()};
+ if(hasQualifiedBuyerPostYield([post],terms,area,()=>false)) throw new Error("Post without configured locality evidence suppressed fallback");
+ if(!hasQualifiedBuyerPostYield([post],terms,area,()=>true)) throw new Error("Valid local buyer post did not count as yield");
+});
+Deno.test("stale or seller promotional posts never suppress broad buyer recall", () => {
+ const stale={title:"Looking for a water purifier for my home in Pune. Please share a quotation.",description:"",domain:"bsky.app",date:new Date(Date.now()-22*86400000).toISOString()};
+ const seller={title:"We sell water purifiers in Pune. Contact us for best price.",description:"",domain:"bsky.app",date:today()};
+ if(hasQualifiedBuyerPostYield([stale,seller],terms,area,()=>true)) throw new Error("Stale or seller post counted as buyer yield");
 });

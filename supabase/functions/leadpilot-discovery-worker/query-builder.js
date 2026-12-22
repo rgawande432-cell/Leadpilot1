@@ -183,17 +183,18 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
   "can anyone recommend a local shop for " + subject,
   "what is the price of " + subject
  ];
- if (isResidentialPropertySalesIntent(category,terms,services)) {
+ const propertySalesIntent = isResidentialPropertySalesIntent(category,terms,services);
+ if (propertySalesIntent) {
+  // Search only explicit household purchase/viewing requirements; price-only and
+  // generic "flat price" phrases mostly return broker inventory and promotions.
   intents = [
    "looking to buy a flat",
    "looking for a flat",
-   "need a flat in my area",
-   "looking for a 2BHK flat",
    "want to buy an apartment",
-   "looking for an apartment",
-   "need a 2BHK apartment within my budget",
-   "looking for property within my budget",
-   "request a property viewing",
+   "need a flat for my family",
+   "looking for a 2BHK flat within my budget",
+   "looking for a 3BHK apartment for my family",
+   "request a property viewing because I want to buy",
    "flat kharedi karaycha aahe",
    "ghar ghaycha aahe",
    "2BHK flat pahije",
@@ -262,12 +263,12 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  }
  // Add price/budget-led buyer searches across categories without assuming one fixed price point.
  const budgetLanes=[
-  "looking for "+subject+" under my budget",
-  "need "+subject+" under ₹1000",
-  "looking for "+subject+" under ₹5000",
-  "need an affordable "+subject,
-  "what is the price of "+subject+" in my area",
-  "request a "+subject+" quotation within my budget"
+  "looking to buy "+subject+" within my budget",
+  "need "+subject+" for my home within my budget",
+  "looking for an affordable "+subject+" for personal use",
+  "want to purchase "+subject+" under my budget",
+  "need a quote for "+subject+" for my home",
+  "looking to buy "+subject+" under ₹5000"
  ];
  // Shorter Bluesky searches improve recall; the strict classifier still decides whether a post is a real buyer request.
  const recallLanes=[
@@ -288,7 +289,9 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  if(/construct|builder|contractor|civil|house|home building|renovat/.test(context)){
   recallLanes.push("need contractor","contractor chahiye","ghar banwana","घर बनवाना है","बिल्डर चाहिए");
  }
- intents = [...recallLanes, ...intents, ...budgetLanes, ...regionalBuyerIntents(subject)];
+ intents = propertySalesIntent
+  ? [...intents]
+  : [...recallLanes, ...intents, ...budgetLanes, ...regionalBuyerIntents(subject)];
  const queries = [];
  for (const target of targets) {
   for (const intent of intents) {
@@ -381,8 +384,8 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
 
  `${base} (buy OR purchase OR "want to buy" OR "where can I buy" OR "where to buy")`,
  `${base} ("anyone recommend" OR "recommend a" OR "suggest a" OR "trusted" OR "reliable")`,
- `${base} ("price for" OR "price of" OR "cost" OR "quotation" OR "quote" OR "estimate")`,
- `${base} (${budgets})`,
+ `${base} ("looking to buy" OR "want to purchase" OR "need for my home") ("price" OR "cost" OR "quotation" OR "quote" OR "estimate")`,
+ `${base} ("looking to buy" OR "want to purchase" OR "need for personal use") (${budgets})`,
  `${base} ("chahiye" OR "mujhe chahiye" OR "kharidna hai" OR "buy karna" OR "mangwana hai")`,
  `${base} ("मुझे चाहिए" OR "खरीदना है" OR "कहाँ मिलेगा" OR "कहां मिलेगा" OR "कीमत" OR "बजट")`,
  `${base} ("need a" OR "need an" OR "need some" OR "need someone")`,
@@ -398,22 +401,28 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
  `${sites[2]} ${publicPostBase} ("looking for" OR "need" OR "quotation" OR "recommend")`,
  `${sites[3]} ${publicPostBase} ("looking for" OR "need" OR "request" OR "buy")`,
  `${base} ("budget" OR "within my budget" OR "price range" OR "affordable")`,
- `${base} ("compare price" OR "price comparison" OR "best price" OR "cost estimate")`,
  `${base} ("customer requirement" OR "buyer requirement" OR "looking to hire")`,
  `${base} ("कितने का" OR "कीमत" OR "दाम" OR "बजट" OR "चाहिए")`,
- `${base} ("lead" OR "inquiry" OR "enquiry" OR "contact for")`,
  `${base} ("booking" OR "appointment" OR "availability" OR "schedule")`
  ];
  const propertySalesIntent=isResidentialPropertySalesIntent(safeCategory,terms,profile.services||[]);
  if(propertySalesIntent){
-  const bookingLane=lanes.find(q=>q.includes('"booking"'));
-  lanes.splice(20);
-  if(bookingLane&&!lanes.includes(bookingLane))lanes.push(bookingLane);
-  lanes.unshift(
-   `"${safeArea}" ("looking to buy a flat" OR "looking for an apartment" OR "need a 2BHK")`,
-   `"${safeArea}" ("looking for 3BHK" OR "buying a house" OR "flat recommendations")`,
-   `"${safeArea}" ("property viewing" OR "ready to move" OR "resale flat") (looking OR need OR buy)`,
-   `"${safeArea}" ("budget" OR "under budget") (flat OR apartment OR property) (looking OR buy)`
+  // Property discovery must express an actual household purchase requirement.
+  // Avoid price-only, recommendation-only and seller inventory queries that
+  // repeatedly surface broker promotions, auction notices and listings.
+  lanes.splice(0,lanes.length,
+   `"${safeArea}" ("I am looking to buy" OR "looking to buy") (flat OR apartment OR 2BHK OR 3BHK)`,
+   `"${safeArea}" ("want to purchase" OR "planning to buy") (flat OR apartment OR house)`,
+   `"${safeArea}" ("need a flat" OR "need an apartment") ("for my family" OR "for my home")`,
+   `"${safeArea}" ("looking for a 2BHK" OR "looking for a 3BHK") ("my budget" OR "within my budget")`,
+   `"${safeArea}" ("buyer requirement" OR "home buyer") ("looking to buy" OR "need a flat")`,
+   `"${safeArea}" ("resale flat" OR "ready to move apartment") ("looking to buy" OR "want to purchase")`,
+   `"${safeArea}" ("property viewing" OR "site visit") ("I am looking" OR "looking to buy" OR "need a flat")`,
+   `"${safeArea}" ("घर खरीदना है" OR "मुझे फ्लैट खरीदना है" OR "मुझे 2BHK चाहिए")`,
+   `"${safeArea}" ("flat kharedi karaycha aahe" OR "ghar ghaycha aahe" OR "2BHK flat pahije")`,
+   `"${safeArea}" ("buying a home for my family" OR "need a family home") (flat OR apartment OR house)`,
+   `"${safeArea}" ("budget is" OR "budget around") (flat OR apartment OR 2BHK) ("looking to buy" OR "need")`,
+   `"${safeArea}" ("want to buy my first home" OR "looking to purchase a home")`
   );
  }
  if(!propertySalesIntent && /construction|builder|contractor|house|home building|renovat/i.test(safeCategory+" "+main.join(" "))){
@@ -439,13 +448,15 @@ function regionalBuyerIntents(subject) {
  const value=String(subject||"local service").trim().slice(0,48);
  return [
   "मुझे "+value+" चाहिए",
-  "मुझे "+value+" के लिए कीमत बताएं",
+  "मुझे "+value+" अपने घर के लिए चाहिए",
+  "मुझे "+value+" खरीदना है",
   "मला "+value+" पाहिजे",
-  "मला "+value+" साठी कोटेशन हवे आहे",
+  "मला "+value+" घ्यायचे आहे",
   "mujhe "+value+" chahiye",
-  "mujhe "+value+" ka price chahiye",
+  "mujhe "+value+" personal use ke liye chahiye",
+  "mujhe "+value+" kharidna hai",
   "mala "+value+" pahije",
-  "mala "+value+" sathi quotation pahije"
+  "mala "+value+" ghayche aahe"
  ];
 }
 
@@ -514,7 +525,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
   intents=[...intents,"looking to buy "+categoryTerm+" under ₹1000","need "+categoryTerm+" within my budget"];
  }
  if(!constructionIntent)intents=[...intents,...regionalBuyerIntents(categoryTerm)];
- const exclusions="-jobs -careers -vacancies -recruitment -testimonial -completed -portfolio -project-update -inauguration";
+ const exclusions="-jobs -careers -vacancies -recruitment -seller -auction -foreclosure";
  const queries=[];
  const hosts=["site:linkedin.com/posts","site:x.com","site:quora.com","site:bsky.app/profile"];
  for(const target of targets){

@@ -83,3 +83,11 @@ test("opening a linked follow-up refreshes CRM before reporting a stale enquiry"
   assert.match(followups, /if\(!leadButton\)\{await load\(\);leadButton=document\.querySelector/);
   assert.match(followups, /linked CRM enquiry is no longer available for this business/);
 });
+
+test("Raw Searches deduplicates canonical URLs before rendering and labels unique results", () => {
+  assert.match(html, /function dedupeRawSearchRows\(rows\)/);
+  assert.match(html, /u\.hash='';/);
+  assert.match(html, /seen\.has\(key\)/);
+  assert.match(html, /const rows=dedupeRawSearchRows\(data\|\|\[\]\)/);
+  assert.match(html, /unique result/);
+});

@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { classify, norm } from "./classifier.js";
+import { classify, hasQualifiedBuyerPostYield, norm } from "./classifier.js";
 import { buildDiscoveryQueries, buildBlueskyPostQueries, buildBroadBlueskyPostQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, queryCoversTargetArea, rotateLocationCoverageQueries, chooseBusinessCategory, cleanBusinessTerms, expandBuyerTerms, rotateDiscoveryQueries, selectBalancedPublicPostSearchQueries } from "./query-builder.js";
 import { buildOpportunityRadar, buildMarketingExperiment, weeklyOpportunityFingerprint } from "./growth-intelligence.js";
 import { isSourceCoolingDown, shouldPersistSourceRunStatus } from "./source-health-policy.js";
@@ -252,7 +252,13 @@ Deno.serve(async(req)=>{
       for(const query of blueskyQueries){try{const results=await searchBlueskyCustomerPosts(query);all.push(...results);blueskyResults.push(...results);blueskySuccess++;queryDiagnostics.push({provider:"bluesky_public_search",query,returned:results.length,status:"success"});}catch(e){blueskyFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"bluesky_public_search",query,returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("bluesky_public_search: "+message);}}
       // Retry once with category-specific buyer phrases but without a locality token.
       // The downstream location-evidence policy still enforces the configured service area.
-      if(blueskySuccess===blueskyQueries.length&&blueskyResults.length===0){
+      // Raw API responses are not useful-yield evidence. Retry broad recall when none of the
+      // targeted posts passes the same strict buyer qualification gate used downstream.
+      const blueskyHasQualifiedBuyerPost=hasQualifiedBuyerPostYield(
+       blueskyResults,terms,area,
+       (text:string)=>matchSourceLocationEvidence(text,configuredServiceAreas).matched,
+      );
+      if(blueskySuccess===blueskyQueries.length&&!blueskyHasQualifiedBuyerPost){
        const broadQueries=buildBroadBlueskyPostQueries(category,terms,biz.services||[],rotationSeed,3,area);
        for(const query of broadQueries){
         blueskyQueries.push(query);

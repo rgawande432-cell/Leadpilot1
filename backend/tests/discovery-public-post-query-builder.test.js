@@ -182,13 +182,13 @@ test("all eight regional language variants are represented for product and servi
  const bluesky = buildBlueskyPostQueries("Mobile shop", "Delhi", ["mobile"], []);
  const expected = [
   "मुझे mobile चाहिए",
-  "मुझे mobile के लिए कीमत बताएं",
+  "मुझे mobile अपने घर के लिए चाहिए",
   "मला mobile पाहिजे",
-  "मला mobile साठी कोटेशन हवे आहे",
+  "मला mobile घ्यायचे आहे",
   "mujhe mobile chahiye",
-  "mujhe mobile ka price chahiye",
+  "mujhe mobile personal use ke liye chahiye",
   "mala mobile pahije",
-  "mala mobile sathi quotation pahije"
+  "mala mobile ghayche aahe"
  ];
  for (const phrase of expected) {
   assert.ok(targeted.some(query => query.includes(phrase)), "targeted search missing " + phrase);
@@ -504,11 +504,29 @@ test("Bluesky residential property queries include direct buyer phrases in Engli
  assert.ok(queries.every(query=>query.length<=180), "Bluesky query too long");
 });
 
+
+test("retail Bluesky budget searches stay anchored to explicit personal purchase intent",()=>{
+ const queries=buildBlueskyPostQueries("Footwear","Pune",["shoes"],[]);
+ assert.ok(queries.some(q=>/looking to buy shoes within my budget/i.test(q)));
+ assert.ok(queries.every(q=>!(/what is the price of shoes|price of shoes in my area/i.test(q))));
+ assert.ok(queries.every(q=>q.startsWith("Pune ")));
+});
+
+
+test("regional retail buyer searches avoid price-only Hindi and Marathi phrases",()=>{
+ for(const category of ["Footwear","Electronics","Furniture","RO water purifier"]){
+  const queries=buildTargetedPublicPostQueries(category,"Pune",[category],[]);
+  assert.ok(queries.every(q=>!(/ka price chahiye|के लिए कीमत बताएं|साठी कोटेशन हवे/i.test(q))),category+" retained a price-only regional query");
+  assert.ok(queries.some(q=>/personal use|kharidna hai|घ्यायचे आहे|खरीदना है|अपने घर के लिए/i.test(q)),category+" lost explicit household purchase intent");
+ }
+});
+
 test("universal targeted discovery adds budget and price intent lanes for product and service categories",()=>{
  for(const [category,term] of [["Footwear","shoes"],["Plumbing service","plumbing"],["Electronics","electronics"]]){
   const queries=buildTargetedPublicPostQueries(category,"Pune, Maharashtra, India",[term],[]);
   assert.ok(queries.some(q=>/budget|under ₹|price range|affordable/i.test(q)),category+" missing budget lane");
-  assert.ok(queries.some(q=>/price for|price of|cost|quotation|quote|estimate/i.test(q)),category+" missing price lane");
+  assert.ok(queries.some(q=>/(looking to buy|want to purchase|need).*(price|cost|quotation|quote|estimate|budget|under)/i.test(q)),category+" missing purchase-anchored budget or quote lane");
+  assert.ok(!queries.some(q=>/\b(price for|price of|cost of)\b/i.test(q)),category+" retained a generic price-only lane");
   assert.ok(queries.every(q=>q.length<=180),category+" exceeded source query length");
  }
 });
