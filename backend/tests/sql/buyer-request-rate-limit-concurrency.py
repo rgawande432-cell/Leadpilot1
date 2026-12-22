@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import threading
+import time
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 
@@ -65,9 +66,150 @@ def assert_location_matching(conn):
         )
 
 
+def assert_buyer_contact_preference_races():
+    """Exercise both lock orderings between preference persistence and the matcher."""
+    # No businesses exist yet when this runs, so each request is first retained as pending.
+    first = payload(digest("synthetic-preference-race-one"), "preference-race-one")
+    first.update({
+        "category": "office furniture",
+        "requirement": "Need an ergonomic office chair with lumbar support for my office.",
+        "customer_name": "Synthetic Preference Race Buyer",
+        "customer_location": "Pune, Maharashtra, India",
+    })
+    first_result = call_request(first)
+    assert first_result.get("success") and first_result.get("pending_match") is True, (
+        f"preference race fixture must begin as an unmatched retained request: {first_result}"
+    )
+    first_request_id = first_result["request_id"]
+
+    with psycopg.connect(DB, autocommit=True) as conn:
+        business_id = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Preference Race Office Chair','Office Chair','Office furniture',
+                 'Ergonomic office chair with lumbar support','Pune, Maharashtra, India',
+                 array['ergonomic chair','lumbar support'],true,true)
+               returning id"""
+        ).fetchone()[0]
+
+    lock_acquired = threading.Event()
+
+    def matcher_holds_request_lock():
+        with psycopg.connect(DB, application_name="urbanleads-pref-race-matcher") as conn:
+            conn.execute(
+                "select id from public.urbanleads_buyer_requests where id=%s for update",
+                (first_request_id,),
+            ).fetchone()
+            lock_acquired.set()
+
+            # Wait until the concurrent preference update is demonstrably blocked on our row lock.
+            blocked = False
+            for _ in range(100):
+                with psycopg.connect(DB) as monitor:
+                    wait_type = monitor.execute(
+                        """select wait_event_type from pg_stat_activity
+                           where application_name='urbanleads-pref-race-update'
+                           order by query_start desc limit 1"""
+                    ).fetchone()
+                if wait_type and wait_type[0] == "Lock":
+                    blocked = True
+                    break
+                time.sleep(0.05)
+            assert blocked, "preference update did not block behind the matcher's request-row lock"
+
+            conn.execute("select public.match_pending_urbanleads_buyer_requests(50)").fetchone()
+            conn.commit()
+
+    def persist_preference_after_lock():
+        assert lock_acquired.wait(timeout=10), "matcher did not acquire the request lock"
+        with psycopg.connect(DB, application_name="urbanleads-pref-race-update") as conn:
+            conn.execute(
+                "update public.urbanleads_buyer_requests set preferred_contact_method='whatsapp' where id=%s",
+                (first_request_id,),
+            )
+            conn.commit()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        matcher_future = pool.submit(matcher_holds_request_lock)
+        update_future = pool.submit(persist_preference_after_lock)
+        matcher_future.result(timeout=30)
+        update_future.result(timeout=30)
+
+    with psycopg.connect(DB) as conn:
+        first_value = conn.execute(
+            """select l.preferred_contact_method
+               from public.urbanleads_buyer_request_matches m
+               join public.leads l on l.id=m.lead_id
+               where m.request_id=%s and m.business_id=%s""",
+            (first_request_id, business_id),
+        ).fetchone()
+        assert first_value and first_value[0] == "whatsapp", (
+            f"matcher-wins race must converge to the buyer's committed WhatsApp preference: {first_value}"
+        )
+
+    # Opposite ordering: buyer preference commits before the matcher claims the request.
+    second = payload(digest("synthetic-preference-race-two"), "preference-race-two")
+    second.update({
+        "category": "solar panel installation",
+        "requirement": "Need solar panel installation for my home in Pune with a quotation.",
+        "customer_name": "Synthetic Preference Before Match Buyer",
+        "customer_location": "Pune, Maharashtra, India",
+    })
+    second_result = call_request(second)
+    assert second_result.get("success") and second_result.get("pending_match") is True, (
+        f"second preference race fixture must begin pending: {second_result}"
+    )
+    second_request_id = second_result["request_id"]
+    with psycopg.connect(DB, autocommit=True) as conn:
+        solar_business_id = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Preference Before Match Solar','Solar Panel Installation','Solar panels',
+                 'Solar panel installation and supply','Pune, Maharashtra, India',
+                 array['solar panel installation'],true,true)
+               returning id"""
+        ).fetchone()[0]
+        conn.execute(
+            "update public.urbanleads_buyer_requests set preferred_contact_method='email' where id=%s",
+            (second_request_id,),
+        )
+        conn.execute("select public.match_pending_urbanleads_buyer_requests(50)")
+
+    with psycopg.connect(DB) as conn:
+        second_value = conn.execute(
+            """select l.preferred_contact_method
+               from public.urbanleads_buyer_request_matches m
+               join public.leads l on l.id=m.lead_id
+               where m.request_id=%s and m.business_id=%s""",
+            (second_request_id, solar_business_id),
+        ).fetchone()
+        assert second_value and second_value[0] == "email", (
+            f"preference-first race must be copied by the matcher: {second_value}"
+        )
+
+    # Keep this test's fixtures from affecting the later independent matching scenarios.
+    with psycopg.connect(DB, autocommit=True) as conn:
+        request_ids = (first_request_id, second_request_id)
+        lead_ids = [
+            row[0] for row in conn.execute(
+                "select lead_id from public.urbanleads_buyer_request_matches where request_id = any(%s)",
+                (list(request_ids),),
+            ).fetchall()
+        ]
+        if lead_ids:
+            conn.execute("delete from public.leadpilot_notifications where lead_id = any(%s)", (lead_ids,))
+            conn.execute("delete from public.leadpilot_followups where lead_id = any(%s)", (lead_ids,))
+            conn.execute("delete from public.urbanleads_buyer_request_matches where request_id = any(%s)", (list(request_ids),))
+            conn.execute("delete from public.leads where id = any(%s)", (lead_ids,))
+        conn.execute("delete from public.urbanleads_buyer_requests where id = any(%s)", (list(request_ids),))
+        conn.execute("delete from public.businesses where id = any(%s)", ([business_id, solar_business_id],))
+
+
 def main():
     with psycopg.connect(DB) as conn:
         assert_location_matching(conn)
+
+    assert_buyer_contact_preference_races()
 
     contact = digest("synthetic-concurrency-contact")
     with psycopg.connect(DB, autocommit=True) as conn:
