@@ -291,7 +291,7 @@ export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fe
     return {
       title,
       url: parsed.href,
-      date: publishedDate,
+      date: resolvePublishedDate(item, parsed.href),
       description,
       domain: host,
       provider: "searxng_self_hosted",
