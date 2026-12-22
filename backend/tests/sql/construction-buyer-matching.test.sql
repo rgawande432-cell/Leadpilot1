@@ -151,6 +151,16 @@ BEGIN
     ) THEN
       RAISE EXCEPTION 'Category % did not match its exact canonical supplier tag',v_category;
     END IF;
+    IF (SELECT count(*) FROM public.leadpilot_notifications n
+        JOIN public.urbanleads_buyer_request_matches m ON m.lead_id=n.lead_id
+        WHERE m.request_id=v_category_request_id AND n.notification_type='new_enquiry') <> 1 THEN
+      RAISE EXCEPTION 'Category % did not create exactly one supplier notification',v_category;
+    END IF;
+    IF (SELECT count(*) FROM public.leadpilot_followups f
+        JOIN public.urbanleads_buyer_request_matches m ON m.lead_id=f.lead_id
+        WHERE m.request_id=v_category_request_id) <> 1 THEN
+      RAISE EXCEPTION 'Category % did not create exactly one CRM follow-up',v_category;
+    END IF;
   END LOOP;
 
 END $;
