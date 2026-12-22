@@ -89,7 +89,7 @@ test("Bluesky provider query lookback is aligned with the strict buyer freshness
   const classifier = readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/classifier.js", import.meta.url), "utf8");
   assert.match(searchPolicy, /BLUESKY_FRESHNESS_WINDOW_DAYS = 21/);
   assert.match(classifier, /sourceAgeMs<=21\*86400000/);
-  assert.match(worker, /buildBlueskySearchUrl\(query\)/);
+  assert.match(worker, /buildBlueskySearchUrl\(query,Date\.now\(\),host\)/);
   assert.doesNotMatch(worker, /30\*24\*60\*60\*1000/);
 });
 
