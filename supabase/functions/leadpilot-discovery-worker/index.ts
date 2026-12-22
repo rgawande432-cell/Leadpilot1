@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { classify, norm } from "./classifier.js";
+import { classify, hasQualifiedBuyerPostYield, norm } from "./classifier.js";
 import { buildDiscoveryQueries, buildBlueskyPostQueries, buildBroadBlueskyPostQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, queryCoversTargetArea, rotateLocationCoverageQueries, chooseBusinessCategory, cleanBusinessTerms, expandBuyerTerms, rotateDiscoveryQueries, selectBalancedPublicPostSearchQueries } from "./query-builder.js";
 import { buildOpportunityRadar, buildMarketingExperiment, weeklyOpportunityFingerprint } from "./growth-intelligence.js";
 import { isSourceCoolingDown, shouldPersistSourceRunStatus } from "./source-health-policy.js";
@@ -254,11 +254,10 @@ Deno.serve(async(req)=>{
       // The downstream location-evidence policy still enforces the configured service area.
       // Raw API responses are not useful-yield evidence. Retry broad recall when none of the
       // targeted posts passes the same strict buyer qualification gate used downstream.
-      const blueskyHasQualifiedBuyerPost=blueskyResults.some((item:any)=>{
-       const evidence=(String(item.title||"")+" — "+String(item.description||"")+" — "+String(item.domain||"")+" — "+String(item.date||"")).slice(0,2000);
-       const result=classify(evidence,terms,area,item.date,false);
-       return result.qualification?.qualified===true;
-      });
+      const blueskyHasQualifiedBuyerPost=hasQualifiedBuyerPostYield(
+       blueskyResults,terms,area,
+       (text:string)=>matchSourceLocationEvidence(text,configuredServiceAreas).matched,
+      );
       if(blueskySuccess===blueskyQueries.length&&!blueskyHasQualifiedBuyerPost){
        const broadQueries=buildBroadBlueskyPostQueries(category,terms,biz.services||[],rotationSeed,3,area);
        for(const query of broadQueries){
