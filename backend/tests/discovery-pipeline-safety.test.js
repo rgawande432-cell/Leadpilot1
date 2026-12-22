@@ -82,3 +82,27 @@ test("raw and candidate research persistence normalize provider alternate public
   const normalizedDateMappings = worker.match(/published_at:validRawPublicationDate\(item\)\.slice\(0,100\),classification:"research_unqualified"/g) || [];
   assert.equal(normalizedDateMappings.length, 2, "both raw search and candidate research rows must preserve alternate dates");
 });
+
+
+test("Bluesky provider query lookback is aligned with the strict buyer freshness policy", () => {
+  const searchPolicy = readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/bluesky-search-policy.js", import.meta.url), "utf8");
+  const classifier = readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/classifier.js", import.meta.url), "utf8");
+  assert.match(searchPolicy, /BLUESKY_FRESHNESS_WINDOW_DAYS = 21/);
+  assert.match(classifier, /sourceAgeMs<=21\*86400000/);
+  assert.match(worker, /buildBlueskySearchUrl\(query\)/);
+  assert.doesNotMatch(worker, /30\*24\*60\*60\*1000/);
+});
+
+test("public discovery candidates cannot bypass the buyer-request consent endpoint into CRM", () => {
+  const buyerRequest = readFileSync(new URL("../../supabase/functions/buyer-request/index.ts", import.meta.url), "utf8");
+  const matcher = readFileSync(new URL("../../supabase/migrations/20261218141551_urbanleads_pending_buyer_request_matcher.sql", import.meta.url), "utf8");
+  const promotion = readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/prospect-promotion-policy.js", import.meta.url), "utf8");
+  assert.match(worker, /from\("leadpilot_public_prospects"\)\.upsert/);
+  assert.doesNotMatch(worker, /from\("leads"\)\.insert/);
+  assert.ok(buyerRequest.indexOf("hasExplicitBuyerRequestConsent(payload.consent)") < buyerRequest.indexOf('db.rpc("submit_urbanleads_buyer_request"'));
+  assert.match(matcher, /r\.consent_at IS NOT NULL/);
+  assert.match(matcher, /b\.public_listing_enabled = true AND b\.buyer_requests_enabled = true/);
+  assert.match(matcher, /insert into public\.leads/i);
+  assert.match(promotion, /createsCrmLead: false/);
+  assert.match(promotion, /action: "manual_owner_review_required"/);
+});
