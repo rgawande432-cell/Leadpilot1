@@ -219,7 +219,7 @@ test("customer-post stage counters are grouped by engine without storing query t
     async () => response([
       { engine: "bing", title: "Need a builder in Pune", url: "https://bsky.app/profile/p.bsky.social/post/abc", content: "Need a builder for construction in Pune" },
       { engine: "startpage", title: "Pune construction guide", url: "https://example.org/blog/pune", content: "Pune construction guide and builder overview" },
-      { engine: "bing", title: "No title", url: "https://x.com/person/status/12345", content: "Need a builder for construction in Pune" },
+      { engine: "bing", title: "", url: "https://x.com/person/status/12345", content: "Need a builder for construction in Pune" },
       { engine: "startpage", title: "Pune builder", url: "https://bsky.app.example.org/profile/p/post/abc", content: "Need a builder construction in Pune" }
     ]),
     stats,
