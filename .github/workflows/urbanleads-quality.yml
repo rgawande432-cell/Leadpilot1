@@ -220,6 +220,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261218191000_buyer_request_residential_alias_precision.sql
+      - name: Apply construction supplier material and service-area matching migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261222110000_construction_supplier_service_area_matching.sql
+      - name: Test construction supplier opt-in matching, retry cap and notifications
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/construction-buyer-matching.test.sql
       - name: Verify public table privileges and future defaults
         env:
           PGPASSWORD: postgres
