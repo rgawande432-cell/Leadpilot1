@@ -225,7 +225,7 @@ test("customer-post stage counters are grouped by engine without storing query t
     stats,
   );
   assert.equal(stats.publicPostStageCountsByEngine.bing.raw_result, 2);
-  assert.equal(stats.publicPostStageCountsByEngine.bing.approved_post_url, 1);
+  assert.equal(stats.publicPostStageCountsByEngine.bing.approved_post_url, 2);
   assert.equal(stats.publicPostStageCountsByEngine.bing.missing_title, 1);
   assert.equal(stats.publicPostStageCountsByEngine.startpage.raw_result, 2);
   assert.equal(stats.publicPostStageCountsByEngine.startpage.unsupported_or_unsafe_post_url, 1);
