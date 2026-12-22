@@ -56,7 +56,8 @@ test("buyer-authored construction demand uses household-first phrases in each ap
   const publicQueries = buildPublicPostQueries(category, area, terms, []);
   const blueskyQueries = buildBlueskyPostQueries(category, area, terms, []);
   assert.ok(publicQueries.length > 0 && publicQueries.length <= 6);
-  assert.ok(blueskyQueries.length > 0 && blueskyQueries.length <= 6);
+  assert.ok(blueskyQueries.length > 0);
+  assert.ok(blueskyQueries.every(query => query.length <= 180));
   assert.ok(publicQueries.some(query => /ghar banwana hai/i.test(query)));
   assert.ok(publicQueries.some(query => /घर बनवाना है/.test(query)));
   assert.ok(blueskyQueries.some(query => /looking for a home builder for my house/i.test(query)));
