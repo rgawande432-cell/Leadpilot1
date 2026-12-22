@@ -525,7 +525,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
   intents=[...intents,"looking to buy "+categoryTerm+" under ₹1000","need "+categoryTerm+" within my budget"];
  }
  if(!constructionIntent)intents=[...intents,...regionalBuyerIntents(categoryTerm)];
- const exclusions="-jobs -careers -vacancies -recruitment -testimonial -completed -portfolio -project-update -inauguration";
+ const exclusions="-jobs -careers -seller -auction -foreclosure";
  const queries=[];
  const hosts=["site:linkedin.com/posts","site:x.com","site:quora.com","site:bsky.app/profile"];
  for(const target of targets){
@@ -534,7 +534,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
    for(const host of hosts){
     const subjectClause=intent.toLowerCase().includes(categoryTerm.toLowerCase())?"":" "+categoryTerm;
     const query=location+' '+intent+subjectClause+' '+host+' '+exclusions;
-    if(query.length<=220)queries.push(query);
+    if(query.length<=180)queries.push(query);
    }
   }
  }
