@@ -1,6 +1,6 @@
 const B2B_ONLY_CATEGORY_PATTERNS = [
-  /digital marketing|marketing agency|social media marketing|seo agency|lead generation agency|advertising agency/i,
-  /wholesale|manufacturer|manufacturing|industrial supplier|raw material supplier|bulk supplier|distributor|vendor sourcing|b2b procurement/i,
+  { pattern: /digital marketing|marketing agency|social media marketing|seo agency|lead generation agency|advertising agency/i, category: "digital_marketing_agency" },
+  { pattern: /wholesale|manufacturer|manufacturing|industrial supplier|raw material supplier|bulk supplier|distributor|vendor sourcing|b2b procurement/i, category: "b2b_procurement" },
 ];
 
 /**
@@ -15,7 +15,7 @@ export function evaluateB2CDiscoveryEligibility({ business = {}, category = "" }
     ...(Array.isArray(business.services) ? business.services : []),
   ].filter(Boolean).map((value) => String(value).trim());
 
-  const matched = B2B_ONLY_CATEGORY_PATTERNS.find((pattern) =>
+  const matched = B2B_ONLY_CATEGORY_PATTERNS.find(({ pattern }) =>
     values.some((value) => pattern.test(value))
   );
 
@@ -23,7 +23,7 @@ export function evaluateB2CDiscoveryEligibility({ business = {}, category = "" }
     return {
       eligible: false,
       reason: "b2b_service_category",
-      category: "digital_marketing_agency",
+      category: matched.category,
     };
   }
 
