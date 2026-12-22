@@ -312,3 +312,7 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/urbanleads_test
         run: python backend/tests/sql/buyer-request-rate-limit-concurrency.py
+      - name: Verify five-match CRM notification and follow-up fanout
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/buyer-request-five-match-fanout.test.sql
