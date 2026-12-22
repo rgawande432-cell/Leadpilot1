@@ -94,6 +94,7 @@ def assert_buyer_contact_preference_races():
 
     lock_acquired = threading.Event()
     update_started = threading.Event()
+    update_pid = []
 
     def matcher_holds_request_lock():
         with psycopg.connect(DB, application_name="urbanleads-pref-race-matcher") as conn:
@@ -109,12 +110,9 @@ def assert_buyer_contact_preference_races():
             for _ in range(300):
                 with psycopg.connect(DB) as monitor:
                     blockers = monitor.execute(
-                        """select coalesce(array_length(pg_blocking_pids(pid), 1), 0)
-                           from pg_stat_activity
-                           where application_name='urbanleads-pref-race-update'
-                             and state='active'
-                           order by query_start desc limit 1"""
-                    ).fetchone()
+                        "select coalesce(array_length(pg_blocking_pids(%s), 1), 0)",
+                        (update_pid[0],),
+                    ).fetchone() if update_pid else None
                 if blockers and blockers[0] > 0:
                     blocked = True
                     break
@@ -128,6 +126,7 @@ def assert_buyer_contact_preference_races():
         assert lock_acquired.wait(timeout=10), "matcher did not acquire the request lock"
         update_started.set()
         with psycopg.connect(DB, application_name="urbanleads-pref-race-update") as conn:
+            update_pid.append(conn.execute("select pg_backend_pid()").fetchone()[0])
             conn.execute(
                 "update public.urbanleads_buyer_requests set preferred_contact_method='whatsapp' where id=%s",
                 (first_request_id,),
