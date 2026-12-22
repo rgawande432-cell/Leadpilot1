@@ -15,7 +15,7 @@ Deno.test("supports Unicode category names", () => {
   assertEquals(hasMeaningfulBuyerCategory("मरम्मत सेवा"), true);
 });
 
-const valid = { category:"Home Furniture", location:"Baner, Pune", requirement:"Need a six-seat dining table for my home.", name:"Test Buyer", phone:"+91 98765 43210", email:"", consent:true };
+const valid = { category:"Home Furniture", location:"Baner, Pune", requirement:"Need a six-seat dining table for my home.", name:"Test Buyer", phone:"+91 98765 43210", email:"", consent:true, preferredContactMethod:"no_preference" };
 Deno.test("accepts an explicitly consented phone buyer request", () => assertEquals(validateBuyerRequestInput(valid), null));
 Deno.test("accepts email-only buyer requests without inventing a phone number", () => {
   assertEquals(validateBuyerRequestInput({...valid, phone:"", email:"buyer@example.com"}), null);
@@ -49,4 +49,21 @@ Deno.test("rejects repetitive, link-heavy, and known spam requirements", () => {
 });
 Deno.test("does not reject a genuine AC category or a single relevant product link", () => {
   assertEquals(validateBuyerRequestInput({...valid,category:"AC",requirement:"Need an AC repair service at my home. Product reference: https://example.com/item"}),null);
+});
+
+Deno.test("phone call and WhatsApp preferences require a phone contact", () => {
+  for (const preferredContactMethod of ["phone_call","whatsapp"]) {
+    const result = validateBuyerRequestInput({...valid, phone:"", email:"buyer@example.com", preferredContactMethod});
+    assertEquals(result?.status, 400);
+    assertEquals(result?.error, "The selected contact method requires a phone number.");
+  }
+});
+Deno.test("email preference requires an email contact", () => {
+  const result = validateBuyerRequestInput({...valid, email:"", preferredContactMethod:"email"});
+  assertEquals(result?.status, 400);
+  assertEquals(result?.error, "The selected contact method requires an email address.");
+});
+Deno.test("no-preference accepts either valid contact channel", () => {
+  assertEquals(validateBuyerRequestInput({...valid, phone:"", email:"buyer@example.com", preferredContactMethod:"no_preference"}), null);
+  assertEquals(validateBuyerRequestInput({...valid, email:"", preferredContactMethod:"no_preference"}), null);
 });
