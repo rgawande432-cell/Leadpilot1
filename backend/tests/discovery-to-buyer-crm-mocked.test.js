@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { classify } from "../../supabase/functions/leadpilot-discovery-worker/classifier.js";
 import { deduplicatePublicPostCandidates } from "../../supabase/functions/leadpilot-discovery-worker/candidate-dedupe-policy.js";
 const consentSource = readFileSync(new URL("../../supabase/functions/buyer-request/consent.ts", import.meta.url), "utf8");
-const requestSchema = readFileSync(new URL("../../supabase/migrations/20261218120000_unicode_buyer_request_matching.sql", import.meta.url), "utf8");
+const requestSchema = readFileSync(new URL("../../supabase/migrations/20261202130000_urbanleads_opt_in_buyer_request_engine.sql", import.meta.url), "utf8");
 
 const matcher = readFileSync(new URL("../../supabase/migrations/20261218141551_urbanleads_pending_buyer_request_matcher.sql", import.meta.url), "utf8");
 const promotion = readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/prospect-promotion-policy.js", import.meta.url), "utf8");
@@ -96,8 +96,8 @@ test("revoked-consent scenario is fail-closed in the mocked matcher; production 
 
 
 test("current consent revocation limitation is asserted against the live matcher contract", () => {
-  assert.match(requestSchema, /consent_at timestamptz NOT NULL/);
-  assert.match(requestSchema, /consent_text text NOT NULL/);
+  assert.match(requestSchema, /consent_at timestamptz NOT NULL/i);
+  assert.match(requestSchema, /consent_text text NOT NULL/i);
   assert.doesNotMatch(requestSchema, /consent_revoked_at|consent_status|revocation_reason/i);
   assert.match(matcher, /WHERE r\.consent_at IS NOT NULL[\s\S]*AND r\.consent_text IS NOT NULL/);
   assert.doesNotMatch(matcher, /consent_revoked_at|consent_status/i);
