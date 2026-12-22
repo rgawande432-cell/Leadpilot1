@@ -110,7 +110,7 @@ begin
     where b.public_listing_enabled = true
       and b.buyer_requests_enabled = true
       and (
-        lower(v_category) not in ('cement','tmt steel','bricks','sand','aggregate')
+        lower(v_category) not in ('cement','tmt steel','bricks','sand','aggregate','ready-mix concrete','concrete/aac blocks','other construction material')
         or exists (
           select 1 from unnest(coalesce(b.services, '{}'::text[])) as material_tag
           where lower(trim(material_tag)) = 'construction_material:' || lower(v_category)
@@ -266,7 +266,7 @@ BEGIN
       WHERE b.public_listing_enabled = true
         AND b.buyer_requests_enabled = true
         and (
-        lower(v_request.category) not in ('cement','tmt steel','bricks','sand','aggregate')
+        lower(v_request.category) not in ('cement','tmt steel','bricks','sand','aggregate','ready-mix concrete','concrete/aac blocks','other construction material')
         or exists (
           select 1 from unnest(coalesce(b.services, '{}'::text[])) as material_tag
           where lower(trim(material_tag)) = 'construction_material:' || lower(v_request.category)
