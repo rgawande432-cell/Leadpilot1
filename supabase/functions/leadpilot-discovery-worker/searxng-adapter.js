@@ -69,7 +69,7 @@ function bumpEngineDiagnostic(stats, item, metric, host = "") {
   if (!byEngine[engine] && Object.keys(byEngine).length >= 12) return;
   const bucket = byEngine[engine] || (byEngine[engine] = {});
   bucket[metric] = Number(bucket[metric] || 0) + 1;
-  if (host) {
+  if (host && metric === "rawResults") {
     const domain = String(host).toLowerCase().replace(/[^a-z0-9.-]/g, "").slice(0, 100);
     const byDomain = stats.resultDiagnosticsByDomain || (stats.resultDiagnosticsByDomain = {});
     if ((byDomain[domain] || Object.keys(byDomain).length < 30) && domain) {
