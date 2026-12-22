@@ -12,7 +12,7 @@ on:
       - "supabase/functions/**"
       - ".github/workflows/urbanleads-quality.yml"
   pull_request:
-    branches: [main, urbanleads/consolidated-development, urbanleads-batch1-location-qualification, fix/retain-pending-buyer-requests, feat/owner-verified-buyer-request-leads]
+    branches: [main, urbanleads/consolidated-development, urbanleads-batch1-location-qualification, fix/retain-pending-buyer-requests, feat/owner-verified-buyer-request-leads, feat/searxng-engine-yield-consent-guard-tests-dec22]
     paths:
       - "index.html"
       - "buyer-request.html"
@@ -105,6 +105,26 @@ jobs:
           --health-retries 20
     steps:
       - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v3
+      - name: Verify Supabase CLI v3 and generate an isolated migration scaffold
+        shell: bash
+        run: |
+          supabase --version
+          supabase --version | grep -Eq '^3\.'
+          supabase migration new ci_migration_generation_smoke
+          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_ci_migration_generation_smoke.sql' -print -quit)"
+          test -n "$migration_file"
+          test -f "$migration_file"
+          printf 'Generated migration scaffold: %s\n' "$migration_file"
+      - name: Verify disposable PostgreSQL 16 service
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -c "select version();"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: supabase-cli-v3-migration-scaffold
+          path: supabase/migrations/*_ci_migration_generation_smoke.sql
+          if-no-files-found: error
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

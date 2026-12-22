@@ -108,8 +108,8 @@ test("public discovery candidates cannot bypass the buyer-request consent endpoi
 });
 
 
-test("worker reserves half of the Bluesky request budget for explicit category buyer recall", () => {
+test("worker prioritizes locality-targeted primary queries in the Bluesky request budget", () => {
   assert.match(worker, /const blueskyPrimaryQueries=/);
   assert.match(worker, /const blueskyRecallQueries=/);
-  assert.match(worker, /selectBlueskyQueryMix\(blueskyPrimaryQueries,blueskyRecallQueries,rotationSeed,6,3\)/);
+  assert.match(worker, /selectBlueskyQueryMix\(blueskyPrimaryQueries,blueskyRecallQueries,rotationSeed,6,1\)/);
 });
