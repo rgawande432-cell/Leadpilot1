@@ -316,3 +316,23 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/urbanleads_test
         run: python backend/tests/sql/buyer-request-rate-limit-concurrency.py
+      - name: Create isolated buyer-request consent revocation database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h localhost -U postgres urbanleads_consent_revocation_test
+      - name: Create consent revocation and notification fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_consent_revocation_test -v ON_ERROR_STOP=1 -f backend/tests/sql/buyer-request-consent-revocation-setup.sql
+      - name: Apply CLI-generated buyer-request consent revocation migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_consent_revocation_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261222074041_urbanleads_buyer_request_consent_revocation_notifications.sql
+      - name: Verify consent revocation, notifications, owner scope, review and handoff
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_consent_revocation_test -v ON_ERROR_STOP=1 -f backend/tests/sql/buyer-request-consent-revocation.test.sql
+      - name: Test concurrent buyer-request notification retries
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/urbanleads_consent_revocation_test
+        run: python backend/tests/sql/buyer-request-consent-revocation-concurrency.py
