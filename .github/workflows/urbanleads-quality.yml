@@ -228,6 +228,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261222150000_buyer_otp_challenges.sql
+      - name: Test buyer OTP atomic attempts, channel binding and one-time consume
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/buyer-otp-challenges.test.sql
       - name: Test construction supplier opt-in matching, retry cap and notifications
         env:
           PGPASSWORD: postgres
