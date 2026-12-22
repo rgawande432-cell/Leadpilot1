@@ -40,6 +40,9 @@ test("universal buyer-request endpoint enforces consent before RPC and timestamp
   assert.match(endpoint, /validateBuyerRequestInput/);
   assert.match(endpoint, /consent: payload\.consent/);
   assert.match(endpoint, /consent_at: new Date\(\)\.toISOString\(\)/);
+  assert.match(endpoint, /const email = clean\(payload\.email, 254\)\.toLowerCase\(\)/);
+  const preferenceGuard = endpoint.indexOf("if (!allowedContactMethods.has(preferredContactMethod))");
+  assert.ok(preferenceGuard >= 0 && rpcCall > preferenceGuard);
   assert.match(endpoint, /payload\.consent/);
 });
 
