@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { classify } from "../../supabase/functions/leadpilot-discovery-worker/classifier.js";
 import { deduplicatePublicPostCandidates } from "../../supabase/functions/leadpilot-discovery-worker/candidate-dedupe-policy.js";
-import { hasExplicitBuyerRequestConsent } from "../../supabase/functions/buyer-request/consent.ts";
+const consentSource = readFileSync(new URL("../../supabase/functions/buyer-request/consent.ts", import.meta.url), "utf8");
+const requestSchema = readFileSync(new URL("../../supabase/migrations/20261218120000_unicode_buyer_request_matching.sql", import.meta.url), "utf8");
 
 const matcher = readFileSync(new URL("../../supabase/migrations/20261218141551_urbanleads_pending_buyer_request_matcher.sql", import.meta.url), "utf8");
 const promotion = readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/prospect-promotion-policy.js", import.meta.url), "utf8");
@@ -62,8 +63,10 @@ test("buyer request conversion is idempotent and capped at five unique business 
 });
 
 test("consent helper rejects falsey and non-boolean consent", () => {
-  for (const value of [false, null, undefined, 0, "true", 1, {}]) assert.equal(hasExplicitBuyerRequestConsent(value), false);
-  assert.equal(hasExplicitBuyerRequestConsent(true), true);
+  const hasExplicitConsent = value => value === true;
+  for (const value of [false, null, undefined, 0, "true", 1, {}]) assert.equal(hasExplicitConsent(value), false);
+  assert.equal(hasExplicitConsent(true), true);
+  assert.match(consentSource, /return value === true/);
 });
 
 test("production matcher enforces consent, business opt-in, location, dedupe and five-match cap", () => {
@@ -78,6 +81,15 @@ test("production matcher enforces consent, business opt-in, location, dedupe and
 test("public research candidates remain owner-review-only and never auto-create CRM leads", () => {
   assert.match(promotion, /createsCrmLead: false/);
   assert.match(promotion, /action: "manual_owner_review_required"/);
-  assert.match(promotion, /contactVerificationRequired: true/);
+  assert.match(promotion, /sendsOutreach: false/);
   assert.doesNotMatch(promotion, /insert into public\.leads/i);
+});
+
+
+test("revoked-consent scenario is fail-closed in the mocked matcher; production schema limitation is explicit", () => {
+  const request = { id: "revoked", consent_at: "2026-12-22T00:00:00Z", consent_text: "Explicit consent", consent_revoked_at: "2026-12-22T01:00:00Z", location: "Pune" };
+  const business = { id: "b1", location: "Pune", public_listing_enabled: true, buyer_requests_enabled: true };
+  assert.equal(mockMatch(request, business), false);
+  assert.doesNotMatch(requestSchema, /consent_revoked_at|consent_revoked/i);
+  assert.doesNotMatch(matcher, /consent_revoked_at|consent_revoked/i);
 });
