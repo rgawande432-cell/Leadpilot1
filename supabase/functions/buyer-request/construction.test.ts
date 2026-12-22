@@ -15,4 +15,5 @@ Deno.test("rejects non-construction categories, invalid quantities and mismatche
   assertEquals(validateConstructionPurchase("Office Chairs", "10", "Pieces").valid, false);
   assertEquals(validateConstructionPurchase("Cement", "0", "Bags").valid, false);
   assertEquals(validateConstructionPurchase("TMT Steel", "2", "Bags").valid, false);
+  assertEquals(validateConstructionPurchase("  TMT   Steel  ", "2", "Metric tons").valid, true);
 });
