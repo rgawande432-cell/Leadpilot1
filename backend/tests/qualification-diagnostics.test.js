@@ -86,3 +86,44 @@ test("accepts only documented AI intent labels", () => {
     assert.ok(!reasons.includes("ai_intent_type_invalid"));
   }
 });
+
+
+test("synthetic construction posts retain independent seller, business-term and locality rejection reasons", async () => {
+  const { classify } = await import("../../supabase/functions/leadpilot-discovery-worker/classifier.js");
+  const now = Date.parse("2026-12-22T12:00:00.000Z");
+  const fresh = new Date(now - 60 * 60 * 1000).toISOString();
+
+  const sellerText = "We provide house construction and contractor services in Pune. Contact us for a quote.";
+  const seller = classify(sellerText, ["house construction", "contractor"], "Pune", fresh, false);
+  const sellerReasons = qualificationRejectionReasons({
+    item: { provider: "bluesky_public_search", date: fresh },
+    heuristic: seller,
+    score: seller.score,
+    now,
+  });
+  assert.ok(sellerReasons.includes("seller_promotion"));
+  assert.ok(sellerReasons.includes("not_identified_as_customer"));
+  assert.ok(sellerReasons.includes("no_explicit_buyer_intent"));
+
+  const missingTermText = "I am looking to hire someone in Pune for my own home.";
+  const missingTerm = classify(missingTermText, ["house construction", "contractor"], "Pune", fresh, false);
+  const missingTermReasons = qualificationRejectionReasons({
+    item: { provider: "bluesky_public_search", date: fresh },
+    heuristic: missingTerm,
+    score: missingTerm.score,
+    now,
+  });
+  assert.ok(missingTermReasons.includes("no_business_term_match"));
+
+  const missingLocationText = "I need a home builder for my house construction and would like a quotation.";
+  const missingLocation = classify(missingLocationText, ["house construction", "home builder"], "Pune", fresh, false);
+  const missingLocationReasons = qualificationRejectionReasons({
+    item: { provider: "bluesky_public_search", date: fresh },
+    heuristic: missingLocation,
+    score: missingLocation.score,
+    locationEvidence: { required: true, matched: false },
+    now,
+  });
+  assert.ok(missingLocationReasons.includes("target_area_not_matched"));
+  assert.ok(missingLocationReasons.includes("source_location_not_found"));
+});
