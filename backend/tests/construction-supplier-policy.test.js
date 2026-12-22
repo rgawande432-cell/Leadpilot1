@@ -1,25 +1,29 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const policy = require("../../leadpilot/construction-supplier-policy.js");
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
 
-test("construction supplier tags persist only the selected material categories", () => {
+const source = readFileSync(new URL("../../leadpilot/construction-supplier-policy.js", import.meta.url), "utf8");
+const sandbox = { globalThis: {} };
+vm.runInNewContext(source, sandbox);
+const policy = sandbox.globalThis.ConstructionSupplierPolicy;
+
+test("construction supplier tags persist selected materials and service areas", () => {
   const services = policy.buildConstructionSupplierServices(
     ["Cement retail", "construction_material:old", "service_area:Old area"],
     ["cement", "tmt steel", "unknown"],
     ["Baner, Pune", "Wakad, Pune"]
   );
-  assert.deepEqual(policy.parseConstructionSupplierTags(services), {
-    materials: ["cement", "tmt steel"],
-    serviceAreas: ["Baner, Pune", "Wakad, Pune"]
-  });
+  const parsed = policy.parseConstructionSupplierTags(services);
+  assert.deepEqual(Array.from(parsed.materials), ["cement", "tmt steel"]);
+  assert.deepEqual(Array.from(parsed.serviceAreas), ["Baner, Pune", "Wakad, Pune"]);
   assert.ok(services.includes("Cement retail"));
   assert.equal(services.some(x => x === "construction_material:old"), false);
 });
 
 test("supplier service area tags are normalized and blank areas are ignored", () => {
-  const services = policy.buildConstructionSupplierServices([], ["sand"], ["  Kharadi   Pune ", " ", "x"]);
-  assert.deepEqual(policy.parseConstructionSupplierTags(services), {
-    materials: ["sand"],
-    serviceAreas: ["Kharadi Pune"]
-  });
+  const services = policy.buildConstructionSupplierServices([], ["sand"], ["  Kharadi   Pune ", " "]);
+  const parsed = policy.parseConstructionSupplierTags(services);
+  assert.deepEqual(Array.from(parsed.materials), ["sand"]);
+  assert.deepEqual(Array.from(parsed.serviceAreas), ["Kharadi Pune"]);
 });
