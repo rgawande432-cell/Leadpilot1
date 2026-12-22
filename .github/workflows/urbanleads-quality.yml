@@ -220,6 +220,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261218191000_buyer_request_residential_alias_precision.sql
+      - name: Apply owner contact verification migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261219100000_buyer_request_lead_contact_verification.sql
       - name: Apply buyer preferred contact method migration
         env:
           PGPASSWORD: postgres
@@ -236,6 +240,18 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/buyer-contact-preference-crm.test.sql
+      - name: Roll back CRM contact preference migration in isolation
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/rollback/20261222180000_rollback_buyer_contact_preference_crm.sql
+      - name: Roll back owner contact verification migration in isolation
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/rollback/20261219100000_rollback_buyer_request_contact_verification.sql
+      - name: Verify contact migration rollback and matcher restoration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/buyer-contact-migration-rollback.verify.sql
       - name: Verify public table privileges and future defaults
         env:
           PGPASSWORD: postgres
