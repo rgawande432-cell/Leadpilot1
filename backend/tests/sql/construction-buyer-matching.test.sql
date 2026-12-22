@@ -64,6 +64,21 @@ BEGIN
   WHERE m.request_id=v_first_id AND n.notification_type='new_enquiry';
   IF v_notifications <> 1 THEN RAISE EXCEPTION 'Expected one CRM notification for first match, got %',v_notifications; END IF;
 
+  -- Revoking a supplier after a completed match must not erase historical CRM evidence.
+  -- It must, however, prevent any future retry from adding another delivery to that supplier.
+  UPDATE public.businesses SET buyer_requests_enabled=false WHERE id=v_eligible_id;
+  PERFORM public.match_pending_urbanleads_buyer_requests(50);
+  IF NOT EXISTS (
+    SELECT 1 FROM public.urbanleads_buyer_request_matches
+    WHERE request_id=v_first_id AND business_id=v_eligible_id
+  ) THEN RAISE EXCEPTION 'Supplier opt-out must not silently delete an existing match record'; END IF;
+  IF (SELECT count(*) FROM public.leads WHERE business_id=v_eligible_id AND source='UrbanLeads Buyer Request') <> 1 THEN
+    RAISE EXCEPTION 'Supplier opt-out must not delete the existing CRM enquiry'; END IF;
+  IF (SELECT count(*) FROM public.leadpilot_notifications n
+      JOIN public.urbanleads_buyer_request_matches m ON m.lead_id=n.lead_id
+      WHERE m.request_id=v_first_id AND n.notification_type='new_enquiry') <> 1 THEN
+    RAISE EXCEPTION 'Supplier opt-out must not duplicate historical notification records'; END IF;
+
   v_unmatched := public.submit_urbanleads_buyer_request(jsonb_build_object(
     'category','sand',
     'requirement','Need sand delivered to my Baner Pune construction site for a residential slab project.',
@@ -89,7 +104,16 @@ BEGIN
        ARRAY['construction_material:sand','service_area:Baner, Pune'],true,true);
   END LOOP;
 
+  -- A supplier opting out while the request is pending must be excluded by retry.
+  UPDATE public.businesses SET buyer_requests_enabled=false
+  WHERE name='Sand Supplier Test 1';
+
   v_retry := public.match_pending_urbanleads_buyer_requests(50);
+  IF EXISTS (
+    SELECT 1 FROM public.urbanleads_buyer_request_matches m
+    JOIN public.businesses b ON b.id=m.business_id
+    WHERE m.request_id=v_retry_id AND b.name='Sand Supplier Test 1'
+  ) THEN RAISE EXCEPTION 'Retry must exclude a supplier that opted out before matching'; END IF;
   SELECT matched_business_count INTO v_count FROM public.urbanleads_buyer_requests WHERE id=v_retry_id;
   IF v_count <> 5 THEN RAISE EXCEPTION 'Retry must cap delivery at five suppliers; got %',v_count; END IF;
   SELECT count(*) INTO v_count FROM public.urbanleads_buyer_request_matches WHERE request_id=v_retry_id;
