@@ -290,6 +290,9 @@ BEGIN
         )
       ORDER BY b.created_at
     LOOP
+      -- Re-check the hard cap against the actual match rows before creating another CRM lead.
+      EXIT WHEN v_added >= 5;
+
       SELECT count(*) INTO v_category_hits
       FROM unnest(v_terms) AS t(term)
       WHERE t.term = ANY(public.urbanleads_buyer_request_terms(
