@@ -125,8 +125,8 @@ BEGIN
       (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
     VALUES
       ('Exact Category Supplier '||v_category,'Building materials',v_category||' supplier',
-       'Stocks and supplies '||v_category||' for local construction projects','Gangapur Road, Nashik, Maharashtra, India',
-       ARRAY['construction_material:'||v_category,'service_area:Baner, Pune'],true,true)
+       'Stocks and supplies '||v_category||' for local construction projects','Nashik, Maharashtra, India',
+       ARRAY['construction_material:'||v_category,'service_area:Gangapur Road, Nashik'],true,true)
     RETURNING id INTO v_category_supplier;
 
     v_category_result := public.submit_urbanleads_buyer_request(jsonb_build_object(
