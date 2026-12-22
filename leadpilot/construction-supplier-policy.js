@@ -18,7 +18,7 @@
       .map(value => String(value).trim().toLowerCase())
       .filter(value => MATERIALS.includes(value));
     const areas = (Array.isArray(serviceAreas) ? serviceAreas : [])
-      .map(value => String(value).trim().replace(/\\s+/g, " "))
+      .map(value => String(value).trim().replace(/\s+/g, " "))
       .filter(value => value.length >= 2 && value.length <= 120);
     return [...new Set([
       ...existing,
