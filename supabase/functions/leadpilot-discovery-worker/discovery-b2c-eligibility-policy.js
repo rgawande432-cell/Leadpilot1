@@ -1,5 +1,6 @@
 const B2B_ONLY_CATEGORY_PATTERNS = [
   /digital marketing|marketing agency|social media marketing|seo agency|lead generation agency|advertising agency/i,
+  /wholesale|manufacturer|manufacturing|industrial supplier|raw material supplier|bulk supplier|distributor|vendor sourcing|b2b procurement/i,
 ];
 
 /**
