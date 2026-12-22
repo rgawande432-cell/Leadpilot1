@@ -442,3 +442,12 @@ Deno.test("construction Bluesky queries include explicit buyer-owned material re
     throw new Error("Construction discovery generated supplier procurement queries");
   }
 });
+
+Deno.test("generic construction discovery automatically covers all five material buying lanes", () => {
+  const queries = buildBlueskyPostQueries("Construction services", "Pune", ["construction", "builder"], []);
+  const joined = queries.join(" ").toLowerCase();
+  for (const material of ["cement", "tmt steel", "bricks", "sand", "aggregate"]) {
+    if (!joined.includes(material)) throw new Error("Generic construction discovery omitted " + material);
+    if (joined.includes("looking for a supplier of " + material)) throw new Error("Construction discovery became supplier sourcing");
+  }
+});
