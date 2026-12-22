@@ -29,7 +29,7 @@
   function validateConstructionSupplierOptIn({ businessType, niche, services, materials, buyerRequestsEnabled, publicListingEnabled }) {
     const profile = [businessType, niche, ...(Array.isArray(services) ? services : [])]
       .map(value => String(value || "").toLowerCase()).join(" ");
-    const isConstruction = /construct|builder|contractor|cement|tmt|bricks|sand|aggregate/.test(profile);
+    const isConstruction = /construct|builder|contractor|cement|tmt|bricks|sand|aggregate|building materials?|construction materials?|civil works|ready[ -]?mix|concrete/.test(profile);
     if (!buyerRequestsEnabled) return { valid: true, isConstruction, reason: "" };
     if (!publicListingEnabled) return {
       valid: false, isConstruction,
