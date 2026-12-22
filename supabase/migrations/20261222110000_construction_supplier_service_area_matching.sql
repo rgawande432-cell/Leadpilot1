@@ -109,6 +109,13 @@ begin
     from public.businesses b
     where b.public_listing_enabled = true
       and b.buyer_requests_enabled = true
+      and (
+        lower(v_category) not in ('cement','tmt steel','bricks','sand','aggregate')
+        or exists (
+          select 1 from unnest(coalesce(b.services, '{}'::text[])) as material_tag
+          where lower(trim(material_tag)) = 'construction_material:' || lower(v_category)
+        )
+      )
       and nullif(trim(coalesce(b.location,'')),'') is not null
       and (
       public.urbanleads_location_matches(v_location, b.location)
@@ -258,6 +265,13 @@ BEGIN
       FROM public.businesses b
       WHERE b.public_listing_enabled = true
         AND b.buyer_requests_enabled = true
+        and (
+        lower(v_request.category) not in ('cement','tmt steel','bricks','sand','aggregate')
+        or exists (
+          select 1 from unnest(coalesce(b.services, '{}'::text[])) as material_tag
+          where lower(trim(material_tag)) = 'construction_material:' || lower(v_request.category)
+        )
+      )
         AND nullif(trim(coalesce(b.location,'')),'') IS NOT NULL
         and (
         public.urbanleads_location_matches(v_request.customer_location, b.location)
