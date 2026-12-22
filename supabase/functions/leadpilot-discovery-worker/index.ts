@@ -248,8 +248,8 @@ Deno.serve(async(req)=>{
      if(blueskyCooldown){queryDiagnostics.push({provider:"bluesky_public_search",status:"cooldown",returned:0});}else{
       const blueskyPrimaryQueries=rotateLocationCoverageQueries([...buildBlueskyPostQueries(category,area,terms,biz.services||[]),...buildAdditionalBuyerQueries(category,area,"bluesky")],area,rotationSeed,6);
       const blueskyRecallQueries=rotateLocationCoverageQueries(buildBlueskyRecallQueries(category,terms,biz.services||[]).flatMap(query=>String(area||"India").split(/[;|]/).map(target=>String(target||"").split(",")[0].trim()+" "+query)),area,rotationSeed,6);
-      // Reserve half the six-request budget for explicit category-specific buyer language.
-      blueskyQueries=selectBlueskyQueryMix(blueskyPrimaryQueries,blueskyRecallQueries,rotationSeed,6,3);
+      // Reserve one slot for recall; keep five of six requests on locality-targeted primary buyer queries.
+      blueskyQueries=selectBlueskyQueryMix(blueskyPrimaryQueries,blueskyRecallQueries,rotationSeed,6,1);
       for(const query of blueskyQueries){try{const results=await searchBlueskyCustomerPosts(query);all.push(...results);blueskyResults.push(...results);blueskySuccess++;queryDiagnostics.push({provider:"bluesky_public_search",query,returned:results.length,status:"success"});}catch(e){blueskyFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"bluesky_public_search",query,returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("bluesky_public_search: "+message);}}
       // Retry once with category-specific buyer phrases but without a locality token.
       // The downstream location-evidence policy still enforces the configured service area.
