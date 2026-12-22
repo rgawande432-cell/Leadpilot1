@@ -107,7 +107,12 @@ def main():
             "select count(*) from public.urbanleads_buyer_requests where contact_hash=%s",
             (contact,),
         ).fetchone()[0]
-        assert request_count == 0, "no-match request rows should not be retained"
+        assert request_count == 1, "consented unmatched request must remain pending for supplier retry"
+        retained = conn.execute(
+            "select consent_at is not null and consent_text is not null from public.urbanleads_buyer_requests where contact_hash=%s",
+            (contact,),
+        ).fetchone()[0]
+        assert retained is True, "pending retry request must retain explicit consent evidence"
 
     # A retry of the accepted dedupe key remains a duplicate even at the limit.
     duplicate = call_request(payload(contact, f"concurrent-attempt-{accepted_attempt}"))
@@ -124,7 +129,7 @@ def main():
         assert conn.execute(
             "select count(*) from public.urbanleads_buyer_requests where contact_hash=%s",
             (other_contact,),
-        ).fetchone()[0] == 0, "unmatched buyer request must not retain contact details"
+        ).fetchone()[0] == 1, "consented unmatched buyer request must remain available for retry"
 
     # Hash-only retention cleanup deletes rows older than 48 hours.
     old_hash, old_key = digest("old-contact"), digest("old-attempt")
