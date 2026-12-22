@@ -33,7 +33,7 @@ Deno.test("rejects incomplete category, locality, requirement, name, or contact"
   }
 });
 Deno.test("rejects invalid phone syntax and digit counts", () => {
-  for (const phone of ["abc1234567","123456","1234567890123456","++91 98765 43210"]) {
+  for (const phone of ["abc1234567","123456","1234567890123456","++91 98765 43210", "91+98765 43210"]) {
     assertEquals(validateBuyerRequestInput({...valid,phone})?.status,400,phone);
   }
 });
