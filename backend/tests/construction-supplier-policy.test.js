@@ -112,9 +112,31 @@ test("does not require construction material selection when supplier has not opt
   assert.equal(result.valid, true);
 });
 
-test("rejects unsupported material labels instead of persisting a false construction tag", () => {
-  const services = policy.buildConstructionSupplierServices([], ["cement", "ready-mix concrete", "unknown"], []);
+test("supports canonical tags for every construction buyer category", () => {
+  const categories = [
+    "cement", "tmt steel", "bricks", "sand", "aggregate",
+    "ready-mix concrete", "concrete/aac blocks", "other construction material"
+  ];
+  const services = policy.buildConstructionSupplierServices([], categories, ["Baner, Pune"]);
+  const parsed = policy.parseConstructionSupplierTags(services);
+  assert.deepEqual(Array.from(parsed.materials), categories);
+  assert.deepEqual(Array.from(parsed.serviceAreas), ["Baner, Pune"]);
+  for (const category of categories) {
+    assert.ok(services.includes("construction_material:" + category));
+  }
+});
+
+test("rejects unknown material labels instead of persisting a false construction tag", () => {
+  const services = policy.buildConstructionSupplierServices([], ["cement", "unknown"], []);
   const parsed = policy.parseConstructionSupplierTags(services);
   assert.deepEqual(Array.from(parsed.materials), ["cement"]);
-  assert.equal(services.some(tag => tag.includes("ready-mix concrete")), false);
+  assert.equal(services.some(tag => tag.includes("unknown")), false);
+});
+
+test("Other Construction Material remains an explicit, exact opt-in category", () => {
+  const services = policy.buildConstructionSupplierServices([], ["other construction material"], []);
+  const parsed = policy.parseConstructionSupplierTags(services);
+  assert.deepEqual(Array.from(parsed.materials), ["other construction material"]);
+  assert.equal(parsed.materials.includes("cement"), false);
+  assert.equal(parsed.materials.includes("ready-mix concrete"), false);
 });
