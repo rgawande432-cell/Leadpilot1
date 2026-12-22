@@ -447,10 +447,12 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
 function regionalBuyerIntents(subject) {
  const value=String(subject||"local service").trim().slice(0,48);
  return [
+  "मुझे "+value+" चाहिए",
   "मुझे "+value+" अपने घर के लिए चाहिए",
   "मुझे "+value+" खरीदना है",
   "मला "+value+" पाहिजे",
   "मला "+value+" घ्यायचे आहे",
+  "mujhe "+value+" chahiye",
   "mujhe "+value+" personal use ke liye chahiye",
   "mujhe "+value+" kharidna hai",
   "mala "+value+" pahije",
