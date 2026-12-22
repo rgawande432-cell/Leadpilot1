@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPublicPostQueries, buildBlueskyPostQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
+import { buildPublicPostQueries, buildBlueskyPostQueries, buildTargetedPublicPostQueries, buildBroadBlueskyPostQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 import { evaluateDiscoveryProviderReadiness } from "../../supabase/functions/leadpilot-discovery-worker/discovery-provider-readiness-policy.js";
 
 const staleNewsConfig = ["google_news_rss", "gdelt_free_news_search"];
@@ -38,14 +38,14 @@ test("Pune construction queries include direct homeowner and contractor demand, 
   assert.ok(all.some(query => /looking for a builder/i.test(query)));
   assert.ok(all.some(query => /need a contractor/i.test(query)));
   assert.ok(all.every(query => /Pune/i.test(query)));
-  assert.ok(all.every(query => !/supplier|manufacturer|wholesale|purchase order|\brfq\b|bulk quotation/i.test(query)));
+  assert.ok(all.every(query => !/supplier|manufacturer|wholesale|purchase order|\\brfq\\b|bulk quotation/i.test(query)));
 });
 
 test("construction query lanes preserve household intent and exclude news/article wording", () => {
   const queries = buildPublicPostQueries("Construction services", "Pune", ["house construction", "home builder"], []);
   assert.ok(queries.length > 0);
   assert.ok(queries.every(query => /Pune/i.test(query)));
-  assert.ok(queries.every(query => !/\bnews\b|\barticle\b|press release/i.test(query)));
+  assert.ok(queries.every(query => !/\\bnews\\b|\\barticle\\b|press release/i.test(query)));
   assert.ok(queries.some(query => /house construction/i.test(query)));
 });
 
@@ -69,7 +69,41 @@ test("construction buyer query lanes do not turn seller or procurement phrases i
   const publicQueries = buildPublicPostQueries("Construction services", "Pune", ["house construction", "contractor"], []);
   const blueskyQueries = buildBlueskyPostQueries("Construction services", "Pune", ["house construction", "contractor"], []);
   const all = [...publicQueries, ...blueskyQueries].join(" ").toLowerCase();
-  assert.doesNotMatch(all, /supplier|manufacturer|wholesale|distributor|purchase order|\brfq\b|tender|subcontractor/);
+  assert.doesNotMatch(all, /supplier|manufacturer|wholesale|distributor|purchase order|\\brfq\\b|tender|subcontractor/);
   assert.match(all, /looking for a home builder/);
   assert.match(all, /need a contractor for house construction/);
+});
+
+test("targeted construction public-post queries retain locality and cover every approved host", () => {
+  const queries = buildTargetedPublicPostQueries(
+    "Construction services",
+    "Pune, Maharashtra, India",
+    ["house construction", "home builder", "renovation", "contractor"],
+    ["house construction"]
+  );
+  const hosts = ["linkedin.com/posts", "x.com", "quora.com", "bsky.app/profile"];
+  assert.ok(queries.length > 0);
+  assert.ok(queries.every(query => query.length <= 220));
+  assert.ok(queries.every(query => /Pune/i.test(query)));
+  for (const host of hosts) {
+    assert.ok(queries.some(query => query.includes("site:" + host)), "missing approved host lane: " + host);
+  }
+  assert.ok(queries.some(query => /घर बनवाना है|मकान बनवाना है/.test(query)));
+  assert.ok(queries.some(query => /घर बांधायचं आहे|कंत्राटदार हवा/.test(query)));
+  assert.ok(queries.every(query => !/\\b(?:supplier|manufacturer|wholesale|distributor|purchase order|rfq|tender|subcontractor)\\b/i.test(query)));
+});
+
+test("broad Bluesky recall queries stay bounded and are not treated as locality proof", () => {
+  const queries = buildBroadBlueskyPostQueries(
+    "Construction services",
+    ["house construction", "home builder", "contractor"],
+    ["house construction"],
+    0,
+    6
+  );
+  assert.ok(queries.length > 0 && queries.length <= 6);
+  assert.ok(queries.every(query => query.length <= 180));
+  assert.ok(queries.every(query => !/^India\\s/i.test(query)));
+  assert.ok(queries.some(query => /house construction|contractor|घर बनवाना है/i.test(query)));
+  // This is a recall-only query lane; downstream locality evidence remains mandatory.
 });
