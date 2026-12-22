@@ -512,6 +512,15 @@ test("retail Bluesky budget searches stay anchored to explicit personal purchase
  assert.ok(queries.every(q=>q.startsWith("Pune ")));
 });
 
+
+test("regional retail buyer searches avoid price-only Hindi and Marathi phrases",()=>{
+ for(const category of ["Footwear","Electronics","Furniture","RO water purifier"]){
+  const queries=buildTargetedPublicPostQueries(category,"Pune",[category],[]);
+  assert.ok(queries.every(q=>!(/ka price chahiye|के लिए कीमत बताएं|साठी कोटेशन हवे/i.test(q))),category+" retained a price-only regional query");
+  assert.ok(queries.some(q=>/personal use|kharidna hai|घ्यायचे आहे|खरीदना है|अपने घर के लिए/i.test(q)),category+" lost explicit household purchase intent");
+ }
+});
+
 test("universal targeted discovery adds budget and price intent lanes for product and service categories",()=>{
  for(const [category,term] of [["Footwear","shoes"],["Plumbing service","plumbing"],["Electronics","electronics"]]){
   const queries=buildTargetedPublicPostQueries(category,"Pune, Maharashtra, India",[term],[]);
