@@ -10,6 +10,11 @@ DECLARE
   v_count integer;
   v_notifications integer;
   v_followups integer;
+  v_category text;
+  v_category_supplier uuid;
+  v_category_result jsonb;
+  v_category_request_id uuid;
+  v_categories text[] := ARRAY['cement','tmt steel','bricks','sand','aggregate','ready-mix concrete','concrete/aac blocks','other construction material'];
   i integer;
 BEGIN
   INSERT INTO public.businesses
@@ -113,4 +118,39 @@ BEGIN
   IF v_unmatched->>'duplicate' <> 'true' THEN RAISE EXCEPTION 'Repeated request was not treated as duplicate: %',v_unmatched; END IF;
   SELECT count(*) INTO v_count FROM public.urbanleads_buyer_request_matches WHERE request_id=v_retry_id;
   IF v_count <> 5 THEN RAISE EXCEPTION 'Duplicate retry changed the five-supplier cap: %',v_count; END IF;
-END $$;
+
+  -- Every buyer-form category must match only a supplier carrying its exact canonical tag.
+  FOREACH v_category IN ARRAY v_categories LOOP
+    INSERT INTO public.businesses
+      (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+    VALUES
+      ('Exact Category Supplier '||v_category,'Building materials',v_category||' supplier',
+       'Stocks and supplies '||v_category||' for local construction projects','Baner, Pune, Maharashtra, India',
+       ARRAY['construction_material:'||v_category,'service_area:Baner, Pune'],true,true)
+    RETURNING id INTO v_category_supplier;
+
+    v_category_result := public.submit_urbanleads_buyer_request(jsonb_build_object(
+      'category',v_category,
+      'requirement','I need to purchase '||v_category||' for my residential construction project in Baner Pune. Please share a quotation.',
+      'customer_location','Baner, Pune, Maharashtra, India',
+      'customer_name','Synthetic Category Buyer',
+      'phone','9000000099',
+      'contact_hash',md5('category-contact-'||v_category)||md5('category-contact-extra-'||v_category),
+      'dedupe_key',md5('category-dedupe-'||v_category)||md5('category-dedupe-extra-'||v_category),
+      'consent_at',now(),
+      'intent_score',85
+    ));
+    v_category_request_id := (v_category_result->>'request_id')::uuid;
+    IF v_category_result->>'success' <> 'true'
+       OR (v_category_result->>'matched_business_count')::integer <> 1 THEN
+      RAISE EXCEPTION 'Category % should match exactly one opted-in exact-tag supplier, got %',v_category,v_category_result;
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM public.urbanleads_buyer_request_matches
+      WHERE request_id=v_category_request_id AND business_id=v_category_supplier
+    ) THEN
+      RAISE EXCEPTION 'Category % did not match its exact canonical supplier tag',v_category;
+    END IF;
+  END LOOP;
+
+END $;
