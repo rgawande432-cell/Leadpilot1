@@ -1118,6 +1118,15 @@ if(!user)return;
 const f=new FormData(e.target);
 const v=k=>String(f.get(k)||'').trim();
 
+const supplierOptIn = window.ConstructionSupplierPolicy.validateConstructionSupplierOptIn({
+ businessType:v('business_type'), niche:v('niche'),
+ services:v('services').split(',').map(x=>x.trim()).filter(Boolean),
+ materials:Array.from($('businessForm').querySelectorAll('input[name="construction_material"]:checked')).map(input=>input.value),
+ buyerRequestsEnabled:$('businessForm').elements.buyer_requests_enabled.checked,
+ publicListingEnabled:$('businessForm').elements.public_listing_enabled.checked
+});
+if(!supplierOptIn.valid){say('businessMsg',supplierOptIn.reason);return;}
+
 const data={
 owner_user_id:user.id,
 name:v('name'),
