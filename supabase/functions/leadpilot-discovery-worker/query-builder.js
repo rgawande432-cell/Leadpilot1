@@ -206,7 +206,7 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
    "घर खरीदना है"
   ];
  } else if (constructionDemand) {
-  intents = constructionMaterials.length ? ["need house construction", "looking for house construction", "mujhe house construction chahiye", "ghar banwana", "ghar banwana hai", "looking to build my own house", "मुझे घर बनवाना है", "मला house construction पाहिजे", "looking for a home builder for my house", "need a contractor for house construction", "request a home construction quote", ...constructionMaterials.flatMap(material => [
+  intents = constructionMaterials.length ? ["need house construction", "looking for house construction", "mujhe house construction chahiye", "ghar banwana hai", "ghar banwana", "ghar banwana hai", "looking to build my own house", "मुझे घर बनवाना है", "मला house construction पाहिजे", "looking for a home builder for my house", "need a contractor for house construction", "request a home construction quote", ...constructionMaterials.flatMap(material => [
    "need " + material + " for my own construction site",
    "looking to buy " + material + " for house construction",
    "request " + material + " price and delivery for my site"
@@ -297,7 +297,7 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
    material+" quantity price delivery"
   );
  }
- intents = [...recallLanes, ...intents, ...budgetLanes, ...regionalBuyerIntents(subject)];
+ intents = [...intents, ...recallLanes, ...budgetLanes, ...regionalBuyerIntents(subject)];
  const queries = [];
  for (const target of targets) {
   for (const intent of intents) {
