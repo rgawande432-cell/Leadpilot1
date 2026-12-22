@@ -106,3 +106,10 @@ test("public discovery candidates cannot bypass the buyer-request consent endpoi
   assert.match(promotion, /createsCrmLead: false/);
   assert.match(promotion, /action: "manual_owner_review_required"/);
 });
+
+
+test("worker reserves half of the Bluesky request budget for explicit category buyer recall", () => {
+  assert.match(worker, /const blueskyPrimaryQueries=/);
+  assert.match(worker, /const blueskyRecallQueries=/);
+  assert.match(worker, /selectBlueskyQueryMix\(blueskyPrimaryQueries,blueskyRecallQueries,rotationSeed,6,3\)/);
+});
