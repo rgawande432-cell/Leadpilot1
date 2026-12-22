@@ -297,7 +297,7 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
    material+" quantity price delivery"
   );
  }
- intents = [...intents, ...recallLanes, ...budgetLanes, ...regionalBuyerIntents(subject)];
+ intents = constructionDemand ? [...intents, ...recallLanes, ...budgetLanes, ...regionalBuyerIntents(subject)] : [...recallLanes, ...intents, ...budgetLanes, ...regionalBuyerIntents(subject)];
  const queries = [];
  for (const target of targets) {
   for (const intent of intents) {
