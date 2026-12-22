@@ -7,7 +7,7 @@
         String(tag).toLowerCase() === "construction_material:" + material
       )),
       serviceAreas: tags.filter(tag => /^service_area:/i.test(String(tag)))
-        .map(tag => String(tag).slice("service_area:".length).trim()).filter(Boolean)
+        .map(tag => String(tag).slice("service_area:".length).trim().replace(/\s+/g, " ")).filter(Boolean)
     };
   }
   function buildConstructionSupplierServices(existingServices, materials, serviceAreas) {
@@ -26,9 +26,28 @@
       ...areas.map(value => "service_area:" + value)
     ])];
   }
+  function validateConstructionSupplierOptIn({ businessType, niche, services, materials, buyerRequestsEnabled, publicListingEnabled }) {
+    const profile = [businessType, niche, ...(Array.isArray(services) ? services : [])]
+      .map(value => String(value || "").toLowerCase()).join(" ");
+    const isConstruction = /construct|builder|contractor|cement|tmt|bricks|sand|aggregate/.test(profile);
+    if (!buyerRequestsEnabled) return { valid: true, isConstruction, reason: "" };
+    if (!publicListingEnabled) return {
+      valid: false, isConstruction,
+      reason: "Enable your public business profile before opting in to receive buyer requests."
+    };
+    const selected = (Array.isArray(materials) ? materials : [])
+      .map(value => String(value || "").trim().toLowerCase())
+      .filter(value => MATERIALS.includes(value));
+    if (isConstruction && selected.length === 0) return {
+      valid: false, isConstruction,
+      reason: "Select at least one construction material you actually stock or supply before opting in."
+    };
+    return { valid: true, isConstruction, reason: "" };
+  }
   root.ConstructionSupplierPolicy = {
     materials: MATERIALS.slice(),
     parseConstructionSupplierTags,
-    buildConstructionSupplierServices
+    buildConstructionSupplierServices,
+    validateConstructionSupplierOptIn
   };
 })(typeof window !== "undefined" ? window : globalThis);
