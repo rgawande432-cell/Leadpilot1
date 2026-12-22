@@ -198,6 +198,7 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
    "flat kharedi karaycha aahe",
    "ghar ghaycha aahe",
    "2BHK flat pahije",
+   "flat baghaycha aahe",
    "मुझे फ्लैट खरीदना है",
    "मुझे 2BHK चाहिए",
    "घर खरीदना है"
