@@ -93,6 +93,7 @@ def assert_buyer_contact_preference_races():
         ).fetchone()[0]
 
     lock_acquired = threading.Event()
+    update_started = threading.Event()
 
     def matcher_holds_request_lock():
         with psycopg.connect(DB, application_name="urbanleads-pref-race-matcher") as conn:
@@ -101,27 +102,31 @@ def assert_buyer_contact_preference_races():
                 (first_request_id,),
             ).fetchone()
             lock_acquired.set()
+            assert update_started.wait(timeout=10), "preference update thread did not start"
 
-            # Wait until the concurrent preference update is demonstrably blocked on our row lock.
+            # Observe the actual blocking relationship, not a transient wait-event label.
             blocked = False
-            for _ in range(100):
+            for _ in range(300):
                 with psycopg.connect(DB) as monitor:
-                    wait_type = monitor.execute(
-                        """select wait_event_type from pg_stat_activity
+                    blockers = monitor.execute(
+                        """select coalesce(array_length(pg_blocking_pids(pid), 1), 0)
+                           from pg_stat_activity
                            where application_name='urbanleads-pref-race-update'
+                             and state='active'
                            order by query_start desc limit 1"""
                     ).fetchone()
-                if wait_type and wait_type[0] == "Lock":
+                if blockers and blockers[0] > 0:
                     blocked = True
                     break
                 time.sleep(0.05)
-            assert blocked, "preference update did not block behind the matcher's request-row lock"
+            assert blocked, "preference update was not blocked by the matcher's request-row lock"
 
             conn.execute("select public.match_pending_urbanleads_buyer_requests(50)").fetchone()
             conn.commit()
 
     def persist_preference_after_lock():
         assert lock_acquired.wait(timeout=10), "matcher did not acquire the request lock"
+        update_started.set()
         with psycopg.connect(DB, application_name="urbanleads-pref-race-update") as conn:
             conn.execute(
                 "update public.urbanleads_buyer_requests set preferred_contact_method='whatsapp' where id=%s",
