@@ -9,6 +9,10 @@ const unique = (values) => [...new Set(values.map(clean).filter(value => value.l
  */
 export function buildBlueskyRecallQueries(category, terms = [], services = []) {
   const context = [category, ...(Array.isArray(terms) ? terms : []), ...(Array.isArray(services) ? services : [])].map(clean).join(" ");
+  // This worker is strictly B2C: never generate supplier, wholesale, manufacturer,
+  // distributor, industrial or bulk-procurement queries. Those are B2B workflows.
+  if (/manufactur|wholesale|supplier|vendor|distributor|industrial|raw material|bulk|b2b|procurement/.test(context)) return [];
+
   const specificTerms = unique([...(Array.isArray(terms) ? terms : []), ...(Array.isArray(services) ? services : []), category])
     .filter(term => !GENERIC.has(term))
     .slice(0, 3);

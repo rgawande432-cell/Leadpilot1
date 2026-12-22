@@ -15,6 +15,14 @@ test("digital marketing agencies are excluded from B2C public-post discovery", (
   }
 });
 
+test("wholesale, manufacturing and industrial procurement profiles are excluded", () => {
+  for (const category of ["Wholesale supplier", "Industrial Manufacturing", "Raw material distributor", "B2B procurement"]) {
+    assert.deepEqual(evaluateB2CDiscoveryEligibility({ category }), {
+      eligible: false, reason: "b2b_service_category", category: "b2b_procurement",
+    });
+  }
+});
+
 test("consumer categories remain eligible for B2C discovery", () => {
   for (const category of ["Construction services", "Footwear shop", "RO water purifier repair", "Home interior design"]) {
     assert.equal(evaluateB2CDiscoveryEligibility({ category }).eligible, true);
