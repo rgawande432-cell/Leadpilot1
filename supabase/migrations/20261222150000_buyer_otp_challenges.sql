@@ -32,6 +32,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.create_urbanleads_buyer_otp_challenge(
+  p_challenge_id uuid,
   p_channel_kind text,
   p_channel_hash text,
   p_code_hash text
@@ -46,9 +47,10 @@ BEGIN
      OR p_code_hash !~ '^[0-9a-f]{64}$' THEN
     RAISE EXCEPTION 'Invalid OTP challenge input';
   END IF;
+  IF p_challenge_id IS NULL THEN RAISE EXCEPTION 'Challenge ID is required'; END IF;
   INSERT INTO public.urbanleads_buyer_otp_challenges
-    (channel_kind,channel_hash,code_hash,expires_at)
-  VALUES (p_channel_kind,p_channel_hash,p_code_hash,now() + interval '10 minutes')
+    (id,channel_kind,channel_hash,code_hash,expires_at)
+  VALUES (p_challenge_id,p_channel_kind,p_channel_hash,p_code_hash,now() + interval '10 minutes')
   RETURNING id INTO v_id;
   RETURN v_id;
 END;
@@ -62,7 +64,7 @@ CREATE OR REPLACE FUNCTION public.verify_urbanleads_buyer_otp_challenge(
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
-DECLARE v_attempts integer; v_verified boolean;
+DECLARE v_attempts integer; v_verified boolean; v_status text;
 BEGIN
   IF p_channel_hash !~ '^[0-9a-f]{64}$' OR p_candidate_hash !~ '^[0-9a-f]{64}$' THEN
     RETURN 'invalid';
@@ -88,16 +90,16 @@ BEGIN
     WHEN expires_at <= now() THEN 'expired'
     WHEN attempt_count >= 5 THEN 'locked'
     ELSE 'invalid'
-  END INTO STRICT v_verified
+  END INTO STRICT v_status
   FROM public.urbanleads_buyer_otp_challenges
   WHERE id = p_challenge_id AND channel_hash = p_channel_hash;
-  RETURN v_verified::text;
+  RETURN v_status;
 EXCEPTION WHEN NO_DATA_FOUND THEN
   RETURN 'invalid';
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.create_urbanleads_buyer_otp_challenge(text,text,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.create_urbanleads_buyer_otp_challenge(uuid,text,text,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.verify_urbanleads_buyer_otp_challenge(uuid,text,text) FROM PUBLIC;
 DO $$
 BEGIN
