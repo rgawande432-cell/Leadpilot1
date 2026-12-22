@@ -231,6 +231,15 @@ async function requestSearxng(endpoint, accessToken, fetchImpl, stats = null) {
  * Query a self-hosted SearXNG instance for publicly indexed customer-authored posts.
  * URLs must still pass the strict post policy and buyer-intent checks.
  */
+function incrementEngineStage(stats, stage, item) {
+  if (!stats) return;
+  const raw = String(item?.engine || "unknown").toLowerCase();
+  const engine = /^[a-z0-9_-]{1,40}$/.test(raw) ? raw : "other";
+  const stages = stats.publicPostStageCountsByEngine || (stats.publicPostStageCountsByEngine = {});
+  const counts = stages[engine] || (stages[engine] = {});
+  counts[stage] = Number(counts[stage] || 0) + 1;
+}
+
 export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fetchImpl = fetch, stats = null) {
   const endpoint = createSearchEndpoint(baseUrl, query);
   const results = await requestSearxng(endpoint, accessToken, fetchImpl, stats);
@@ -266,7 +275,7 @@ export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fe
       if (stats) stats.rejectedIrrelevantCount = Number(stats.rejectedIrrelevantCount || 0) + 1;
       return null;
     }
-    if (stats) stats.allowedPostUrlCount = Number(stats.allowedPostUrlCount || 0) + 1;
+    if (stats) stats.allowedPostUrlCount = Number(stats.allowedPostUrlCount || 0) + 1;\n    incrementEngineStage(stats, "approved_post_url", item);
     return {
       title,
       url: parsed.href,
