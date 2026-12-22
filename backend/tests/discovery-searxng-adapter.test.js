@@ -182,3 +182,29 @@ test("records rejected result domains and engines in run diagnostics", async () 
   assert.equal(stats.rejectedIrrelevantByEngine.yahoo, 1);
   assert.equal(JSON.stringify(stats).includes("Dictionary entry"), false);
 });
+
+
+test("customer-post adapter rejects search pages and unsupported URL shapes with safe stage counters", async () => {
+  const stats = {};
+  const results = await searchSearxngCustomerPosts(
+    "Pune need a builder construction",
+    "https://search.example.org",
+    "test-token",
+    async () => response([
+      { title: "Need a home builder in Pune", url: "https://bsky.app/profile/person.bsky.social/post/abc123", content: "Need a home builder for house construction in Pune" },
+      { title: "Need a contractor in Pune", url: "https://www.quora.com/Where-can-I-find-a-builder-in-Pune/answer/Person", content: "Looking for a contractor for house construction in Pune" },
+      { title: "Construction guide", url: "https://example.org/blog/pune-builder", content: "Pune builder construction guide" },
+      { title: "Company profile", url: "https://www.linkedin.com/company/pune-builder/", content: "Pune builder construction services" },
+      { title: "Spoofed Bluesky host", url: "https://bsky.app.example.org/profile/person/post/abc123", content: "Need a builder construction in Pune" },
+      { title: "Unrelated public post", url: "https://x.com/person/status/12345", content: "I love the weather today" }
+    ]),
+    stats,
+  );
+  assert.equal(results.length, 2);
+  assert.ok(results.every(item => /bsky\.app|quora\.com/.test(item.domain)));
+  assert.equal(stats.rawResultCount, 6);
+  assert.equal(stats.allowedPostUrlCount, 2);
+  assert.equal(stats.rejectedNonPostUrlCount, 3);
+  assert.equal(stats.rejectedIrrelevantCount, 1);
+  assert.equal(JSON.stringify(stats).includes("Need a home builder"), false);
+});
