@@ -205,11 +205,96 @@ def assert_buyer_contact_preference_races():
         conn.execute("delete from public.businesses where id = any(%s)", ([business_id, solar_business_id],))
 
 
+
+def assert_concurrent_matcher_idempotency():
+    """Two independent matcher sessions must fan out a pending request only once."""
+    contact_hash = digest("synthetic-concurrent-matcher-contact")
+    dedupe_key = digest("synthetic-concurrent-matcher-request")
+    with psycopg.connect(DB, autocommit=True) as conn:
+        business_id = conn.execute(
+            """insert into public.businesses
+               (name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+               values ('Concurrent Matcher Engraving','Laser Engraving','Industrial Laser',
+                 'Industrial laser engraving for metal nameplates','Kothrud, Pune',
+                 array['industrial laser engraving','metal nameplates'],true,true)
+               returning id"""
+        ).fetchone()[0]
+        request_id = conn.execute(
+            """insert into public.urbanleads_buyer_requests
+               (category,requirement,customer_location,customer_name,phone,email,
+                contact_hash,dedupe_key,consent_at,consent_text,preferred_contact_method)
+               values ('Industrial Laser Engraving',
+                 'Need industrial laser engraving for custom metal nameplates',
+                 'Kothrud, Pune','Concurrent Matcher Buyer','9000001234',
+                 'concurrent-matcher@example.test',%s,%s,now(),
+                 'Explicit synthetic consent for isolated concurrency test','phone_call')
+               returning id""",
+            (contact_hash,dedupe_key),
+        ).fetchone()[0]
+
+    barrier = threading.Barrier(2)
+
+    def invoke_matcher():
+        barrier.wait(timeout=10)
+        with psycopg.connect(DB) as conn:
+            result = conn.execute(
+                "select public.match_pending_urbanleads_buyer_requests(50)"
+            ).fetchone()[0]
+            conn.commit()
+            return decode_json(result)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(invoke_matcher)
+        second = pool.submit(invoke_matcher)
+        first_result = first.result(timeout=30)
+        second_result = second.result(timeout=30)
+
+    with psycopg.connect(DB) as conn:
+        rows = conn.execute(
+            """select m.business_id,m.lead_id
+               from public.urbanleads_buyer_request_matches m
+               where m.request_id=%s""",
+            (request_id,),
+        ).fetchall()
+        assert len(rows) == 1 and rows[0][0] == business_id, (
+            f"concurrent matcher runs must create one request/business match: {rows}; "
+            f"results={first_result},{second_result}"
+        )
+        lead_id = rows[0][1]
+        notification_count = conn.execute(
+            """select count(*) from public.leadpilot_notifications
+               where lead_id=%s and business_id=%s and notification_type='new_enquiry'""",
+            (lead_id,business_id),
+        ).fetchone()[0]
+        followup_count = conn.execute(
+            """select count(*) from public.leadpilot_followups
+               where lead_id=%s and business_id=%s""",
+            (lead_id,business_id),
+        ).fetchone()[0]
+        matched_count = conn.execute(
+            "select matched_business_count from public.urbanleads_buyer_requests where id=%s",
+            (request_id,),
+        ).fetchone()[0]
+        assert notification_count == 1, f"concurrent matcher duplicated notifications: {notification_count}"
+        assert followup_count == 1, f"concurrent matcher duplicated follow-ups: {followup_count}"
+        assert matched_count == 1, f"concurrent matcher count drifted: {matched_count}"
+
+    # Remove only this isolated test's rows; do not touch unrelated fixtures.
+    with psycopg.connect(DB, autocommit=True) as conn:
+        conn.execute("delete from public.leadpilot_notifications where lead_id=%s",(lead_id,))
+        conn.execute("delete from public.leadpilot_followups where lead_id=%s",(lead_id,))
+        conn.execute("delete from public.urbanleads_buyer_request_matches where request_id=%s",(request_id,))
+        conn.execute("delete from public.leads where id=%s",(lead_id,))
+        conn.execute("delete from public.urbanleads_buyer_requests where id=%s",(request_id,))
+        conn.execute("delete from public.businesses where id=%s",(business_id,))
+
+
 def main():
     with psycopg.connect(DB) as conn:
         assert_location_matching(conn)
 
     assert_buyer_contact_preference_races()
+    assert_concurrent_matcher_idempotency()
 
     contact = digest("synthetic-concurrency-contact")
     with psycopg.connect(DB, autocommit=True) as conn:
