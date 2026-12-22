@@ -63,7 +63,7 @@ Deno.serve(async (req: Request) => {
     if (validationError) {
       return respond(req, validationError.status, { success: false, error: validationError.error });
     }
-    const phoneDigits = phone.replace(/\\D/g, "");
+    const phoneDigits = phone.replace(/\D/g, "");
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
