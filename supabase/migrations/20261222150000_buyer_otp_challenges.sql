@@ -47,7 +47,12 @@ BEGIN
      OR p_code_hash !~ '^[0-9a-f]{64}$' THEN
     RAISE EXCEPTION 'Invalid OTP challenge input';
   END IF;
-  IF p_challenge_id IS NULL THEN RAISE EXCEPTION 'Challenge ID is required'; END IF;
+  -- Serialize issuance per channel and enforce a DB-side cooldown/rate cap.
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_channel_hash, 0));
+  IF (SELECT count(*) FROM public.urbanleads_buyer_otp_challenges
+      WHERE channel_hash = p_channel_hash AND created_at > now() - interval '30 minutes') >= 3 THEN
+    RAISE EXCEPTION 'OTP issuance rate limit exceeded';
+  END IF;
   INSERT INTO public.urbanleads_buyer_otp_challenges
     (id,channel_kind,channel_hash,code_hash,expires_at)
   VALUES (p_challenge_id,p_channel_kind,p_channel_hash,p_code_hash,now() + interval '10 minutes')
