@@ -182,13 +182,13 @@ test("all eight regional language variants are represented for product and servi
  const bluesky = buildBlueskyPostQueries("Mobile shop", "Delhi", ["mobile"], []);
  const expected = [
   "मुझे mobile चाहिए",
-  "मुझे mobile के लिए कीमत बताएं",
+  "मुझे mobile अपने घर के लिए चाहिए",
   "मला mobile पाहिजे",
-  "मला mobile साठी कोटेशन हवे आहे",
+  "मला mobile घ्यायचे आहे",
   "mujhe mobile chahiye",
-  "mujhe mobile ka price chahiye",
+  "mujhe mobile personal use ke liye chahiye",
   "mala mobile pahije",
-  "mala mobile sathi quotation pahije"
+  "mala mobile ghayche aahe"
  ];
  for (const phrase of expected) {
   assert.ok(targeted.some(query => query.includes(phrase)), "targeted search missing " + phrase);
