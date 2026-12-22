@@ -188,3 +188,40 @@ BEGIN
   END LOOP;
 
 END $$;
+
+
+-- Buyer OTP persistence/RPC: wrong attempts are serialized and successful challenges are one-use.
+DO $$
+DECLARE
+  v_id uuid := gen_random_uuid();
+  v_second uuid := gen_random_uuid();
+  v_result text;
+  i integer;
+BEGIN
+  PERFORM public.create_urbanleads_buyer_otp_challenge(
+    v_id,'email',repeat('1',64),repeat('a',64)
+  );
+  FOR i IN 1..5 LOOP
+    v_result := public.verify_urbanleads_buyer_otp_challenge(v_id,repeat('1',64),repeat('b',64));
+  END LOOP;
+  IF v_result <> 'locked' THEN RAISE EXCEPTION 'Five incorrect OTP attempts should lock challenge, got %',v_result; END IF;
+  IF (SELECT attempt_count FROM public.urbanleads_buyer_otp_challenges WHERE id=v_id) <> 5 THEN
+    RAISE EXCEPTION 'OTP attempt counter did not reach five';
+  END IF;
+  IF public.verify_urbanleads_buyer_otp_challenge(v_id,repeat('1',64),repeat('a',64)) <> 'locked' THEN
+    RAISE EXCEPTION 'Locked OTP challenge must not verify';
+  END IF;
+
+  PERFORM public.create_urbanleads_buyer_otp_challenge(
+    v_second,'phone',repeat('2',64),repeat('c',64)
+  );
+  IF public.verify_urbanleads_buyer_otp_challenge(v_second,repeat('2',64),repeat('c',64)) <> 'verified' THEN
+    RAISE EXCEPTION 'Correct OTP should verify';
+  END IF;
+  IF public.verify_urbanleads_buyer_otp_challenge(v_second,repeat('2',64),repeat('c',64)) <> 'consumed' THEN
+    RAISE EXCEPTION 'Verified OTP must be consumed and one-use';
+  END IF;
+  IF public.verify_urbanleads_buyer_otp_challenge(v_second,repeat('3',64),repeat('c',64)) <> 'invalid' THEN
+    RAISE EXCEPTION 'OTP must be bound to the same contact hash';
+  END IF;
+END $$;
