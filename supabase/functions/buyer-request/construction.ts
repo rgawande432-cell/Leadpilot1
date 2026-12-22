@@ -8,7 +8,7 @@ const UNIT_RULES: Record<string, string[]> = {
   "concrete / aac blocks": ["pieces", "truck loads"],
   "other construction material": ["bags", "kg", "metric tons", "pieces", "cubic feet", "cubic metres", "truck loads"],
 };
-const normalize = (value: string) => value.normalize("NFKC").trim().toLowerCase().replace(/\\s+/g, " ");
+const normalize = (value: string) => value.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
 
 export function validateConstructionPurchase(category: string, quantity: string, unit: string) {
   const key = normalize(category);
