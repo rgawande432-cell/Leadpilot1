@@ -15,7 +15,7 @@
       .map(value => String(value).trim()).filter(Boolean)
       .filter(value => !/^(construction_material|service_area):/i.test(value));
     const selected = (Array.isArray(materials) ? materials : [])
-      .map(value => String(value).trim().toLowerCase().replace(/\\s+/g, " "))
+      .map(value => String(value).trim().toLowerCase().replace(/\s+/g, " "))
       .filter(value => MATERIALS.includes(value));
     const areas = (Array.isArray(serviceAreas) ? serviceAreas : [])
       .map(value => String(value).trim().replace(/\s+/g, " "))
@@ -36,7 +36,7 @@
       reason: "Enable your public business profile before opting in to receive buyer requests."
     };
     const selected = (Array.isArray(materials) ? materials : [])
-      .map(value => String(value || "").trim().toLowerCase().replace(/\\s+/g, " "))
+      .map(value => String(value || "").trim().toLowerCase().replace(/\s+/g, " "))
       .filter(value => MATERIALS.includes(value));
     if (isConstruction && selected.length === 0) return {
       valid: false, isConstruction,
