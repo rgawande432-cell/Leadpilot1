@@ -23,6 +23,7 @@ import { buildDiscoveryRunObservability } from "./discovery-run-observability-po
 import { sanitizeProviderDiagnostics } from "./provider-diagnostics-policy.js";
 import { buildAdditionalBuyerQueries } from "./additional-buyer-query-policy.js";
 import { buildBlueskyRecallQueries } from "./bluesky-recall-query-policy.js";
+import { buildBlueskySearchUrl } from "./bluesky-search-policy.js";
 import { filterOpportunityRadarEvidence } from "./opportunity-radar-evidence-policy.js";
 import { evaluateB2CDiscoveryEligibility } from "./discovery-b2c-eligibility-policy.js";
 import { verifyDiscoveryJobQueueWrite } from "./discovery-job-queue-write-policy.js";
@@ -46,9 +47,7 @@ async function searchTavilyCustomerPosts(query:string){
 async function searchBlueskyCustomerPosts(query:string){
  const hosts=["https://public.api.bsky.app","https://api.bsky.app"],errors:string[]=[];
  for(const host of hosts){
-  const endpoint=new URL(host+"/xrpc/app.bsky.feed.searchPosts");
-  endpoint.searchParams.set("q",query.slice(0,300));endpoint.searchParams.set("limit","25");endpoint.searchParams.set("sort","latest");
-  endpoint.searchParams.set("since",new Date(Date.now()-30*24*60*60*1000).toISOString());
+  const endpoint=buildBlueskySearchUrl(query);
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
   try{
    const response=await fetch(endpoint.toString(),{method:"GET",headers:{"Accept":"application/json","User-Agent":"UrbanLeadsAI/1.0 (+https://urbanbuying.com)","Origin":"https://bsky.app","Referer":"https://bsky.app/"},signal:controller.signal});
