@@ -108,28 +108,46 @@ test("broad Bluesky recall queries stay bounded and are not treated as locality 
   // This is a recall-only query lane; downstream locality evidence remains mandatory.
 });
 
-test("construction contractors are not routed to residential property sales by a flat-building service", () => {
+test("true homeowner construction contractor profile stays in the construction buyer lane", () => {
   const category = chooseBusinessCategory(
     "Construction services",
-    "Construction",
-    ["Construction", "development of flats"],
-    ""
+    "Construction contractor",
+    ["Turnkey house construction", "development of flats", "home renovation"],
+    "We build individual homes for homeowners, provide civil contracting, house construction estimates and renovation."
   );
   assert.equal(category, "Construction services");
-  const queries = buildBlueskyPostQueries(
+  const publicQueries = buildPublicPostQueries(
+    category,
+    "Pune, Maharashtra, India",
+    ["house construction", "home builder", "contractor", "renovation"],
+    ["Turnkey house construction", "development of flats", "home renovation"]
+  );
+  const blueskyQueries = buildBlueskyPostQueries(
     category,
     "Pune",
-    ["house construction", "home builder", "contractor"],
-    ["Construction", "development of flats"]
+    ["house construction", "home builder", "contractor", "renovation"],
+    ["Turnkey house construction", "development of flats", "home renovation"]
   );
-  assert.ok(queries.some(query => /looking for a home builder for my house/i.test(query)));
-  assert.ok(queries.some(query => /need a contractor for house construction/i.test(query)));
-  assert.ok(queries.every(query => !/looking to buy a flat|looking for a flat/i.test(query)));
+  assert.ok(publicQueries.some(query => /looking for a builder|need a contractor/i.test(query)));
+  assert.ok(publicQueries.some(query => /घर बनवाना है|मकान बनवाना है/.test(query)));
+  assert.ok(blueskyQueries.some(query => /looking for a home builder for my house/i.test(query)));
+  assert.ok(blueskyQueries.some(query => /need a contractor for house construction/i.test(query)));
+  assert.ok([...publicQueries, ...blueskyQueries].every(query => /Pune/i.test(query)));
+  assert.ok(blueskyQueries.every(query => !/looking to buy a flat|looking for a flat/i.test(query)));
 });
 
-test("explicit real-estate businesses retain residential property buyer routing", () => {
+test("explicit real-estate and reaal estate profiles retain residential buyer routing", () => {
   assert.equal(
     chooseBusinessCategory("Service", "Real estate", ["homes", "flats"], ""),
+    "real estate"
+  );
+  assert.equal(
+    chooseBusinessCategory(
+      "Construction services",
+      "Construction",
+      ["Construction", "development of flats"],
+      "We are a reaal estate development company selling residential flats."
+    ),
     "real estate"
   );
   const queries = buildBlueskyPostQueries(
