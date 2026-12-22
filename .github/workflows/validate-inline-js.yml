@@ -3,7 +3,7 @@ on:
   push:
     branches: [main, fix/retain-pending-buyer-requests, feat/owner-verified-buyer-request-leads]
   pull_request:
-    branches: [main]
+    branches: [main, feat/buyer-contact-preference-crm-dec22]
 jobs:
   syntax:
     runs-on: ubuntu-latest
