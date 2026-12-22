@@ -35,3 +35,25 @@ test("construction targeted-post queries retain exact target area and personal b
  assert.ok(queries.some(query=>/need a contractor|house construction quote|ghar banwana/i.test(query)));
  assert.ok(!queries.some(query=>/flat|apartment|property buyer/i.test(query)));
 });
+
+
+test("residential SearXNG query selection prefers explicit purchase intent over generic price chatter", () => {
+  const queries = buildTargetedPublicPostQueries(
+    "real estate",
+    "Pune",
+    ["residential construction","property development","flat construction","2BHK","3BHK","builder","contractor"],
+    ["Construction","development of flats"]
+  );
+  const selected = selectBalancedPublicPostSearchQueries(queries, 0, 4);
+  assert.equal(selected.length, 4);
+  assert.ok(selected.every(query => /looking to buy a flat|looking for a 2BHK flat|want to buy an apartment|घर खरीदना है|flat kharedi karaycha aahe/i.test(query)));
+  assert.ok(selected.every(query => !/mujhe flat ka price chahiye/i.test(query)));
+  assert.equal(new Set(selected.map(query => query.match(/site:([^ ]+)/)?.[1])).size, 4);
+});
+
+test("regional localized buyer query phrases avoid generic price-only intent", () => {
+  const queries = buildTargetedPublicPostQueries("real estate", "Pune", ["flat","apartment","property development"], ["development of flats"]);
+  assert.ok(queries.some(query => query.includes("mujhe flat kharidna hai")));
+  assert.ok(queries.some(query => query.includes("mala flat ghaycha aahe")));
+  assert.ok(!queries.some(query => query.includes("mujhe flat ka price chahiye")));
+});
