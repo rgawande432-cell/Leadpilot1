@@ -97,7 +97,7 @@ begin
     category,requirement,customer_location,customer_name,phone,email,contact_hash,dedupe_key,
     consent_at,consent_text,preferred_contact_method
   ) values (
-    'Furniture','Need a solid wood dining table for six people','Baner, Pune','Privacy Test Buyer',
+    'Industrial Laser Engraving','Need custom industrial laser engraving for metal nameplates','Kothrud, Pune','Privacy Test Buyer',
     '+919876543210','privacy-buyer@example.test',repeat('a',64),repeat('b',64),
     now(),'Explicit test consent','phone_call'
   ) returning id into v_request_id;
@@ -112,14 +112,14 @@ begin
 
   insert into public.businesses(name,business_type,niche,description,location,services,
     public_listing_enabled,buyer_requests_enabled)
-  values('Retry Opt-in Furniture','Furniture','Dining tables','Solid wood dining table supplier',
-    'Baner, Pune',array['wooden dining tables'],true,true)
+  values('Retry Opt-in Engraving','Industrial Laser','Engraving','Custom industrial laser engraving for metal nameplates',
+    'Kothrud, Pune',array['industrial laser engraving'],true,true)
   returning id into v_business_id;
 
   insert into public.businesses(name,business_type,niche,description,location,services,
     public_listing_enabled,buyer_requests_enabled)
-  values('Non-opted Furniture','Furniture','Dining tables','Solid wood dining table supplier',
-    'Baner, Pune',array['wooden dining tables'],true,false)
+  values('Non-opted Engraving','Industrial Laser','Engraving','Custom industrial laser engraving for metal nameplates',
+    'Kothrud, Pune',array['industrial laser engraving'],true,false)
   returning id into v_other_business_id;
 
   perform public.match_pending_urbanleads_buyer_requests(50);
