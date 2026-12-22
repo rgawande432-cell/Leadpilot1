@@ -111,8 +111,8 @@ jobs:
         run: |
           supabase --version
           supabase --version | grep -Eq '^3\.'
-          supabase migration new ci_migration_generation_smoke
-          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_ci_migration_generation_smoke.sql' -print -quit)"
+          supabase migration new urbanleads_buyer_request_consent_revocation_notifications
+          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_urbanleads_buyer_request_consent_revocation_notifications.sql' -print -quit)"
           test -n "$migration_file"
           test -f "$migration_file"
           printf 'Generated migration scaffold: %s\n' "$migration_file"
@@ -123,7 +123,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: supabase-cli-v3-migration-scaffold
-          path: supabase/migrations/*_ci_migration_generation_smoke.sql
+          path: supabase/migrations/*_urbanleads_buyer_request_consent_revocation_notifications.sql
           if-no-files-found: error
       - uses: actions/setup-python@v5
         with:
