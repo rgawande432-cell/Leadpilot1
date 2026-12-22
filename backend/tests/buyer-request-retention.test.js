@@ -26,11 +26,11 @@ test("pending matcher is scheduled and inaccessible to public roles", () => {
 });
 
 test("buyer request endpoint validates explicit consent before calling the database RPC", () => {
-  const guard = endpoint.indexOf("const validationError = validateBuyerRequestInput(");
+  const guard = endpoint.indexOf("hasExplicitBuyerRequestConsent(payload.consent)");
   const rpc = endpoint.indexOf('db.rpc("submit_urbanleads_buyer_request"');
   assert.ok(guard >= 0 && rpc > guard);
-  assert.match(endpoint, /validateBuyerRequestInput/);
-  assert.match(endpoint, /consent: payload\.consent/);
+  assert.match(endpoint, /hasExplicitBuyerRequestConsent\(payload\.consent\)/);
+  assert.match(endpoint, /consent_at: new Date\(\)\.toISOString\(\)/);
 });
 
 test("public buyer portal requires consent and contact channel before submission", () => {
