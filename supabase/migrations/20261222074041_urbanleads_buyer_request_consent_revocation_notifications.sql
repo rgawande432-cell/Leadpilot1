@@ -22,7 +22,9 @@ BEGIN
         OR
         (consent_revoked_at IS NOT NULL
           AND nullif(trim(consent_revoked_by), '') IS NOT NULL
+          AND consent_revocation_source IS NOT NULL
           AND consent_revocation_source IN ('support_verified', 'privacy_admin')
+          AND nullif(trim(consent_revocation_reason), '') IS NOT NULL
           AND length(trim(consent_revocation_reason)) BETWEEN 5 AND 500)
       );
   END IF;
@@ -134,7 +136,7 @@ BEGIN
   IF p_request_id IS NULL
     OR nullif(trim(p_verified_actor), '') IS NULL
     OR length(trim(p_verified_actor)) > 128
-    OR p_source NOT IN ('support_verified', 'privacy_admin')
+    OR p_source IS NULL OR p_source NOT IN ('support_verified', 'privacy_admin')
     OR length(trim(coalesce(p_reason, ''))) NOT BETWEEN 5 AND 500 THEN
     RAISE EXCEPTION 'Invalid consent revocation audit details';
   END IF;
