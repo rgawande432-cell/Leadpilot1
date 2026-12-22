@@ -26,7 +26,28 @@ export function buildBlueskyRecallQueries(category, terms = [], services = []) {
     "want to buy " + subject,
   ];
 
-  if (/construct|builder|contractor|civil|house|home building|renovat/.test(context)) {
+  // Residential developers need home-purchase intent, not contractor/labour searches.
+  // The worker passes the normalized business category plus profile keywords/services.
+  if (/real estate|property sales|property developer|residential property|property development|development of flats|flat development/.test(context)) {
+    queries = [
+      "looking to buy a flat",
+      "need a 2bhk flat within budget",
+      "looking for a 2bhk apartment",
+      "want to purchase a residential flat",
+      "looking for a 3bhk home in my budget",
+      "ready possession flat required",
+      "request a residential property site visit",
+      "घर खरीदना है",
+      "मुझे फ्लैट चाहिए",
+      "मुझे 2bhk चाहिए",
+      "घर घ्यायचे आहे",
+      "मला 2bhk फ्लॅट पाहिजे",
+      "2bhk flat pahije",
+      "ghar ghaycha aahe",
+      "flat kharedi karaycha aahe",
+      "घरासाठी फ्लॅट खरेदी करायचा आहे",
+    ];
+  } else if (/construct|builder|contractor|civil|house|home building|renovat/.test(context)) {
     queries = [
       "need builder",
       "need contractor",
