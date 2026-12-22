@@ -5,7 +5,7 @@ import { buildBlueskySearchUrl, BLUESKY_FRESHNESS_WINDOW_DAYS, selectBlueskyQuer
 
 test("Bluesky budget defaults to five locality-targeted primary queries and one recall query", () => {
   const primary = buildBlueskyPostQueries("real estate", "Pune", ["flat", "apartment", "2BHK"], []);
-  const recall = ["Pune flat price", "Pune 2BHK price", "Pune apartment budget"];
+  const recall = ["Pune recall-only phrase alpha", "Pune recall-only phrase beta", "Pune recall-only phrase gamma"];
   const selected = selectBlueskyQueryMix(primary, recall, 0, 6);
   assert.equal(selected.length, 6);
   assert.equal(selected.filter(query => recall.includes(query)).length, 1);
