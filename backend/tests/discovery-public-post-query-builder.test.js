@@ -525,7 +525,8 @@ test("universal targeted discovery adds budget and price intent lanes for produc
  for(const [category,term] of [["Footwear","shoes"],["Plumbing service","plumbing"],["Electronics","electronics"]]){
   const queries=buildTargetedPublicPostQueries(category,"Pune, Maharashtra, India",[term],[]);
   assert.ok(queries.some(q=>/budget|under ₹|price range|affordable/i.test(q)),category+" missing budget lane");
-  assert.ok(queries.some(q=>/price for|price of|cost|quotation|quote|estimate/i.test(q)),category+" missing price lane");
+  assert.ok(queries.some(q=>/(looking to buy|want to purchase|need).*(price|cost|quotation|quote|estimate|budget|under)/i.test(q)),category+" missing purchase-anchored budget or quote lane");
+  assert.ok(!queries.some(q=>/\b(price for|price of|cost of)\b/i.test(q)),category+" retained a generic price-only lane");
   assert.ok(queries.every(q=>q.length<=180),category+" exceeded source query length");
  }
 });
