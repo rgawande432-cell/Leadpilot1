@@ -35,7 +35,7 @@ export async function createBuyerOtpChallenge(
 }
 
 export async function buyerOtpCandidateHash(challengeId: string, code: string, signingKey: string): Promise<string> {
-  if (!/^\\d{6}$/.test(code)) throw new Error("OTP must contain six digits");
+  if (!/^\d{6}$/.test(code)) throw new Error("OTP must contain six digits");
   return hmacHex(signingKey, challengeId + ":" + code);
 }
 
@@ -47,7 +47,7 @@ export async function verifyBuyerOtpChallenge(input: {
   if (input.attempts >= OTP_MAX_ATTEMPTS) return "locked";
   const expiry = Date.parse(input.expiresAt);
   if (!Number.isFinite(expiry) || expiry <= now) return "expired";
-  if (!/^\\d{6}$/.test(input.submittedCode)) return "invalid";
+  if (!/^\d{6}$/.test(input.submittedCode)) return "invalid";
   const candidate = await buyerOtpCandidateHash(input.challengeId, input.submittedCode, input.signingKey);
   return constantTimeEqual(candidate, input.expectedHash) ? "verified" : "invalid";
 }
