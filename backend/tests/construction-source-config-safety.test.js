@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPublicPostQueries, buildBlueskyPostQueries, buildTargetedPublicPostQueries, buildBroadBlueskyPostQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
+import { buildPublicPostQueries, buildBlueskyPostQueries, buildTargetedPublicPostQueries, buildBroadBlueskyPostQueries, chooseBusinessCategory } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 import { evaluateDiscoveryProviderReadiness } from "../../supabase/functions/leadpilot-discovery-worker/discovery-provider-readiness-policy.js";
 
 const staleNewsConfig = ["google_news_rss", "gdelt_free_news_search"];
@@ -106,4 +106,37 @@ test("broad Bluesky recall queries stay bounded and are not treated as locality 
   assert.ok(queries.every(query => !/^India\\s/i.test(query)));
   assert.ok(queries.some(query => /house construction|contractor|घर बनवाना है/i.test(query)));
   // This is a recall-only query lane; downstream locality evidence remains mandatory.
+});
+
+test("construction contractors are not routed to residential property sales by a flat-building service", () => {
+  const category = chooseBusinessCategory(
+    "Construction services",
+    "Construction",
+    ["Construction", "development of flats"],
+    ""
+  );
+  assert.equal(category, "Construction services");
+  const queries = buildBlueskyPostQueries(
+    category,
+    "Pune",
+    ["house construction", "home builder", "contractor"],
+    ["Construction", "development of flats"]
+  );
+  assert.ok(queries.some(query => /looking for a home builder for my house/i.test(query)));
+  assert.ok(queries.some(query => /need a contractor for house construction/i.test(query)));
+  assert.ok(queries.every(query => !/looking to buy a flat|looking for a flat/i.test(query)));
+});
+
+test("explicit real-estate businesses retain residential property buyer routing", () => {
+  assert.equal(
+    chooseBusinessCategory("Service", "Real estate", ["homes", "flats"], ""),
+    "real estate"
+  );
+  const queries = buildBlueskyPostQueries(
+    "real estate",
+    "Pune",
+    ["flat", "apartment", "2BHK"],
+    ["homes", "flats"]
+  );
+  assert.ok(queries.some(query => /looking to buy a flat/i.test(query)));
 });
