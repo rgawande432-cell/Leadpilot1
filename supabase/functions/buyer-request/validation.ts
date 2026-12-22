@@ -1,5 +1,5 @@
 export function hasMeaningfulBuyerCategory(value: string): boolean {
-  const terms = value.normalize("NFKC").match(/[\\p{L}\\p{N}]+/gu) ?? [];
+  const terms = value.normalize("NFKC").match(/[\p{L}\p{N}]+/gu) ?? [];
   return terms.some((term) => Array.from(term).length >= 2);
 }
 
@@ -27,16 +27,16 @@ export function validateBuyerRequestInput(input: BuyerRequestValidationInput): B
       input.requirement.length < 15 || input.name.length < 2 || (!input.phone && !input.email)) {
     return { status: 400, error: "Please provide category, location, requirement, name and phone or email." };
   }
-  const phoneDigits = input.phone.replace(/\\D/g, "");
-  if (input.phone && (!/^[+\\d\\s()-]{7,24}$/.test(input.phone) || phoneDigits.length < 7 || phoneDigits.length > 15)) {
+  const phoneDigits = input.phone.replace(/\D/g, "");
+  if (input.phone && (!/^[+\d\s()-]{7,24}$/.test(input.phone) || phoneDigits.length < 7 || phoneDigits.length > 15)) {
     return { status: 400, error: "Please enter a valid phone number with 7 to 15 digits." };
   }
-  if (input.email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(input.email)) {
+  if (input.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)) {
     return { status: 400, error: "Please enter a valid email address." };
   }
-  if (/^(.)\\1{19,}$/.test(input.requirement) ||
-      (input.requirement.match(/https?:\\/\\//gi) || []).length > 2 ||
-      /\\b(casino|lottery|crypto giveaway|earn money fast|click here now)\\b/i.test(input.requirement)) {
+  if (/^(.)\1{19,}$/.test(input.requirement) ||
+      (input.requirement.match(/https?:\/\//gi) || []).length > 2 ||
+      /\b(casino|lottery|crypto giveaway|earn money fast|click here now)\b/i.test(input.requirement)) {
     return { status: 422, error: "This request could not pass our spam checks." };
   }
   return null;
