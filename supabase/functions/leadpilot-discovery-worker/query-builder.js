@@ -206,11 +206,11 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
    "घर खरीदना है"
   ];
  } else if (constructionDemand) {
-  intents = constructionMaterials.length ? constructionMaterials.flatMap(material => [
+  intents = constructionMaterials.length ? [...constructionMaterials.flatMap(material => [
    "need " + material + " for my own construction site",
    "looking to buy " + material + " for house construction",
    "request " + material + " price and delivery for my site"
-  ]) : [
+  ]), "need house construction", "looking for house construction", "mujhe house construction chahiye", "ghar banwana", "मला house construction पाहिजे", "looking for a home builder for my house", "need a contractor for house construction", "request a home construction quote"] : [
    "looking for a home builder for my house",
    "need a contractor for house construction",
    "request a home construction quote",
@@ -434,7 +434,8 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
    `"${safeArea}" ("looking for a builder" OR "need a contractor" OR "recommend a home builder") "house construction"`,
    `"${safeArea}" ("house construction quote" OR "construction quotation" OR "per sq ft rate") "my house"`,
    `"${safeArea}" ("ghar banwana hai" OR "ghar banane ke liye" OR "घर बनवाना है" OR "मकान बनवाना है") (contractor OR builder)`,
-   `"${safeArea}" ("planning to build my house" OR "want to construct my home" OR "need home construction" OR "planning a renovation" OR "want to renovate my home")`
+   `"${safeArea}" ("planning to build my house" OR "want to construct my home" OR "need home construction" OR "planning a renovation" OR "want to renovate my home")`,
+   `"${safeArea}" ("need a contractor for house construction" OR "looking for a home builder for my house" OR "request a home construction quote")`
   );
  }
  const constructionCategory=!propertySalesIntent && /construction|builder|contractor|house|home building|renovat/i.test(safeCategory+" "+main.join(" "));
@@ -475,7 +476,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  if(/digital marketing|social media|seo|google ads|ppc|lead generation|branding|advertis|marketing agency/.test(text))
   intents=["need digital marketing","need SEO services","looking for marketing agency","need social media manager"];
  else if(!propertySalesIntent && /construct|builder|contractor|civil|house|home building|renovat/.test(text))
-  intents=["need a builder","need a contractor","house construction quote","need home renovation","looking to build my own house","looking for a contractor to build my house","ghar banwana hai","ghar banane ke liye contractor chahiye","मुझे घर बनवाना है","मकान बनवाना है","मला घर बांधायचे आहे","घर बांधायचं आहे","बांधकामासाठी कंत्राटदार हवा","घराच्या बांधकामासाठी कॉन्ट्रॅक्टर हवा"];
+  intents=["need a builder","need a contractor","house construction quote","need home renovation","looking to build my own house","looking for a contractor to build my house","need house construction","looking for house construction","mujhe house construction chahiye","ghar banwana","मुझे घर बनवाना है","मकान बनवाना है","मला घर बांधायचे आहे","मला house construction पाहिजे","घर बांधायचं आहे","बांधकामासाठी कंत्राटदार हवा","घराच्या बांधकामासाठी कॉन्ट्रॅक्टर हवा"];
  else if(/shoe|footwear|sneaker|sandals|slipper/.test(text))
   intents=["looking to buy shoes","need sports shoes","where can I buy footwear","shoe shop recommendation"];
  else if(/mobile|smartphone|phone|laptop|computer|electronics|gadget/.test(text))
