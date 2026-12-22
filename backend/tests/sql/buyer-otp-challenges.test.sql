@@ -32,6 +32,18 @@ BEGIN
   v_status := public.verify_urbanleads_buyer_otp_challenge(v_id,v_channel,v_hash);
   IF v_status <> 'consumed' THEN RAISE EXCEPTION 'Replay must be rejected as consumed, got %',v_status; END IF;
 
+  -- Issuance is serialized per channel and capped at three per 30 minutes.
+  FOR i IN 1..3 LOOP
+    PERFORM public.create_urbanleads_buyer_otp_challenge(gen_random_uuid(),'phone',repeat('e',64),v_hash);
+  END LOOP;
+  BEGIN
+    PERFORM public.create_urbanleads_buyer_otp_challenge(gen_random_uuid(),'phone',repeat('e',64),v_hash);
+    RAISE EXCEPTION 'Expected per-channel issuance throttle to reject fourth challenge';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM = 'Expected per-channel issuance throttle to reject fourth challenge' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE '%rate limit exceeded%' THEN RAISE; END IF;
+  END;
+
   -- Expiry is checked by the database clock and cannot be bypassed by callers.
   INSERT INTO public.urbanleads_buyer_otp_challenges
     (id,channel_kind,channel_hash,code_hash,expires_at)
