@@ -42,7 +42,8 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE v_id uuid;
 BEGIN
-  IF p_channel_kind NOT IN ('email','phone')
+  IF p_challenge_id IS NULL OR p_channel_kind IS NULL OR p_channel_hash IS NULL OR p_code_hash IS NULL
+     OR p_channel_kind NOT IN ('email','phone')
      OR p_channel_hash !~ '^[0-9a-f]{64}$'
      OR p_code_hash !~ '^[0-9a-f]{64}$' THEN
     RAISE EXCEPTION 'Invalid OTP challenge input';
@@ -104,7 +105,7 @@ REVOKE ALL ON FUNCTION public.verify_urbanleads_buyer_otp_challenge(uuid,text,te
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
-    GRANT EXECUTE ON FUNCTION public.create_urbanleads_buyer_otp_challenge(text,text,text) TO service_role;
+    GRANT EXECUTE ON FUNCTION public.create_urbanleads_buyer_otp_challenge(uuid,text,text,text) TO service_role;
     GRANT EXECUTE ON FUNCTION public.verify_urbanleads_buyer_otp_challenge(uuid,text,text) TO service_role;
   END IF;
 END $$;
