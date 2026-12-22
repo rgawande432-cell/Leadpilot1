@@ -436,14 +436,14 @@ export function buildDiscoveryQueries(category,area,terms=[],profile={}) {
 function regionalBuyerIntents(subject) {
  const value=String(subject||"local service").trim().slice(0,48);
  return [
+  "मुझे "+value+" खरीदना है",
   "मुझे "+value+" चाहिए",
-  "मुझे "+value+" के लिए कीमत बताएं",
+  "मला "+value+" विकत घ्यायचे आहे",
   "मला "+value+" पाहिजे",
-  "मला "+value+" साठी कोटेशन हवे आहे",
+  "mujhe "+value+" kharidna hai",
   "mujhe "+value+" chahiye",
-  "mujhe "+value+" ka price chahiye",
-  "mala "+value+" pahije",
-  "mala "+value+" sathi quotation pahije"
+  "mala "+value+" ghaycha aahe",
+  "mala "+value+" pahije"
  ];
 }
 
@@ -536,16 +536,16 @@ export function rotateDiscoveryQueries(queries,seed=0,limit=6){const list=[...qu
 const DIRECT_BUYER_QUERY_SIGNALS = [
  ["need",5],["looking for",4],["want to buy",6],["looking to buy",6],
  ["looking to purchase",6],["want to purchase",6],["request a quote",6],
- ["quotation",5],["quote",4],["price",4],["budget",3],
+ ["quotation",5],["quote",4],["price",1],["budget",3],
  ["urgent",3],["today",3],["this week",3],["asap",3],
  ["availability",3],["booking",3],["appointment",3],["installation",3],
  ["repair",3],["hire",4],
  ["bulk quotation",5],["service required",5],["quotation required",6],["anyone have",3],["where to get",4],["where can i get",4],["can someone do",4],["need someone",5],["require a",4],["need it installed",5],["looking for someone",5],["looking for a provider",5],["मुझे",3],["चाहिए",4],["खरीदना है",6],
  ["कीमत",4],["बजट",3],["मला",3],["पाहिजे",4],["कोटेशन",5],
- ["mujhe",3],["chahiye",4],["kharidna hai",6],["price chahiye",5],["quotation pahije",6]
+ ["mujhe",2],["chahiye",3],["kharidna hai",8],["ghaycha aahe",8],["price chahiye",-5],["quotation pahije",4]
 ];
 const WEAK_OR_NOISY_QUERY_SIGNALS = [
- ["recommend",-2],["suggest",-2],["best place",-2],["which shop",-2],
+ ["recommend",-2],["suggest",-2],["best place",-2],["which shop",-2],["price chahiye",-5],["price of",-2],
  ["supplier",-7],["manufacturer",-7],["wholesaler",-7],["distributor",-7],["bulk quotation",-7],["purchase order",-8],["rfq",-8],["review",-4],["guide",-4],["market report",-8],["directory",-8],
  ["job",-8],["career",-8],["vacancy",-8],["testimonial",-5],
  ["portfolio",-5],["project update",-5],["inauguration",-5],["we offer",-7],["our services",-7],["our company",-6],["contact us",-5],["dm to order",-7],["available now",-4],["limited offer",-6],["special discount",-6],["promotional offer",-7],["call now",-5],["book now",-3],["we are a supplier",-7],["our latest project",-6],["now selling",-6],["promote our",-7]

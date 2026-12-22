@@ -180,6 +180,11 @@ test("records rejected result domains and engines in run diagnostics", async () 
   assert.equal(stats.rejectedIrrelevantByDomain["merriam-webster.com"], 1);
   assert.equal(stats.rejectedIrrelevantByEngine.bing, 1);
   assert.equal(stats.rejectedIrrelevantByEngine.yahoo, 1);
+  assert.equal(stats.resultDiagnosticsByEngine.bing.rawResults, 2);
+  assert.equal(stats.resultDiagnosticsByEngine.bing.irrelevantRejected, 1);
+  assert.equal(stats.resultDiagnosticsByEngine.bing.publicPostUrls, 1);
+  assert.equal(stats.resultDiagnosticsByEngine.yahoo.irrelevantRejected, 1);
+  assert.equal(stats.resultDiagnosticsByDomain["x.com"], 1);
   assert.equal(JSON.stringify(stats).includes("Dictionary entry"), false);
 });
 
@@ -224,4 +229,41 @@ test("future SearXNG dates are rejected and cannot mask a valid X snowflake date
   );
   assert.equal(results.length, 1);
   assert.equal(Date.parse(results[0].date), expected);
+});
+
+
+test("SearXNG yield diagnostics distinguish engines, approved posts and missing publication dates", async () => {
+  const stats = {};
+  const results = await searchSearxngRawResults(
+    '"Pune" need "home builder" site:x.com',
+    "https://search.example.org", "test-token",
+    async () => response([
+      { title: "Need a home builder", url: "https://x.com/buyer/status/123456789", content: "Need a home builder in Pune", engine: "bing" },
+      { title: "Need a home builder", url: "https://x.com/buyer/status/123456790", content: "Need a home builder in Pune", engine: "startpage", publishedDate: 1796896800 },
+      { title: "Home builder portfolio", url: "https://example.org/builders", content: "Home builder portfolio and services", engine: "bing" }
+    ]), stats
+  );
+  assert.equal(results.length, 3);
+  assert.equal(stats.resultDiagnosticsByEngine.bing.rawResults, 2);
+  assert.equal(stats.resultDiagnosticsByEngine.bing.approvedPostUrls, 1);
+  assert.equal(stats.resultDiagnosticsByEngine.bing.publishedDateMissing, 1);
+  assert.equal(stats.resultDiagnosticsByEngine.startpage.approvedPostUrls, 1);
+  assert.equal(stats.resultDiagnosticsByEngine.startpage.publishedDateAvailable, 1);
+  assert.equal(stats.resultDiagnosticsByEngine.bing.nonPostResearchUrls, 1);
+  assert.ok(Object.keys(stats.resultDiagnosticsByDomain).length <= 30);
+});
+
+test("SearXNG per-engine diagnostic cardinality is bounded for untrusted engine labels", async () => {
+  const stats = {};
+  await searchSearxngRawResults(
+    "Pune home builder construction",
+    "https://search.example.org", "test-token",
+    async () => response(Array.from({length:20},(_,i)=>({
+      title:"Home builder construction request",
+      url:"https://example.org/result/"+i,
+      content:"Home builder construction in Pune",
+      engine:"engine-"+i
+    }))), stats
+  );
+  assert.ok(Object.keys(stats.resultDiagnosticsByEngine).length <= 12);
 });

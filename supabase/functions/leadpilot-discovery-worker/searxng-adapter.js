@@ -62,6 +62,22 @@ function matchesQuerySiteRestriction(query, parsedUrl) {
   return !requiredPath || parsedUrl.pathname.toLowerCase().startsWith(requiredPath.toLowerCase());
 }
 
+function bumpEngineDiagnostic(stats, item, metric, host = "") {
+  if (!stats) return;
+  const engine = String(item?.engine || "unknown").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40) || "unknown";
+  const byEngine = stats.resultDiagnosticsByEngine || (stats.resultDiagnosticsByEngine = {});
+  if (!byEngine[engine] && Object.keys(byEngine).length >= 12) return;
+  const bucket = byEngine[engine] || (byEngine[engine] = {});
+  bucket[metric] = Number(bucket[metric] || 0) + 1;
+  if (host && metric === "rawResults") {
+    const domain = String(host).toLowerCase().replace(/[^a-z0-9.-]/g, "").slice(0, 100);
+    const byDomain = stats.resultDiagnosticsByDomain || (stats.resultDiagnosticsByDomain = {});
+    if ((byDomain[domain] || Object.keys(byDomain).length < 30) && domain) {
+      byDomain[domain] = Number(byDomain[domain] || 0) + 1;
+    }
+  }
+}
+
 function matchesQueryRelevance(query, title, description) {
   const tokens = meaningfulQueryTokens(query);
   if (tokens.length < 2) return false;
@@ -295,36 +311,43 @@ export async function searchSearxngRawResults(query, baseUrl, accessToken, fetch
 
   return results.map((item) => {
     const rawUrl = String(item?.url || "").trim();
+    bumpEngineDiagnostic(stats, item, "rawResults", (() => { try { return new URL(rawUrl).hostname; } catch { return ""; } })());
     let parsed;
     try { parsed = new URL(rawUrl); } catch {
+      bumpEngineDiagnostic(stats, item, "invalidUrl");
       if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1;
       return null;
     }
     if (parsed.protocol !== "https:") {
+      bumpEngineDiagnostic(stats, item, "nonHttpsUrl", parsed.hostname);
       if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1;
       return null;
     }
 
     if (isPublicCustomerPostUrl(parsed.href) && !matchesQuerySiteRestriction(query, parsed)) {
+      bumpEngineDiagnostic(stats, item, "siteRestrictionRejected", parsed.hostname);
       if (stats) stats.rejectedIrrelevantCount = Number(stats.rejectedIrrelevantCount || 0) + 1;
       return null;
     }
     const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
     const isPost = isPublicCustomerPostUrl(parsed.href);
     if (stats) {
-      if (isPost) stats.publicPostResultCount = Number(stats.publicPostResultCount || 0) + 1;
+      if (isPost) { stats.publicPostResultCount = Number(stats.publicPostResultCount || 0) + 1; bumpEngineDiagnostic(stats, item, "publicPostUrls", host); }
       else {
         stats.nonPostResearchResultCount = Number(stats.nonPostResearchResultCount || 0) + 1;
+        bumpEngineDiagnostic(stats, item, "nonPostResearchUrls", host);
         // Retain the legacy counter for existing dashboards; this is research-only,
         // not necessarily a discarded result.
         stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1;
       }
     }
     if (host === "facebook.com" || host.endsWith(".facebook.com") || host === "instagram.com" || host.endsWith(".instagram.com")) {
+      bumpEngineDiagnostic(stats, item, "socialPlatformRejected", host);
       if (stats) stats.rejectedSocialPlatformCount = Number(stats.rejectedSocialPlatformCount || 0) + 1;
       return null;
     }
     if (UNSAFE_HOST_PATTERN.test(host)) {
+      bumpEngineDiagnostic(stats, item, "unsafeDomainRejected", host);
       if (stats) stats.rejectedUnsafeDomainCount = Number(stats.rejectedUnsafeDomainCount || 0) + 1;
       return null;
     }
@@ -334,6 +357,7 @@ export async function searchSearxngRawResults(query, baseUrl, accessToken, fetch
     if (!title && stats) stats.missingTitleCount = Number(stats.missingTitleCount || 0) + 1;
     const displayTitle = title || description.slice(0, 180) || host;
     if (!matchesQueryRelevance(query, displayTitle, description)) {
+      bumpEngineDiagnostic(stats, item, "irrelevantRejected", host);
       if (stats) {
         stats.rejectedIrrelevantCount = Number(stats.rejectedIrrelevantCount || 0) + 1;
         const engine = String(item?.engine || "unknown").toLowerCase();
@@ -345,6 +369,9 @@ export async function searchSearxngRawResults(query, baseUrl, accessToken, fetch
       return null;
     }
     if (isPost && stats) stats.allowedPostUrlCount = Number(stats.allowedPostUrlCount || 0) + 1;
+    const publishedDate = resolvePublishedDate(item, parsed.href);
+    bumpEngineDiagnostic(stats, item, isPost ? "approvedPostUrls" : "retainedResearchUrls", host);
+    bumpEngineDiagnostic(stats, item, publishedDate ? "publishedDateAvailable" : "publishedDateMissing", host);
 
     return {
       title: displayTitle,

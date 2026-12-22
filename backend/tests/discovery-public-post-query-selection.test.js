@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildDiscoveryQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, selectPublicPostSearchQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
+import { buildDiscoveryQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, selectPublicPostSearchQueries, selectBalancedPublicPostSearchQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 
 test("SearXNG search rotates across public community post domains before generic web queries",()=>{
  const queries=buildDiscoveryQueries("construction","Pune",["construction","builder"]);
@@ -34,4 +34,26 @@ test("construction targeted-post queries retain exact target area and personal b
  assert.ok(queries.every(query=>query.includes('"Pune"')));
  assert.ok(queries.some(query=>/need a contractor|house construction quote|ghar banwana/i.test(query)));
  assert.ok(!queries.some(query=>/flat|apartment|property buyer/i.test(query)));
+});
+
+
+test("residential SearXNG query selection prefers explicit purchase intent over generic price chatter", () => {
+  const queries = buildTargetedPublicPostQueries(
+    "real estate",
+    "Pune",
+    ["residential construction","property development","flat construction","2BHK","3BHK","builder","contractor"],
+    ["Construction","development of flats"]
+  );
+  const selected = selectBalancedPublicPostSearchQueries(queries, 0, 4);
+  assert.equal(selected.length, 4);
+  assert.ok(selected.every(query => /looking to buy a flat|looking for a 2BHK flat|want to buy an apartment|need a flat in my area|घर खरीदना है|मुझे 2BHK चाहिए|flat kharedi karaycha aahe|mujhe flat kharidna hai|mala flat ghaycha aahe|मुझे flat खरीदना है|मला flat विकत घ्यायचे आहे/i.test(query)));
+  assert.ok(selected.every(query => !/mujhe flat ka price chahiye/i.test(query)));
+  assert.equal(new Set(selected.map(query => query.match(/site:([^ ]+)/)?.[1])).size, 4);
+});
+
+test("regional localized buyer query phrases avoid generic price-only intent", () => {
+  const queries = buildTargetedPublicPostQueries("real estate", "Pune", ["flat","apartment","property development"], ["development of flats"]);
+  assert.ok(queries.some(query => query.includes("mujhe flat kharidna hai")));
+  assert.ok(queries.some(query => query.includes("mala flat ghaycha aahe")));
+  assert.ok(!queries.some(query => query.includes("mujhe flat ka price chahiye")));
 });
