@@ -9,10 +9,11 @@ on:
       - "supabase/migrations/**"
       - "supabase/config.toml"
       - "backend/**"
+      - "searxng-gateway/**"
       - "supabase/functions/**"
       - ".github/workflows/urbanleads-quality.yml"
   pull_request:
-    branches: [main]
+    branches: [main, urbanleads-secure-searxng-gateway]
     paths:
       - "index.html"
       - "buyer-request.html"
@@ -39,6 +40,8 @@ jobs:
       - name: Run health check
         working-directory: backend
         run: npm run health
+      - name: Run isolated gateway rate-limit tests
+        run: python3 -m unittest discover -s searxng-gateway/tests -v
 
   inline-js:
     runs-on: ubuntu-latest
