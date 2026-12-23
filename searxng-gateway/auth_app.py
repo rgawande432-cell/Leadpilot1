@@ -1,20 +1,15 @@
 """Token-protected WSGI wrapper for the SearXNG application."""
-from collections import defaultdict, deque
 import hmac
 import ipaddress
 import os
-import threading
 import time
 
 from flask import jsonify, request
 from searx.webapp import app
+from rate_limit import SlidingWindowRateLimiter
 
-WINDOW_SECONDS = 60
 MAX_REQUESTS_PER_WINDOW = 30
-recent_requests = deque()
-requests_by_peer = defaultdict(deque)
-rate_limit_lock = threading.Lock()
-
+rate_limiter = SlidingWindowRateLimiter(max_requests=MAX_REQUESTS_PER_WINDOW, window_seconds=60)
 
 class TrustedPeerIPMiddleware:
     """Use only the socket peer; public forwarding headers are untrusted."""
@@ -59,34 +54,6 @@ class TrustedPeerIPMiddleware:
 app.wsgi_app = TrustedPeerIPMiddleware(app.wsgi_app)
 
 
-def _consume_rate_limit(peer_ip, now=None):
-    """Atomically enforce global and per-socket-peer process-local caps."""
-    current = time.monotonic() if now is None else now
-    cutoff = current - WINDOW_SECONDS
-    key = peer_ip or "unknown"
-
-    with rate_limit_lock:
-        while recent_requests and recent_requests[0] <= cutoff:
-            recent_requests.popleft()
-
-        peer_requests = requests_by_peer[key]
-        while peer_requests and peer_requests[0] <= cutoff:
-            peer_requests.popleft()
-
-        # Bound stale peer-key growth during quiet periods.
-        for stale_key in list(requests_by_peer):
-            if not requests_by_peer[stale_key] or requests_by_peer[stale_key][-1] <= cutoff:
-                del requests_by_peer[stale_key]
-
-        if len(recent_requests) >= MAX_REQUESTS_PER_WINDOW:
-            return False
-        if len(peer_requests) >= MAX_REQUESTS_PER_WINDOW:
-            return False
-
-        recent_requests.append(current)
-        requests_by_peer[key].append(current)
-        return True
-
 
 @app.before_request
 def urbanleads_gateway_guard():
@@ -111,7 +78,7 @@ def urbanleads_gateway_guard():
     if not hmac.compare_digest(supplied, "Bearer " + expected):
         return ("Unauthorized", 401)
 
-    if not _consume_rate_limit(request.environ.get("urbanleads.rate_limit_peer", "unknown")):
+    if not rate_limiter.consume(request.environ.get("urbanleads.rate_limit_peer", "unknown")):
         return ("Rate limit exceeded", 429)
 
     if request.path == "/diagnostics/headers":
