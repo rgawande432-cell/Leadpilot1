@@ -5,16 +5,27 @@ This container exposes only an authenticated JSON search endpoint.
 - `GET /healthz` is a public, non-sensitive health check.
 - `GET /search?q=...&format=json` requires `Authorization: Bearer <SEARXNG_API_KEY>`.
 - All other routes are blocked.
-- A small in-memory request cap protects the free public endpoint.
 - No API provider credentials or customer contact data are stored in this container.
 
 ## Client IP handling
 
-The WSGI middleware validates Cloudflare's `CF-Connecting-IP` value and copies the validated address into `X-Real-IP` before SearXNG/Flask hooks run. If the header is absent or invalid, it falls back to the socket peer address. The incoming `X-Forwarded-For` chain is removed so SearXNG cannot prefer a spoofed caller value; `REMOTE_ADDR` and `X-Real-IP` are both overwritten with the validated edge IP (or socket peer fallback). Caller-supplied `X-Real-IP` is never trusted. The authenticated `/diagnostics/headers` endpoint reports only boolean presence/source indicators; it never returns raw IP addresses.
+The gateway treats the Render origin as directly reachable. Therefore **all request forwarding headers are untrusted**: `CF-Connecting-IP`, `X-Forwarded-For`, and caller-supplied `X-Real-IP` are ignored. The middleware validates the socket `REMOTE_ADDR` as an IP address and uses only that peer value for SearXNG's `REMOTE_ADDR` and `X-Real-IP`. If the socket peer is missing or invalid, the effective peer identity is blank and rate limiting uses the shared `unknown` bucket. Diagnostics report header-presence booleans only and never return raw IP addresses.
 
-This relies on the public Render origin being routed through Cloudflare and Cloudflare setting `CF-Connecting-IP` for origin requests. Validate this assumption in the deployed environment before treating that header as a trusted identity signal.
+This is deliberately conservative. If Render's reverse proxy is the socket peer, multiple visitors may share one peer identity and therefore one per-peer bucket. Do not infer an end-user IP from forwarded headers unless a platform-authenticated proxy trust mechanism and source validation are independently established.
 
-Required runtime secrets (set in Render Dashboard; never commit them):
+## Rate limiting
+
+The gateway enforces both a global and a per-socket-peer sliding-window cap (30 requests per 60 seconds) inside each process. A lock makes each check-and-consume atomic for concurrent threads in that process. **This is not a distributed limit:** separate worker processes or service instances have independent memory and each can accept its own cap. A shared atomic store is required before claiming a service-wide or multi-instance cap. The free Render service is currently configured as one instance, but the process-local limitation remains.
+
+Run isolated tests from this directory with:
+
+```sh
+python3 -m unittest discover -s tests -v
+```
+
+## Runtime secrets
+
+Set these only in the Render Dashboard; never commit them:
 - `SEARXNG_API_KEY`: at least 32 characters; the same value must later be set as a Supabase Edge Function secret.
 - `SEARXNG_SECRET`: a separate random secret used by SearXNG.
 
