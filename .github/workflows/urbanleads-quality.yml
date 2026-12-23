@@ -13,7 +13,7 @@ on:
       - "supabase/functions/**"
       - ".github/workflows/urbanleads-quality.yml"
   pull_request:
-    branches: [main]
+    branches: [main, urbanleads-secure-searxng-gateway]
     paths:
       - "index.html"
       - "buyer-request.html"
