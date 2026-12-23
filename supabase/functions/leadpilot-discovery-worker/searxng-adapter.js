@@ -231,42 +231,63 @@ async function requestSearxng(endpoint, accessToken, fetchImpl, stats = null) {
  * Query a self-hosted SearXNG instance for publicly indexed customer-authored posts.
  * URLs must still pass the strict post policy and buyer-intent checks.
  */
+function incrementEngineStage(stats, stage, item) {
+  if (!stats) return;
+  const raw = String(item?.engine || "unknown").toLowerCase();
+  const engine = /^[a-z0-9_-]{1,40}$/.test(raw) ? raw : "other";
+  const stages = stats.publicPostStageCountsByEngine || (stats.publicPostStageCountsByEngine = {});
+  const counts = stages[engine] || (stages[engine] = {});
+  counts[stage] = Number(counts[stage] || 0) + 1;
+}
+
+/**
+ * Query a self-hosted SearXNG instance for publicly indexed customer-authored posts.
+ * URLs must still pass the strict post policy and buyer-intent checks.
+ */
 export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fetchImpl = fetch, stats = null) {
   const endpoint = createSearchEndpoint(baseUrl, query);
   const results = await requestSearxng(endpoint, accessToken, fetchImpl, stats);
   if (stats) stats.rawResultCount = Number(stats.rawResultCount || 0) + results.length;
 
   return results.map((item) => {
+    incrementEngineStage(stats, "raw_result", item);
     const url = String(item?.url || "").trim();
     if (!url) {
       if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1;
+      incrementEngineStage(stats, "missing_or_invalid_url", item);
       return null;
     }
     let parsed;
     try { parsed = new URL(url); } catch {
       if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1;
+      incrementEngineStage(stats, "missing_or_invalid_url", item);
       return null;
     }
     const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
     if (!matchesQuerySiteRestriction(query, parsed)) {
       if (stats) stats.rejectedIrrelevantCount = Number(stats.rejectedIrrelevantCount || 0) + 1;
+      incrementEngineStage(stats, "site_restriction_rejected", item);
       return null;
     }
     if (parsed.protocol !== "https:" || host === "facebook.com" || host.endsWith(".facebook.com") || host === "instagram.com" || host.endsWith(".instagram.com") || UNSAFE_HOST_PATTERN.test(host) || !isPublicCustomerPostUrl(parsed.href)) {
       if (stats) stats.rejectedNonPostUrlCount = Number(stats.rejectedNonPostUrlCount || 0) + 1;
+      incrementEngineStage(stats, "unsupported_or_unsafe_post_url", item);
       return null;
     }
     const title = String(item?.title || "").trim().slice(0, 500);
     const description = String(item?.content || item?.description || "").trim().slice(0, 4000);
     if (!title) {
       if (stats) stats.missingTitleCount = Number(stats.missingTitleCount || 0) + 1;
+      incrementEngineStage(stats, "missing_title", item);
       return null;
     }
     if (!matchesQueryRelevance(query, title, description)) {
       if (stats) stats.rejectedIrrelevantCount = Number(stats.rejectedIrrelevantCount || 0) + 1;
+      incrementEngineStage(stats, "query_relevance_rejected", item);
       return null;
     }
     if (stats) stats.allowedPostUrlCount = Number(stats.allowedPostUrlCount || 0) + 1;
+    incrementEngineStage(stats, "approved_post_url", item);
     return {
       title,
       url: parsed.href,
