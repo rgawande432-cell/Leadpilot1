@@ -7,35 +7,43 @@ const gatewaySource = readFileSync(
   "utf8",
 );
 
-test("validated Cloudflare client IP is injected before Flask hooks", () => {
-  const middleware = gatewaySource.indexOf("class TrustedPeerIPMiddleware:");
-  const cfRead = gatewaySource.indexOf('raw_cf_ip = (environ.get("HTTP_CF_CONNECTING_IP") or "").strip()');
-  const validate = gatewaySource.indexOf("ipaddress.ip_address(raw_cf_ip)");
-  const fallback = gatewaySource.indexOf('peer_ip = environ.get("REMOTE_ADDR")', validate);
-  const stripForwardedFor = gatewaySource.indexOf('environ.pop("HTTP_X_FORWARDED_FOR", None)');
-  const peerWrite = gatewaySource.indexOf('environ["HTTP_X_REAL_IP"] = trusted_ip');
-  const remoteWrite = gatewaySource.indexOf('environ["REMOTE_ADDR"] = trusted_ip');
-  const appWrap = gatewaySource.indexOf("app.wsgi_app = TrustedPeerIPMiddleware(app.wsgi_app)");
-  const flaskHook = gatewaySource.indexOf("@app.before_request");
-
-  assert.ok(middleware >= 0 && cfRead > middleware);
-  assert.ok(validate > cfRead, "Cloudflare's edge-provided client IP must be validated");
-  assert.ok(fallback > validate, "invalid/missing Cloudflare IP must fall back to socket peer");
-  assert.ok(stripForwardedFor > fallback, "caller-supplied X-Forwarded-For must be removed");
-  assert.ok(remoteWrite > stripForwardedFor && peerWrite > remoteWrite, "REMOTE_ADDR and X-Real-IP must use validated data");
-  assert.ok(appWrap > peerWrite && flaskHook > appWrap, "middleware must run before Flask/SearXNG hooks");
-  assert.match(gatewaySource, /import ipaddress/);
-  assert.doesNotMatch(
-    gatewaySource,
-    /peer_ip\s*=\s*environ\.get\(["']HTTP_X_(?:REAL_IP|FORWARDED_FOR)["']\)/,
-    "caller-controlled forwarding headers must never be the trust source",
-  );
+test("direct-origin middleware ignores all caller-supplied forwarding headers", () => {
+  assert.match(gatewaySource, /raw_peer_ip = \(environ\.get\("REMOTE_ADDR"\) or ""\)\.strip\(\)/);
+  assert.match(gatewaySource, /ipaddress\.ip_address\(raw_peer_ip\)/);
+  assert.match(gatewaySource, /environ\.pop\("HTTP_X_FORWARDED_FOR", None\)/);
+  assert.match(gatewaySource, /environ\.pop\("HTTP_CF_CONNECTING_IP", None\)/);
+  assert.match(gatewaySource, /environ\["HTTP_X_REAL_IP"\] = peer_ip/);
+  assert.match(gatewaySource, /environ\["REMOTE_ADDR"\] = peer_ip/);
+  assert.match(gatewaySource, /environ\["urbanleads\.trusted_cf_connecting_ip"\] = False/);
+  assert.doesNotMatch(gatewaySource, /ipaddress\.ip_address\(raw_cf_ip\)/);
+  assert.doesNotMatch(gatewaySource, /peer_ip\s*=\s*environ\.get\(["']HTTP_(?:CF_CONNECTING_IP|X_REAL_IP|X_FORWARDED_FOR)["']\)/);
 });
 
-test("diagnostics expose only header-presence and trusted-source booleans", () => {
-  assert.match(gatewaySource, /request\.path not in \(["']\/search["'], ["']\/diagnostics\/headers["']\)/);
+test("invalid socket peer fails closed for peer identity", () => {
+  assert.match(gatewaySource, /except ValueError:\s+peer_ip = ""/);
+  assert.match(gatewaySource, /environ\["REMOTE_ADDR"\] = ""/);
+  assert.match(gatewaySource, /environ\.pop\("HTTP_X_REAL_IP", None\)/);
+  assert.match(gatewaySource, /environ\["urbanleads\.rate_limit_peer"\] = peer_ip or "unknown"/);
+});
+
+test("rate limiting enforces atomic global and per-peer sliding windows", () => {
+  assert.match(gatewaySource, /rate_limit_lock = threading\.Lock\(\)/);
+  assert.match(gatewaySource, /requests_by_peer = defaultdict\(deque\)/);
+  assert.match(gatewaySource, /with rate_limit_lock:/);
+  assert.match(gatewaySource, /len\(recent_requests\) >= MAX_REQUESTS_PER_WINDOW/);
+  assert.match(gatewaySource, /len\(peer_requests\) >= MAX_REQUESTS_PER_WINDOW/);
+  assert.match(gatewaySource, /recent_requests\.append\(current\)/);
+  assert.match(gatewaySource, /requests_by_peer\[key\]\.append\(current\)/);
+});
+
+test("rate limit is explicitly process-local; no false multi-instance guarantee", () => {
+  assert.match(gatewaySource, /process-local caps/);
+  assert.match(gatewaySource, /public Render reverse proxy may make all visitors share one peer IP/);
+  assert.match(gatewaySource, /do not recover end-user IPs from unverified request headers/);
+});
+
+test("diagnostics expose presence booleans, never raw client IPs", () => {
   assert.match(gatewaySource, /"incoming_cf_connecting_ip_present": bool\(request\.environ\.get\("urbanleads\.incoming_cf_connecting_ip"\)\)/);
-  assert.match(gatewaySource, /"trusted_cf_connecting_ip_used": bool\(request\.environ\.get\("urbanleads\.trusted_cf_connecting_ip"\)\)/);
-  assert.match(gatewaySource, /"incoming_x_forwarded_for_present": bool\(request\.environ\.get\("urbanleads\.incoming_x_forwarded_for"\)\)/);
+  assert.match(gatewaySource, /"trusted_cf_connecting_ip_used": False/);
   assert.doesNotMatch(gatewaySource, /"(?:remote_addr|cf_connecting_ip|x_forwarded_for|x_real_ip)"\s*:\s*str\(/i);
 });
