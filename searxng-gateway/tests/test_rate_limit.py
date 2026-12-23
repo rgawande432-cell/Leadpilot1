@@ -1,7 +1,10 @@
 import concurrent.futures
+import os
+import sys
 import threading
 import unittest
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 from rate_limit import SlidingWindowRateLimiter
 
 
