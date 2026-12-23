@@ -202,6 +202,8 @@ test("customer-post adapter rejects search pages and unsupported URL shapes with
   );
   assert.equal(results.length, 2);
   assert.ok(results.every(item => /bsky\.app|quora\.com/.test(item.domain)));
+  assert.ok(results.some(item => item.domain === "quora.com"), "www host should normalize to its canonical domain");
+  assert.ok(results.every(item => !item.domain.startsWith("www.")));
   assert.equal(stats.rawResultCount, 6);
   assert.equal(stats.allowedPostUrlCount, 2);
   assert.equal(stats.rejectedNonPostUrlCount, 3);
