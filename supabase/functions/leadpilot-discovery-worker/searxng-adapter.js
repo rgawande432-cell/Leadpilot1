@@ -263,7 +263,7 @@ export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fe
       incrementEngineStage(stats, "missing_or_invalid_url", item);
       return null;
     }
-    const host = parsed.hostname.toLowerCase().replace(/^www\\./, "");
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
     if (!matchesQuerySiteRestriction(query, parsed)) {
       if (stats) stats.rejectedIrrelevantCount = Number(stats.rejectedIrrelevantCount || 0) + 1;
       incrementEngineStage(stats, "site_restriction_rejected", item);
