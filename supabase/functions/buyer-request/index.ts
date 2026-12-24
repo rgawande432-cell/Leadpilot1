@@ -141,7 +141,7 @@ async function submitVerified(req: Request, db: ReturnType<typeof getDb>, body: 
   if (result.data?.success === false) return respond(req, 409, { success: false, error: "Verification proof was already used or is no longer valid." });
   const count = Number(result.data?.matched_business_count || 0);
   return respond(req, result.data?.duplicate ? 200 : 201, {
-    success: true, duplicate: result.data?.duplicate === true, matched_business_count: count,
+    success: true, duplicate: result.data?.duplicate === true, request_id: result.data?.request_id || null, matched_business_count: count,
     pending_match: result.data?.pending_match === true || count === 0,
     message: count > 0 ? "Your requirement was shared with relevant opted-in local businesses." :
       "Your request and consent were saved securely. We will retry matching when an opted-in business becomes available; your contact details are not shared until a match is found.",
