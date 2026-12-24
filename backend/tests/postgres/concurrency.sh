@@ -159,11 +159,21 @@ select public.duk_post_inventory_document(
 SQL
 )"
 if ! grep -q '"success": true' <<<"$seed_stress"; then echo "12-way sales seed failed" >&2; exit 1; fi
+run_stress_sale() {
+  local n="$1"
+  psql -X -v ON_ERROR_STOP=1 -Atq >"$tmpdir/12way-sale-$n.log" 2>&1 <<SQL
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select public.duk_post_inventory_document(
+ '22222222-2222-4222-8222-222222222222','sale',
+ '$stress_location'::uuid,'ci-12way-sale-$n',
+ jsonb_build_array(jsonb_build_object('product_id','$stress_product'::uuid,'quantity',11,'unit_price',150)),
+ null,null,null,'CI-12WAY-$n',current_date,'12-way sale stress',true
+);
+SQL
+}
 pids=()
-for n in $(seq 1 12); do
-  ( run_sale "ci-12way-sale-$n" "CI-12WAY-$n" "$tmpdir/12way-sale-$n.log" ) &
-  pids+=("$!")
-done
+for n in $(seq 1 12); do ( run_stress_sale "$n" ) & pids+=("$!"); done
 successes=0
 failures=0
 for pid in "${pids[@]}"; do
