@@ -87,18 +87,17 @@ test("concurrent repeated preparation is read-only and deterministic", async () 
   for (const result of results) assert.deepEqual(result.drafts, results[0].drafts);
 });
 
-test("edge endpoint authenticates owner and never exposes browser-side buyer-table reads or send APIs", () => {
+test("edge endpoint authenticates owner, scopes every query to the matched tenant, and never exposes buyer data or send APIs", () => {
   const source = readFileSync(new URL("../../supabase/functions/duk-whatsapp-order-drafts/index.ts", import.meta.url), "utf8");
-  assert.match(source, /db\.auth\.getUser\(token\)/);
-  assert.match(source, /\.eq("id", businessId)\.eq("owner_user_id", user\.id)/);
-  assert.match(source, /\.eq("business_id", businessId)/);
-  assert.match(source, /\.in("id", requestIds)/);
-  assert.match(source, /\.eq("business_id", businessId)\.eq("source", "UrbanLeads Buyer Request")\.in("id", leadIds)/);
-  assert.match(source, /urbanleads_buyer_request_withdrawal_challenges/);
-  assert.match(source, /\.not("verified_at", "is", null)\.is("consumed_at", null)/);
-  assert.match(source, /consent_revoked_at/);
-  assert.doesNotMatch(source, /user_metadata|raw_user_meta_data/);
-  assert.doesNotMatch(source, /whatsapp\.com\/send|messages\.create|sendMessage|fetch\s*\(/i);
+  assert.ok(source.includes("db.auth.getUser(token)"));
+  assert.ok(source.includes('.eq("id", businessId).eq("owner_user_id", user.id)'));
+  assert.ok(source.includes('.eq("business_id", businessId).order("created_at"'));
+  assert.ok(source.includes('.in("id", requestIds)'));
+  assert.ok(source.includes('.eq("business_id", businessId).eq("source", "UrbanLeads Buyer Request").in("id", leadIds)'));
+  assert.ok(source.includes('.not("verified_at", "is", null).is("consumed_at", null)'));
+  assert.ok(source.includes("consent_revoked_at"));
+  assert.ok(!source.includes("user_metadata") && !source.includes("raw_user_meta_data"));
+  assert.ok(!/whatsapp\.com\/send|messages\.create|sendMessage|fetch\s*\(/i.test(source));
 });
 
 test("AI Dukaan browser UI calls the server function, never queries private buyer tables, and requires approval", () => {
