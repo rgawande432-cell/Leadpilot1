@@ -188,6 +188,12 @@ BEGIN
    OR length(trim(coalesce(p_reason,''))) NOT BETWEEN 5 AND 500 THEN
    RAISE EXCEPTION 'Invalid trusted operator approval';
  END IF;
+ -- Reuse a previously recorded approval so a transient worker failure can be retried
+ -- after the buyer proof expires. The caller is still authenticated/allowlisted.
+ SELECT id INTO v_approval_id
+ FROM public.urbanleads_buyer_request_withdrawal_approvals
+ WHERE challenge_id=p_challenge_id;
+ IF FOUND THEN RETURN jsonb_build_object('success',true,'approval_id',v_approval_id,'already_approved',true); END IF;
  SELECT request_id INTO v_request_id
  FROM public.urbanleads_buyer_request_withdrawal_challenges
  WHERE id=p_challenge_id AND verified_at IS NOT NULL AND proof_hash IS NOT NULL
