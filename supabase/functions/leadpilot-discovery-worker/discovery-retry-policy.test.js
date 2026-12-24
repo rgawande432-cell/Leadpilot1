@@ -129,3 +129,13 @@ test("keeps permanent missing business/configuration failures terminal", () => {
   assert.equal(result.retry, false);
   assert.ok(result.reasons.includes("failure_non_retryable"));
 });
+
+test("research persistence failures retry only when the underlying failure is transient",()=>{
+ const transient=evaluateDiscoveryRetry({jobId:"raw-search-write",attempts:1,error:"raw search save failed: database connection timed out",now});
+ const permanent=evaluateDiscoveryRetry({jobId:"raw-search-write",attempts:1,error:"raw search save failed: permission denied",now});
+ const config=evaluateDiscoveryRetry({jobId:"raw-search-write",attempts:1,error:"raw search save failed: missing database configuration",now});
+ assert.equal(transient.retry,true);
+ assert.equal(permanent.retry,false);
+ assert.equal(config.retry,false);
+ assert.equal(JSON.stringify(transient).includes("database connection timed out"),false);
+});
