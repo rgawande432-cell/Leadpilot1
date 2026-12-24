@@ -77,6 +77,65 @@ create trigger duk_sale_items_cost_snapshot
 before insert or update on public.duk_sale_items
 for each row execute function public.duk_capture_sale_cost_snapshot();
 
+-- FEFO lot consumption: tracked products consume the earliest non-expired lots first.
+-- If a product has lot records at the sale location, the sale must be fully covered by eligible lots.
+create or replace function public.duk_consume_expiry_lots_fefo()
+returns trigger
+language plpgsql
+security definer
+set search_path=pg_catalog,public
+as $function$
+declare
+  v_location_id uuid;
+  v_remaining numeric(14,3);
+  v_lot record;
+  v_tracked boolean;
+begin
+  select s.location_id into v_location_id
+  from public.duk_sales s
+  where s.business_id=new.business_id and s.id=new.sale_id;
+  if v_location_id is null then
+    raise exception 'Sale location is required for FEFO lot consumption' using errcode='23503';
+  end if;
+
+  select exists(
+    select 1 from public.duk_expiry_lots x
+    where x.business_id=new.business_id and x.product_id=new.product_id
+      and x.location_id=v_location_id
+  ) into v_tracked;
+
+  if not v_tracked then return null; end if;
+
+  v_remaining:=new.quantity;
+  for v_lot in
+    select x.id,x.remaining_quantity
+    from public.duk_expiry_lots x
+    where x.business_id=new.business_id and x.product_id=new.product_id
+      and x.location_id=v_location_id and x.remaining_quantity>0
+      and x.expires_on>=current_date
+    order by x.expires_on asc,x.created_at asc,x.id asc
+    for update
+  loop
+    exit when v_remaining<=0;
+    update public.duk_expiry_lots
+      set remaining_quantity=remaining_quantity-least(remaining_quantity,v_remaining)
+    where id=v_lot.id and business_id=new.business_id;
+    v_remaining:=v_remaining-least(v_lot.remaining_quantity,v_remaining);
+  end loop;
+
+  if v_remaining>0 then
+    raise exception 'Insufficient non-expired lot quantity for FEFO sale; remaining %',v_remaining
+      using errcode='23514';
+  end if;
+  return null;
+end;
+$function$;
+revoke all on function public.duk_consume_expiry_lots_fefo() from public,anon,authenticated;
+drop trigger if exists duk_sale_items_consume_expiry_lots_fefo on public.duk_sale_items;
+create trigger duk_sale_items_consume_expiry_lots_fefo
+after insert on public.duk_sale_items
+for each row execute function public.duk_consume_expiry_lots_fefo();
+
 alter table public.duk_alert_settings enable row level security;
 alter table public.duk_expiry_lots enable row level security;
 
