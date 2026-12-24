@@ -36,6 +36,8 @@ jobs:
       - name: Run backend regression tests
         working-directory: backend
         run: npm test
+      - name: Verify SearXNG gateway rejects forged forwarding headers
+        run: node --test backend/tests/searxng-flask-ip-forwarding.test.js
       - name: Run health check
         working-directory: backend
         run: npm run health
@@ -113,6 +115,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-client
           python -m pip install "psycopg[binary]"
+      - name: Test SearXNG gateway peer-IP trust and rate limiter
+        run: python -m unittest discover -s searxng-gateway/tests -v
       - name: Create isolated owner-scoped CRM grants database
         env:
           PGPASSWORD: postgres
