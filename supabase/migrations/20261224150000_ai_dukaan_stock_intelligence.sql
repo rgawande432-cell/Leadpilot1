@@ -10,6 +10,9 @@ create table public.duk_alert_settings (
   updated_at timestamptz not null default now()
 );
 
+create unique index if not exists duk_purchase_items_business_id_uq
+  on public.duk_purchase_items(business_id,id);
+
 create table public.duk_expiry_lots (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null references public.businesses(id) on delete cascade,
