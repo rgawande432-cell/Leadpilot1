@@ -53,3 +53,25 @@ test("buyer can open withdrawal page using returned request reference without en
  assert.doesNotMatch(portal,/type="tel"|type="email"|id="phone"|id="email"/);
  assert.match(portal,/previously verified contact/);
 });
+
+test("withdrawal intake never claims a completed revocation after delivery or database failure",()=>{
+ assert.match(intake,/catch\{\s*return respond\(req,503,\{success:false,message:"Privacy verification is temporarily unavailable\. No withdrawal action was taken\."\}\)/);
+ assert.match(intake,/if\(error\)return respond\(req,202,\{\.\.\.generic,challenge_id:id\}\)/);
+ assert.match(intake,/catch\{return respond\(req,202,\{\.\.\.generic,challenge_id:id\}\)\}/);
+ assert.doesNotMatch(intake,/revoked:\s*true/);
+});
+
+test("operator reports approval as pending unless the private worker confirms revocation",()=>{
+ assert.match(operator,/approval_pending:true/);
+ assert.match(operator,/if\(!workerResponse\.ok\|\|workerResult\?\.success!==true\)/);
+ assert.match(operator,/return respond\(req,200,\{success:true,revoked:true/);
+ assert.match(worker,/if\(error\|\|data\?\.success!==true\)return respond\(409/);
+ assert.doesNotMatch(operator,/return respond\(req,200,\{success:true,revoked:true[\s\S]{0,300}workerResponse\.ok/);
+});
+
+test("withdrawal challenge and approval responses do not log contact or verification secrets",()=>{
+ assert.doesNotMatch(intake,/console\.(?:log|error|warn)/);
+ assert.doesNotMatch(operator,/console\.(?:log|error|warn)/);
+ assert.doesNotMatch(worker,/console\.(?:log|error|warn)/);
+ assert.match(intake,/Cache-Control":"no-store"/);
+});
