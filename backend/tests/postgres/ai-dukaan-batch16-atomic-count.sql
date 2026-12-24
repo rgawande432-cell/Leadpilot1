@@ -5,29 +5,29 @@ select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111'
 do $$
 declare
  shop uuid := '22222222-2222-4222-8222-222222222222';
- product_id uuid; location_id uuid; seeded jsonb; counted jsonb; retried jsonb; stale jsonb;
+ v_product_id uuid; v_location_id uuid; seeded jsonb; counted jsonb; retried jsonb; stale jsonb;
  balance numeric; operation_count integer;
 begin
  insert into public.duk_products(business_id,name,sku,base_unit)
- values(shop,'Batch 16 atomic count product','B16-COUNT-SKU','piece') returning id into product_id;
+ values(shop,'Batch 16 atomic count product','B16-COUNT-SKU','piece') returning id into v_product_id;
  insert into public.duk_inventory_locations(business_id,name,location_type)
- values(shop,'Batch 16 atomic count location','shop') returning id into location_id;
- seeded:=public.duk_post_stock_transaction(shop,location_id,'B16-COUNT-SEED','purchase',
-   jsonb_build_array(jsonb_build_object('product_id',product_id,'quantity_delta',20)));
+ values(shop,'Batch 16 atomic count location','shop') returning id into v_location_id;
+ seeded:=public.duk_post_stock_transaction(shop,v_location_id,'B16-COUNT-SEED','purchase',
+   jsonb_build_array(jsonb_build_object('product_id',v_product_id,'quantity_delta',20)));
  if not coalesce((seeded->>'success')::boolean,false) then raise exception 'Could not seed count fixture'; end if;
 
- counted:=public.duk_post_stock_count(shop,location_id,product_id,20,17,'B16-COUNT-0001');
+ counted:=public.duk_post_stock_count(shop,v_location_id,v_product_id,20,17,'B16-COUNT-0001');
  if not coalesce((counted->>'success')::boolean,false) or coalesce((counted->>'duplicate')::boolean,false)
  then raise exception 'Expected first atomic count to post: %',counted; end if;
- retried:=public.duk_post_stock_count(shop,location_id,product_id,20,17,'B16-COUNT-0001');
+ retried:=public.duk_post_stock_count(shop,v_location_id,v_product_id,20,17,'B16-COUNT-0001');
  if not coalesce((retried->>'duplicate')::boolean,false) then raise exception 'Retry was not idempotent: %',retried; end if;
 
- stale:=public.duk_post_stock_count(shop,location_id,product_id,20,15,'B16-COUNT-STALE');
+ stale:=public.duk_post_stock_count(shop,v_location_id,v_product_id,20,15,'B16-COUNT-STALE');
  if not coalesce((stale->>'conflict')::boolean,false) or (stale->>'current_quantity')::numeric<>17
  then raise exception 'Stale count was not rejected with current balance: %',stale; end if;
 
  select quantity into balance from public.duk_stock_balances
- where business_id=shop and product_id=product_id and location_id=location_id;
+ where business_id=shop and product_id=v_product_id and location_id=v_location_id;
  if balance<>17 then raise exception 'Expected balance 17 after stale count rejection, got %',balance; end if;
  select count(*) into operation_count from public.duk_stock_count_operations
  where business_id=shop and idempotency_key='B16-COUNT-0001';
@@ -35,7 +35,7 @@ begin
 
  begin
   perform public.duk_post_stock_count('33333333-3333-4333-8333-333333333333',
-    location_id,product_id,17,18,'B16-FOREIGN-COUNT');
+    v_location_id,v_product_id,17,18,'B16-FOREIGN-COUNT');
   raise exception 'Foreign owner unexpectedly posted a stock count';
  exception when insufficient_privilege then null;
  end;
