@@ -22,6 +22,7 @@ import { buildCompletedDiscoveryQueuePatch, buildDiscoveryRetryQueuePatch } from
 import { buildDiscoveryRunObservability } from "./discovery-run-observability-policy.js";
 import { sanitizeProviderDiagnostics } from "./provider-diagnostics-policy.js";
 import { persistSourceHealth } from "./source-health-write-policy.js";
+import { deduplicateRawResearchResults } from "./raw-research-dedupe-policy.js";
 import { buildAdditionalBuyerQueries } from "./additional-buyer-query-policy.js";
 import { buildBlueskyRecallQueries } from "./bluesky-recall-query-policy.js";
 import { filterOpportunityRadarEvidence } from "./opportunity-radar-evidence-policy.js";
@@ -264,11 +265,9 @@ Deno.serve(async(req)=>{
    // These rows are not buyer signals; only the strict public-post policy below can
    // promote a result into the customer-post candidate pipeline.
    const sourceDateDiagnostics = summarizeSourceDates(all);
-   const rawUnique=new Map<string,any>();
-   const validRawPublicationDate=(value:any)=>resolveSourcePublicationDate(value);
    const researchOnlyResults=[...all,...(Array.isArray(searxngStats.rawResearchResults)?searxngStats.rawResearchResults:[])];
-   for(const item of researchOnlyResults){try{const u=new URL(item.url);if(!isSafeRawSearchUrl(u.href))continue;const rawHost=u.hostname.toLowerCase();const host=rawHost.startsWith("www.")?rawHost.slice(4):rawHost;if(host==="facebook.com"||host.endsWith(".facebook.com")||host==="instagram.com"||host.endsWith(".instagram.com"))continue;const prior=rawUnique.get(u.href);if(!prior){rawUnique.set(u.href,{...item,url:u.href});continue;}const itemWins=String(item.description||"").length>String(prior.description||"").length;const winner=itemWins?item:prior;const other=itemWins?prior:item;const date=validRawPublicationDate(winner)||validRawPublicationDate(other);rawUnique.set(u.href,{...winner,url:u.href,...(date?{date}:{})});}catch{}}
-   const rawRows=[...rawUnique.values()].slice(0,100).map((item:any)=>({business_id:biz.id,job_id:job.id,run_id:runId,provider:String(item.provider||provider),query:String(item.query||queries[0]||"").slice(0,450),title:String(item.title||item.description||item.domain||"Untitled search result").slice(0,500),url:item.url,snippet:String(item.description||"").slice(0,4000),domain:String(item.domain||"").slice(0,250),published_at:validRawPublicationDate(item).slice(0,100),classification:"research_unqualified"}));
+   const rawUnique=deduplicateRawResearchResults(researchOnlyResults,100);
+   const rawRows=rawUnique.map((item:any)=>({business_id:biz.id,job_id:job.id,run_id:runId,provider:String(item.provider||provider),query:String(item.query||queries[0]||"").slice(0,450),title:String(item.title||item.description||item.domain||"Untitled search result").slice(0,500),url:item.url,snippet:String(item.description||"").slice(0,4000),domain:String(item.domain||"").slice(0,250),published_at:validRawPublicationDate(item).slice(0,100),classification:"research_unqualified"}));
    let rawSearchSaved=0;
    if(rawRows.length){const rawSave=await admin.from("ai_discovery_search_results").upsert(rawRows,{onConflict:"business_id,url,job_id"});if(rawSave.error){persistenceFailed=true;providerErrors.push("raw search save failed: "+rawSave.error.message);}else rawSearchSaved=rawRows.length;}
    const candidateDedupe=deduplicatePublicPostCandidates(all);
