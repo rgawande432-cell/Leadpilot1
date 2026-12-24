@@ -24,7 +24,7 @@ if [[ "$approve_ok" -eq "$retry_ok" ]]; then
 fi
 event_count="$(psql -v ON_ERROR_STOP=1 -Atqc "select count(*) from public.duk_purchase_order_status_events where business_id='$shop' and purchase_order_id='$po_id'")"
 final_status="$(psql -v ON_ERROR_STOP=1 -Atqc "select status from public.duk_purchase_orders where business_id='$shop' and id='$po_id'")"
-if [[ "$event_count" != "2" || ( "$final_status" != "approved" && "$final_status" != "cancelled" ) ]]; then
+if [[ "$event_count" != "2" || "$final_status" != "approved" ]]; then
  echo "PO lifecycle audit mismatch: events=$event_count status=$final_status" >&2
  exit 1
 fi
