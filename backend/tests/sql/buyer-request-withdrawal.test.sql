@@ -22,7 +22,10 @@ INSERT INTO public.leadpilot_followups(business_id,lead_id,lead_reference,due_at
 ('10000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000002','revoked-lead',now()+interval '24 hours','Review and respond.');
 
 DO $tests$
-DECLARE v_challenge uuid:='40000000-0000-0000-0000-000000000002'; v_approval uuid; v_result jsonb; v_status text;
+DECLARE
+ v_challenge uuid:='40000000-0000-0000-0000-000000000002';
+ v_expired_challenge uuid:='40000000-0000-0000-0000-000000000003';
+ v_approval uuid; v_result jsonb; v_status text;
 BEGIN
  IF (public.match_pending_urbanleads_buyer_requests(50)->>'eligible_requests')::integer<>2 THEN
   RAISE EXCEPTION 'Expected two pending requests before revocation';
@@ -34,11 +37,33 @@ BEGIN
  EXCEPTION WHEN OTHERS THEN
   IF SQLERRM='Challenge accepted a substituted contact hash' THEN RAISE; END IF;
  END;
+ -- An expired signed proof must not be accepted for operator approval.
+ PERFORM public.create_urbanleads_buyer_withdrawal_challenge(
+  '20000000-0000-0000-0000-000000000002',v_expired_challenge,'phone',repeat('b',64),repeat('e',64));
+ v_status:=public.verify_urbanleads_buyer_withdrawal_challenge(
+  v_expired_challenge,'20000000-0000-0000-0000-000000000002',repeat('b',64),repeat('e',64));
+ IF v_status<>'verified' THEN RAISE EXCEPTION 'Expired-proof fixture did not verify'; END IF;
+ IF NOT public.bind_urbanleads_buyer_withdrawal_proof(
+  v_expired_challenge,'20000000-0000-0000-0000-000000000002',repeat('b',64),repeat('f',64),now()+interval '1 minute') THEN
+  RAISE EXCEPTION 'Could not bind expired-proof fixture'; END IF;
+ UPDATE public.urbanleads_buyer_request_withdrawal_challenges
+ SET proof_expires_at=now()-interval '1 second' WHERE id=v_expired_challenge;
+ v_result:=public.approve_urbanleads_buyer_withdrawal(v_expired_challenge,'trusted-operator-1',
+  'Expired proof must not be approved');
+ IF coalesce((v_result->>'success')::boolean,false) THEN
+  RAISE EXCEPTION 'Operator approval accepted an expired proof'; END IF;
+
  PERFORM public.create_urbanleads_buyer_withdrawal_challenge(
   '20000000-0000-0000-0000-000000000002',v_challenge,'phone',repeat('b',64),repeat('c',64));
  v_status:=public.verify_urbanleads_buyer_withdrawal_challenge(v_challenge,
   '20000000-0000-0000-0000-000000000002',repeat('b',64),repeat('c',64));
  IF v_status<>'verified' THEN RAISE EXCEPTION 'Verified buyer withdrawal challenge failed: %',v_status; END IF;
+ v_status:=public.verify_urbanleads_buyer_withdrawal_challenge(
+  v_challenge,'20000000-0000-0000-0000-000000000002',repeat('b',64),repeat('f',64));
+ IF v_status<>'invalid' THEN RAISE EXCEPTION 'Incorrect withdrawal OTP was accepted after verification: %',v_status; END IF;
+ v_status:=public.verify_urbanleads_buyer_withdrawal_challenge(
+  v_challenge,'20000000-0000-0000-0000-000000000002',repeat('b',64),repeat('c',64));
+ IF v_status<>'verified' THEN RAISE EXCEPTION 'Correct withdrawal OTP retry was not recognized: %',v_status; END IF;
  IF NOT public.bind_urbanleads_buyer_withdrawal_proof(v_challenge,
   '20000000-0000-0000-0000-000000000002',repeat('b',64),repeat('d',64),now()+interval '4 minutes') THEN
   RAISE EXCEPTION 'Could not bind withdrawal proof';
