@@ -62,7 +62,8 @@ window.supabase={createClient:()=>({
     duk_sales:[{id:"sale-ci-23",invoice_number:"INV-CI-25",document_date:"2026-12-25",subtotal:125,stock_transaction_id:"tx-sale-23"}],
     duk_sale_payment_events:[{id:"payment-ci-26",sale_id:"sale-ci-23",amount:25,payment_method:"upi",reference:"UPI-CI-26",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-25T10:09:00Z"}],
     duk_sale_payment_refund_events:[{id:"refund-ci-27",payment_id:"payment-ci-26",sale_id:"sale-ci-23",amount:5,reason:"Customer returned one item",reference:"REFUND-CI-27",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-25T10:10:00Z"}],
-    duk_sale_reconciliation_summary:[{business_id:"22222222-2222-4222-8222-222222222222",sale_count:1,sale_amount:125,payment_count:1,payments_received:25,refund_count:1,refunds_total:5,net_received:20,outstanding_balance:105,customer_credit:0}]
+    duk_sale_reconciliation_summary:[{business_id:"22222222-2222-4222-8222-222222222222",sale_count:1,sale_amount:125,payment_count:1,payments_received:25,refund_count:1,refunds_total:5,net_received:20,outstanding_balance:105,customer_credit:0}],
+    duk_sale_reconciliation_by_sale:[{business_id:"22222222-2222-4222-8222-222222222222",sale_id:"sale-ci-23",invoice_number:"INV-CI-23",document_date:"2026-12-25",subtotal:125,captured_at:"2026-12-25T10:00:00Z",payment_count:1,payments_received:25,refund_count:1,refunds_total:5,net_received:20,outstanding_balance:105,customer_credit:0}]
    }[table]||[];if(table==="duk_stock_balances"&&window.__largeBalanceCount)data=Array.from({length:window.__largeBalanceCount},(_,i)=>({product_id:"p-en",location_id:"loc-1",quantity:1,updated_at:"2026-12-24T10:00:00Z"}));const pageData=Array.isArray(data)&&q.rangeBounds?data.slice(q.rangeBounds[0],q.rangeBounds[1]+1):data;return Promise.resolve({data:pageData,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
   };return q;
  },
@@ -763,5 +764,22 @@ test("Android-sized customer sale reconciliation uses the complete owner-scoped 
  assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_sale_reconciliation_summary")),false);
  assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+test("Android-sized per-sale statement displays payment and refund balances from owner-scoped view",async()=>{
+ const page=await signedInPage();
+ await page.waitForFunction(()=>document.querySelector("#saleStatementResults").textContent.includes("Outstanding:"));
+ const text=await page.locator("#saleStatementResults").innerText();
+ assert.match(text,/INV-CI-23/);
+ assert.match(text,/Sale amount: ₹125\\.00/);
+ assert.match(text,/Payments: ₹25\\.00/);
+ assert.match(text,/Refunds: ₹5\\.00/);
+ assert.match(text,/Net received: ₹20\\.00/);
+ assert.match(text,/Outstanding: ₹105\\.00/);
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_sale_reconciliation_by_sale"));
+ assert.ok(reads.length>0);
+ assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_sale_reconciliation_by_sale")),false);
  await page.close();
 });
