@@ -156,7 +156,7 @@ declare
  v_user uuid:=auth.uid(); v_table text; v_hash text; v_old_hash text; v_doc uuid; v_stock uuid;
  v_line jsonb; v_product uuid; v_qty numeric(14,3); v_price numeric(14,2); v_delta numeric(14,3);
  v_stock_lines jsonb:='[]'::jsonb; v_no integer:=0; v_total numeric(14,2):=0;
- v_stock_type text; v_original_qty numeric(14,3); v_returned_qty numeric(14,3);
+ v_stock_type text; v_original_qty numeric(14,3); v_returned_qty numeric(14,3); v_line_count integer; v_unique_products integer;
 begin
  if v_user is null then raise exception 'Authentication required' using errcode='42501'; end if;
  if not exists(select 1 from public.businesses b where b.id=p_business_id and b.owner_user_id=v_user) then raise exception 'Business access denied' using errcode='42501'; end if;
@@ -165,6 +165,8 @@ begin
  if jsonb_typeof(p_lines)<>'array' or jsonb_array_length(p_lines) not between 1 and 100 then raise exception 'Document requires 1 to 100 lines' using errcode='22023'; end if;
  if not exists(select 1 from public.duk_inventory_locations l where l.business_id=p_business_id and l.id=p_location_id and l.is_active) then raise exception 'Invalid inventory location' using errcode='22023'; end if;
  if p_document_type='purchase' and not exists(select 1 from public.duk_suppliers s where s.business_id=p_business_id and s.id=p_supplier_id and s.is_active) then raise exception 'Active supplier required' using errcode='22023'; end if;
+ select count(*),count(distinct (value->>'product_id')) into v_line_count,v_unique_products from jsonb_array_elements(p_lines);
+ if v_line_count<>v_unique_products then raise exception 'Duplicate product lines are not allowed' using errcode='22023'; end if;
  if p_document_type in('purchase_return','sale_return') and p_reference_id is null then raise exception 'Original document required for return' using errcode='22023'; end if;
  if p_document_type in('purchase_return','sale_return','adjustment') and length(trim(coalesce(p_reason,''))) not between 1 and 500 then raise exception 'Reason is required' using errcode='22023'; end if;
  v_hash:=md5(jsonb_build_object('business',p_business_id,'type',p_document_type,'location',p_location_id,'supplier',p_supplier_id,
@@ -234,7 +236,7 @@ begin
   v_stock_lines:=v_stock_lines||jsonb_build_array(jsonb_build_object('product_id',v_product,'quantity_delta',v_delta));
   v_total:=v_total+round(v_qty*v_price,2);
  end loop;
- v_stock:=(public.duk_post_stock_transaction(p_business_id,p_location_id,p_idempotency_key,v_stock_type,v_stock_lines)->>'transaction_id')::uuid;
+ v_stock:=(public.duk_post_stock_transaction(p_business_id,p_location_id,md5('duk-doc-stock:'||p_business_id::text||':'||p_document_type||':'||p_idempotency_key),v_stock_type,v_stock_lines)->>'transaction_id')::uuid;
  if p_document_type='purchase' then update public.duk_purchases set subtotal=v_total,stock_transaction_id=v_stock where business_id=p_business_id and id=v_doc;
  elsif p_document_type='sale' then update public.duk_sales set subtotal=v_total,stock_transaction_id=v_stock where business_id=p_business_id and id=v_doc;
  elsif p_document_type='purchase_return' then update public.duk_purchase_returns set stock_transaction_id=v_stock where business_id=p_business_id and id=v_doc;
