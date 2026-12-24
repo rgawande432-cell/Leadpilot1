@@ -22,6 +22,6 @@ done
 for pid in "${pids[@]}"; do wait "$pid"; done
 balance="$(psql -v ON_ERROR_STOP=1 -Atqc "select quantity from public.duk_stock_balances where business_id='$shop' and product_id='$product_id' and location_id='$location_id'")"
 count="$(psql -v ON_ERROR_STOP=1 -Atqc "select count(*) from public.duk_stock_transactions where business_id='$shop' and idempotency_key='B15-CONCURRENT-01'")"
-[[ "$balance" == "45" ]] || { echo "Expected balance 45, got $balance" >&2; exit 1; }
+[[ "$balance" == "45" || "$balance" == "45.000" ]] || { echo "Expected balance 45, got $balance" >&2; exit 1; }
 [[ "$count" == "1" ]] || { echo "Expected one count transaction, got $count" >&2; exit 1; }
 echo "PASS: 12 concurrent identical physical-count adjustments changed stock exactly once."
