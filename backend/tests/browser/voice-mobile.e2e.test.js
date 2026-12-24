@@ -40,7 +40,7 @@ window.supabase={createClient:()=>({
    }[table]||[];if(table==="duk_stock_balances"&&window.__largeBalanceCount)data=Array.from({length:window.__largeBalanceCount},(_,i)=>({product_id:"p-en",location_id:"loc-1",quantity:1,updated_at:"2026-12-24T10:00:00Z"}));const pageData=Array.isArray(data)&&q.rangeBounds?data.slice(q.rangeBounds[0],q.rangeBounds[1]+1):data;return Promise.resolve({data:pageData,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
   };return q;
  },
- rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};return {data:name==="duk_receive_purchase_order"?{status:"partially_received",receipt_id:"receipt-ci-1"}:name==="duk_post_stock_transfer"?{success:true,duplicate:false,transfer_id:"transfer-ci-1"}:{stock_transaction_id:"stock-ci-1"},error:null};}
+ rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};return {data:name==="duk_receive_purchase_order"?{status:"partially_received",receipt_id:"receipt-ci-1"}:name==="duk_post_stock_transfer"?{success:true,duplicate:false,transfer_id:"transfer-ci-1"}:name==="duk_register_expiry_lot"?{success:true,duplicate:false,lot_id:"expiry-lot-ci-1"}:{stock_transaction_id:"stock-ci-1"},error:null};}
 })};
 `;
 
@@ -71,6 +71,32 @@ async function signedInPage(initScript=""){
  await page.locator("#supplier").selectOption("sup-1");
  return page;
 }
+
+test("Android-sized expiry-lot registration uses the owner-checked idempotent RPC and never writes the lot table directly",async()=>{
+ const page=await signedInPage();
+ await page.waitForFunction(()=>document.querySelector("#expiryProduct").options.length>0&&document.querySelector("#expiryLocation").options.length>0);
+ await page.locator("#expiryProduct").selectOption("p-en");
+ await page.locator("#expiryLocation").selectOption("loc-1");
+ await page.locator("#expiryLotCode").fill("MOBILE-LOT-14");
+ await page.locator("#expiryQuantity").fill("12");
+ await page.locator("#expiryDate").fill("2027-12-31");
+ await page.locator("#saveExpiryLot").click();
+ await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_register_expiry_lot"));
+ const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_register_expiry_lot"));
+ assert.deepEqual(call.args,{
+  p_business_id:"22222222-2222-4222-8222-222222222222",
+  p_product_id:"p-en",
+  p_location_id:"loc-1",
+  p_lot_code:"MOBILE-LOT-14",
+  p_received_quantity:12,
+  p_expires_on:"2027-12-31",
+  p_notes:""
+ });
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_expiry_lots")),false);
+ assert.match(await page.locator("#intelligenceStatus").innerText(),/Expiry lot saved/);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
 
 test("Android-sized procurement UI posts an owner-confirmed partial PO receipt",async()=>{
  const page=await signedInPage();
