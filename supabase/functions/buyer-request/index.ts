@@ -83,7 +83,8 @@ async function startOtp(req: Request, db: ReturnType<typeof getDb>, body: Record
     category: data.category, customer_location: data.location, requirement: data.requirement,
     customer_name: data.name, phone: data.phone || null, email: data.email || null,
     budget: data.budget, timeline: data.timeline, contact_hash: contactHash, dedupe_key: dedupeKey,
-    intent_score: scoring.score, consent_at: new Date().toISOString(),\n    otp_channel_kind: channel, otp_channel_hash: channelHash,
+    intent_score: scoring.score, consent_at: new Date().toISOString(),
+    otp_channel_kind: channel, otp_channel_hash: channelHash,
   };
   const draft = await db.rpc("create_urbanleads_buyer_request_draft", { p_id: draftId, p_payload: payload });
   if (draft.error) return respond(req, 400, { success: false, error: "Unable to start verification." });
