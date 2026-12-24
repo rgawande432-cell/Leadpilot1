@@ -28,6 +28,10 @@ BEGIN
  PERFORM public.create_urbanleads_buyer_request_otp(v_challenge,v_draft,'phone',v_channel,v_code);
  v_status:=public.verify_urbanleads_buyer_request_otp(v_challenge,v_draft,v_channel,v_code);
  IF v_status<>'verified' THEN RAISE EXCEPTION 'Correct OTP was not verified: %',v_status; END IF;
+ v_status:=public.verify_urbanleads_buyer_request_otp(v_challenge,v_draft,v_channel,repeat('f',64));
+ IF v_status<>'invalid' THEN RAISE EXCEPTION 'Incorrect OTP was accepted after challenge verification: %',v_status; END IF;
+ v_status:=public.verify_urbanleads_buyer_request_otp(v_challenge,v_draft,v_channel,v_code);
+ IF v_status<>'verified' THEN RAISE EXCEPTION 'Correct OTP retry was not idempotently recognized: %',v_status; END IF;
  IF NOT public.bind_urbanleads_buyer_request_otp_proof(v_challenge,v_draft,v_channel,v_proof,now()+interval '4 minutes') THEN
   RAISE EXCEPTION 'Could not bind signed proof';
  END IF;
