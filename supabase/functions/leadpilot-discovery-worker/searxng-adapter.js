@@ -1,4 +1,5 @@
 import { isPublicCustomerPostUrl } from "./public-customer-post-policy.js";
+import { isSafeRawSearchUrl } from "./raw-search-policy.js";
 
 const X_SNOWFLAKE_EPOCH_MS = 1288834974657;
 
@@ -234,7 +235,33 @@ async function requestSearxng(endpoint, accessToken, fetchImpl, stats = null) {
 export async function searchSearxngCustomerPosts(query, baseUrl, accessToken, fetchImpl = fetch, stats = null) {
   const endpoint = createSearchEndpoint(baseUrl, query);
   const results = await requestSearxng(endpoint, accessToken, fetchImpl, stats);
-  if (stats) stats.rawResultCount = Number(stats.rawResultCount || 0) + results.length;
+  if (stats) {
+    stats.rawResultCount = Number(stats.rawResultCount || 0) + results.length;
+    // Retain safe indexed pages for research-only storage before applying the
+    // strict public-post gate below. This buffer is never returned as candidates.
+    const rawResearchResults = Array.isArray(stats.rawResearchResults)
+      ? stats.rawResearchResults
+      : (stats.rawResearchResults = []);
+    for (const item of results) {
+      try {
+        const parsed = new URL(String(item?.url || "").trim());
+        if (!isSafeRawSearchUrl(parsed.href)) continue;
+        const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+        if (host === "facebook.com" || host.endsWith(".facebook.com")
+          || host === "instagram.com" || host.endsWith(".instagram.com")) continue;
+        if (rawResearchResults.length >= 400) break;
+        rawResearchResults.push({
+          title: String(item?.title || item?.content || item?.description || host).trim().slice(0, 500),
+          url: parsed.href,
+          date: resolvePublishedDate(item, parsed.href),
+          description: String(item?.content || item?.description || "").trim().slice(0, 4000),
+          domain: host,
+          provider: "searxng_self_hosted",
+          query: String(query).slice(0, 450),
+        });
+      } catch {}
+    }
+  }
 
   return results.map((item) => {
     const url = String(item?.url || "").trim();
