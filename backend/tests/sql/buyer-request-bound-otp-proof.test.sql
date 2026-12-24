@@ -64,3 +64,62 @@ BEGIN
   v_id,jsonb_build_object('phone','+919000000003','category','cement'));
  RESET ROLE;
 END $$;
+
+DO $$
+DECLARE
+ v_fn text;
+ v_functions text[]:=ARRAY[
+  'public.create_urbanleads_buyer_request_draft(uuid,jsonb)',
+  'public.create_urbanleads_buyer_request_otp(uuid,uuid,text,text,text)',
+  'public.verify_urbanleads_buyer_request_otp(uuid,uuid,text,text)',
+  'public.bind_urbanleads_buyer_request_otp_proof(uuid,uuid,text,text,timestamp with time zone)',
+  'public.consume_urbanleads_buyer_request_otp_proof(uuid,uuid,text)'
+ ];
+BEGIN
+ FOREACH v_fn IN ARRAY v_functions LOOP
+  IF has_function_privilege('anon',v_fn,'EXECUTE') OR has_function_privilege('authenticated',v_fn,'EXECUTE') THEN
+   RAISE EXCEPTION 'Untrusted role can execute %',v_fn;
+  END IF;
+  IF NOT has_function_privilege('service_role',v_fn,'EXECUTE') THEN
+   RAISE EXCEPTION 'service_role cannot execute %',v_fn;
+  END IF;
+ END LOOP;
+END $$;
+
+DO $$
+DECLARE
+ v_draft uuid:=gen_random_uuid();
+ v_channel text:=encode(digest('919000000099','sha256'),'hex');
+ v_code text:=repeat('e',64);
+ v_status text;
+ i integer;
+BEGIN
+ PERFORM public.create_urbanleads_buyer_request_draft(v_draft,jsonb_build_object('phone','+919000000099'));
+ FOR i IN 1..3 LOOP
+  PERFORM public.create_urbanleads_buyer_request_otp(gen_random_uuid(),v_draft,'phone',v_channel,v_code);
+ END LOOP;
+ BEGIN
+  PERFORM public.create_urbanleads_buyer_request_otp(gen_random_uuid(),v_draft,'phone',v_channel,v_code);
+  RAISE EXCEPTION 'OTP issuance rate limit unexpectedly allowed a fourth challenge';
+ EXCEPTION WHEN OTHERS THEN
+  IF SQLERRM='OTP issuance rate limit unexpectedly allowed a fourth challenge' THEN RAISE; END IF;
+ END;
+END $$;
+
+DO $$
+DECLARE
+ v_draft uuid:=gen_random_uuid();
+ v_challenge uuid:=gen_random_uuid();
+ v_channel text:=encode(digest('919000000098','sha256'),'hex');
+ v_status text;
+ i integer;
+BEGIN
+ PERFORM public.create_urbanleads_buyer_request_draft(v_draft,jsonb_build_object('phone','+919000000098'));
+ PERFORM public.create_urbanleads_buyer_request_otp(v_challenge,v_draft,'phone',v_channel,repeat('e',64));
+ FOR i IN 1..4 LOOP
+  v_status:=public.verify_urbanleads_buyer_request_otp(v_challenge,v_draft,v_channel,repeat('f',64));
+  IF v_status<>'invalid' THEN RAISE EXCEPTION 'Unexpected OTP attempt status % at %',v_status,i; END IF;
+ END LOOP;
+ v_status:=public.verify_urbanleads_buyer_request_otp(v_challenge,v_draft,v_channel,repeat('f',64));
+ IF v_status<>'locked' THEN RAISE EXCEPTION 'Fifth incorrect OTP attempt did not lock challenge'; END IF;
+END $$;
