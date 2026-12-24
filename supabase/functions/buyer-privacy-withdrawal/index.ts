@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { configuredProvider, generateOtp, hmac, isOtpProviderConfigured, issueProof, normalizeContact, sha256, verifyProof, type OtpChannel } from "../buyer-request/otp.ts";
+import { configuredProvider, generateOtp, hmac, isOtpProviderConfigured, issueProof, normalizeContact, verifyProof, type OtpChannel } from "../buyer-request/otp.ts";
 
 const allowedOrigins = new Set(["https://urbanbuying.com","https://www.urbanbuying.com"]);
 const headers = (origin: string | null) => ({
@@ -65,7 +65,7 @@ Deno.serve(async(req:Request)=>{
    const {data,error}=await db.rpc("verify_urbanleads_buyer_withdrawal_challenge",{
     p_challenge_id:challengeId,p_request_id:requestId,p_channel_hash:contact.channelHash,p_candidate_hash:codeHash,
    });
-   if(error||data!=="verified")return respond(req,400,{success:false,message:"The code is invalid, expired or locked."});
+   if(error||data!=="verified")return respond(req,202,{success:true,message:"The code could not be verified. Request a new code if needed."});
    const proof=await issueProof(key,requestId,challengeId,contact.channelHash);
    const parsed=await verifyProof(key,proof,requestId,challengeId);
    if(!parsed.valid||!parsed.proofHash||!parsed.expiresAt)return respond(req,503,{success:false,message:"Verification could not be completed."});
@@ -73,7 +73,7 @@ Deno.serve(async(req:Request)=>{
     p_challenge_id:challengeId,p_request_id:requestId,p_channel_hash:contact.channelHash,
     p_proof_hash:parsed.proofHash,p_proof_expires_at:new Date(parsed.expiresAt).toISOString(),
    });
-   if(bound.error||bound.data!==true)return respond(req,400,{success:false,message:"Verification could not be completed."});
+   if(bound.error||bound.data!==true)return respond(req,202,{success:true,message:"The code could not be verified. Request a new code if needed."});
    return respond(req,200,{success:true,withdrawal_reference:challengeId,message:"Your identity has been verified. Your withdrawal request is awaiting privacy-team review; sharing will be stopped after approval."});
   }
   return respond(req,400,{success:false,error:"Unsupported operation."});
