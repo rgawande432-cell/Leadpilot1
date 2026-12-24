@@ -257,6 +257,6 @@ begin
  return jsonb_build_object('success',true,'duplicate',false,'document_id',v_doc,'stock_transaction_id',v_stock,'subtotal',v_total);
 end;
 $fn$;
-revoke all on function public.duk_post_inventory_document(uuid,text,uuid,text,jsonb,uuid,uuid,text,text,date,text) from public,anon;
-grant execute on function public.duk_post_inventory_document(uuid,text,uuid,text,jsonb,uuid,uuid,text,text,date,text) to authenticated,service_role;
+revoke all on function public.duk_post_inventory_document(uuid,text,uuid,text,jsonb,uuid,uuid,text,text,date,text,boolean) from public,anon;
+grant execute on function public.duk_post_inventory_document(uuid,text,uuid,text,jsonb,uuid,uuid,text,text,date,text,boolean) to authenticated,service_role;
 commit;
