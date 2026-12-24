@@ -105,21 +105,31 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.consume_urbanleads_buyer_request_otp_proof(
  p_id uuid,p_draft_id uuid,p_proof_hash text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $consume$
 DECLARE v_payload jsonb; v_result jsonb;
 BEGIN
  SELECT d.payload INTO v_payload FROM public.urbanleads_buyer_request_drafts d
  WHERE d.id=p_draft_id AND d.submitted_at IS NULL AND d.expires_at>now() FOR UPDATE;
  IF NOT FOUND THEN RETURN jsonb_build_object('success',false,'error','draft_unavailable'); END IF;
- UPDATE public.urbanleads_buyer_request_otp_challenges
- SET consumed_at=now()
+ PERFORM 1 FROM public.urbanleads_buyer_request_otp_challenges
  WHERE id=p_id AND draft_id=p_draft_id AND proof_hash=p_proof_hash
-   AND proof_expires_at>now() AND verified_at IS NOT NULL AND consumed_at IS NULL;
+   AND proof_expires_at>now() AND verified_at IS NOT NULL AND consumed_at IS NULL
+ FOR UPDATE;
  IF NOT FOUND THEN RETURN jsonb_build_object('success',false,'error','proof_invalid_or_consumed'); END IF;
  v_result:=public.submit_urbanleads_buyer_request(v_payload);
+ IF coalesce((v_result->>'rate_limited')::boolean,false) THEN
+   RETURN v_result;
+ END IF;
+ IF coalesce((v_result->>'success')::boolean,false)=false THEN
+   RAISE EXCEPTION 'Buyer request submission failed';
+ END IF;
+ UPDATE public.urbanleads_buyer_request_otp_challenges
+ SET consumed_at=now()
+ WHERE id=p_id AND draft_id=p_draft_id AND proof_hash=p_proof_hash AND consumed_at IS NULL;
+ IF NOT FOUND THEN RAISE EXCEPTION 'OTP proof consumption race'; END IF;
  UPDATE public.urbanleads_buyer_request_drafts SET submitted_at=now() WHERE id=p_draft_id;
  RETURN v_result;
-END $$;
+END $consume$;
 
 REVOKE ALL ON FUNCTION public.create_urbanleads_buyer_request_draft(uuid,jsonb) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.create_urbanleads_buyer_request_otp(uuid,uuid,text,text,text) FROM PUBLIC,anon,authenticated;
