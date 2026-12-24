@@ -3,6 +3,11 @@
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 
+select id as product_id from public.duk_products
+where business_id='22222222-2222-4222-8222-222222222222' and name='CI cement bag' \gset
+select id as location_id from public.duk_inventory_locations
+where business_id='22222222-2222-4222-8222-222222222222' and name='CI shop' \gset
+
 insert into public.duk_alert_settings(business_id,low_stock_multiplier,expiry_warning_days,dead_stock_days)
 values ('22222222-2222-4222-8222-222222222222',1,45,60)
 on conflict (business_id) do update set low_stock_multiplier=excluded.low_stock_multiplier,
