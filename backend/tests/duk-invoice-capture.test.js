@@ -35,6 +35,6 @@ test("OCR requires an image and an explicitly supplied recognition adapter",asyn
 });
 
 test("invoice normalization strips control characters and preserves readable lines",()=>{
- const result=normalizeInvoiceText("  Bill\\u0000 No: B-2  \\n Rice  3 kg ");
+ const result=normalizeInvoiceText("  Bill\u0000 No: B-2  \n Rice  3 kg ");
  assert.equal(result.ok,true);assert.match(result.text,/Bill No: B-2/);assert.equal(result.lines.length,2);
 });
