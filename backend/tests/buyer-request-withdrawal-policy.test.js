@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const intake=readFileSync(new URL("../../supabase/functions/buyer-privacy-withdrawal/index.ts",import.meta.url),"utf8");
+const operator=readFileSync(new URL("../../supabase/functions/buyer-privacy-operator/index.ts",import.meta.url),"utf8");
+const worker=readFileSync(new URL("../../supabase/functions/buyer-privacy-revocation-worker/index.ts",import.meta.url),"utf8");
+const migration=readFileSync(new URL("../../supabase/migrations/20261224120000_buyer_privacy_withdrawal_workflow.sql",import.meta.url),"utf8");
+
+test("public withdrawal intake derives destination only from previously verified request contact",()=>{
+ assert.match(intake,/contact_verified_at,contact_verified_channel,contact_verified_hash/);
+ assert.match(intake,/normalizeContact\(channel,\{phone:data\.phone,email:data\.email\}\)/);
+ assert.match(intake,/create_urbanleads_buyer_withdrawal_challenge/);
+ assert.doesNotMatch(intake,/input\.phone|input\.email/);
+});
+test("withdrawal intake verifies HMAC challenge and does not revoke directly",()=>{
+ assert.match(intake,/urbanleads-buyer-withdrawal-v1/);
+ assert.match(intake,/verify_urbanleads_buyer_withdrawal_challenge/);
+ assert.match(intake,/bind_urbanleads_buyer_withdrawal_proof/);
+ assert.doesNotMatch(intake,/revoke_urbanleads_buyer_request_consent|apply_urbanleads_buyer_withdrawal_approval/);
+});
+test("operator approval derives actor from authenticated allowlisted user",()=>{
+ assert.match(operator,/db\.auth\.getUser\(token\)/);
+ assert.match(operator,/URBANLEADS_PRIVACY_OPERATOR_IDS/);
+ assert.match(operator,/p_operator_id:operator\.id/);
+ assert.doesNotMatch(operator,/p_operator_id:.*body|operator_id:.*input/);
+ assert.match(operator,/BUYER_PRIVACY_WORKER_SECRET/);
+});
+test("revocation worker requires service-role bearer and private secret",()=>{
+ assert.match(worker,/SUPABASE_SERVICE_ROLE_KEY/);
+ assert.match(worker,/x-urbanleads-worker-secret/);
+ assert.match(worker,/apply_urbanleads_buyer_withdrawal_approval/);
+});
+test("revocation and approval RPCs are service-role-only and matcher excludes revoked requests",()=>{
+ assert.match(migration,/REVOKE ALL ON FUNCTION public\.revoke_urbanleads_buyer_request_consent[\s\S]*?FROM PUBLIC,anon,authenticated/);
+ assert.match(migration,/GRANT EXECUTE ON FUNCTION public\.revoke_urbanleads_buyer_request_consent[\s\S]*?TO service_role/);
+ assert.match(migration,/GRANT EXECUTE ON FUNCTION public\.apply_urbanleads_buyer_withdrawal_approval[\s\S]*?TO service_role/);
+ assert.match(migration,/r\.consent_text IS NOT NULL AND r\.consent_revoked_at IS NULL/);
+ assert.match(migration,/FROM public\.urbanleads_buyer_requests WHERE id=p_request_id FOR UPDATE/);
+ assert.match(migration,/prevent_urbanleads_revocation_audit_mutation/);
+});
