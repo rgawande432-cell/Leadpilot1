@@ -25,7 +25,9 @@ select public.duk_post_inventory_document(
  jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',10,'unit_price',100)),
  :'supplier_id',null,null,'CI-INV-001',current_date,'CI integration purchase',true
 ) as purchase_result \gset
+select :'purchase_result' as purchase_rpc_result;
 select case when (:'purchase_result'::jsonb->>'success')::boolean then 1 else 1/0 end;
+select business_id, product_id, location_id, quantity from public.duk_stock_balances;
 select case when (select quantity from public.duk_stock_balances
  where business_id='22222222-2222-4222-8222-222222222222' and product_id=:'product_id' and location_id=:'location_id')=10 then 1 else 1/0 end;
 
@@ -36,6 +38,7 @@ select public.duk_post_inventory_document(
  jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',10,'unit_price',100)),
  :'supplier_id',null,null,'CI-INV-001',current_date,'CI integration purchase',true
 ) as duplicate_result \gset
+select :'duplicate_result' as duplicate_rpc_result;
 select case when (:'duplicate_result'::jsonb->>'duplicate')::boolean then 1 else 1/0 end;
 select case when (select quantity from public.duk_stock_balances
  where business_id='22222222-2222-4222-8222-222222222222' and product_id=:'product_id' and location_id=:'location_id')=10 then 1 else 1/0 end;
