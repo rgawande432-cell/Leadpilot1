@@ -80,6 +80,7 @@
  <p id="procurementStatus" class="status" role="status" aria-live="polite">Procurement loads after sign-in.</p>
  <div id="reorderResults" class="preview"></div>
  <h3>Purchase orders</h3><div id="purchaseOrderResults" class="preview"></div>
+ <h3>Customer sales return audit</h3><div id="salesReturnAuditResults" class="preview"></div>
  <h3>Supplier performance & open orders</h3><div id="supplierTrackingResults" class="preview"></div>
 </section>
 <section class="card" id="shopTwin">
@@ -273,15 +274,16 @@ $("postCount").onclick=async()=>{
 async function loadProcurement(){
  if(!business)return;
  status("procurementStatus","Loading reorder recommendations and supplier tracking…");
- const [reorders,orders,suppliers,poItems,poEvents,receiptEvents]=await Promise.all([
+ const [reorders,orders,suppliers,poItems,poEvents,receiptEvents,salesReturnEvents]=await Promise.all([
   db.from("duk_reorder_recommendations").select("*").eq("business_id",business.id).limit(100),
   db.from("duk_purchase_orders").select("id,supplier_id,status,subtotal,expected_delivery_date,created_at").eq("business_id",business.id).order("created_at",{ascending:false}).limit(50),
   db.from("duk_supplier_tracking").select("*").eq("business_id",business.id).order("supplier_name"),
   db.from("duk_purchase_order_items").select("id,purchase_order_id,product_id,ordered_quantity,received_quantity,unit_cost").eq("business_id",business.id).limit(500),
   db.from("duk_purchase_order_status_events").select("id,purchase_order_id,from_status,to_status,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:true}).limit(500),
-  db.from("duk_purchase_order_receipt_events").select("id,purchase_order_id,receipt_id,purchase_id,supplier_invoice_reference,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(500)
+  db.from("duk_purchase_order_receipt_events").select("id,purchase_order_id,receipt_id,purchase_id,supplier_invoice_reference,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(500),
+  db.from("duk_sales_return_events").select("id,return_id,sale_id,reason,stock_transaction_id,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(100)
  ]);
- const failed=[reorders,orders,suppliers,poItems,poEvents,receiptEvents].find(x=>x.error);
+ const failed=[reorders,orders,suppliers,poItems,poEvents,receiptEvents,salesReturnEvents].find(x=>x.error);
  if(failed){status("procurementStatus","Procurement unavailable: "+failed.error.message+" (Batch 8 migrations must be applied to this test environment).");return;}
  const rr=$("reorderResults");rr.replaceChildren();
  for(const item of reorders.data||[]){
@@ -377,6 +379,13 @@ async function loadProcurement(){
   pr.append(row);
  }
  if(!(orders.data||[]).length)pr.textContent="No purchase orders yet.";
+ const returns=$("salesReturnAuditResults");returns.replaceChildren();
+ for(const event of salesReturnEvents.data||[]){
+  const row=document.createElement("p");row.className="small";
+  row.textContent="Return "+event.return_id.slice(0,8)+" · Sale "+event.sale_id.slice(0,8)+" · "+event.reason+" · "+new Date(event.occurred_at).toLocaleString();
+  row.setAttribute("aria-label","Customer sales return audit event");returns.append(row);
+ }
+ if(!(salesReturnEvents.data||[]).length)returns.textContent="No posted customer returns.";
  const sr=$("supplierTrackingResults");sr.replaceChildren();
  for(const s of suppliers.data||[]){
   const p=document.createElement("p");p.textContent=s.supplier_name+" · "+s.posted_purchase_count+" posted purchases · ₹"+Number(s.total_purchased).toFixed(2)+" purchased · "+s.open_order_count+" open orders ("+s.partially_received_order_count+" partially received) · "+s.received_order_count+" fully received · ₹"+Number(s.open_order_value).toFixed(2)+" outstanding · last receipt "+(s.last_received_at||"none");sr.append(p);
