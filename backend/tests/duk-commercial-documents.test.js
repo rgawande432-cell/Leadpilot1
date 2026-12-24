@@ -51,6 +51,6 @@ test("Purchases, sales, returns and adjustments have correct stock signs and ret
   assert.match(batch4, /Sales return exceeds original sold quantity/i);
   assert.match(batch4, /Adjustment quantity_delta must be non-zero/i);
   assert.match(batch4, /Duplicate product lines are not allowed/i);
-  assert.match(batch4, /md5\\('duk-doc-stock:'/i);
+  assert.ok(batch4.includes("md5('duk-doc-stock:'"));
   assert.match(batch4, /negative stock is blocked/i.test(batch3) ? /duk_post_stock_transaction/ : /never-match/);
 });
