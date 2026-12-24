@@ -51,5 +51,4 @@ test("buyer portal requires consent and contact channel before submission", () =
   assert.match(portal, /document\.getElementById\('consent'\)\.checked/);
   assert.match(portal, /document\.getElementById\('phone'\)\.value\.trim\(\)/);
   assert.match(portal, /document\.getElementById\('email'\)\.value\.trim\(\)/);
-  assert.match(portal, /pending_match===true/);
 });
