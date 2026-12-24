@@ -362,7 +362,7 @@ test("Android-sized shop onboarding creates a location only after owner approval
 
 test("Android-sized CSV import previews duplicates and requires owner approval before one tenant-scoped insert",async()=>{
  const page=await signedInPage();
- const csv="name,base_unit,sku,selling_price,cost_price,reorder_level\\nPremium Rice,kg,PR-1,55,40,5\\nRice,kg,R-1,50,35,4\\nDuplicate Premium,kg,pr-1,60,45,6";
+ const csv="name,base_unit,sku,selling_price,cost_price,reorder_level\nPremium Rice,kg,PR-1,55,40,5\nRice,kg,,50,35,4\nDuplicate Premium,kg,pr-1,60,45,6";
  await page.locator("#catalogueCsv").setInputFiles({name:"catalogue.csv",mimeType:"text/csv",buffer:Buffer.from(csv)});
  await page.locator("#previewCatalogue").click();
  await page.waitForFunction(()=>document.querySelector("#cataloguePreview").textContent.includes("Valid new products"));
@@ -404,7 +404,7 @@ test("Android-sized multi-location transfer remains review-only and never posts 
 test("concurrent duplicate-SKU import rejection is surfaced without overwriting existing catalogue rows",async()=>{
  const page=await signedInPage();
  await page.addInitScript(()=>{});
- await page.locator("#catalogueCsv").setInputFiles({name:"one.csv",mimeType:"text/csv",buffer:Buffer.from("name,base_unit,sku\\nNew Product,kg,NEW-1")});
+ await page.locator("#catalogueCsv").setInputFiles({name:"one.csv",mimeType:"text/csv",buffer:Buffer.from("name,base_unit,sku\nNew Product,kg,NEW-1")});
  await page.locator("#previewCatalogue").click();
  await page.locator("#catalogueOwnerConfirm").check();
  await page.evaluate(()=>window.__insertErrors={duk_products:"duplicate key value violates unique constraint"});
