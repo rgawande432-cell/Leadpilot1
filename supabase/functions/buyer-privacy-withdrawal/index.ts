@@ -53,7 +53,10 @@ Deno.serve(async(req:Request)=>{
    });
    if(error)return respond(req,503,{success:false,message:"Privacy verification is temporarily unavailable. No withdrawal action was taken."});
    try{await send.send({channel:contact.channel,destination:contact.destination,code,expiresInSeconds:600});}
-   catch{return respond(req,503,{success:false,message:"Privacy verification is temporarily unavailable. No withdrawal action was taken."});}
+   catch{
+     await db.from("urbanleads_buyer_request_withdrawal_challenges").delete().eq("id",id);
+     return respond(req,503,{success:false,message:"Privacy verification is temporarily unavailable. No withdrawal action was taken."});
+    }
    return respond(req,202,{...generic,challenge_id:id});
   }
   if(operation==="verify"){
