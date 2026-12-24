@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {normalizeInvoiceText,parseInvoiceDraft,scanBarcode,recognizeInvoiceImage} from "../../ai-dukaan/invoice-capture.js";
 
 test("invoice OCR text becomes a review-only draft with conservative exact product matching",()=>{
@@ -57,7 +58,6 @@ test("OCR provider failures are returned as errors and never mark a draft safe",
 });
 
 test("invoice capture UI is owner-review-only and includes camera and manual barcode paths",()=>{
- const {readFileSync}=await import("node:fs");
  const html=readFileSync(new URL("../../ai-dukaan-manager.html",import.meta.url),"utf8");
  assert.match(html,/id="invoiceImage"/);assert.match(html,/id="runOcr"/);
  assert.match(html,/id="invoiceOwnerConfirm"/);assert.match(html,/id="startBarcode"/);
