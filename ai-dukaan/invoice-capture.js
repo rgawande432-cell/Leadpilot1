@@ -1,20 +1,20 @@
-const clean=value=>String(value??"").normalize("NFKC").replace(/[\\u0000-\\u001f]/g," ").replace(/\\s+/g," ").trim();
+const clean=value=>String(value??"").normalize("NFKC").replace(/[\u0000-\u001f]/g," ").replace(/\s+/g," ").trim();
 const number=value=>{const n=Number(String(value??"").replace(/[,₹]/g,"").trim());return Number.isFinite(n)&&n>=0?n:null;};
 export function normalizeInvoiceText(raw){
  const text=clean(raw);
  if(!text)return {ok:false,error:"empty_text",lines:[]};
- const lines=text.split(/\\r?\\n/).map(clean).filter(Boolean);
+ const lines=String(raw).split(/\r?\n/).map(clean).filter(Boolean);
  return {ok:true,text,lines};
 }
 export function parseInvoiceDraft(rawText,{products=[],barcode=null}={}){
  const normalized=normalizeInvoiceText(rawText);
  if(!normalized.ok)return {...normalized,items:[],requiresOwnerReview:true,safeToPost:false};
  const text=normalized.text;
- const invoiceNumber=(text.match(/(?:invoice|bill|inv)\\s*(?:no\\.?|number|#)?\\s*[:：-]?\\s*([A-Z0-9/-]{2,})/i)||[])[1]||null;
- const date=(text.match(/\\b(20\\d{2}[-/]\\d{1,2}[-/]\\d{1,2}|\\d{1,2}[-/]\\d{1,2}[-/]20\\d{2})\\b/)||[])[1]||null;
+ const invoiceNumber=(text.match(/(?:invoice|bill|inv)\s*(?:no\.?|number|#)?\s*[:：-]?\s*([A-Z0-9/-]{2,})/i)||[])[1]||null;
+ const date=(text.match(/\b(20\d{2}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]20\d{2})\b/)||[])[1]||null;
  const items=[];
  for(const line of normalized.lines){
-  const match=line.match(/^(.+?)\\s+(\\d+(?:\\.\\d+)?)\\s*(kg|kgs|g|l|ltr|pcs|pc|piece|box|bag|pack|unit)?\\s*(?:x|@|at)?\\s*(?:₹\\s*)?(\\d+(?:,\\d{3})*(?:\\.\\d{1,2})?)?$/i);
+  const match=line.match(/^(.+?)\s+(\d+(?:\.\d+)?)\s*(kg|kgs|g|l|ltr|pcs|pc|piece|box|bag|pack|unit)?\s*(?:x|@|at)?\s*(?:₹\s*)?(\d+(?:,\d{3})*(?:\.\d{1,2})?)?$/i);
   if(!match)continue;
   const label=clean(match[1]).replace(/[:：-]$/,"");
   if(!label||/^(subtotal|total|tax|gst|cgst|sgst|discount|grand total|invoice|bill|date)$/i.test(label))continue;
