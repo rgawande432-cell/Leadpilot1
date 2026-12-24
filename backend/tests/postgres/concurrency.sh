@@ -255,5 +255,60 @@ if [[ "$expiry_lot_count" != "1" ]]; then
   exit 1
 fi
 
+
+# Two simultaneous sales must serialize FEFO lot locks, deplete the earliest lot first,
+# and reconcile lot consumption, posted sale lines, stock movements and balance.
+fefo_product="$(psql -X -Atq -c "insert into public.duk_products(business_id,name,base_unit,cost_price) values ('22222222-2222-4222-8222-222222222222','CI concurrent FEFO product','bag',50) returning id")"
+fefo_location="$(psql -X -Atq -c "insert into public.duk_inventory_locations(business_id,name) values ('22222222-2222-4222-8222-222222222222','CI concurrent FEFO location') returning id")"
+psql -X -v ON_ERROR_STOP=1 -q -c "insert into public.duk_supplier_products(business_id,supplier_id,product_id,last_cost) values ('22222222-2222-4222-8222-222222222222','$supplier_id'::uuid,'$fefo_product'::uuid,50)"
+fefo_seed="$(psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select public.duk_post_inventory_document(
+ '22222222-2222-4222-8222-222222222222','purchase',
+ '$fefo_location'::uuid,'ci-concurrent-fefo-seed',
+ jsonb_build_array(jsonb_build_object('product_id','$fefo_product'::uuid,'quantity',20,'unit_price',50)),
+ '$supplier_id'::uuid,null,null,'CI-FEFO-SEED',current_date,'concurrent FEFO seed',true
+);
+SQL
+)"
+if ! grep -q '"success": true' <<<"$fefo_seed"; then echo "Concurrent FEFO stock seed failed" >&2; exit 1; fi
+psql -X -v ON_ERROR_STOP=1 -q -c "insert into public.duk_expiry_lots(business_id,product_id,location_id,lot_code,received_quantity,remaining_quantity,expires_on) values
+ ('22222222-2222-4222-8222-222222222222','$fefo_product'::uuid,'$fefo_location'::uuid,'CI-FEFO-CONCURRENT-EARLY',10,10,current_date+5),
+ ('22222222-2222-4222-8222-222222222222','$fefo_product'::uuid,'$fefo_location'::uuid,'CI-FEFO-CONCURRENT-LATE',10,10,current_date+20)"
+run_fefo_sale() {
+ local n="$1"
+ psql -X -v ON_ERROR_STOP=1 -Atq >"$tmpdir/fefo-sale-$n.log" 2>&1 <<SQL
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select public.duk_post_inventory_document(
+ '22222222-2222-4222-8222-222222222222','sale',
+ '$fefo_location'::uuid,'ci-concurrent-fefo-sale-$n',
+ jsonb_build_array(jsonb_build_object('product_id','$fefo_product'::uuid,'quantity',8,'unit_price',75)),
+ null,null,null,'CI-FEFO-SALE-$n',current_date,'concurrent FEFO sale',true
+);
+SQL
+}
+run_fefo_sale 1 & fefo_pid_a=$!
+run_fefo_sale 2 & fefo_pid_b=$!
+wait "$fefo_pid_a"
+wait "$fefo_pid_b"
+fefo_sales="$(psql -X -At -c "select coalesce(sum(i.quantity),0) from public.duk_sale_items i join public.duk_sales s on s.business_id=i.business_id and s.id=i.sale_id where s.business_id='22222222-2222-4222-8222-222222222222' and s.idempotency_key in ('ci-concurrent-fefo-sale-1','ci-concurrent-fefo-sale-2')")"
+fefo_early="$(psql -X -At -c "select remaining_quantity from public.duk_expiry_lots where business_id='22222222-2222-4222-8222-222222222222' and product_id='$fefo_product'::uuid and location_id='$fefo_location'::uuid and lot_code='CI-FEFO-CONCURRENT-EARLY'")"
+fefo_late="$(psql -X -At -c "select remaining_quantity from public.duk_expiry_lots where business_id='22222222-2222-4222-8222-222222222222' and product_id='$fefo_product'::uuid and location_id='$fefo_location'::uuid and lot_code='CI-FEFO-CONCURRENT-LATE'")"
+fefo_balance="$(psql -X -At -c "select quantity from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id='$fefo_product'::uuid and location_id='$fefo_location'::uuid")"
+fefo_ledger="$(psql -X -At -c "select coalesce(sum(quantity_delta),0) from public.duk_stock_movements where business_id='22222222-2222-4222-8222-222222222222' and product_id='$fefo_product'::uuid and location_id='$fefo_location'::uuid")"
+fefo_consumed="$(psql -X -At -c "select coalesce(sum(received_quantity-remaining_quantity),0) from public.duk_expiry_lots where business_id='22222222-2222-4222-8222-222222222222' and product_id='$fefo_product'::uuid and location_id='$fefo_location'::uuid")"
+if [[ "$fefo_sales" != "16.000" && "$fefo_sales" != "16" ]] ||
+   [[ "$fefo_early" != "0.000" && "$fefo_early" != "0" ]] ||
+   [[ "$fefo_late" != "4.000" && "$fefo_late" != "4" ]] ||
+   [[ "$fefo_balance" != "4.000" && "$fefo_balance" != "4" ]] ||
+   [[ "$fefo_ledger" != "4.000" && "$fefo_ledger" != "4" ]] ||
+   [[ "$fefo_consumed" != "16.000" && "$fefo_consumed" != "16" ]]; then
+ echo "Concurrent FEFO reconciliation failed: sales=$fefo_sales early=$fefo_early late=$fefo_late balance=$fefo_balance ledger=$fefo_ledger consumed=$fefo_consumed" >&2
+ cat "$tmpdir/fefo-sale-1.log" "$tmpdir/fefo-sale-2.log" >&2
+ exit 1
+fi
+
 echo "PostgreSQL concurrency checks passed: baseline return/sale serialization, one duplicate posting, 12-way sales (10 accepted/2 rejected), 12-way purchase returns (10 accepted/2 rejected), and ledger/balance reconciliation."
 
