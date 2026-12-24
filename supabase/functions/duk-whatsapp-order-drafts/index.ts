@@ -90,7 +90,7 @@ Deno.serve(async (req: Request) => {
       requests: (requestResult.data || []) as never[],
       leads: (leadResult.data || []) as never[],
       pendingWithdrawals: (withdrawalChallenges || []) as never[],
-    });
+    } as never);
     return respond(req, 200, {
       success: true,
       drafts: result.drafts,
