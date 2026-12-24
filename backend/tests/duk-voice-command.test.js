@@ -69,7 +69,7 @@ test("voice UI exposes English India, Hindi and Marathi recognition locales",()=
 test("voice UI fails closed until the owner checks explicit confirmation",()=>{
  assert.match(voiceUi,/<input type="checkbox" id="ownerConfirm">/);
  assert.match(voiceUi,/<button class="btn hidden" id="post" disabled>/);
- assert.match(voiceUi,/if\(!draft\|\|!\$\("ownerConfirm"\)\.checked\|\|!user\|\|!business\)return/);
+ assert.match(voiceUi,/if\(posting\|\|!draft\|\|!\$\("ownerConfirm"\)\.checked\|\|!user\|\|!business\)return/);
  assert.match(voiceUi,/p_owner_confirmed:true/);
 });
 
