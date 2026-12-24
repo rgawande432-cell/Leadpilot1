@@ -90,6 +90,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224250000_ai_dukaan_stock_transfer_audit.sql
       - name: Execute Batch 21 stock adjustment audit migration on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224260000_ai_dukaan_stock_adjustment_audit.sql
+      - name: Execute Batch 22 purchase return audit migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224270000_ai_dukaan_purchase_return_audit.sql
       - name: Execute Batch 22 low-stock acknowledgement migration on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224270000_ai_dukaan_low_stock_acknowledgements.sql
       - name: Run Batch 3, 4, 7 and 8 PostgreSQL integration smoke tests
@@ -109,6 +111,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch19-sales-return-audit.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch20-stock-transfer-audit.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch21-stock-adjustment-audit.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch22-purchase-return-audit.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch22-low-stock-acknowledgements.sql
       # Batch 9 security fixtures run only against this disposable CI PostgreSQL service.
       - name: Verify concurrent posting, returns and buyer draft duplicate serialization
@@ -126,6 +129,7 @@ jobs:
           bash tests/postgres/duk-batch19-sales-return-concurrency.sh
           bash tests/postgres/duk-batch20-stock-transfer-concurrency.sh
           bash tests/postgres/duk-batch21-stock-adjustment-concurrency.sh
+          bash tests/postgres/duk-batch22-purchase-return-concurrency.sh
           bash tests/postgres/duk-batch22-low-stock-ack-concurrency.sh
       - name: Install free Playwright browser test dependency
         run: npm install --no-save playwright@1.56.1
