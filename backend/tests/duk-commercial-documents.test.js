@@ -36,7 +36,7 @@ test("Supplier master writes are owner-scoped and child supplier-product links a
 test("Document posting checks authenticated business ownership and uses atomic ledger RPC", () => {
   assert.match(batch4, /security definer[\s\S]*set search_path=pg_catalog,public,auth/i);
   assert.match(batch4, /b\.owner_user_id=v_user/i);
-  assert.match(batch4, /public\.duk_post_stock_transaction\(p_business_id,p_location_id,md5\('duk-doc-stock:'/i);
+  assert.ok(batch4.includes("public.duk_post_stock_transaction(p_business_id,p_location_id,md5('duk-doc-stock:'"));
   assert.match(batch4, /Idempotency key reused with different payload/i);
   assert.match(batch4, /pg_advisory_xact_lock\(hashtextextended/i);
   assert.match(batch4, /duk_purchases[\s\S]*for update/i);
