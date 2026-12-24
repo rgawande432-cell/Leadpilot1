@@ -44,18 +44,19 @@
 <div class="field"><label for="phone">Mobile number</label><input id="phone" name="phone" maxlength="24" autocomplete="tel" inputmode="tel" placeholder="+91"></div>
 <div class="field full"><label for="email">Email (if no mobile number)</label><input id="email" name="email" type="email" maxlength="254" autocomplete="email"></div>
 </div>
-<label class="consent"><input id="consent" type="checkbox" required><span>I agree that UrbanLeads may share this requirement and my contact details with up to five relevant local businesses that have opted in to receive enquiries, only so they can respond to this request. *</span></label>
+<label class="consent"><input id="consent" type="checkbox" required><span>I agree that UrbanLeads may share this requirement and my contact details with up to five relevant local businesses that have opted in to receive enquiries, only so they can respond to this request. You can later request withdrawal through the <a href="/privacy-withdrawal.html">privacy withdrawal page</a>. *</span></label>
 <div class="trap" aria-hidden="true"><label>Leave this field empty<input id="website_check" tabindex="-1" autocomplete="off"></label></div>
 <div class="field" id="otpField" hidden><label for="otpCode">Verification code</label><input id="otpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Enter the 6-digit code"></div>
 <button class="btn" id="submitBtn" type="submit">Verify contact to continue</button>
 <div id="notice" class="notice" role="status" aria-live="polite"></div>
+<p id="withdrawalHelp" class="privacy" hidden>Keep your request reference. To ask us to stop sharing, visit <a href="/privacy-withdrawal.html">Privacy withdrawal</a>.</p>
 <p class="privacy">Your information is used to route this request. Only matching businesses receive your contact details. Do not include sensitive personal information.</p>
 </form>
 </section>
 </main>
 <script>
 const form=document.getElementById('buyerForm'),btn=document.getElementById('submitBtn'),notice=document.getElementById('notice');
-const otpField=document.getElementById('otpField'),otpCode=document.getElementById('otpCode');
+const otpField=document.getElementById('otpField'),otpCode=document.getElementById('otpCode'),withdrawalHelp=document.getElementById('withdrawalHelp');
 let stage='start',draftId='',challengeId='',proof='';
 function show(message,kind){notice.textContent=message;notice.className='notice show '+kind;}
 function payload(){return {
@@ -85,6 +86,7 @@ form.addEventListener('submit',async event=>{
  btn.disabled=true;notice.className='notice';
  try{
   if(stage==='start'){
+   withdrawalHelp.hidden=true;
    const result=await callApi({operation:'start',payload:payload()});
    draftId=result.draft_id;challengeId=result.challenge_id;stage='verify';otpField.hidden=false;
    show(result.message+' Enter the code here to verify your contact.','ok');btn.textContent='Verify code';
@@ -96,9 +98,11 @@ form.addEventListener('submit',async event=>{
    show('Your contact is verified. Submit your requirement to continue.','ok');btn.textContent='Submit verified requirement';
   }else{
    const result=await callApi({operation:'submit',draft_id:draftId,challenge_id:challengeId,proof});
-   if(result.duplicate)show(result.message,'ok');
-   else if(result.matched_business_count>0)show('Success! Your request was shared with '+result.matched_business_count+' relevant opted-in local business(es).','ok');
-   else show(result.message||'Your request was saved securely and is awaiting an eligible match.','ok');
+   const reference=result.request_id?' Request reference: '+result.request_id+'.':'';
+   if(result.duplicate)show(result.message+reference,'ok');
+   else if(result.matched_business_count>0)show('Success! Your request was shared with '+result.matched_business_count+' relevant opted-in local business(es).'+reference,'ok');
+   else show((result.message||'Your request was saved securely and is awaiting an eligible match.')+reference,'ok');
+   withdrawalHelp.hidden=false;
    form.reset();stage='start';draftId='';challengeId='';proof='';otpField.hidden=true;btn.textContent='Verify contact to continue';
   }
  }catch(error){show(error.message||'Something went wrong. Please try again.','err');}
