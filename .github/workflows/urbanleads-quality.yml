@@ -2,7 +2,7 @@ name: UrbanLeads Final Quality Checks
 
 on:
   push:
-    branches: [main, urbanleads/consolidated-development, urbanleads/release-remediation-dec24]
+    branches: [main, urbanleads/consolidated-development, urbanleads/release-remediation-dec24, feat/ai-dukaan-manager-batch4]
     paths:
       - "index.html"
       - "buyer-request.html"
@@ -73,6 +73,8 @@ jobs:
           deno-version: v2.x
       - name: Run buyer-intent scoring regression tests
         run: deno test supabase/functions/buyer-request/otp.test.ts supabase/functions/submit-lead/buyer-intent-scoring.test.ts supabase/functions/buyer-request/scoring.test.ts supabase/functions/buyer-request/validation.test.ts supabase/functions/buyer-request/identity.test.ts supabase/functions/buyer-request/consent.test.ts supabase/functions/leadpilot-discovery-worker/classifier.test.ts supabase/functions/leadpilot-discovery-worker/qualification-diagnostics.test.js supabase/functions/leadpilot-discovery-worker/query-builder.test.ts supabase/functions/leadpilot-discovery-worker/lead-priority-score.test.ts
+      - name: Run AI Dukaan Buyer Engine draft tenant-isolation and privacy policy tests
+        run: node --test backend/tests/duk-whatsapp-owner-drafts.test.js backend/tests/buyer-request-withdrawal-policy.test.js
       - name: Run discovery worker operational policy tests
         run: node --test supabase/functions/leadpilot-discovery-worker/discovery-run-observability-policy.test.js
       - name: Run B2C discovery eligibility tests
@@ -94,7 +96,7 @@ jobs:
       - name: Run raw research deduplication policy tests
         run: node --test supabase/functions/leadpilot-discovery-worker/raw-research-dedupe-policy.test.js
       - name: Type-check Edge Functions
-        run: deno check supabase/functions/content-generation/index.ts supabase/functions/public-intent-search/index.ts supabase/functions/provider-status/index.ts supabase/functions/leadpilot-discovery-worker/index.ts supabase/functions/process-discovery-scan/index.ts supabase/functions/submit-lead/index.ts supabase/functions/buyer-request/index.ts supabase/functions/buyer-privacy-withdrawal/index.ts supabase/functions/buyer-privacy-operator/index.ts supabase/functions/buyer-privacy-revocation-worker/index.ts
+        run: deno check supabase/functions/content-generation/index.ts supabase/functions/public-intent-search/index.ts supabase/functions/provider-status/index.ts supabase/functions/leadpilot-discovery-worker/index.ts supabase/functions/process-discovery-scan/index.ts supabase/functions/submit-lead/index.ts supabase/functions/buyer-request/index.ts supabase/functions/duk-whatsapp-order-drafts/index.ts supabase/functions/buyer-privacy-withdrawal/index.ts supabase/functions/buyer-privacy-operator/index.ts supabase/functions/buyer-privacy-revocation-worker/index.ts
 
   buyer-request-sql-integration:
     runs-on: ubuntu-latest
