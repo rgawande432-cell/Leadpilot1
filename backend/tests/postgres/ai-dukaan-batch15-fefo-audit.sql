@@ -7,7 +7,7 @@ declare
  shop uuid := '22222222-2222-4222-8222-222222222222';
  product_id uuid;
  location_id uuid;
- sale_id uuid := gen_random_uuid();
+ v_sale_id uuid := gen_random_uuid();
  sale_item_id uuid;
  lot_a jsonb;
  lot_b jsonb;
@@ -21,12 +21,12 @@ begin
  lot_a:=public.duk_register_expiry_lot(shop,product_id,location_id,'B15-EARLY',3,current_date+10,'');
  lot_b:=public.duk_register_expiry_lot(shop,product_id,location_id,'B15-LATE',5,current_date+20,'');
  insert into public.duk_sales(business_id,id,location_id,idempotency_key,request_hash,document_date)
- values(shop,sale_id,location_id,'B15-SALE-0001',md5('b15-sale'),'2026-12-24');
+ values(shop,v_sale_id,location_id,'B15-SALE-0001',md5('b15-sale'),'2026-12-24');
  insert into public.duk_sale_items(business_id,sale_id,product_id,line_no,quantity,unit_price)
- values(shop,sale_id,product_id,1,4,10) returning id into sale_item_id;
+ values(shop,v_sale_id,product_id,1,4,10) returning id into sale_item_id;
 
  select coalesce(sum(quantity),0) into allocated
- from public.duk_expiry_lot_allocations where business_id=shop and sale_id=sale_id;
+ from public.duk_expiry_lot_allocations where business_id=shop and sale_id=v_sale_id;
  if allocated<>4 then raise exception 'Expected 4 allocated units, got %',allocated; end if;
  if (select count(*) from public.duk_expiry_lot_allocations
      where business_id=shop and sale_id=sale_id and lot_code='B15-EARLY' and quantity=3)<>1
