@@ -154,6 +154,7 @@ jobs:
           bash tests/postgres/duk-batch25-sale-header-audit-concurrency.sh
           bash tests/postgres/duk-batch26-sale-payment-concurrency.sh
           bash tests/postgres/duk-batch27-sale-payment-refund-concurrency.sh
+          bash tests/postgres/duk-batch28-sale-reconciliation-concurrency.sh
       - name: Install free Playwright browser test dependency
         run: npm install --no-save playwright@1.56.1
       - name: Install isolated Chromium browser
