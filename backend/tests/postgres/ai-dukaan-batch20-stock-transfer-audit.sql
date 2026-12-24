@@ -1,5 +1,5 @@
 -- Batch 20 stock transfer audit integration. Disposable PostgreSQL only.
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 select set_config('ci.b20_business','22222222-2222-4222-8222-222222222222',false);
 select set_config('ci.b20_product',gen_random_uuid()::text,false);
 select set_config('ci.b20_source',gen_random_uuid()::text,false);
@@ -27,20 +27,20 @@ select count(*)=1 as one_transfer_event from public.duk_stock_transfer_events e
  and e.source_location_id=current_setting('ci.b20_source')::uuid
  and e.destination_location_id=current_setting('ci.b20_destination')::uuid
  and e.actor_user_id='11111111-1111-4111-8111-111111111111'
- and e.event_type='stock_transfer_posted' \\gset
-\\if :one_transfer_event
-\\else
-\\echo 'Batch 20 transfer audit event missing or incorrect'
-\\quit 1
-\\endif
+ and e.event_type='stock_transfer_posted' \gset
+\if :one_transfer_event
+\else
+\echo 'Batch 20 transfer audit event missing or incorrect'
+\quit 1
+\endif
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
 select count(*)=0 as other_tenant_cannot_read from public.duk_stock_transfer_events
- where business_id=current_setting('ci.b20_business')::uuid \\gset
-\\if :other_tenant_cannot_read
-\\else
-\\echo 'Foreign tenant can read stock transfer audit events'
-\\quit 1
-\\endif
+ where business_id=current_setting('ci.b20_business')::uuid \gset
+\if :other_tenant_cannot_read
+\else
+\echo 'Foreign tenant can read stock transfer audit events'
+\quit 1
+\endif
 do $$
 begin
  begin
