@@ -77,6 +77,25 @@
  <p id="shopTwinStatus" class="status" role="status" aria-live="polite">Snapshot loads after sign-in.</p>
  <div id="shopTwinResults" class="preview" aria-live="polite"></div>
 </section>
+<section class="card" id="shopOnboarding">
+ <span class="tag">Shop setup & catalogue</span><h2>Shop onboarding</h2>
+ <p class="small">Your UrbanLeads business profile is reused. Set up stock locations and import your existing catalogue; no new account or shop is created.</p>
+ <div class="grid"><div class="field"><label for="newLocationName">Stock location name</label><input id="newLocationName" maxlength="120" placeholder="Main Shop / Warehouse"></div><div class="field"><label for="newLocationType">Location type</label><select id="newLocationType"><option value="shop">Shop</option><option value="warehouse">Warehouse</option><option value="vehicle">Vehicle</option><option value="other">Other</option></select></div></div>
+ <label class="confirm"><input type="checkbox" id="locationOwnerConfirm"><span>I am the shop owner and approve adding this stock location to this business.</span></label>
+ <button class="btn" id="createLocation" type="button" disabled>Create stock location</button><p id="onboardingStatus" class="status" role="status">Existing shop profile will be retained. No location has been added.</p>
+ <h3>Bulk product catalogue import</h3><p class="small">CSV columns: name, base_unit (required); sku, description, selling_price, cost_price and reorder_level (optional). Up to 500 rows and 1 MB. No overwrite or upsert: duplicates are skipped for review and database uniqueness protects against concurrent imports.</p>
+ <div class="field"><label for="catalogueCsv">Product catalogue CSV</label><input id="catalogueCsv" type="file" accept=".csv,text/csv"></div><button class="btn alt" id="previewCatalogue" type="button">Validate & preview CSV</button>
+ <div id="cataloguePreview" class="preview" aria-live="polite">No catalogue file selected.</div>
+ <label class="confirm"><input type="checkbox" id="catalogueOwnerConfirm"><span>I reviewed the valid product rows and approve adding only these new products to this shop.</span></label>
+ <button class="btn" id="importCatalogue" type="button" disabled>Import approved products</button><p id="catalogueStatus" class="status" role="status">No catalogue changes have been made.</p>
+</section>
+<section class="card" id="multiLocationOps">
+ <span class="tag">Multi-location inventory</span><h2>Location transfer review</h2>
+ <p class="small">Compare stock by location and prepare a transfer draft. This release does not have an atomic cross-location transfer RPC, so the draft is review-only and cannot change stock.</p>
+ <div class="grid"><div class="field"><label for="transferProduct">Product</label><select id="transferProduct"></select></div><div class="field"><label for="transferQuantity">Quantity to transfer</label><input id="transferQuantity" type="number" min="0.001" step="0.001"></div><div class="field"><label for="transferFrom">From location</label><select id="transferFrom"></select></div><div class="field"><label for="transferTo">To location</label><select id="transferTo"></select></div></div>
+ <button class="btn alt" id="prepareTransfer" type="button">Prepare transfer for owner review</button><div id="transferPreview" class="preview" aria-live="polite">Choose a product and two different locations.</div>
+ <label class="confirm"><input type="checkbox" id="transferOwnerReview"><span>I reviewed this transfer draft. I understand it is not posted and stock will not change.</span></label><p id="transferStatus" class="status" role="status">No transfer has been posted.</p>
+</section>
 </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -84,6 +103,7 @@
 import {parseDukaanVoiceCommand,makeDukaanStockDraft} from "/ai-dukaan/voice-command.js";
 import {recognizeInvoiceImage,scanBarcode} from "/ai-dukaan/invoice-capture.js";
 import {buildShopTwinSnapshot,renderShopTwinSnapshot} from "/ai-dukaan/shop-twin.js";
+import {prepareCatalogueImport,buildShopOnboardingLocation,buildLocationTransferDraft} from "/ai-dukaan/onboarding-catalogue.js";
 const SUPABASE_URL="https://hbuttmjdlzqwxlqdkgca.supabase.co";
 const SUPABASE_KEY="sb_publishable_rHbGO86cBuo3tlGmtKl9DA_fRDlJl-N";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -317,6 +337,70 @@ async function loadShopTwin(){
 }
 $("refreshShopTwin").onclick=loadShopTwin;
 
+let pendingCatalogueImport=null,pendingTransferDraft=null;
+function fillTransferSelectors(){
+ const fill=(id,items,placeholder)=>{const select=$(id);select.replaceChildren();const first=document.createElement("option");first.value="";first.textContent=placeholder;select.append(first);for(const item of items){const option=document.createElement("option");option.value=item.id;option.textContent=item.name;select.append(option);}};
+ fill("transferProduct",products,"Choose product");fill("transferFrom",locations,"Source location");fill("transferTo",locations,"Destination location");
+}
+$("locationOwnerConfirm").onchange=()=>{$("createLocation").disabled=!$("locationOwnerConfirm").checked;};
+$("createLocation").onclick=async()=>{
+ if(!$("locationOwnerConfirm").checked||!business||!user)return;
+ const built=buildShopOnboardingLocation({name:$("newLocationName").value,locationType:$("newLocationType").value});
+ if(!built.ok){status("onboardingStatus",built.error);return;}
+ $("createLocation").disabled=true;status("onboardingStatus","Checking owner session and creating location…");
+ try{
+  const {data:{user:current},error:authError}=await db.auth.getUser();
+  if(authError||!current||current.id!==user.id)throw new Error("Sign-in changed. Sign in again before creating a location.");
+  const {data,error}=await db.from("duk_inventory_locations").insert({...built.location,business_id:business.id}).select("id,name").single();
+  if(error)throw error;
+  $("newLocationName").value="";$("locationOwnerConfirm").checked=false;status("onboardingStatus","Location added: "+data.name+". No stock was created or moved.");await loadWorkspace();
+ }catch(error){status("onboardingStatus","Location not added: "+(error?.message||"Owner check failed."));}
+ finally{$("createLocation").disabled=!$("locationOwnerConfirm").checked;}
+};
+$("previewCatalogue").onclick=async()=>{
+ pendingCatalogueImport=null;$("catalogueOwnerConfirm").checked=false;$("importCatalogue").disabled=true;
+ const file=$("catalogueCsv").files?.[0];if(!file){status("catalogueStatus","Choose a CSV file first.");return;}
+ if(file.size>1_000_000){status("catalogueStatus","CSV exceeds the 1 MB safety limit.");return;}
+ try{
+  const result=prepareCatalogueImport(await file.text(),{existingProducts:products});
+  if(!result.ok){$("cataloguePreview").textContent=result.error;status("catalogueStatus","Import blocked. Fix the CSV and preview again.");return;}
+  pendingCatalogueImport=result;
+  $("cataloguePreview").textContent="Rows: "+result.totalRows+" · Valid new products: "+result.validRows.length+" · Duplicates skipped: "+result.duplicateRows.length+" · Invalid rows: "+result.invalidRows.length+
+   (result.duplicateRows.length?"\nDuplicates: "+result.duplicateRows.map(x=>"row "+x.row+" "+x.name+" ("+x.reason+")").join("; "):"")+
+   (result.invalidRows.length?"\nInvalid: "+result.invalidRows.map(x=>"row "+x.row+" "+x.errors.join(", ")).join("; "):"");
+  status("catalogueStatus",result.validRows.length?"Preview ready. No products have been saved.":"No valid new products to import.");
+ }catch(error){status("catalogueStatus","CSV could not be read: "+(error?.message||"Unknown error."));}
+};
+$("catalogueOwnerConfirm").onchange=()=>{$("importCatalogue").disabled=!$("catalogueOwnerConfirm").checked||!pendingCatalogueImport?.validRows?.length;};
+$("importCatalogue").onclick=async()=>{
+ if(!$("catalogueOwnerConfirm").checked||!pendingCatalogueImport?.validRows?.length||!business||!user)return;
+ $("importCatalogue").disabled=true;status("catalogueStatus","Rechecking owner session and importing approved rows…");
+ try{
+  const {data:{user:current},error:authError}=await db.auth.getUser();
+  if(authError||!current||current.id!==user.id)throw new Error("Sign-in changed. Sign in again before importing.");
+  const payload=pendingCatalogueImport.validRows.map(row=>({...row,business_id:business.id}));
+  const {data,error}=await db.from("duk_products").insert(payload).select("id");
+  if(error)throw error;
+  status("catalogueStatus","Imported "+(data?.length??payload.length)+" products. Duplicate and invalid rows were not inserted.");
+  pendingCatalogueImport=null;$("catalogueOwnerConfirm").checked=false;$("catalogueCsv").value="";$("cataloguePreview").textContent="Import completed. Preview a new file to continue.";await loadWorkspace();
+ }catch(error){status("catalogueStatus","Import failed: "+(error?.message||"Database rejected the batch. Existing rows were not overwritten."));}
+ finally{$("importCatalogue").disabled=!$("catalogueOwnerConfirm").checked||!pendingCatalogueImport?.validRows?.length;}
+};
+$("prepareTransfer").onclick=async()=>{
+ pendingTransferDraft=null;$("transferOwnerReview").checked=false;
+ if(!business){status("transferStatus","Sign in to your shop first.");return;}
+ const product=products.find(x=>x.id===$("transferProduct").value),fromLocation=locations.find(x=>x.id===$("transferFrom").value),toLocation=locations.find(x=>x.id===$("transferTo").value);
+ if(!product||!fromLocation||!toLocation){status("transferStatus","Choose a product and both locations.");return;}
+ try{
+  const {data,error}=await db.from("duk_stock_balances").select("quantity").eq("business_id",business.id).eq("product_id",product.id).eq("location_id",fromLocation.id).maybeSingle();
+  if(error)throw error;
+  const result=buildLocationTransferDraft({product,fromLocation,toLocation,quantity:$("transferQuantity").value,sourceQuantity:data?.quantity??0});
+  if(!result.ok){$("transferPreview").textContent=result.error;status("transferStatus","Transfer draft was not prepared.");return;}
+  pendingTransferDraft=result.draft;$("transferPreview").textContent=product.name+" · "+result.draft.quantity+" "+product.base_unit+"\nFrom: "+fromLocation.name+" (available "+(data?.quantity??0)+")\nTo: "+toLocation.name+"\nStatus: owner review required. Not posted.";
+  status("transferStatus",result.reason+" No stock mutation was attempted.");
+ }catch(error){status("transferStatus","Transfer draft unavailable: "+(error?.message||"Check location access."));}
+};
+$("transferOwnerReview").onchange=()=>{if($("transferOwnerReview").checked&&pendingTransferDraft)status("transferStatus","Owner reviewed the transfer draft locally. No transaction was posted and balances remain unchanged.");};
 async function loadWorkspace(){
  const {data:{user:u}}=await db.auth.getUser();user=u;
  if(!user){show("authCard");hide("assistant");return;}
@@ -332,6 +416,7 @@ async function loadWorkspace(){
  ]);
  if(p.error||l.error||s.error||pur.error||sales.error){status("authStatus","Inventory schema is not yet applied to this environment. Sign-in works, but voice posting is unavailable until the approved feature migration is deployed.");return;}
  products=p.data||[];locations=l.data||[];suppliers=s.data||[];
+ fillTransferSelectors();
  $("location").innerHTML=locations.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
  $("supplier").innerHTML='<option value="">Choose supplier</option>'+suppliers.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
  $("reference").innerHTML='<option value="">Choose original document</option>'+
