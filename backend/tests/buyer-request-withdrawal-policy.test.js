@@ -8,6 +8,7 @@ const worker=readFileSync(new URL("../../supabase/functions/buyer-privacy-revoca
 const migration=readFileSync(new URL("../../supabase/migrations/20261224120000_buyer_privacy_withdrawal_workflow.sql",import.meta.url),"utf8");
 const portal=readFileSync(new URL("../../privacy-withdrawal.html",import.meta.url),"utf8");
 const buyerForm=readFileSync(new URL("../../buyer-request.html",import.meta.url),"utf8");
+const buyerEndpoint=readFileSync(new URL("../../supabase/functions/buyer-request/index.ts",import.meta.url),"utf8");
 
 test("public withdrawal intake derives destination only from previously verified request contact",()=>{
  assert.match(intake,/contact_verified_at,contact_verified_channel,contact_verified_hash/);
@@ -44,7 +45,7 @@ test("revocation and approval RPCs are service-role-only and matcher excludes re
 
 test("buyer can open withdrawal page using returned request reference without entering a new contact",()=>{
  assert.match(buyerForm,/privacy-withdrawal\.html/);
- assert.match(buyerForm,/request_id: result\.data\?\.request_id/);
+ assert.match(buyerEndpoint,/request_id: result\.data\?\.request_id/);
  assert.match(portal,/functions\/v1\/buyer-privacy-withdrawal/);
  assert.match(portal,/request_id:requestId/);
  assert.doesNotMatch(portal,/type="tel"|type="email"|id="phone"|id="email"/);
