@@ -53,9 +53,9 @@ if [[ "$returned" != "8.000" && "$returned" != "8" ]]; then
   echo "Concurrent return cap invariant failed: returned=$returned" >&2
   exit 1
 fi
-expected_balance="$(psql -X -At -c "select ($balance_before_returns::numeric-8)::numeric(14,3)")"
-if [[ "$balance" != "$expected_balance" ]]; then
-  echo "Concurrent return stock invariant failed: balance=$balance" >&2
+balance_ok="$(psql -X -At -c "select $balance::numeric = ($balance_before_returns::numeric - 8)")"
+if [[ "$balance_ok" != "t" ]]; then
+  echo "Concurrent return stock invariant failed: before=$balance_before_returns after=$balance expected=before-8" >&2
   exit 1
 fi
 
