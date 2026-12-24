@@ -19,10 +19,23 @@ for i in $(seq 1 12); do
  psql -X -v ON_ERROR_STOP=1 -Atqc "set role authenticated; select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false); select public.duk_post_stock_count('$shop','$location_id','$product_id',20,15,'B16-C-$i');" >"$tmp_dir/$i.log" &
  pids+=("$!")
 done
-for pid in "${pids[@]}"; do wait "$pid"; done
+failed=0
+for i in "${!pids[@]}"; do
+ if ! wait "${pids[$i]}"; then
+  echo "Concurrent count request $((i+1)) failed:" >&2
+  cat "$tmp_dir/$((i+1)).log" >&2
+  failed=1
+ fi
+done
+if [[ "$failed" -ne 0 ]]; then
+ echo "All concurrent count outputs:" >&2
+ for log in "$tmp_dir"/*.log; do echo "--- $log" >&2; cat "$log" >&2; done
+ exit 1
+fi
 balance="$(psql -v ON_ERROR_STOP=1 -Atqc "select quantity from public.duk_stock_balances where business_id='$shop' and product_id='$product_id' and location_id='$location_id'")"
 operations="$(psql -v ON_ERROR_STOP=1 -Atqc "select count(*) from public.duk_stock_count_operations where business_id='$shop' and idempotency_key like 'B16-C-%'")"
 transactions="$(psql -v ON_ERROR_STOP=1 -Atqc "select count(*) from public.duk_stock_transactions where business_id='$shop' and idempotency_key like 'COUNT-B16-C-%'")"
+echo "Batch 16 concurrent count observed balance=$balance operations=$operations transactions=$transactions"
 [[ "$balance" == "15" || "$balance" == "15.000" ]] || { echo "Expected count balance 15, got $balance" >&2; exit 1; }
 [[ "$operations" == "1" ]] || { echo "Expected one successful count operation, got $operations" >&2; exit 1; }
 [[ "$transactions" == "1" ]] || { echo "Expected one stock adjustment transaction, got $transactions" >&2; exit 1; }
