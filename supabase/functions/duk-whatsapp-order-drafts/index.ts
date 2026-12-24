@@ -24,7 +24,7 @@ const respond = (req: Request, status: number, data: unknown) =>
   new Response(JSON.stringify(data), { status, headers: headers(req.headers.get("Origin")) });
 const uuid = (value: unknown) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value ?? ""));
 
-Deno.serve(async (req: Request) => {
+export async function handleRequest(req: Request, createClientImpl = createClient, env = Deno.env) {
   if (req.method === "OPTIONS") return new Response("ok", { headers: headers(req.headers.get("Origin")) });
   if (req.method !== "POST") return respond(req, 405, { success: false, error: "POST required." });
 
@@ -33,10 +33,10 @@ Deno.serve(async (req: Request) => {
     const token = authorization.replace(/^Bearer\s+/i, "");
     if (!token || token === authorization) return respond(req, 401, { success: false, error: "Sign in required." });
 
-    const url = Deno.env.get("SUPABASE_URL");
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const url = env.get("SUPABASE_URL");
+    const serviceKey = env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !serviceKey) return respond(req, 503, { success: false, error: "Draft service unavailable." });
-    const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const db = createClientImpl(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: userData, error: userError } = await db.auth.getUser(token);
     const user = userData?.user;
     if (userError || !user) return respond(req, 401, { success: false, error: "Sign in required." });
@@ -91,9 +91,21 @@ Deno.serve(async (req: Request) => {
       leads: (leadResult.data || []) as never[],
       pendingWithdrawals: (withdrawalChallenges || []) as never[],
     } as never);
+
+    // Re-check immediately before returning drafts. A newly verified withdrawal
+    // discovered during this request suppresses the affected draft (fail closed).
+    const { data: latestWithdrawalChallenges, error: latestWithdrawalError } = await db
+      .from("urbanleads_buyer_request_withdrawal_challenges")
+      .select("request_id,verified_at,consumed_at")
+      .in("request_id", requestIds).not("verified_at", "is", null).is("consumed_at", null);
+    if (latestWithdrawalError) {
+      return respond(req, 503, { success: false, error: "Buyer privacy status could not be re-verified. No drafts were prepared." });
+    }
+    const withdrawnRequestIds = new Set((latestWithdrawalChallenges || []).map(row => row.request_id));
+    const safeDrafts = result.drafts.filter(draft => !withdrawnRequestIds.has(draft.requestRef));
     return respond(req, 200, {
       success: true,
-      drafts: result.drafts,
+      drafts: safeDrafts,
       safe_to_send: false,
       requires_owner_approval: true,
       message: "Drafts only. Review and approve each draft before copying it. No WhatsApp message is sent.",
@@ -101,4 +113,6 @@ Deno.serve(async (req: Request) => {
   } catch {
     return respond(req, 500, { success: false, error: "Unable to prepare buyer follow-up drafts." });
   }
-});
+}
+
+if (import.meta.main) Deno.serve(handleRequest);
