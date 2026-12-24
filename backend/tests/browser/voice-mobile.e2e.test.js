@@ -31,7 +31,7 @@ window.supabase={createClient:()=>({
    }[table]||[];return Promise.resolve({data,error:null}).then(resolve);}
   };return q;
  },
- rpc:async(name,args)=>{window.__rpcCalls.push({name,args});return {data:{stock_transaction_id:"stock-ci-1"},error:null};}
+ rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};return {data:{stock_transaction_id:"stock-ci-1"},error:null};}
 })};
 `;
 
@@ -116,6 +116,59 @@ test("microphone error is announced and typed fallback remains usable",async()=>
  await page.locator("#command").fill("10 किलो चावल खरीदा");
  await page.locator("#parse").click();
  assert.match(await page.locator("#preview").innerText(),/Review before stock update/);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.close();
+});
+
+
+test("repeated confirmation clicks submit only one RPC while the first request is pending",async()=>{
+ const page=await signedInPage();
+ await page.locator("#command").fill("purchase 10 kg rice");
+ await page.locator("#parse").click();
+ await page.locator("#ownerConfirm").check();
+ await page.evaluate(()=>window.__rpcDelay=250);
+ await page.locator("#post").click();
+ await page.locator("#post").click({force:true});
+ await page.waitForFunction(()=>window.__rpcCalls.length===1);
+ await page.waitForTimeout(300);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),1);
+ await page.close();
+});
+
+test("session change between draft and confirmation blocks all stock mutation",async()=>{
+ const page=await signedInPage();
+ await page.locator("#command").fill("purchase 10 kg rice");
+ await page.locator("#parse").click();
+ await page.locator("#ownerConfirm").check();
+ await page.evaluate(()=>{window.__signedIn=false;window.__authCallback?.("SIGNED_OUT",null);});
+ await page.locator("#post").click({force:true});
+ await page.waitForTimeout(100);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ assert.match(await page.locator("#workStatus").innerText(),/Session changed|sign in/i);
+ await page.close();
+});
+
+test("network failure is visible, preserves the draft and never reports success",async()=>{
+ const page=await signedInPage();
+ await page.locator("#command").fill("purchase 10 kg rice");
+ await page.locator("#parse").click();
+ await page.locator("#ownerConfirm").check();
+ await page.evaluate(()=>window.__rpcError="simulated offline");
+ await page.locator("#post").click();
+ await page.waitForFunction(()=>document.querySelector("#workStatus").textContent.includes("simulated offline"));
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),1);
+ assert.match(await page.locator("#workStatus").innerText(),/Stock was not updated/);
+ assert.equal(await page.locator("#post").isEnabled(),true);
+ assert.match(await page.locator("#preview").innerText(),/Review before stock update/);
+ await page.close();
+});
+
+test("speech interruption stops the prior recognition session without posting",async()=>{
+ const page=await signedInPage(`window.__recognitions=[];class MockRecognition{start(){window.__recognitions.push(this);this.onstart?.();}stop(){this.onend?.();}};window.SpeechRecognition=MockRecognition;`);
+ await page.locator("#listen").click();
+ await page.locator("#listen").click();
+ assert.equal(await page.evaluate(()=>window.__recognitions.length),2);
+ assert.equal(await page.evaluate(()=>window.__recognitions[0].onend!==null),true);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  await page.close();
 });
