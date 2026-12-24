@@ -256,11 +256,16 @@ $("postCount").onclick=async()=>{
  try{
   const {data:{user:current}}=await db.auth.getUser();
   if(!current||current.id!==user.id)throw new Error("Session changed. Sign in again.");
-  const {data,error}=await db.rpc("duk_post_stock_transaction",{p_business_id:business.id,p_location_id:draft.locationId,p_idempotency_key:draft.idempotencyKey,p_transaction_type:"manual_adjustment",p_lines:[{product_id:draft.productId,quantity_delta:draft.variance}]});
+  const {data,error}=await db.rpc("duk_post_stock_count",{p_business_id:business.id,p_location_id:draft.locationId,p_product_id:draft.productId,p_expected_quantity:draft.current,p_counted_quantity:draft.counted,p_idempotency_key:draft.idempotencyKey});
   if(error)throw error;
-  if(!data?.success&&!data?.transaction_id)throw new Error("Stock adjustment was not confirmed.");
+  if(data?.conflict){
+   window.__pendingStockCount=null;hide("countConfirmRow");hide("postCount");hide("countPreview");$("countOwnerConfirm").checked=false;
+   status("countStatus","Stock changed after this count was prepared (current: "+data.current_quantity+"). Please refresh and count again; no adjustment was posted.");
+   await loadWorkspace();return;
+  }
+  if(!data?.success)throw new Error("Stock count adjustment was not confirmed.");
   window.__pendingStockCount=null;hide("countConfirmRow");hide("postCount");hide("countPreview");$("countOwnerConfirm").checked=false;
-  status("countStatus",data.duplicate?"This count adjustment was already posted. No duplicate stock change was made.":"Physical count adjustment posted to the immutable stock ledger.");
+  status("countStatus",data.duplicate?"This physical count was already posted. No duplicate stock change was made.":data.no_change?"Count matches the live ledger. No adjustment was needed.":"Physical count adjustment posted safely to the immutable stock ledger.");
   await loadWorkspace();
  }catch(error){status("countStatus","Count adjustment not confirmed: "+(error?.message||"Retry after checking stock history."));$("postCount").disabled=!$("countOwnerConfirm").checked;}
  finally{window.__postingCount=false;}
