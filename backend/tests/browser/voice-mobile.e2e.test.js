@@ -50,7 +50,8 @@ window.supabase={createClient:()=>({
     ],
     duk_sales_return_events:[{id:"sale-return-event-1",return_id:"return-ci-1",sale_id:"sale-ci-1",reason:"Customer returned damaged item",stock_transaction_id:"stock-return-ci-1",occurred_at:"2026-12-24T10:04:00Z"}],
     duk_supplier_tracking:[{supplier_id:"sup-1",supplier_name:"CI Supplier",posted_purchase_count:1,total_purchased:200,last_purchase_at:null,open_order_count:1,open_order_value:800,partially_received_order_count:1,received_order_count:0,last_received_at:null}],
-    duk_expiry_lot_allocations:[{sale_id:"sale-ci-15",lot_code:"BATCH-15-A",expires_on:"2027-06-30",quantity:2,allocated_at:"2026-12-24T10:00:00Z"}]
+    duk_expiry_lot_allocations:[{sale_id:"sale-ci-15",lot_code:"BATCH-15-A",expires_on:"2027-06-30",quantity:2,allocated_at:"2026-12-24T10:00:00Z"}],
+    duk_stock_transfer_events:[{id:"transfer-event-20",transfer_id:"transfer-ci-20",source_location_id:"loc-source-20",destination_location_id:"loc-dest-20",source_transaction_id:"tx-out-20",destination_transaction_id:"tx-in-20",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-24T10:05:00Z"}]
    }[table]||[];if(table==="duk_stock_balances"&&window.__largeBalanceCount)data=Array.from({length:window.__largeBalanceCount},(_,i)=>({product_id:"p-en",location_id:"loc-1",quantity:1,updated_at:"2026-12-24T10:00:00Z"}));const pageData=Array.isArray(data)&&q.rangeBounds?data.slice(q.rangeBounds[0],q.rangeBounds[1]+1):data;return Promise.resolve({data:pageData,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
   };return q;
  },
@@ -593,6 +594,20 @@ test("Android-sized customer sales return audit is tenant-scoped and read-only",
  assert.ok(reads.length>0);
  assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
  assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_sales_return_events")),false);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+test("Android-sized stock transfer audit history is tenant-scoped and read-only",async()=>{
+ const page=await signedInPage();
+ await page.waitForFunction(()=>document.querySelector("#intelligenceResults").textContent.includes("Recent stock transfers"));
+ const text=await page.locator("#intelligenceResults").innerText();
+ assert.match(text,/transfer-ci-/);
+ assert.match(text,/loc-sour/);
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_stock_transfer_events"));
+ assert.ok(reads.length>0);
+ assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_stock_transfer_events")),false);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
  await page.close();
 });
