@@ -91,7 +91,7 @@ BEGIN
  UPDATE public.urbanleads_buyer_request_otp_challenges
  SET proof_hash=p_proof_hash,proof_expires_at=p_proof_expires_at
  WHERE id=p_id AND draft_id=p_draft_id AND channel_hash=p_channel_hash
-   AND verified_at IS NOT NULL AND consumed_at IS NULL AND expires_at>now();
+   AND verified_at IS NOT NULL AND consumed_at IS NULL AND proof_hash IS NULL AND expires_at>now();
  RETURN FOUND;
 END $$;
 
