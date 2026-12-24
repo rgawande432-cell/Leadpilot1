@@ -340,6 +340,7 @@ async function loadWorkspace(){
  hide("authCard");show("assistant");status("workStatus","Loaded "+products.length+" products. Speak or type a command; stock remains unchanged until owner confirmation.");
  loadStockIntelligence();
  loadProcurement();
+ loadShopTwin();
 }
 function escapeHtml(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function signIn(signup=false){
