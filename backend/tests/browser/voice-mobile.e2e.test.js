@@ -45,7 +45,7 @@ window.supabase={createClient:()=>({
    }[table]||[];if(table==="duk_stock_balances"&&window.__largeBalanceCount)data=Array.from({length:window.__largeBalanceCount},(_,i)=>({product_id:"p-en",location_id:"loc-1",quantity:1,updated_at:"2026-12-24T10:00:00Z"}));const pageData=Array.isArray(data)&&q.rangeBounds?data.slice(q.rangeBounds[0],q.rangeBounds[1]+1):data;return Promise.resolve({data:pageData,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
   };return q;
  },
- rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};return {data:name==="duk_receive_purchase_order"?{status:"partially_received",receipt_id:"receipt-ci-1"}:name==="duk_post_stock_transfer"?{success:true,duplicate:false,transfer_id:"transfer-ci-1"}:name==="duk_register_expiry_lot"?{success:true,duplicate:false,lot_id:"expiry-lot-ci-1"}:{stock_transaction_id:"stock-ci-1"},error:null};}
+ rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};return {data:name==="duk_receive_purchase_order"?{status:"partially_received",receipt_id:"receipt-ci-1"}:name==="duk_post_stock_transfer"?{success:true,duplicate:false,transfer_id:"transfer-ci-1"}:name==="duk_register_expiry_lot"?{success:true,duplicate:false,lot_id:"expiry-lot-ci-1"}:name==="duk_post_stock_count"?(window.__countConflict?{success:false,conflict:true,current_quantity:4,message:"Stock changed after this count was prepared."}:{success:true,duplicate:false,no_change:false,transaction_id:"count-stock-ci-1",current_quantity:5}):{stock_transaction_id:"stock-ci-1"},error:null};}
 })};
 `;
 
@@ -92,12 +92,33 @@ test("Android-sized physical stock count requires owner confirmation and posts o
  assert.ok(reads.some(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
  await page.locator("#countOwnerConfirm").check();
  await page.locator("#postCount").click();
- await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_post_stock_transaction"));
- const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_post_stock_transaction"));
+ await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_post_stock_count"));
+ const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_post_stock_count"));
  assert.equal(call.args.p_business_id,"22222222-2222-4222-8222-222222222222");
- assert.equal(call.args.p_transaction_type,"manual_adjustment");
- assert.equal(call.args.p_lines[0].quantity_delta,2);
+ assert.equal(call.args.p_product_id,"p-en");
+ assert.equal(call.args.p_location_id,"loc-1");
+ assert.equal(call.args.p_expected_quantity,3);
+ assert.equal(call.args.p_counted_quantity,5);
+ assert.match(call.args.p_idempotency_key,/^[0-9a-f-]{36}$/);
  assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_stock_balances"||x.table==="duk_stock_movements")),false);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+
+test("Android-sized stale physical count is rejected and asks the owner to recount",async()=>{
+ const page=await signedInPage(`window.__countConflict=true;`);
+ await page.waitForFunction(()=>document.querySelector("#countProduct").options.length>0&&document.querySelector("#countLocation").options.length>0);
+ await page.locator("#countProduct").selectOption("p-en");
+ await page.locator("#countLocation").selectOption("loc-1");
+ await page.locator("#countQuantity").fill("5");
+ await page.locator("#prepareCount").click();
+ await page.waitForFunction(()=>document.querySelector("#countPreview").textContent.includes("Variance: +2"));
+ await page.locator("#countOwnerConfirm").check();
+ await page.locator("#postCount").click();
+ await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_post_stock_count"));
+ await page.waitForFunction(()=>document.querySelector("#countStatus").textContent.includes("Stock changed after this count"));
+ assert.equal(await page.locator("#postCount").isVisible(),false);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
  await page.close();
 });
