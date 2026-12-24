@@ -160,3 +160,7 @@ GRANT EXECUTE ON FUNCTION public.create_urbanleads_buyer_request_otp(uuid,uuid,t
 GRANT EXECUTE ON FUNCTION public.verify_urbanleads_buyer_request_otp(uuid,uuid,text,text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.bind_urbanleads_buyer_request_otp_proof(uuid,uuid,text,text,timestamptz) TO service_role;
 GRANT EXECUTE ON FUNCTION public.consume_urbanleads_buyer_request_otp_proof(uuid,uuid,text) TO service_role;
+
+-- The legacy submission RPC must not remain a public bypass around OTP proof consumption.
+REVOKE ALL ON FUNCTION public.submit_urbanleads_buyer_request(jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.submit_urbanleads_buyer_request(jsonb) TO service_role;
