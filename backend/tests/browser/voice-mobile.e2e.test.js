@@ -383,7 +383,7 @@ test("Android-sized CSV import previews duplicates and requires owner approval b
  await page.close();
 });
 
-test("Android-sized multi-location transfer remains review-only and never posts a partial stock move",async()=>{
+test("Android-sized multi-location transfer stays unposted until the final atomic-post button is pressed",async()=>{
  const page=await signedInPage();
  await page.locator("#transferProduct").selectOption("p-en");
  await page.locator("#transferFrom").selectOption("loc-1");
@@ -394,7 +394,7 @@ test("Android-sized multi-location transfer remains review-only and never posts 
  assert.match(await page.locator("#transferPreview").innerText(),/Main Shop.*available 3/s);
  assert.match(await page.locator("#transferPreview").innerText(),/Warehouse/);
  await page.locator("#transferOwnerReview").check();
- assert.match(await page.locator("#transferStatus").innerText(),/not posted|No transaction was posted/i);
+ assert.match(await page.locator("#transferStatus").innerText(),/Owner approval recorded.*Press Approve & transfer stock to post the atomic transfer/i);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
