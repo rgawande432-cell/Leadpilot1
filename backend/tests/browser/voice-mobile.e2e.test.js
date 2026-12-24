@@ -51,6 +51,7 @@ window.supabase={createClient:()=>({
      {id:"receipt-event-1",purchase_order_id:"po-1",receipt_id:"receipt-ci-1",purchase_id:"purchase-ci-1",supplier_invoice_reference:"SUP-INV-001",occurred_at:"2026-12-24T10:03:00Z"}
     ],
     duk_sales_return_events:[{id:"sale-return-event-1",return_id:"return-ci-1",sale_id:"sale-ci-1",reason:"Customer returned damaged item",stock_transaction_id:"stock-return-ci-1",occurred_at:"2026-12-24T10:04:00Z"}],
+    duk_purchase_return_events:[{id:"purchase-return-event-22",return_id:"purchase-return-ci-22",purchase_id:"purchase-ci-22",reason:"Supplier sent damaged material",stock_transaction_id:"stock-return-ci-22",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-24T10:07:00Z"}],
     duk_supplier_tracking:[{supplier_id:"sup-1",supplier_name:"CI Supplier",posted_purchase_count:1,total_purchased:200,last_purchase_at:null,open_order_count:1,open_order_value:800,partially_received_order_count:1,received_order_count:0,last_received_at:null}],
     duk_expiry_lot_allocations:[{sale_id:"sale-ci-15",lot_code:"BATCH-15-A",expires_on:"2027-06-30",quantity:2,allocated_at:"2026-12-24T10:00:00Z"}],
     duk_stock_transfer_events:[{id:"transfer-event-20",transfer_id:"transfer-ci-20",source_location_id:"loc-source-20",destination_location_id:"loc-dest-20",source_transaction_id:"tx-out-20",destination_transaction_id:"tx-in-20",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-24T10:05:00Z"}],
@@ -597,6 +598,20 @@ test("Android-sized customer sales return audit is tenant-scoped and read-only",
  assert.ok(reads.length>0);
  assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
  assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_sales_return_events")),false);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+test("Android-sized supplier purchase return audit is tenant-scoped and read-only",async()=>{
+ const page=await signedInPage();
+ await page.waitForFunction(()=>document.querySelector("#purchaseReturnAuditResults").textContent.includes("Supplier sent damaged material"));
+ const text=await page.locator("#purchaseReturnAuditResults").innerText();
+ assert.match(text,/Supplier return purchase/);
+ assert.match(text,/Purchase purchase/);
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_purchase_return_events"));
+ assert.ok(reads.length>0);
+ assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_purchase_return_events")),false);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
  await page.close();
 });
