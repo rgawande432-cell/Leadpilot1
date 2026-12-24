@@ -267,7 +267,7 @@ begin
   end if;
 
   v_line_no := 0;
-  for v_line in select value from jsonb_array_elements(p_lines)
+  for v_line in select value from jsonb_array_elements(p_lines) order by (value ->> 'product_id')::uuid
   loop
     v_line_no := v_line_no + 1;
     v_product_id := (v_line ->> 'product_id')::uuid;
