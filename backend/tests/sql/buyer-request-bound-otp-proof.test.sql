@@ -49,3 +49,12 @@ BEGIN
   RESET ROLE;
  END LOOP;
 END $$;
+
+DO $$
+DECLARE v_id uuid:=gen_random_uuid();
+BEGIN
+ SET LOCAL ROLE service_role;
+ PERFORM public.create_urbanleads_buyer_request_draft(
+  v_id,jsonb_build_object('phone','+919000000003','category','cement'));
+ RESET ROLE;
+END $$;
