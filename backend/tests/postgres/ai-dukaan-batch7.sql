@@ -24,17 +24,10 @@ select count(*) > 0 as low_stock_visible \gset
 \endif
 
 -- Lot data is tenant-scoped and produces a deterministic expiry warning.
-insert into public.duk_expiry_lots(
- business_id,product_id,location_id,purchase_id,purchase_item_id,lot_code,
- received_quantity,remaining_quantity,expires_on
-)
-select '22222222-2222-4222-8222-222222222222',:'product_id',:'location_id',
- p.id,pi.id,'CI-EXPIRY-LOT-01',2,2,current_date+10
-from public.duk_purchases p
-join public.duk_purchase_items pi on pi.business_id=p.business_id and pi.purchase_id=p.id
-where p.business_id='22222222-2222-4222-8222-222222222222'
- and p.idempotency_key='ci-purchase-0001'
-order by pi.line_no limit 1;
+select public.duk_register_expiry_lot(
+ '22222222-2222-4222-8222-222222222222',:'product_id',:'location_id',
+ 'CI-EXPIRY-LOT-01',2,current_date+10,'Batch 7 expiry fixture'
+);
 
 select count(*)=1 as expiry_visible from public.duk_expiry_alerts
 where business_id='22222222-2222-4222-8222-222222222222' and lot_code='CI-EXPIRY-LOT-01' \gset
@@ -93,10 +86,14 @@ select public.duk_post_inventory_document(
  jsonb_build_array(jsonb_build_object('product_id',:'margin_product_id','quantity',4,'unit_cost',12.50)),
  :'supplier_id',null,null,'CI-B7-FEFO-RESTOCK',current_date,'FEFO test restock',true
 ) as fefo_purchase \gset
-insert into public.duk_expiry_lots(business_id,product_id,location_id,lot_code,received_quantity,remaining_quantity,expires_on)
-values
- ('22222222-2222-4222-8222-222222222222',:'margin_product_id',:'margin_location_id','FEFO-EARLY',2,2,current_date+5),
- ('22222222-2222-4222-8222-222222222222',:'margin_product_id',:'margin_location_id','FEFO-LATE',2,2,current_date+20);
+select public.duk_register_expiry_lot(
+ '22222222-2222-4222-8222-222222222222',:'margin_product_id',:'margin_location_id',
+ 'FEFO-EARLY',2,current_date+5,'FEFO early fixture'
+);
+select public.duk_register_expiry_lot(
+ '22222222-2222-4222-8222-222222222222',:'margin_product_id',:'margin_location_id',
+ 'FEFO-LATE',2,current_date+20,'FEFO late fixture'
+);
 select public.duk_post_inventory_document(
  '22222222-2222-4222-8222-222222222222','sale',:'margin_location_id',
  'ci-b7-fefo-sale',
