@@ -91,6 +91,8 @@ jobs:
         run: node --test supabase/functions/leadpilot-discovery-worker/raw-search-policy.test.js
       - name: Run source-health persistence policy tests
         run: node --test supabase/functions/leadpilot-discovery-worker/source-health-write-policy.test.js
+      - name: Run raw research deduplication policy tests
+        run: node --test supabase/functions/leadpilot-discovery-worker/raw-research-dedupe-policy.test.js
       - name: Type-check Edge Functions
         run: deno check supabase/functions/content-generation/index.ts supabase/functions/public-intent-search/index.ts supabase/functions/provider-status/index.ts supabase/functions/leadpilot-discovery-worker/index.ts supabase/functions/process-discovery-scan/index.ts supabase/functions/submit-lead/index.ts supabase/functions/buyer-request/index.ts supabase/functions/buyer-privacy-withdrawal/index.ts supabase/functions/buyer-privacy-operator/index.ts supabase/functions/buyer-privacy-revocation-worker/index.ts
 
