@@ -10,7 +10,7 @@ insert_match() {
       '22222222-2222-4222-8222-222222222222',
       'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
     )
-    ON CONFLICT(request_id,business_id) DO NOTHING;
+    ON CONFLICT DO NOTHING;
   "
 }
 insert_match > /tmp/duk-whatsapp-match-a.log &
