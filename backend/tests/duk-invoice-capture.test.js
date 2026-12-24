@@ -65,3 +65,23 @@ test("invoice capture UI is owner-review-only and includes camera and manual bar
  assert.match(html,/createWorker/);assert.match(html,/"eng"/);assert.match(html,/duk_product_barcodes/);
  assert.match(html,/No inventory transaction has been created/);
 });
+
+
+test("Batch 7 shop intelligence UI uses real report views and owner-scoped settings and lot entry",()=>{
+ const html=readFileSync(new URL("../../ai-dukaan-manager.html",import.meta.url),"utf8");
+ for(const id of ["stockIntelligence","intelligenceResults","lowStockMultiplier","expiryWarningDays","deadStockDays","saveAlertSettings","expiryProduct","expiryLocation","expiryLotCode","expiryQuantity","expiryDate","saveExpiryLot"])
+  assert.match(html,new RegExp('id="'+id+'"'));
+ for(const view of ["duk_low_stock_alerts","duk_expiry_alerts","duk_dead_stock_alerts","duk_demand_intelligence","duk_profit_summary"])
+  assert.ok(html.includes(view),"missing "+view);
+ assert.match(html,/gross_profit/);
+ assert.match(html,/Stock balance was not changed/);
+});
+
+test("Batch 7 migration implements FEFO, refuses insufficient tracked lots and protects historical costs",()=>{
+ const sql=readFileSync(new URL("../../supabase/migrations/20261224150000_ai_dukaan_stock_intelligence.sql",import.meta.url),"utf8");
+ assert.match(sql,/duk_consume_expiry_lots_fefo/);
+ assert.match(sql,/order by x\\.expires_on asc/);
+ assert.match(sql,/Insufficient non-expired lot quantity for FEFO sale/);
+ assert.match(sql,/Sale-time cost snapshots are immutable/);
+ assert.match(sql,/security_invoker=true/);
+});
