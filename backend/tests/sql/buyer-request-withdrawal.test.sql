@@ -118,6 +118,28 @@ BEGIN
  END IF;
 END $tests$;
 
+DO $withdrawal_acl$
+DECLARE v_fn text;
+ v_functions text[]:=ARRAY[
+  'public.create_urbanleads_buyer_withdrawal_challenge(uuid,uuid,text,text,text)',
+  'public.verify_urbanleads_buyer_withdrawal_challenge(uuid,uuid,text,text)',
+  'public.bind_urbanleads_buyer_withdrawal_proof(uuid,uuid,text,text,timestamp with time zone)',
+  'public.approve_urbanleads_buyer_withdrawal(uuid,text,text)',
+  'public.revoke_urbanleads_buyer_request_consent(uuid,text,text,text)',
+  'public.apply_urbanleads_buyer_withdrawal_approval(uuid)'
+ ];
+BEGIN
+ FOREACH v_fn IN ARRAY v_functions LOOP
+  IF has_function_privilege('anon',v_fn,'EXECUTE')
+    OR has_function_privilege('authenticated',v_fn,'EXECUTE') THEN
+   RAISE EXCEPTION 'Untrusted role can execute withdrawal RPC %',v_fn;
+  END IF;
+  IF NOT has_function_privilege('service_role',v_fn,'EXECUTE') THEN
+   RAISE EXCEPTION 'service_role cannot execute withdrawal RPC %',v_fn;
+  END IF;
+ END LOOP;
+END $withdrawal_acl$;
+
 DO $denial$
 BEGIN
  BEGIN
