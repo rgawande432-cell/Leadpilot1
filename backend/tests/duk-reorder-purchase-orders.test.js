@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 
 const migration=readFileSync(new URL("../../supabase/migrations/20261224160000_ai_dukaan_reorder_purchase_orders.sql",import.meta.url),"utf8");
+const receivingMigration=readFileSync(new URL("../../supabase/migrations/20261224170000_ai_dukaan_purchase_order_receiving.sql",import.meta.url),"utf8");
 const concurrency=readFileSync(new URL("postgres/concurrency.sh",import.meta.url),"utf8");
 const html=readFileSync(new URL("../../ai-dukaan-manager.html",import.meta.url),"utf8");
 
@@ -55,4 +56,35 @@ test("procurement UI exposes reorder, owner-confirmed PO actions and supplier tr
  assert.match(html,/duk_transition_purchase_order/);
  assert.match(html,/duk_supplier_tracking/);
  assert.match(html,/window\.confirm/);
+});
+
+test("PO receiving is owner-confirmed, tenant-scoped, idempotent and prevents over-receipt",()=>{
+ assert.match(receivingMigration,/create table public\\.duk_purchase_order_receipts/);
+ assert.match(receivingMigration,/supplier_invoice_reference/);
+ assert.match(receivingMigration,/unique\\(business_id,idempotency_key\\)/);
+ assert.match(receivingMigration,/p_owner_confirmed is distinct from true/);
+ assert.match(receivingMigration,/pg_advisory_xact_lock/);
+ assert.match(receivingMigration,/for update/);
+ assert.match(receivingMigration,/Over-receipt rejected/);
+ assert.match(receivingMigration,/duk_post_inventory_document/);
+ assert.match(receivingMigration,/partially_received/);
+ assert.match(receivingMigration,/v_status:='received'/);
+ assert.match(receivingMigration,/security_invoker=true/);
+ assert.match(receivingMigration,/revoke all on function public\\.duk_receive_purchase_order/);
+});
+test("PO receipt UI displays received quantities and requires invoice plus owner confirmation",()=>{
+ assert.match(html,/Receive selected quantities/);
+ assert.match(html,/Supplier invoice reference/);
+ assert.match(html,/duk_receive_purchase_order/);
+ assert.match(html,/p_owner_confirmed:true/);
+ assert.match(html,/data\\.status/);
+ assert.match(html,/retry key is retained/);
+ assert.match(html,/partially_received_order_count/);
+});
+test("concurrent receipt test covers the PO receipt RPC and ledger/balance reconciliation",()=>{
+ assert.match(concurrency,/ci-concurrent-receipt-po/);
+ assert.match(concurrency,/ci-concurrent-rec-/);
+ assert.match(concurrency,/duk_receive_purchase_order/);
+ assert.match(concurrency,/Concurrent PO receipt quantity/);
+ assert.match(concurrency,/stock ledger\\/balance mismatch/);
 });
