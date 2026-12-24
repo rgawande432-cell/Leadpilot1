@@ -53,6 +53,15 @@
 <p class="small">Expiry lot registration records batch traceability. It does not add stock; purchase posting remains the stock-ledger source of truth.</p>
  <div id="intelligenceResults" class="preview" aria-live="polite"></div>
 </section>
+<section class="card" id="procurement">
+ <span class="tag">Procurement & supplier tracking</span><h2>Reorder recommendations</h2>
+ <p class="small">Recommendations use posted sales, reorder levels, current stock and supplier lead time. Creating a PO does not change stock. Approval and dispatch require a separate owner confirmation.</p>
+ <button class="btn alt" id="refreshProcurement" type="button">Refresh procurement</button>
+ <p id="procurementStatus" class="status" role="status" aria-live="polite">Procurement loads after sign-in.</p>
+ <div id="reorderResults" class="preview"></div>
+ <h3>Purchase orders</h3><div id="purchaseOrderResults" class="preview"></div>
+ <h3>Supplier performance & open orders</h3><div id="supplierTrackingResults" class="preview"></div>
+</section>
 </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -105,6 +114,7 @@ $("saveAlertSettings").onclick=async()=>{
  const result=await db.from("duk_alert_settings").upsert(payload,{onConflict:"business_id"});
  if(result.error){status("intelligenceStatus","Settings not saved: "+result.error.message);return;}
  status("intelligenceStatus","Alert settings saved.");await loadStockIntelligence();
+ loadProcurement();
 };
 $("saveExpiryLot").onclick=async()=>{
  if(!business)return;
@@ -116,6 +126,63 @@ $("saveExpiryLot").onclick=async()=>{
  $("expiryLotCode").value="";$("expiryQuantity").value="";$("expiryDate").value="";
  status("intelligenceStatus","Expiry lot saved. Stock balance was not changed.");await loadStockIntelligence();
 };
+async function loadProcurement(){
+ if(!business)return;
+ status("procurementStatus","Loading reorder recommendations and supplier tracking…");
+ const [reorders,orders,suppliers]=await Promise.all([
+  db.from("duk_reorder_recommendations").select("*").eq("business_id",business.id).limit(100),
+  db.from("duk_purchase_orders").select("id,supplier_id,status,subtotal,expected_delivery_date,created_at").eq("business_id",business.id).order("created_at",{ascending:false}).limit(50),
+  db.from("duk_supplier_tracking").select("*").eq("business_id",business.id).order("supplier_name")
+ ]);
+ const failed=[reorders,orders,suppliers].find(x=>x.error);
+ if(failed){status("procurementStatus","Procurement unavailable: "+failed.error.message+" (Batch 8 migration must be applied to this test environment).");return;}
+ const rr=$("reorderResults");rr.replaceChildren();
+ for(const item of reorders.data||[]){
+  const row=document.createElement("div");row.className="field";
+  const label=document.createElement("p");
+  label.textContent=item.product_name+" · "+item.location_name+" · stock "+item.available_quantity+" "+item.base_unit+" · suggested "+item.suggested_quantity+" · supplier "+(item.supplier_name||"not mapped");
+  row.append(label);
+  const btn=document.createElement("button");btn.className="btn";btn.type="button";btn.textContent="Create draft purchase order";
+  btn.disabled=!item.supplier_id||Number(item.suggested_quantity)<=0;
+  btn.onclick=async()=>{
+   const qty=Number(item.suggested_quantity),cost=Number(item.last_cost??0);
+   if(!Number.isFinite(qty)||qty<=0||!Number.isFinite(cost)||cost<0){status("procurementStatus","A valid reorder quantity and supplier cost are required.");return;}
+   if(!window.confirm("Create a draft PO for "+qty+" "+item.base_unit+" of "+item.product_name+" from "+item.supplier_name+"? This will not change stock."))return;
+   btn.disabled=true;
+   const {data,error}=await db.rpc("duk_create_purchase_order",{p_business_id:business.id,p_supplier_id:item.supplier_id,p_location_id:item.location_id,p_idempotency_key:crypto.randomUUID(),p_lines:[{product_id:item.product_id,quantity:qty,unit_cost:cost}],p_expected_delivery_date:null,p_notes:"Created from reorder recommendation",p_owner_confirmed:true});
+   if(error){status("procurementStatus","PO was not created: "+error.message);btn.disabled=false;return;}
+   status("procurementStatus","Draft PO created. Stock has not changed. Review it below and approve separately.");
+   await loadProcurement();
+  };
+  row.append(btn);rr.append(row);
+ }
+ if(!(reorders.data||[]).length)rr.textContent="No reorder recommendations right now.";
+ const pr=$("purchaseOrderResults");pr.replaceChildren();
+ for(const po of orders.data||[]){
+  const row=document.createElement("div");row.className="field";
+  const p=document.createElement("p");p.textContent="PO "+po.id.slice(0,8)+" · "+po.status+" · ₹"+Number(po.subtotal).toFixed(2)+" · expected "+(po.expected_delivery_date||"not set");row.append(p);
+  if(po.status==="draft"||po.status==="approved"){
+   const action=document.createElement("button");action.className="btn alt";action.type="button";action.textContent=po.status==="draft"?"Approve PO":"Mark as sent";
+   action.onclick=async()=>{
+    const next=po.status==="draft"?"approve":"send";
+    if(!window.confirm("Owner confirmation: "+next+" this purchase order?"))return;
+    action.disabled=true;
+    const result=await db.rpc("duk_transition_purchase_order",{p_business_id:business.id,p_purchase_order_id:po.id,p_action:next,p_owner_confirmed:true});
+    if(result.error){status("procurementStatus","PO status not changed: "+result.error.message);action.disabled=false;return;}
+    status("procurementStatus","PO "+next+"d successfully.");await loadProcurement();
+   };row.append(action);
+  }
+  pr.append(row);
+ }
+ if(!(orders.data||[]).length)pr.textContent="No purchase orders yet.";
+ const sr=$("supplierTrackingResults");sr.replaceChildren();
+ for(const s of suppliers.data||[]){
+  const p=document.createElement("p");p.textContent=s.supplier_name+" · "+s.posted_purchase_count+" posted purchases · ₹"+Number(s.total_purchased).toFixed(2)+" purchased · "+s.open_order_count+" open orders · ₹"+Number(s.open_order_value).toFixed(2)+" open value · next delivery "+(s.next_expected_delivery||"not scheduled");sr.append(p);
+ }
+ if(!(suppliers.data||[]).length)sr.textContent="No supplier records.";
+ status("procurementStatus",(reorders.data||[]).length+" reorder recommendations · "+(orders.data||[]).length+" purchase orders · "+(suppliers.data||[]).length+" suppliers loaded.");
+}
+$("refreshProcurement").onclick=loadProcurement;
 async function loadWorkspace(){
  const {data:{user:u}}=await db.auth.getUser();user=u;
  if(!user){show("authCard");hide("assistant");return;}
