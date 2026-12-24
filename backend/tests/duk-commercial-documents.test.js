@@ -1,3 +1,4 @@
+  assert.match(batch4, /stock_transaction_business_fk/i);
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
