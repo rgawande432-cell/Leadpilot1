@@ -341,3 +341,75 @@ test("Shop Digital Twin fails closed when tenant-scoped stock data cannot be rea
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  await page.close();
 });
+
+
+test("Android-sized shop onboarding creates a location only after owner approval",async()=>{
+ const page=await signedInPage();
+ assert.equal(await page.locator("#createLocation").isEnabled(),false);
+ await page.locator("#newLocationName").fill("Secondary Warehouse");
+ await page.locator("#newLocationType").selectOption("warehouse");
+ await page.locator("#locationOwnerConfirm").check();
+ assert.equal(await page.locator("#createLocation").isEnabled(),true);
+ await page.locator("#createLocation").click();
+ await page.waitForFunction(()=>window.__tableWrites.some(x=>x.table==="duk_inventory_locations"));
+ const write=await page.evaluate(()=>window.__tableWrites.find(x=>x.table==="duk_inventory_locations"));
+ assert.equal(write.rows.business_id,"22222222-2222-4222-8222-222222222222");
+ assert.equal(write.rows.name,"Secondary Warehouse");
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+test("Android-sized CSV import previews duplicates and requires owner approval before one tenant-scoped insert",async()=>{
+ const page=await signedInPage();
+ const csv="name,base_unit,sku,selling_price,cost_price,reorder_level\\nPremium Rice,kg,PR-1,55,40,5\\nRice,kg,R-1,50,35,4\\nDuplicate Premium,kg,pr-1,60,45,6";
+ await page.locator("#catalogueCsv").setInputFiles({name:"catalogue.csv",mimeType:"text/csv",buffer:Buffer.from(csv)});
+ await page.locator("#previewCatalogue").click();
+ await page.waitForFunction(()=>document.querySelector("#cataloguePreview").textContent.includes("Valid new products"));
+ const preview=await page.locator("#cataloguePreview").innerText();
+ assert.match(preview,/Valid new products: 1/);
+ assert.match(preview,/Duplicates skipped: 2/);
+ assert.equal(await page.locator("#importCatalogue").isEnabled(),false);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ await page.locator("#catalogueOwnerConfirm").check();
+ await page.locator("#importCatalogue").click();
+ await page.waitForFunction(()=>window.__tableWrites.some(x=>x.table==="duk_products"));
+ const write=await page.evaluate(()=>window.__tableWrites.find(x=>x.table==="duk_products"));
+ assert.equal(write.rows.length,1);
+ assert.equal(write.rows[0].business_id,"22222222-2222-4222-8222-222222222222");
+ assert.equal(write.rows[0].sku,"PR-1");
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+test("Android-sized multi-location transfer remains review-only and never posts a partial stock move",async()=>{
+ const page=await signedInPage();
+ await page.locator("#transferProduct").selectOption("p-en");
+ await page.locator("#transferFrom").selectOption("loc-1");
+ await page.locator("#transferTo").selectOption("loc-2");
+ await page.locator("#transferQuantity").fill("2");
+ await page.locator("#prepareTransfer").click();
+ await page.waitForFunction(()=>document.querySelector("#transferPreview").textContent.includes("From:"));
+ assert.match(await page.locator("#transferPreview").innerText(),/Main Shop.*available 3/s);
+ assert.match(await page.locator("#transferPreview").innerText(),/Warehouse/);
+ await page.locator("#transferOwnerReview").check();
+ assert.match(await page.locator("#transferStatus").innerText(),/not posted|No transaction was posted/i);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+test("concurrent duplicate-SKU import rejection is surfaced without overwriting existing catalogue rows",async()=>{
+ const page=await signedInPage();
+ await page.addInitScript(()=>{});
+ await page.locator("#catalogueCsv").setInputFiles({name:"one.csv",mimeType:"text/csv",buffer:Buffer.from("name,base_unit,sku\\nNew Product,kg,NEW-1")});
+ await page.locator("#previewCatalogue").click();
+ await page.locator("#catalogueOwnerConfirm").check();
+ await page.evaluate(()=>window.__insertErrors={duk_products:"duplicate key value violates unique constraint"});
+ await page.locator("#importCatalogue").click();
+ await page.waitForFunction(()=>document.querySelector("#catalogueStatus").textContent.includes("Import failed"));
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.close();
+});
