@@ -160,7 +160,7 @@ grant all on public.duk_suppliers,public.duk_supplier_products,public.duk_purcha
 create or replace function public.duk_post_inventory_document(
  p_business_id uuid,p_document_type text,p_location_id uuid,p_idempotency_key text,p_lines jsonb,
  p_supplier_id uuid default null,p_reference_id uuid default null,p_reason text default null,
- p_invoice_number text default null,p_document_date date default current_date,p_notes text default ''
+ p_invoice_number text default null,p_document_date date default current_date,p_notes text default '',p_owner_confirmed boolean default false
 ) returns jsonb language plpgsql security definer
 set search_path=pg_catalog,public,auth
 as $fn$
@@ -171,6 +171,7 @@ declare
  v_stock_type text; v_original_qty numeric(14,3); v_returned_qty numeric(14,3); v_line_count integer; v_unique_products integer;
 begin
  if v_user is null then raise exception 'Authentication required' using errcode='42501'; end if;
+ if p_owner_confirmed is distinct from true then raise exception 'Explicit owner confirmation is required' using errcode='42501'; end if;
  if not exists(select 1 from public.businesses b where b.id=p_business_id and b.owner_user_id=v_user) then raise exception 'Business access denied' using errcode='42501'; end if;
  if p_document_type not in('purchase','sale','purchase_return','sale_return','adjustment') then raise exception 'Unsupported document type' using errcode='22023'; end if;
  if p_idempotency_key is null or length(p_idempotency_key) not between 8 and 128 then raise exception 'Invalid idempotency key' using errcode='22023'; end if;
