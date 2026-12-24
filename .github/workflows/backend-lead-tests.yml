@@ -99,7 +99,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch15-fefo-audit.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch16-atomic-count.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch17-po-status-audit.sql
-          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch18-po-receipt-audit.sql\n          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch19-sales-return-audit.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch18-po-receipt-audit.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch19-sales-return-audit.sql
       # Batch 9 security fixtures run only against this disposable CI PostgreSQL service.
       - name: Verify concurrent posting, returns and buyer draft duplicate serialization
         run: |
@@ -112,7 +113,8 @@ jobs:
           bash tests/postgres/duk-batch15-fefo-concurrency.sh
           bash tests/postgres/duk-batch16-atomic-count-concurrency.sh
           bash tests/postgres/duk-batch17-po-status-concurrency.sh
-          bash tests/postgres/duk-batch18-po-receipt-concurrency.sh\n          bash tests/postgres/duk-batch19-sales-return-concurrency.sh
+          bash tests/postgres/duk-batch18-po-receipt-concurrency.sh
+          bash tests/postgres/duk-batch19-sales-return-concurrency.sh
       - name: Install free Playwright browser test dependency
         run: npm install --no-save playwright@1.56.1
       - name: Install isolated Chromium browser
