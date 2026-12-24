@@ -38,7 +38,7 @@ const SUPABASE_URL="https://hbuttmjdlzqwxlqdkgca.supabase.co";
 const SUPABASE_KEY="sb_publishable_rHbGO86cBuo3tlGmtKl9DA_fRDlJl-N";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
-let user=null,business=null,products=[],draft=null,recognition=null;
+let user=null,business=null,products=[],draft=null,recognition=null,posting=false;
 const status=(id,msg)=>$(id).textContent=msg;
 const show=(id)=>$(id).classList.remove("hidden");
 const hide=(id)=>$(id).classList.add("hidden");
@@ -103,19 +103,21 @@ $("parse").onclick=renderDraft;
 $("ownerConfirm").onchange=()=>{$("post").disabled=!$("ownerConfirm").checked||!draft;};
 $("cancel").onclick=()=>{draft=null;$("ownerConfirm").checked=false;hide("preview");hide("confirmRow");hide("post");hide("cancel");status("workStatus","Draft cancelled. Stock was not changed.");};
 $("post").onclick=async()=>{
- if(!draft||!$("ownerConfirm").checked||!user||!business)return;
- $("post").disabled=true;status("workStatus","Posting confirmed transaction…");
- const {parsed,built,idempotencyKey}=draft;
- const {data:{user:current}}=await db.auth.getUser();
- if(!current||current.id!==user.id){status("workStatus","Session changed. Sign in again.");return;}
- const {data,error}=await db.rpc("duk_post_inventory_document",{
-  p_business_id:business.id,p_document_type:built.documentType,p_location_id:built.locationId,
-  p_idempotency_key:idempotencyKey,p_lines:built.lines,p_supplier_id:built.supplierId,
-  p_reference_id:built.referenceId,p_reason:built.reason,p_invoice_number:null,p_document_date:new Date().toISOString().slice(0,10),p_notes:"Voice command: "+parsed.transcript,p_owner_confirmed:true
- });
- if(error){status("workStatus","Stock was not updated: "+error.message);$("post").disabled=false;return;}
- status("workStatus","Stock transaction posted. Transaction ID: "+(data.stock_transaction_id||"recorded")+".");
- draft=null;hide("confirmRow");hide("post");hide("cancel");$("command").value="";$("ownerConfirm").checked=false;
+ if(posting||!draft||!$("ownerConfirm").checked||!user||!business)return;
+ posting=true;$("post").disabled=true;status("workStatus","Posting confirmed transaction…");
+ try{
+  const {parsed,built,idempotencyKey}=draft;
+  const {data:{user:current}}=await db.auth.getUser();
+  if(!current||current.id!==user.id){posting=false;status("workStatus","Session changed. Sign in again.");return;}
+  const {data,error}=await db.rpc("duk_post_inventory_document",{
+   p_business_id:business.id,p_document_type:built.documentType,p_location_id:built.locationId,
+   p_idempotency_key:idempotencyKey,p_lines:built.lines,p_supplier_id:built.supplierId,
+   p_reference_id:built.referenceId,p_reason:built.reason,p_invoice_number:null,p_document_date:new Date().toISOString().slice(0,10),p_notes:"Voice command: "+parsed.transcript,p_owner_confirmed:true
+  });
+  if(error){posting=false;status("workStatus","Stock was not updated: "+error.message);$("post").disabled=false;return;}
+  posting=false;status("workStatus","Stock transaction posted. Transaction ID: "+(data.stock_transaction_id||"recorded")+".");
+  draft=null;hide("confirmRow");hide("post");hide("cancel");$("command").value="";$("ownerConfirm").checked=false;
+ }catch(error){posting=false;status("workStatus","Stock was not updated: "+(error?.message||"Network request failed")+". Retry only after checking the transaction history.");$("post").disabled=false;}
 };
 $("listen").onclick=()=>{
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
