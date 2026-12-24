@@ -644,4 +644,21 @@ test("Android-sized stock adjustment audit history is tenant-scoped, immutable a
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
  await page.close();
 });
-\n\ntest("Android-sized low-stock alert acknowledgement is owner-scoped, idempotent and read-only in the browser",async()=>{\n const page=await signedInPage();\n await page.waitForFunction(()=>document.querySelector("#intelligenceResults").textContent.includes("Acknowledge alert"));\n const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_low_stock_acknowledgements"));\n assert.ok(reads.length>0);\n assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));\n await page.getByRole("button",{name:"Acknowledge alert"}).click();\n await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_acknowledge_low_stock_alert"));\n const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_acknowledge_low_stock_alert"));\n assert.deepEqual(call.args,{p_business_id:"22222222-2222-4222-8222-222222222222",p_product_id:"p-en",p_location_id:"loc-1",p_note:""});\n await page.waitForFunction(()=>document.querySelector("#intelligenceResults").textContent.includes("Acknowledged for this stock snapshot."));\n assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_low_stock_acknowledgements")),false);\n assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);\n assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);\n await page.close();\n});\n
+
+
+test("Android-sized low-stock alert acknowledgement is owner-scoped, idempotent and read-only in the browser",async()=>{
+ const page=await signedInPage();
+ await page.waitForFunction(()=>document.querySelector("#intelligenceResults").textContent.includes("Acknowledge alert"));
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_low_stock_acknowledgements"));
+ assert.ok(reads.length>0);
+ assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ await page.getByRole("button",{name:"Acknowledge alert"}).click();
+ await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_acknowledge_low_stock_alert"));
+ const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_acknowledge_low_stock_alert"));
+ assert.deepEqual(call.args,{p_business_id:"22222222-2222-4222-8222-222222222222",p_product_id:"p-en",p_location_id:"loc-1",p_note:""});
+ await page.waitForFunction(()=>document.querySelector("#intelligenceResults").textContent.includes("Acknowledged for this stock snapshot."));
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_low_stock_acknowledgements")),false);
+ assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
