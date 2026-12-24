@@ -4,7 +4,7 @@ import { scoreBuyerRequest } from "./scoring.ts";
 import { createBuyerRequestDedupeKey } from "./identity.ts";
 import { hasExplicitBuyerRequestConsent } from "./consent.ts";
 import { hasMeaningfulBuyerCategory } from "./validation.ts";
-import { configuredProvider, generateOtp, hmac, issueProof, normalizeContact, sha256, verifyProof, type OtpChannel } from "./otp.ts";
+import { configuredProvider, generateOtp, hmac, isOtpProviderConfigured, issueProof, normalizeContact, sha256, verifyProof, type OtpChannel } from "./otp.ts";
 
 const allowedOrigins = new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"]);
 const isAllowedOrigin = (origin: string | null) => {
@@ -70,7 +70,9 @@ async function startOtp(req: Request, db: ReturnType<typeof getDb>, body: Record
   const destination = normalizeContact(channel, { phone: data.phone, email: data.email });
   const channelHash = await sha256(channel === 'phone' ? destination.replace(/\\D/g, '') : destination.toLowerCase());
   const secret = getOtpSecret();
-  const provider = configuredProvider((key) => Deno.env.get(key));
+  const env = (key: string) => Deno.env.get(key);
+  if (!isOtpProviderConfigured(env)) return respond(req, 503, { success: false, error: "Verification delivery is unavailable. No request was submitted." });
+  const provider = configuredProvider(env);
   const draftId = crypto.randomUUID();
   const challengeId = crypto.randomUUID();
   const contactHash = await sha256(data.phoneDigits || data.email);
