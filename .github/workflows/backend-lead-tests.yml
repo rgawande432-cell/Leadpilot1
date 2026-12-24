@@ -83,6 +83,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch11.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch12-transfers.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch14-expiry-security.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch15-stock-count.sql
       # Batch 9 security fixtures run only against this disposable CI PostgreSQL service.
       - name: Verify concurrent posting, returns and buyer draft duplicate serialization
         run: |
@@ -91,6 +92,7 @@ jobs:
           bash tests/postgres/duk-batch11-concurrency.sh
           bash tests/postgres/duk-batch12-transfer-concurrency.sh
           bash tests/postgres/duk-batch14-expiry-concurrency.sh
+          bash tests/postgres/duk-batch15-stock-count-concurrency.sh
       - name: Install free Playwright browser test dependency
         run: npm install --no-save playwright@1.56.1
       - name: Install isolated Chromium browser
