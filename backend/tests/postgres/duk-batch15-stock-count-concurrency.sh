@@ -3,7 +3,16 @@ set -euo pipefail
 shop='22222222-2222-4222-8222-222222222222'
 product_id="$(psql -v ON_ERROR_STOP=1 -Atqc "insert into public.duk_products(business_id,name,sku,base_unit) values ('$shop','Batch 15 concurrent count','B15-CONC-SKU','piece') returning id")"
 location_id="$(psql -v ON_ERROR_STOP=1 -Atqc "insert into public.duk_inventory_locations(business_id,name,location_type) values ('$shop','Batch 15 concurrent count location','shop') returning id")"
-psql -v ON_ERROR_STOP=1 -Atqc "set role authenticated; select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false); select public.duk_post_stock_transaction('$shop','$location_id','B15-CONC-SEED','purchase',jsonb_build_array(jsonb_build_object('product_id','$product_id','quantity_delta',50)))" >/dev/null
+seed="$(psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select public.duk_post_stock_transaction(
+ '$shop'::uuid,'$location_id'::uuid,'B15-CONC-SEED-0001','purchase',
+ jsonb_build_array(jsonb_build_object('product_id','$product_id'::uuid,'quantity_delta',50))
+);
+SQL
+)"
+grep -q '"success": true' <<<"$seed" || { echo "Batch 15 stock-count seed transaction was not authenticated" >&2; exit 1; }
 tmp_dir="$(mktemp -d)"; trap 'rm -rf "$tmp_dir"' EXIT
 pids=()
 for i in $(seq 1 12); do
