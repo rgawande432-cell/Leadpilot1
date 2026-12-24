@@ -38,3 +38,30 @@ test("invoice normalization strips control characters and preserves readable lin
  const result=normalizeInvoiceText("  Bill\u0000 No: B-2  \n Rice  3 kg ");
  assert.equal(result.ok,true);assert.match(result.text,/Bill No: B-2/);assert.equal(result.lines.length,2);
 });
+
+
+test("native barcode detector absence fails closed for typed-entry fallback",async()=>{
+ await assert.rejects(()=>scanBarcode({video:{}}),/barcode_detector_unavailable/);
+});
+
+test("aborted barcode scan does not call detector",async()=>{
+ let called=false;
+ await assert.rejects(()=>scanBarcode({video:{},signal:{aborted:true},detectorFactory:()=>({detect:async()=>{called=true;return[];}})}),/scan_aborted/);
+ assert.equal(called,false);
+});
+
+test("OCR provider failures are returned as errors and never mark a draft safe",async()=>{
+ await assert.rejects(()=>recognizeInvoiceImage({type:"image/png"},{recognizeText:async()=>{throw new Error("decode failed");}}),/decode failed/);
+ const parsed=parseInvoiceDraft("Rice 1 kg 10");
+ assert.equal(parsed.safeToPost,false);assert.equal(parsed.requiresOwnerReview,true);
+});
+
+test("invoice capture UI is owner-review-only and includes camera and manual barcode paths",()=>{
+ const {readFileSync}=await import("node:fs");
+ const html=readFileSync(new URL("../../ai-dukaan-manager.html",import.meta.url),"utf8");
+ assert.match(html,/id="invoiceImage"/);assert.match(html,/id="runOcr"/);
+ assert.match(html,/id="invoiceOwnerConfirm"/);assert.match(html,/id="startBarcode"/);
+ assert.match(html,/id="manualBarcode"/);assert.match(html,/id="lookupBarcode"/);
+ assert.match(html,/createWorker\\("eng"\\)/);assert.match(html,/duk_product_barcodes/);
+ assert.match(html,/No inventory transaction has been created/);
+});
