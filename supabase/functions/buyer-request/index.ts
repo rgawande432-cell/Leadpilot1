@@ -94,10 +94,14 @@ async function startOtp(req: Request, db: ReturnType<typeof getDb>, body: Record
     p_id: challengeId, p_draft_id: draftId, p_channel_kind: channel,
     p_channel_hash: channelHash, p_code_hash: codeHash,
   });
-  if (challenge.error) return respond(req, challenge.error.message?.includes("rate limit") ? 429 : 400, { success: false, error: "Unable to start verification. Please try later." });
+  if (challenge.error) {
+    await db.from("urbanleads_buyer_request_drafts").delete().eq("id", draftId);
+    return respond(req, challenge.error.message?.includes("rate limit") ? 429 : 400, { success: false, error: "Unable to start verification. Please try later." });
+  }
   try {
     await provider.send({ channel, destination, code, expiresInSeconds: 600 });
   } catch {
+    await db.from("urbanleads_buyer_request_drafts").delete().eq("id", draftId);
     return respond(req, 503, { success: false, error: "Verification delivery is unavailable. No request was submitted." });
   }
   return respond(req, 200, { success: true, draft_id: draftId, challenge_id: challengeId, message: "A verification code was sent to the contact supplied with this request." });
