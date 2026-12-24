@@ -310,5 +310,60 @@ if [[ "$fefo_sales" != "16.000" && "$fefo_sales" != "16" ]] ||
  exit 1
 fi
 
+# Two competing receipts for the same PO line must serialize on the PO row.
+# Each attempts to receive 6 of 10; exactly one may commit, and stock/PO totals must reconcile.
+receipt_po="$(psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select public.duk_create_purchase_order(
+ '22222222-2222-4222-8222-222222222222','$supplier_id'::uuid,'$location_id'::uuid,
+ 'ci-concurrent-receipt-po',jsonb_build_array(jsonb_build_object('product_id','$product_id'::uuid,'quantity',10,'unit_cost',100)),
+ current_date+5,'concurrent receipt fixture',true
+)->>'purchase_order_id';
+SQL
+)"
+psql -X -v ON_ERROR_STOP=1 -q <<SQL
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select public.duk_transition_purchase_order('22222222-2222-4222-8222-222222222222','$receipt_po'::uuid,'approve',true);
+select public.duk_transition_purchase_order('22222222-2222-4222-8222-222222222222','$receipt_po'::uuid,'send',true);
+SQL
+receipt_item="$(psql -X -At -c "select id from public.duk_purchase_order_items where business_id='22222222-2222-4222-8222-222222222222' and purchase_order_id='$receipt_po'::uuid")"
+run_receipt_race() {
+ local n="$1"
+ psql -X -v ON_ERROR_STOP=1 -Atq >"$tmpdir/receipt-$n.log" 2>&1 <<SQL
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select public.duk_receive_purchase_order(
+ '22222222-2222-4222-8222-222222222222','$receipt_po'::uuid,'ci-concurrent-rec-$n','CI-REC-$n',
+ jsonb_build_array(jsonb_build_object('purchase_order_item_id','$receipt_item'::uuid,'quantity_received',6)),
+ current_date,'concurrent receipt race',true
+);
+SQL
+}
+run_receipt_race 1 & receipt_pid_a=$!
+run_receipt_race 2 & receipt_pid_b=$!
+if wait "$receipt_pid_a"; then receipt_status_a=0; else receipt_status_a=$?; fi
+if wait "$receipt_pid_b"; then receipt_status_b=0; else receipt_status_b=$?; fi
+if ! { [[ "$receipt_status_a" -eq 0 && "$receipt_status_b" -ne 0 ]] || [[ "$receipt_status_a" -ne 0 && "$receipt_status_b" -eq 0 ]]; }; then
+ echo "Expected exactly one concurrent over-cap receipt to commit" >&2
+ cat "$tmpdir/receipt-1.log" "$tmpdir/receipt-2.log" >&2
+ exit 1
+fi
+receipt_received="$(psql -X -At -c "select received_quantity from public.duk_purchase_order_items where business_id='22222222-2222-4222-8222-222222222222' and id='$receipt_item'::uuid")"
+receipt_stock="$(psql -X -At -c "select quantity from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id='$product_id'::uuid and location_id='$location_id'::uuid")"
+receipt_movements="$(psql -X -At -c "select coalesce(sum(quantity_delta),0) from public.duk_stock_movements where business_id='22222222-2222-4222-8222-222222222222' and product_id='$product_id'::uuid and location_id='$location_id'::uuid")"
+receipt_count="$(psql -X -At -c "select count(*) from public.duk_purchase_order_receipts where business_id='22222222-2222-4222-8222-222222222222' and purchase_order_id='$receipt_po'::uuid")"
+if [[ "$receipt_received" != "6.000" && "$receipt_received" != "6" ]] || [[ "$receipt_count" != "1" ]]; then
+ echo "Concurrent PO receipt quantity/idempotency invariant failed: received=$receipt_received receipts=$receipt_count" >&2
+ cat "$tmpdir/receipt-1.log" "$tmpdir/receipt-2.log" >&2
+ exit 1
+fi
+expected_receipt_stock="$(psql -X -At -c "select quantity from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id='$product_id'::uuid and location_id='$location_id'::uuid")"
+if [[ "$receipt_stock" != "$receipt_movements" ]]; then
+ echo "Concurrent PO receipt stock ledger/balance mismatch: balance=$receipt_stock ledger=$receipt_movements" >&2
+ exit 1
+fi
+
 echo "PostgreSQL concurrency checks passed: baseline return/sale serialization, one duplicate posting, 12-way sales (10 accepted/2 rejected), 12-way purchase returns (10 accepted/2 rejected), and ledger/balance reconciliation."
 
