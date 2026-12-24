@@ -328,7 +328,7 @@ test("Android-sized Shop Digital Twin is read-only, tenant-filtered and renders 
  assert.deepEqual(balanceQuery.range,[0,499],"inventory balances must be fetched in deterministic pages");
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  await page.locator("#refreshShopTwin").click();
- await page.waitForFunction(()=>document.querySelector("#shopTwinStatus").textContent.includes("Read-only snapshot refreshed"));
+ await page.waitForFunction(()=>document.querySelector("#shopTwinStatus").textContent.includes("Complete read-only snapshot refreshed"));
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  const dimensions=await page.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
  assert.equal(dimensions.width,393);assert.equal(dimensions.scrollWidth,393);
