@@ -60,11 +60,12 @@ window.supabase={createClient:()=>({
     duk_sale_event_items:[{id:"sale-line-event-24",sale_id:"sale-ci-23",line_no:1,product_id:"p-en",quantity:1,unit_price:125,line_total:125}],
     duk_sale_event_headers:[{id:"sale-header-event-25",sale_id:"sale-ci-23",location_id:"loc-1",invoice_number:"INV-CI-25",document_date:"2026-12-25",subtotal:125,captured_at:"2026-12-25T10:08:00Z"}],
     duk_sales:[{id:"sale-ci-23",invoice_number:"INV-CI-25",document_date:"2026-12-25",subtotal:125,stock_transaction_id:"tx-sale-23"}],
-    duk_sale_payment_events:[{id:"payment-ci-26",sale_id:"sale-ci-23",amount:25,payment_method:"upi",reference:"UPI-CI-26",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-25T10:09:00Z"}]
+    duk_sale_payment_events:[{id:"payment-ci-26",sale_id:"sale-ci-23",amount:25,payment_method:"upi",reference:"UPI-CI-26",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-25T10:09:00Z"}],
+    duk_sale_payment_refund_events:[{id:"refund-ci-27",payment_id:"payment-ci-26",sale_id:"sale-ci-23",amount:5,reason:"Customer returned one item",reference:"REFUND-CI-27",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-25T10:10:00Z"}]
    }[table]||[];if(table==="duk_stock_balances"&&window.__largeBalanceCount)data=Array.from({length:window.__largeBalanceCount},(_,i)=>({product_id:"p-en",location_id:"loc-1",quantity:1,updated_at:"2026-12-24T10:00:00Z"}));const pageData=Array.isArray(data)&&q.rangeBounds?data.slice(q.rangeBounds[0],q.rangeBounds[1]+1):data;return Promise.resolve({data:pageData,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
   };return q;
  },
- rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};if(name==="duk_acknowledge_low_stock_alert"){window.__acknowledged=true;return {data:{success:true,duplicate:false,acknowledgement_id:"ack-22"},error:null};}if(name==="duk_record_sale_payment")return {data:{success:true,duplicate:false,payment_id:"payment-ci-26-new",paid_total:50,remaining:75},error:null};return {data:name==="duk_receive_purchase_order"?{status:"partially_received",receipt_id:"receipt-ci-1"}:name==="duk_post_stock_transfer"?{success:true,duplicate:false,transfer_id:"transfer-ci-1"}:name==="duk_register_expiry_lot"?{success:true,duplicate:false,lot_id:"expiry-lot-ci-1"}:name==="duk_post_stock_count"?(window.__countConflict?{success:false,conflict:true,current_quantity:4,message:"Stock changed after this count was prepared."}:{success:true,duplicate:false,no_change:false,transaction_id:"count-stock-ci-1",current_quantity:5}):{stock_transaction_id:"stock-ci-1"},error:null};}
+ rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};if(name==="duk_acknowledge_low_stock_alert"){window.__acknowledged=true;return {data:{success:true,duplicate:false,acknowledgement_id:"ack-22"},error:null};}if(name==="duk_record_sale_payment")return {data:{success:true,duplicate:false,payment_id:"payment-ci-26-new",paid_total:50,remaining:75},error:null};if(name==="duk_record_sale_payment_refund")return {data:{success:true,duplicate:false,refund_id:"refund-ci-27-new",refunded_total:10,remaining:15},error:null};return {data:name==="duk_receive_purchase_order"?{status:"partially_received",receipt_id:"receipt-ci-1"}:name==="duk_post_stock_transfer"?{success:true,duplicate:false,transfer_id:"transfer-ci-1"}:name==="duk_register_expiry_lot"?{success:true,duplicate:false,lot_id:"expiry-lot-ci-1"}:name==="duk_post_stock_count"?(window.__countConflict?{success:false,conflict:true,current_quantity:4,message:"Stock changed after this count was prepared."}:{success:true,duplicate:false,no_change:false,transaction_id:"count-stock-ci-1",current_quantity:5}):{stock_transaction_id:"stock-ci-1"},error:null};}
 })};
 `;
 
@@ -714,6 +715,32 @@ test("Android-sized customer sale payment ledger is tenant-scoped, read-only in 
  assert.deepEqual(call.args,{p_business_id:"22222222-2222-4222-8222-222222222222",p_sale_id:"sale-ci-23",p_amount:25,p_payment_method:"upi",p_idempotency_key:call.args.p_idempotency_key,p_reference:"UPI-NEW-CI-26",p_owner_confirmed:true});
  assert.ok(call.args.p_idempotency_key.length>=8);
  assert.match(await page.locator("#paymentStatus").innerText(),/Payment recorded/);
+ assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+test("Android-sized customer payment refund ledger is tenant-scoped, immutable in history and owner-confirmed",async()=>{
+ const page=await signedInPage();
+ await page.waitForFunction(()=>document.querySelector("#refundResults").textContent.includes("REFUND-CI-27"));
+ assert.match(await page.locator("#refundResults").innerText(),/Refund ₹5\.00 · Customer returned one item · REFUND-CI-27/);
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_sale_payment_refund_events"));
+ assert.ok(reads.length>0);
+ assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_sale_payment_refund_events")),false);
+ await page.locator("#refundPayment").selectOption("payment-ci-26");
+ await page.locator("#refundAmount").fill("5");
+ await page.locator("#refundReason").fill("Customer returned item");
+ await page.locator("#refundReference").fill("REFUND-NEW-CI-27");
+ assert.equal(await page.locator("#recordSaleRefund").isDisabled(),true);
+ await page.locator("#refundOwnerConfirm").check();
+ assert.equal(await page.locator("#recordSaleRefund").isDisabled(),false);
+ await page.locator("#recordSaleRefund").click();
+ await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_record_sale_payment_refund"));
+ const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_record_sale_payment_refund"));
+ assert.deepEqual({...call.args,p_idempotency_key:"stable-test-key"},{p_business_id:"22222222-2222-4222-8222-222222222222",p_payment_id:"payment-ci-26",p_amount:5,p_reason:"Customer returned item",p_idempotency_key:"stable-test-key",p_reference:"REFUND-NEW-CI-27",p_owner_confirmed:true});
+ assert.ok(call.args.p_idempotency_key.length>=8);
+ assert.match(await page.locator("#refundStatus").innerText(),/Refund recorded/);
  assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
  await page.close();
