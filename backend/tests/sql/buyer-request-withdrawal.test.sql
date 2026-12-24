@@ -103,3 +103,37 @@ BEGIN
  END;
  RESET ROLE;
 END $denial$;
+
+DO $rate_limit$
+DECLARE v_id uuid; i integer; j integer; v_status text;
+BEGIN
+ FOR i IN 1..3 LOOP
+  v_id:=gen_random_uuid();
+  PERFORM public.create_urbanleads_buyer_withdrawal_challenge(
+   '20000000-0000-0000-0000-000000000001',v_id,'phone',repeat('a',64),repeat('a',64));
+  IF i=1 THEN
+   FOR j IN 1..4 LOOP
+    v_status:=public.verify_urbanleads_buyer_withdrawal_challenge(
+     v_id,'20000000-0000-0000-0000-000000000001',repeat('a',64),repeat('b',64));
+    IF v_status<>'invalid' THEN RAISE EXCEPTION 'Wrong withdrawal OTP attempt % returned %',j,v_status; END IF;
+   END LOOP;
+   v_status:=public.verify_urbanleads_buyer_withdrawal_challenge(
+    v_id,'20000000-0000-0000-0000-000000000001',repeat('a',64),repeat('b',64));
+   IF v_status<>'locked' THEN RAISE EXCEPTION 'Fifth wrong withdrawal OTP attempt did not lock'; END IF;
+  END IF;
+ END LOOP;
+ BEGIN
+  PERFORM public.create_urbanleads_buyer_withdrawal_challenge(
+   '20000000-0000-0000-0000-000000000001',gen_random_uuid(),'phone',repeat('a',64),repeat('a',64));
+  RAISE EXCEPTION 'Withdrawal issuance rate limit allowed a fourth challenge';
+ EXCEPTION WHEN OTHERS THEN
+  IF SQLERRM='Withdrawal issuance rate limit allowed a fourth challenge' THEN RAISE; END IF;
+ END;
+END $rate_limit$;
+
+DO $service_role$
+BEGIN
+ SET LOCAL ROLE service_role;
+ PERFORM public.apply_urbanleads_buyer_withdrawal_approval(gen_random_uuid());
+ RESET ROLE;
+END $service_role$;
