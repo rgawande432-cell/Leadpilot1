@@ -415,7 +415,7 @@ $("postTransfer").onclick=async()=>{
   });
   if(error)throw error;
   if(!data?.success)throw new Error("Transfer was not confirmed by the database.");
-  pendingTransferDraft=null;$("transferOwnerReview").checked=false;$("transferOwnerReview").disabled=true;
+  pendingTransferDraft=null;$("transferOwnerReview").checked=false;$("transferOwnerReview").disabled=false;
   $("transferPreview").textContent="Transfer "+(data.duplicate?"already posted (safe retry).":"posted successfully.")+" Both source and destination ledger entries were committed together.";
   status("transferStatus","Stock transfer confirmed. Refreshing location balances…");
   await loadWorkspace();status("transferStatus","Transfer complete. Source and destination balances have been refreshed.");
