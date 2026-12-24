@@ -27,6 +27,8 @@ test("stock ledger is append-only and stock balances cannot go negative", () => 
   assert.match(sql, /create trigger duk_stock_transactions_immutable[\s\S]*before update or delete/i);
   assert.match(sql, /check \(quantity >= 0\)/i);
   assert.match(sql, /negative stock is blocked/i);
+  assert.match(sql, /transaction type requires a positive quantity delta/i);
+  assert.match(sql, /transaction type requires a negative quantity delta/i);
 });
 
 test("stock posting is owner-checked, transactional and idempotent", () => {

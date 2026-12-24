@@ -66,9 +66,10 @@ create table if not exists public.duk_inventory_locations (
   is_active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (business_id, id),
-  unique (business_id, lower(trim(name)))
+  unique (business_id, id)
 );
+create unique index if not exists duk_inventory_locations_business_name_uq
+  on public.duk_inventory_locations(business_id, lower(trim(name)));
 
 create table if not exists public.duk_stock_transactions (
   id uuid primary key default gen_random_uuid(),
@@ -211,7 +212,7 @@ begin
   if p_idempotency_key is null or length(p_idempotency_key) not between 8 and 128 then
     raise exception 'Invalid idempotency key' using errcode = '22023';
   end if;
-  if p_transaction_type not in (
+  if p_transaction_type is null or p_transaction_type not in (
     'purchase','sale','sale_return','purchase_return','damage','expiry',
     'manual_adjustment','transfer_in','transfer_out'
   ) then
@@ -274,6 +275,12 @@ begin
 
     if v_delta is null or v_delta = 0 then
       raise exception 'Quantity delta must be non-zero' using errcode = '22023';
+    end if;
+    if p_transaction_type in ('purchase','sale_return','transfer_in') and v_delta < 0 then
+      raise exception 'This transaction type requires a positive quantity delta' using errcode = '22023';
+    end if;
+    if p_transaction_type in ('sale','purchase_return','damage','expiry','transfer_out') and v_delta > 0 then
+      raise exception 'This transaction type requires a negative quantity delta' using errcode = '22023';
     end if;
     if not exists (
       select 1 from public.duk_products p
