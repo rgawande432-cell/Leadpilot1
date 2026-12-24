@@ -1,9 +1,10 @@
 const clean=value=>String(value??"").normalize("NFKC").replace(/[\u0000-\u001f]/g," ").replace(/\s+/g," ").trim();
 const number=value=>{const n=Number(String(value??"").replace(/[,₹]/g,"").trim());return Number.isFinite(n)&&n>=0?n:null;};
 export function normalizeInvoiceText(raw){
- const text=clean(raw);
+ const source=String(raw??"").replace(/\u0000/g," ");
+ const lines=source.split(/\r?\n/).map(clean).filter(Boolean);
+ const text=clean(source);
  if(!text)return {ok:false,error:"empty_text",lines:[]};
- const lines=String(raw).split(/\r?\n/).map(clean).filter(Boolean);
  return {ok:true,text,lines};
 }
 export function parseInvoiceDraft(rawText,{products=[],barcode=null}={}){
@@ -25,10 +26,11 @@ export function parseInvoiceDraft(rawText,{products=[],barcode=null}={}){
  }
  return {ok:true,invoiceNumber,date,barcode:barcode?clean(barcode):null,items,sourceText:text,requiresOwnerReview:true,safeToPost:false,notice:"OCR output is untrusted draft data. Verify supplier, product, quantity, unit, price and tax before any stock posting."};
 }
-export async function scanBarcode({video,detectorFactory=()=>new BarcodeDetector(),signal}={}){
+export async function scanBarcode({video,detectorFactory,signal}={}){
  if(!video)throw new Error("video_element_required");
- if(typeof detectorFactory!=="function")throw new Error("barcode_detector_unavailable");
- const detector=detectorFactory();
+ const factory=detectorFactory??(typeof globalThis.BarcodeDetector==="function"?()=>new globalThis.BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","code_39","qr_code"]}):null);
+ if(typeof factory!=="function")throw new Error("barcode_detector_unavailable");
+ const detector=factory();
  if(!detector||typeof detector.detect!=="function")throw new Error("barcode_detector_unavailable");
  if(signal?.aborted)throw new Error("scan_aborted");
  const codes=await detector.detect(video);
