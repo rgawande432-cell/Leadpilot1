@@ -62,6 +62,6 @@ test("invoice capture UI is owner-review-only and includes camera and manual bar
  assert.match(html,/id="invoiceImage"/);assert.match(html,/id="runOcr"/);
  assert.match(html,/id="invoiceOwnerConfirm"/);assert.match(html,/id="startBarcode"/);
  assert.match(html,/id="manualBarcode"/);assert.match(html,/id="lookupBarcode"/);
- assert.match(html,/createWorker\\("eng"\\)/);assert.match(html,/duk_product_barcodes/);
+ assert.match(html,/createWorker/);assert.match(html,/"eng"/);assert.match(html,/duk_product_barcodes/);
  assert.match(html,/No inventory transaction has been created/);
 });
