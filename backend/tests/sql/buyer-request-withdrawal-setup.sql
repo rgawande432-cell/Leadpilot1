@@ -138,14 +138,18 @@ $function$;
 CREATE OR REPLACE FUNCTION public.match_pending_urbanleads_buyer_requests(p_batch_size integer DEFAULT 50)
 RETURNS jsonb LANGUAGE plpgsql SET search_path TO 'public'
 AS $function$
-DECLARE
-  v_count integer;
+DECLARE v_request record; v_count integer:=0;
 BEGIN
-  SELECT count(*)::integer INTO v_count
-  FROM public.urbanleads_buyer_requests r
-  WHERE r.consent_at IS NOT NULL
-    AND r.consent_text IS NOT NULL
-    AND r.matched_business_count < 5;
-  RETURN jsonb_build_object('eligible_requests', v_count);
+ FOR v_request IN
+  SELECT r.id FROM public.urbanleads_buyer_requests r
+  WHERE r.consent_at IS NOT NULL AND r.consent_text IS NOT NULL
+    AND r.matched_business_count<5
+  ORDER BY r.created_at,r.id
+  LIMIT greatest(1,least(coalesce(p_batch_size,50),500))
+  FOR UPDATE SKIP LOCKED
+ LOOP
+  v_count:=v_count+1;
+ END LOOP;
+ RETURN jsonb_build_object('eligible_requests',v_count);
 END
 $function$;
