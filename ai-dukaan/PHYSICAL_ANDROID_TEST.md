@@ -28,6 +28,11 @@ This checklist is for a real Android phone. The CI Playwright suite uses Android
 11. Restore connectivity. Reconcile the transaction ledger and balance before retrying; use the same draft only after confirming the first request did not commit.
 12. Rotate the device and test portrait/landscape. Confirm controls remain reachable, no horizontal scrolling, and text remains readable.
 13. Repeat using TalkBack. Confirm labels, confirmation wording, status updates and errors are announced.
+14. Open Shop Digital Twin and confirm product, supplier, location and stock rows belong only to the signed-in test shop.
+15. Refresh the Shop Digital Twin several times. Confirm stock balances and the immutable ledger remain unchanged and no stock-posting RPC is called.
+16. Confirm low-stock labels agree with the test shop's reorder levels; compare displayed stock quantities with the inventory balance screen.
+17. Confirm recent ledger entries show the correct product, location, movement type and signed quantity; check that an unavailable stock query displays an error instead of fabricated zero stock.
+18. Test with a long product name, Marathi text and a large catalogue. Confirm the snapshot remains readable, does not overflow horizontally, and long lists can be scrolled.
 
 ## Evidence to record
 - Device model, Android version, Chrome version and test build SHA.
