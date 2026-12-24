@@ -18,8 +18,8 @@ begin
  adjusted := public.duk_post_stock_transaction(shop,location_id,'B15-COUNT-0001','manual_adjustment',
    jsonb_build_array(jsonb_build_object('product_id',product_id,'quantity_delta',-3)));
  if not coalesce((adjusted->>'success')::boolean,false) then raise exception 'Count variance was not posted'; end if;
- select quantity into balance from public.duk_stock_balances
-  where business_id=shop and product_id=product_id and location_id=location_id;
+ select sb.quantity into balance from public.duk_stock_balances sb
+  where sb.business_id=shop and sb.product_id=product_id and sb.location_id=location_id;
  if balance <> 17 then raise exception 'Expected counted balance 17, got %',balance; end if;
  duplicate_result := public.duk_post_stock_transaction(shop,location_id,'B15-COUNT-0001','manual_adjustment',
    jsonb_build_array(jsonb_build_object('product_id',product_id,'quantity_delta',-3)));
