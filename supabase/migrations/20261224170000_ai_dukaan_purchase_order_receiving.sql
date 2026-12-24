@@ -2,11 +2,14 @@
 -- Branch-only migration. Never apply to hosted/production databases without separate approval.
 begin;
 
+create unique index duk_purchase_order_items_business_order_id_uq
+ on public.duk_purchase_order_items(business_id,purchase_order_id,id);
+
 create table public.duk_purchase_order_receipts (
  id uuid primary key default gen_random_uuid(),
  business_id uuid not null references public.businesses(id) on delete cascade,
  purchase_order_id uuid not null,
- purchase_id uuid not null,
+ purchase_id uuid,
  idempotency_key text not null check(length(idempotency_key) between 8 and 128),
  request_hash text not null check(request_hash ~ '^[0-9a-f]{32}$'),
  supplier_invoice_reference text not null check(length(trim(supplier_invoice_reference)) between 1 and 120),
@@ -194,13 +197,13 @@ begin
  insert into public.duk_purchase_order_receipts(
   business_id,purchase_order_id,purchase_id,idempotency_key,request_hash,
   supplier_invoice_reference,received_by
- ) values(p_business_id,p_purchase_order_id,gen_random_uuid(),p_idempotency_key,v_hash,
+ ) values(p_business_id,p_purchase_order_id,null,p_idempotency_key,v_hash,
   trim(p_supplier_invoice_reference),v_user)
  returning id into v_receipt;
 
  -- The existing commercial posting RPC is the only path to the stock ledger/balance.
  v_purchase:=public.duk_post_inventory_document(
-  p_business_id,'purchase',v_po.location_id,'po-receipt:'||p_idempotency_key,v_lines,
+  p_business_id,'purchase',v_po.location_id,'po-rec-'||md5(p_idempotency_key),v_lines,
   v_po.supplier_id,null,null,trim(p_supplier_invoice_reference),p_document_date,
   coalesce(p_notes,'')||' [PO '||p_purchase_order_id::text||']',true
  );
