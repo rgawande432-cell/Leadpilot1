@@ -64,6 +64,7 @@ async function signedInPage(initScript=""){
  await page.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",route=>route.fulfill({status:200,contentType:"application/javascript",body:supabaseStub}));
  if(initScript) await page.addInitScript(initScript);
  await page.goto(baseUrl+"/ai-dukaan-manager.html");
+ await page.waitForFunction(()=>typeof document.querySelector("#login")?.onclick==="function");
  await page.locator("#email").fill("owner@example.test");
  await page.locator("#password").fill("test-only-password");
  await page.locator("#login").click();
