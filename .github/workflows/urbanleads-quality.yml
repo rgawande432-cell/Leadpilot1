@@ -220,6 +220,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/buyer-request-bound-otp-proof.test.sql
+      - name: Test concurrent one-time OTP proof consumption
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/urbanleads_test
+        run: python backend/tests/sql/buyer-request-otp-proof-concurrency.py
       - name: Apply residential buyer category synonym migration
         env:
           PGPASSWORD: postgres
