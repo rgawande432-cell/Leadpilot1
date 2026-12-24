@@ -68,7 +68,9 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224150000_ai_dukaan_stock_intelligence.sql
       - name: Execute Batch 8 reorder and purchase-order migration on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224160000_ai_dukaan_reorder_purchase_orders.sql
-      - name: Execute Batch 8 PO receiving migration on disposable PostgreSQL\n        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224170000_ai_dukaan_purchase_order_receiving.sql\n      - name: Run Batch 3, 4, 7 and 8 PostgreSQL integration smoke tests
+      - name: Execute Batch 8 PO receiving migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224170000_ai_dukaan_purchase_order_receiving.sql
+      - name: Run Batch 3, 4, 7 and 8 PostgreSQL integration smoke tests
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch7.sql
