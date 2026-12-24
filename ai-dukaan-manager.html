@@ -93,6 +93,7 @@
   <button class="btn" id="recordSaleRefund" type="button" disabled>Record refund</button>
   <p id="refundStatus" class="status" role="status" aria-live="polite">No refund recorded.</p>
   <div id="refundResults" class="preview" aria-live="polite">Refund history loads after sign-in.</div>
+  <hr><h3>Customer sale reconciliation</h3><p class="small">Complete totals from immutable posted-sale, payment and refund ledgers. This read-only summary is not limited by recent-history display caps.</p><div id="saleReconciliationResults" class="preview" aria-live="polite">Reconciliation loads after sign-in.</div>
  </section>
  <div id="intelligenceResults" class="preview" aria-live="polite"></div>
 </section>
@@ -212,6 +213,7 @@ async function loadStockIntelligence(){
   const salePaymentEventsResult=await db.from("duk_sale_payment_events").select("id,sale_id,amount,payment_method,reference,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(200);
   const salePaymentRefundEventsResult=await db.from("duk_sale_payment_refund_events").select("id,payment_id,sale_id,amount,reason,reference,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(200);
   const postedSalesResult=await db.from("duk_sales").select("id,invoice_number,document_date,subtotal,stock_transaction_id").eq("business_id",business.id).order("created_at",{ascending:false}).limit(100);
+  const saleReconciliationResult=await db.from("duk_sale_reconciliation_summary").select("business_id,sale_count,sale_amount,payment_count,payments_received,refund_count,refunds_total,net_received,outstanding_balance,customer_credit").eq("business_id",business.id).maybeSingle();
  try{
   const results=await Promise.all(names.map(name=>db.from(name).select("*").eq("business_id",business.id).limit(100)));
   const failed=results.find(r=>r.error);if(failed)throw failed.error;
@@ -239,6 +241,14 @@ async function loadStockIntelligence(){
   if(salePaymentEventsResult.error){paymentRoot.textContent="Payment history unavailable until the Batch 26 migration is applied.";}
   else if(!(salePaymentEventsResult.data||[]).length){paymentRoot.textContent="No customer payments recorded yet.";}
   else for(const payment of salePaymentEventsResult.data){const row=document.createElement("p");row.textContent="Sale "+payment.sale_id.slice(0,8)+" · ₹"+Number(payment.amount).toFixed(2)+" · "+payment.payment_method+(payment.reference?" · "+payment.reference:"")+" · "+new Date(payment.occurred_at).toLocaleString();paymentRoot.append(row);}
+  const reconciliationRoot=$("saleReconciliationResults");reconciliationRoot.replaceChildren();
+  if(saleReconciliationResult.error){reconciliationRoot.textContent="Reconciliation summary unavailable. Recent histories remain separate; totals are not estimated from truncated lists.";}
+  else if(!saleReconciliationResult.data){reconciliationRoot.textContent="No reconciliation summary is available for this business.";}
+  else {
+   const summary=saleReconciliationResult.data;
+   const rows=[["Posted sales",String(Number(summary.sale_count||0))],["Sale amount","₹"+Number(summary.sale_amount||0).toFixed(2)],["Payments received","₹"+Number(summary.payments_received||0).toFixed(2)],["Refunds total","₹"+Number(summary.refunds_total||0).toFixed(2)],["Net amount received","₹"+Number(summary.net_received||0).toFixed(2)],["Outstanding balance","₹"+Number(summary.outstanding_balance||0).toFixed(2)],["Customer credit / overpayment","₹"+Number(summary.customer_credit||0).toFixed(2)]];
+   for(const [label,value] of rows){const row=document.createElement("p");row.textContent=label+": "+value;reconciliationRoot.append(row);}
+  }
   const root=$("intelligenceResults");root.replaceChildren();
   const acknowledged=new Set((acknowledgementsResult.data||[]).map(x=>[x.product_id,x.location_id,String(Number(x.available_quantity)),String(Number(x.alert_threshold))].join("|")));
   const lowHeading=document.createElement("h3");lowHeading.textContent="Low stock";root.append(lowHeading);
