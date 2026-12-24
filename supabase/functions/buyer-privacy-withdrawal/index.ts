@@ -39,8 +39,9 @@ Deno.serve(async(req:Request)=>{
   const input=body as Record<string,unknown>,operation=clean(input.operation,24);
   const requestId=clean(input.request_id,64),challengeId=clean(input.challenge_id,64);
   if(!uuid(requestId))return respond(req,202,generic);
-  const db=dbClient(),key=secret(),send=provider();
+  const db=dbClient(),key=secret();
   if(operation==="start"){
+   const send=provider();
    const id=crypto.randomUUID();
    const contact=await storedContact(db,requestId,key);
    if(!contact)return respond(req,202,{...generic,challenge_id:id});
