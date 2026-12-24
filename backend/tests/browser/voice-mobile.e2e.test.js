@@ -45,6 +45,9 @@ window.supabase={createClient:()=>({
      {id:"po-event-2",purchase_order_id:"po-1",from_status:"draft",to_status:"approved",occurred_at:"2026-12-24T10:01:00Z"},
      {id:"po-event-3",purchase_order_id:"po-1",from_status:"approved",to_status:"sent",occurred_at:"2026-12-24T10:02:00Z"}
     ],
+    duk_purchase_order_receipt_events:[
+     {id:"receipt-event-1",purchase_order_id:"po-1",receipt_id:"receipt-ci-1",purchase_id:"purchase-ci-1",supplier_invoice_reference:"SUP-INV-001",occurred_at:"2026-12-24T10:03:00Z"}
+    ],
     duk_supplier_tracking:[{supplier_id:"sup-1",supplier_name:"CI Supplier",posted_purchase_count:1,total_purchased:200,last_purchase_at:null,open_order_count:1,open_order_value:800,partially_received_order_count:1,received_order_count:0,last_received_at:null}],
     duk_expiry_lot_allocations:[{sale_id:"sale-ci-15",lot_code:"BATCH-15-A",expires_on:"2027-06-30",quantity:2,allocated_at:"2026-12-24T10:00:00Z"}]
    }[table]||[];if(table==="duk_stock_balances"&&window.__largeBalanceCount)data=Array.from({length:window.__largeBalanceCount},(_,i)=>({product_id:"p-en",location_id:"loc-1",quantity:1,updated_at:"2026-12-24T10:00:00Z"}));const pageData=Array.isArray(data)&&q.rangeBounds?data.slice(q.rangeBounds[0],q.rangeBounds[1]+1):data;return Promise.resolve({data:pageData,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
@@ -83,6 +86,20 @@ async function signedInPage(initScript=""){
  return page;
 }
 
+
+test("Android-sized procurement displays immutable goods receipt history with invoice references and tenant-scoped reads",async()=>{
+ const page=await signedInPage();
+ await page.waitForFunction(()=>document.querySelector("#purchaseOrderResults").textContent.includes("SUP-INV-001"));
+ const row=page.locator("#purchaseOrderResults .field").first();
+ assert.match(await row.innerText(),/Goods receipts: SUP-INV-001/);
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_purchase_order_receipt_events"));
+ assert.ok(reads.length>0);
+ assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_purchase_order_receipt_events")),false);
+ assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
 
 test("Android-sized procurement displays immutable purchase-order status history with tenant-scoped reads",async()=>{
  const page=await signedInPage();
