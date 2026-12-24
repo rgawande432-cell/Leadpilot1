@@ -244,18 +244,18 @@ where business_id='22222222-2222-4222-8222-222222222222' \gset
 \echo 'cross-tenant reorder recommendations leaked'
 \quit 1
 \endif
-select count(*)=0 as cross_tenant_receipts_hidden from public.duk_purchase_order_receipts where business_id='22222222-2222-4222-8222-222222222222' \\gset
-\\if :cross_tenant_receipts_hidden
-\\else
-\\echo 'cross-tenant receipt leaked'
-\\quit 1
-\\endif
-select count(*)=0 as cross_tenant_receipt_items_hidden from public.duk_purchase_order_receipt_items where business_id='22222222-2222-4222-8222-222222222222' \\gset
-\\if :cross_tenant_receipt_items_hidden
-\\else
-\\echo 'cross-tenant receipt items leaked'
-\\quit 1
-\\endif
+select count(*)=0 as cross_tenant_receipts_hidden from public.duk_purchase_order_receipts where business_id='22222222-2222-4222-8222-222222222222' \gset
+\if :cross_tenant_receipts_hidden
+\else
+\echo 'cross-tenant receipt leaked'
+\quit 1
+\endif
+select count(*)=0 as cross_tenant_receipt_items_hidden from public.duk_purchase_order_receipt_items where business_id='22222222-2222-4222-8222-222222222222' \gset
+\if :cross_tenant_receipt_items_hidden
+\else
+\echo 'cross-tenant receipt items leaked'
+\quit 1
+\endif
 select count(*)=0 as cross_tenant_supplier_hidden from public.duk_supplier_tracking
 where business_id='22222222-2222-4222-8222-222222222222' \gset
 \if :cross_tenant_supplier_hidden
