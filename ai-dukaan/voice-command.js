@@ -1,9 +1,9 @@
 const ACTIONS = {
- purchase:["purchase","purchased","buy","bought","add","receive","received","stock in","खरीद","खरीदा","खरीदी","माल आया","घेतले","खरेदी","आले"],
- sale:["sale","sold","sell","बेचा","बेची","बिक्री","विकले","विकला","विक्री"],
  purchase_return:["purchase return","return to supplier","supplier return","वापस भेज","लौटाया","परत"],
  sale_return:["sale return","customer return","returned by customer","ग्राहक ने लौटाया","वापस आया","परत आला"],
- adjustment:["adjust","adjustment","damage","damaged","expired","expiry","खराब","टूटा","समायोजन","तुटले","नुकसान"]
+ adjustment:["adjust","adjustment","damage","damaged","expired","expiry","खराब","टूटा","समायोजन","तुटले","नुकसान"],
+ purchase:["purchase","purchased","buy","bought","add","receive","received","stock in","खरीद","खरीदा","खरीदी","माल आया","घेतले","खरेदी","आले"],
+ sale:["sale","sold","sell","बेचा","बेची","बिक्री","विकले","विकला","विक्री"]
 };
 const NUMBER_WORDS={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,ek:1,do:2,teen:3,char:4,paanch:5,chhe:6,saat:7,aath:8,nau:9,das:10,"एक":1,"दो":2,"तीन":3,"चार":4,"पांच":5,"पाँच":5,"छह":6,"सात":7,"आठ":8,"नौ":9,"दस":10,"दोन":2,"पाच":5,"सहा":6,"नऊ":9,"दहा":10};
 const UNITS=[["kilograms","kg"],["kilogram","kg"],["kgs","kg"],["kg","kg"],["किलो","kg"],["किलोग्राम","kg"],["grams","g"],["gram","g"],["g","g"],["ग्राम","g"],["litres","l"],["liter","l"],["litre","l"],["ltr","l"],["l","l"],["लीटर","l"],["लिटर","l"],["pieces","piece"],["piece","piece"],["pcs","piece"],["pc","piece"],["नग","piece"],["पीस","piece"],["packets","pack"],["packet","pack"],["packs","pack"],["pack","pack"],["पैकेट","pack"],["पॅकेट","pack"],["boxes","box"],["box","box"],["बॉक्स","box"],["bags","bag"],["bag","bag"],["बोरी","bag"],["गोणी","bag"],["dozen","dozen"],["दर्जन","dozen"],["डझन","dozen"]];
