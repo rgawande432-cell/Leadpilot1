@@ -223,6 +223,14 @@ $("saveExpiryLot").onclick=async()=>{
  if(!business)return;
  const qty=Number($("expiryQuantity").value);
  const payload={business_id:business.id,product_id:$("expiryProduct").value,location_id:$("expiryLocation").value,lot_code:$("expiryLotCode").value.trim(),received_quantity:qty,expires_on:$("expiryDate").value};
+
+ if(!payload.product_id||!payload.location_id||!payload.lot_code||!Number.isFinite(qty)||qty<=0||!payload.expires_on){status("intelligenceStatus","Enter product, location, lot code, positive quantity and expiry date.");return;}
+ const result=await db.rpc("duk_register_expiry_lot",{p_business_id:payload.business_id,p_product_id:payload.product_id,p_location_id:payload.location_id,p_lot_code:payload.lot_code,p_received_quantity:payload.received_quantity,p_expires_on:payload.expires_on,p_notes:""});
+ if(result.error||!result.data?.success){status("intelligenceStatus","Expiry lot not saved: "+(result.error?.message||"The lot could not be registered."));return;}
+ $("expiryLotCode").value="";$("expiryQuantity").value="";$("expiryDate").value="";
+ await loadStockIntelligence();
+ status("intelligenceStatus",result.data.duplicate?"This expiry lot was already registered. Stock balance was not changed.":"Expiry lot saved. Stock balance was not changed.");
+};
 $("prepareCount").onclick=async()=>{
  if(!business||!user)return;
  const productId=$("countProduct").value,locationId=$("countLocation").value,counted=Number($("countQuantity").value);
@@ -256,14 +264,6 @@ $("postCount").onclick=async()=>{
   await loadWorkspace();
  }catch(error){status("countStatus","Count adjustment not confirmed: "+(error?.message||"Retry after checking stock history."));$("postCount").disabled=!$("countOwnerConfirm").checked;}
  finally{window.__postingCount=false;}
-};
-
- if(!payload.product_id||!payload.location_id||!payload.lot_code||!Number.isFinite(qty)||qty<=0||!payload.expires_on){status("intelligenceStatus","Enter product, location, lot code, positive quantity and expiry date.");return;}
- const result=await db.rpc("duk_register_expiry_lot",{p_business_id:payload.business_id,p_product_id:payload.product_id,p_location_id:payload.location_id,p_lot_code:payload.lot_code,p_received_quantity:payload.received_quantity,p_expires_on:payload.expires_on,p_notes:""});
- if(result.error||!result.data?.success){status("intelligenceStatus","Expiry lot not saved: "+(result.error?.message||"The lot could not be registered."));return;}
- $("expiryLotCode").value="";$("expiryQuantity").value="";$("expiryDate").value="";
- await loadStockIntelligence();
- status("intelligenceStatus",result.data.duplicate?"This expiry lot was already registered. Stock balance was not changed.":"Expiry lot saved. Stock balance was not changed.");
 };
 async function loadProcurement(){
  if(!business)return;
