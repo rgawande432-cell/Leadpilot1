@@ -86,6 +86,7 @@ jobs:
           bash tests/postgres/concurrency.sh
           bash tests/postgres/duk-whatsapp-draft-concurrency.sh
           bash tests/postgres/duk-batch11-concurrency.sh
+          bash tests/postgres/duk-batch12-transfer-concurrency.sh
       - name: Install free Playwright browser test dependency
         run: npm install --no-save playwright@1.56.1
       - name: Install isolated Chromium browser
