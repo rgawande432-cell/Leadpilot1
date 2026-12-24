@@ -62,3 +62,5 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224140000_ai_dukaan_purchases_sales_returns.sql
       - name: Run Batch 3 and Batch 4 PostgreSQL integration smoke tests
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
+      - name: Verify concurrent posting and return serialization
+        run: bash tests/postgres/concurrency.sh
