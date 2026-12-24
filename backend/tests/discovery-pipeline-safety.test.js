@@ -108,7 +108,8 @@ test("provider funnel telemetry is based only on strict public-post candidates",
   assert.match(worker, /providerBucket\.buyer_authored_posts\+\+/);
   assert.match(worker, /providerBucket\.explicit_b2c_intent_posts\+\+/);
   assert.match(worker, /providerBucket\.qualified_candidates\+\+/);
-  assert.match(worker, /provider_funnel: safeProviderFunnel\(input\.providerFunnel\)/);
+  const observabilityPolicy = readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/discovery-run-observability-policy.js", import.meta.url), "utf8");
+  assert.match(observabilityPolicy, /provider_funnel: safeProviderFunnel\(input\.providerFunnel\)/);
   assert.match(worker, /const candidates=candidateDedupe\.items\.slice\(0,60\)/);
 });
 
