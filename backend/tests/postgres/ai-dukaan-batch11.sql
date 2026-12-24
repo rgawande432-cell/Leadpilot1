@@ -22,7 +22,7 @@ begin
   perform public.duk_post_stock_transaction(shop,shop_loc,'batch11-location-a','purchase',
     jsonb_build_array(jsonb_build_object('product_id',v_product_id,'quantity_delta',10)));
   perform public.duk_post_stock_transaction(shop,warehouse_loc,'batch11-location-b','purchase',
-    jsonb_build_array(jsonb_build_object('product_id',product_id,'quantity_delta',3)));
+    jsonb_build_array(jsonb_build_object('product_id',v_product_id,'quantity_delta',3)));
 
   select quantity into first_balance from public.duk_stock_balances
     where business_id=shop and product_id=v_product_id and location_id=shop_loc;
