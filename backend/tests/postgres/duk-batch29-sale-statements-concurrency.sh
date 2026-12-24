@@ -10,7 +10,7 @@ declare v record;
 begin
  select * into v from public.duk_sale_reconciliation_by_sale
  where business_id='22222222-2222-4222-8222-222222222222'
-   and sale_id='33333333-3333-4333-8333-333333333333';
+   and sale_id='b2500000-0000-4000-8000-000000000001';
  if not found then raise exception 'statement missing during concurrent read'; end if;
  if v.net_received<>v.payments_received-v.refunds_total then raise exception 'net amount inconsistent'; end if;
  if v.outstanding_balance<>greatest(v.subtotal-v.payments_received+v.refunds_total,0) then raise exception 'outstanding inconsistent'; end if;
