@@ -318,7 +318,7 @@ fi
 # Each attempts to receive 6 of 10; exactly one may commit, and stock/PO totals must reconcile.
 receipt_po="$(psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
 set role authenticated;
-select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false) as jwt_claim \\gset
 select public.duk_create_purchase_order(
  '22222222-2222-4222-8222-222222222222','$supplier_id'::uuid,'$location_id'::uuid,
  'ci-concurrent-receipt-po',jsonb_build_array(jsonb_build_object('product_id','$product_id'::uuid,'quantity',10,'unit_cost',100)),
