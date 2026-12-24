@@ -202,7 +202,7 @@ select public.duk_post_inventory_document(
 );
 SQL
 )"
-return_purchase="$(sed -n 's/.*"document_id":"\([^"]*\)".*/\1/p' <<<"$return_seed")"
+return_purchase="$(psql -X -At -c "select id from public.duk_purchases where business_id='22222222-2222-4222-8222-222222222222' and idempotency_key='ci-12way-return-seed'")"
 if [[ -z "$return_purchase" ]]; then echo "12-way return purchase id missing" >&2; exit 1; fi
 run_stress_return() {
   local n="$1"
