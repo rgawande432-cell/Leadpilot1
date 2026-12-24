@@ -68,8 +68,8 @@ async function startOtp(req: Request, db: ReturnType<typeof getDb>, body: Record
   const data = normalizePayload(raw as Record<string, unknown>);
   const channel: OtpChannel = data.phone ? "phone" : "email";
   const destination = normalizeContact(channel, { phone: data.phone, email: data.email });
-  const channelHash = await hmac(secret, ['urbanleads-otp-contact-v1', channel, channel === 'phone' ? destination.replace(/\\D/g, '') : destination.toLowerCase()].join(':'));
   const secret = getOtpSecret();
+  const channelHash = await hmac(secret, ['urbanleads-otp-contact-v1', channel, channel === 'phone' ? destination.replace(/\\D/g, '') : destination.toLowerCase()].join(':'));
   const env = (key: string) => Deno.env.get(key);
   if (!isOtpProviderConfigured(env)) return respond(req, 503, { success: false, error: "Verification delivery is unavailable. No request was submitted." });
   const provider = configuredProvider(env);
