@@ -143,3 +143,19 @@ BEGIN
  END IF;
  RESET ROLE;
 END $service_role$;
+
+DO $audit_immutable$
+BEGIN
+ BEGIN
+  UPDATE public.urbanleads_buyer_request_revocation_audit
+  SET reason='Attempted audit rewrite'
+  WHERE request_id='20000000-0000-0000-0000-000000000002';
+  RAISE EXCEPTION 'Revocation audit mutation unexpectedly succeeded';
+ EXCEPTION WHEN OTHERS THEN
+  IF SQLERRM='Revocation audit mutation unexpectedly succeeded' THEN RAISE; END IF;
+ END;
+ IF has_table_privilege('service_role','public.urbanleads_buyer_request_revocation_audit','UPDATE')
+   OR has_table_privilege('service_role','public.urbanleads_buyer_request_revocation_audit','DELETE') THEN
+  RAISE EXCEPTION 'service_role can mutate immutable revocation audit';
+ END IF;
+END $audit_immutable$;
