@@ -93,8 +93,8 @@ fi
 
 # Competing sales must serialize on the stock-balance row: with 10 units available,
 # two simultaneous sales of 7 may not both commit.
-sales_product="$(psql -X -At -c "insert into public.duk_products(business_id,name,base_unit) values ('22222222-2222-4222-8222-222222222222','CI concurrent sale product','bag') returning id")"
-sales_location="$(psql -X -At -c "insert into public.duk_inventory_locations(business_id,name) values ('22222222-2222-4222-8222-222222222222','CI concurrent sale location') returning id")"
+sales_product="$(psql -X -Atq -c "insert into public.duk_products(business_id,name,base_unit) values ('22222222-2222-4222-8222-222222222222','CI concurrent sale product','bag') returning id")"
+sales_location="$(psql -X -Atq -c "insert into public.duk_inventory_locations(business_id,name) values ('22222222-2222-4222-8222-222222222222','CI concurrent sale location') returning id")"
 psql -X -v ON_ERROR_STOP=1 -q -c "insert into public.duk_supplier_products(business_id,supplier_id,product_id,last_cost) values ('22222222-2222-4222-8222-222222222222','$supplier_id'::uuid,'$sales_product'::uuid,100)"
 purchase_result="$(psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
 set role authenticated;
