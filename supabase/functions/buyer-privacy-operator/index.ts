@@ -5,7 +5,7 @@ const allowedOrigins=new Set(["https://urbanbuying.com","https://www.urbanbuying
 const headers=(origin:string|null)=>({
  ...(origin&&allowedOrigins.has(origin)?{"Access-Control-Allow-Origin":origin}:{}),
  "Vary":"Origin","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type",
- "Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json",
+ "Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json","Cache-Control":"no-store",
 });
 const respond=(req:Request,status:number,data:unknown)=>new Response(JSON.stringify(data),{status,headers:headers(req.headers.get("Origin"))});
 const clean=(v:unknown,n:number)=>String(v??"").trim().slice(0,n);
