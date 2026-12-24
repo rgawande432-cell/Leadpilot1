@@ -27,7 +27,8 @@ select b.id as business_id,
 from public.businesses b
 left join sale_totals s on s.business_id=b.id
 left join payment_totals p on p.business_id=b.id
-left join refund_totals r on r.business_id=b.id;
+left join refund_totals r on r.business_id=b.id
+where b.owner_user_id = (select auth.uid());
 revoke all on public.duk_sale_reconciliation_summary from anon, public;
 grant select on public.duk_sale_reconciliation_summary to authenticated, service_role;
 comment on view public.duk_sale_reconciliation_summary is
