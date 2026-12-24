@@ -1,7 +1,7 @@
 const ACTIONS = {
  purchase_return:["purchase return","return to supplier","supplier return","वापस भेज","लौटाया","परत"],
  sale_return:["sale return","customer return","returned by customer","ग्राहक ने लौटाया","वापस आया","परत आला"],
- adjustment:["adjust","adjustment","damage","damaged","expired","expiry","खराब","टूटा","समायोजन","तुटले","नुकसान","stock adjustment","साठा समायोजन"],
+ adjustment:["adjust","adjustment","damage","damaged","expired","expiry","खराब","टूटा","समायोजन","तुटले","नुकसान","stock adjustment","increase stock","decrease stock","साठा समायोजन","साठा वाढवा","साठा कमी करा"],
  purchase:["purchase","purchased","buy","bought","add","receive","received","stock in","खरीद","खरीदा","खरीदी","माल आया","घेतले","खरेदी","आले"],
  sale:["sale","sold","sell","बेचा","बेची","बिक्री","विकले","विकला","विक्री"]
 };
