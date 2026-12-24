@@ -59,6 +59,18 @@
 <div class="field"><label>&nbsp;</label><button class="btn" id="saveExpiryLot" type="button">Save expiry lot</button></div>
 </div>
 <p class="small">Expiry lot registration records batch traceability. It does not add stock; purchase posting remains the stock-ledger source of truth.</p>
+<h3>Physical stock count</h3>
+<p class="small">Compare the shelf count with this shop's live balance. A variance is only posted after owner review and confirmation.</p>
+<div class="grid">
+<div class="field"><label for="countProduct">Product</label><select id="countProduct"></select></div>
+<div class="field"><label for="countLocation">Location</label><select id="countLocation"></select></div>
+<div class="field"><label for="countQuantity">Physically counted quantity</label><input id="countQuantity" type="number" min="0" step="0.001" inputmode="decimal"></div>
+<div class="field"><label>&nbsp;</label><button class="btn alt" id="prepareCount" type="button">Compare stock count</button></div>
+</div>
+<div id="countPreview" class="preview hidden" aria-live="polite"></div>
+<label class="confirm hidden" id="countConfirmRow"><input type="checkbox" id="countOwnerConfirm"><span>I verified the physical count and authorize this exact variance adjustment.</span></label>
+<button class="btn hidden" id="postCount" type="button" disabled>Confirm stock count adjustment</button>
+<p id="countStatus" class="status" role="status" aria-live="polite">No physical count has been prepared.</p>
  <div id="intelligenceResults" class="preview" aria-live="polite"></div>
 </section>
 <section class="card" id="procurement">
@@ -177,6 +189,8 @@ async function loadStockIntelligence(){
   $("expiryWarningDays").value=settings.data?.expiry_warning_days??30;
   $("deadStockDays").value=settings.data?.dead_stock_days??90;
   $("expiryProduct").innerHTML=products.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+  $("countProduct").innerHTML=products.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+  $("countLocation").innerHTML=locations.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
   $("expiryLocation").innerHTML=Array.from($("location").options).map(x=>'<option value="'+x.value+'">'+escapeHtml(x.textContent)+'</option>').join("");
   const root=$("intelligenceResults");root.replaceChildren();
   const sections=[
@@ -208,6 +222,41 @@ $("saveExpiryLot").onclick=async()=>{
  if(!business)return;
  const qty=Number($("expiryQuantity").value);
  const payload={business_id:business.id,product_id:$("expiryProduct").value,location_id:$("expiryLocation").value,lot_code:$("expiryLotCode").value.trim(),received_quantity:qty,expires_on:$("expiryDate").value};
+$("prepareCount").onclick=async()=>{
+ if(!business||!user)return;
+ const productId=$("countProduct").value,locationId=$("countLocation").value,counted=Number($("countQuantity").value);
+ if(!productId||!locationId||!Number.isFinite(counted)||counted<0){status("countStatus","Choose a product and location, then enter a valid physical quantity (zero is allowed).");return;}
+ status("countStatus","Reading this shop's current stock balance…");
+ try{
+  const {data,error}=await db.from("duk_stock_balances").select("quantity").eq("business_id",business.id).eq("product_id",productId).eq("location_id",locationId).maybeSingle();
+  if(error)throw error;
+  const current=Number(data?.quantity||0),variance=Number((counted-current).toFixed(3));
+  window.__pendingStockCount={productId,locationId,counted,current,variance,idempotencyKey:crypto.randomUUID()};
+  const product=products.find(p=>p.id===productId),location=locations.find(l=>l.id===locationId);
+  $("countPreview").textContent="Product: "+(product?.name||"Selected product")+" · Location: "+(location?.name||"Selected location")+" · System: "+current+" · Counted: "+counted+" · Variance: "+(variance>0?"+":"")+variance+". No stock has changed.";
+  show("countPreview");show("countConfirmRow");show("postCount");$("countOwnerConfirm").checked=false;$("postCount").disabled=true;
+  status("countStatus",variance===0?"Count matches the ledger. No adjustment is required.":"Review the variance. Owner confirmation is required before posting.");
+  if(variance===0){hide("countConfirmRow");hide("postCount");}
+ }catch(error){status("countStatus","Could not compare stock count: "+(error?.message||"Unknown error"));}
+};
+$("countOwnerConfirm").onchange=()=>{$("postCount").disabled=!$("countOwnerConfirm").checked||!window.__pendingStockCount||window.__pendingStockCount.variance===0;};
+$("postCount").onclick=async()=>{
+ const draft=window.__pendingStockCount;
+ if(!draft||!$("countOwnerConfirm").checked||!user||!business||window.__postingCount)return;
+ window.__postingCount=true;$("postCount").disabled=true;
+ try{
+  const {data:{user:current}}=await db.auth.getUser();
+  if(!current||current.id!==user.id)throw new Error("Session changed. Sign in again.");
+  const {data,error}=await db.rpc("duk_post_stock_transaction",{p_business_id:business.id,p_location_id:draft.locationId,p_idempotency_key:draft.idempotencyKey,p_transaction_type:"manual_adjustment",p_lines:[{product_id:draft.productId,quantity_delta:draft.variance}]});
+  if(error)throw error;
+  if(!data?.success&&!data?.transaction_id)throw new Error("Stock adjustment was not confirmed.");
+  window.__pendingStockCount=null;hide("countConfirmRow");hide("postCount");hide("countPreview");$("countOwnerConfirm").checked=false;
+  status("countStatus",data.duplicate?"This count adjustment was already posted. No duplicate stock change was made.":"Physical count adjustment posted to the immutable stock ledger.");
+  await loadWorkspace();
+ }catch(error){status("countStatus","Count adjustment not confirmed: "+(error?.message||"Retry after checking stock history."));$("postCount").disabled=!$("countOwnerConfirm").checked;}
+ finally{window.__postingCount=false;}
+};
+
  if(!payload.product_id||!payload.location_id||!payload.lot_code||!Number.isFinite(qty)||qty<=0||!payload.expires_on){status("intelligenceStatus","Enter product, location, lot code, positive quantity and expiry date.");return;}
  const result=await db.rpc("duk_register_expiry_lot",{p_business_id:payload.business_id,p_product_id:payload.product_id,p_location_id:payload.location_id,p_lot_code:payload.lot_code,p_received_quantity:payload.received_quantity,p_expires_on:payload.expires_on,p_notes:""});
  if(result.error||!result.data?.success){status("intelligenceStatus","Expiry lot not saved: "+(result.error?.message||"The lot could not be registered."));return;}
