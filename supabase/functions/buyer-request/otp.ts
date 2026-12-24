@@ -61,6 +61,12 @@ export async function verifyProof(secret: string, token: string, expectedDraftId
   } catch { return { valid: false }; }
 }
 
+export function isOtpProviderConfigured(env: (key: string) => string | undefined): boolean {
+  const endpoint = env("BUYER_OTP_PROVIDER_URL");
+  const apiKey = env("BUYER_OTP_PROVIDER_API_KEY");
+  if (!endpoint || !apiKey) return false;
+  try { return new URL(endpoint).protocol === "https:"; } catch { return false; }
+}
 export function configuredProvider(env: (key: string) => string | undefined, fetcher: typeof fetch = fetch): OtpDelivery {
   const endpoint = env("BUYER_OTP_PROVIDER_URL");
   const apiKey = env("BUYER_OTP_PROVIDER_API_KEY");
