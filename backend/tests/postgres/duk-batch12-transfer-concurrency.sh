@@ -47,13 +47,14 @@ transfer_count="$(psql -X -Atq -c "select count(*) from public.duk_stock_transfe
 source_balance="$(psql -X -Atq -c "select quantity from public.duk_stock_balances where business_id='$business_id' and product_id='$product_id'::uuid and location_id='$source_id'::uuid")"
 destination_balance="$(psql -X -Atq -c "select quantity from public.duk_stock_balances where business_id='$business_id' and product_id='$product_id'::uuid and location_id='$destination_id'::uuid")"
 ledger_net="$(psql -X -Atq -c "select coalesce(sum(quantity_delta),0) from public.duk_stock_movements where business_id='$business_id' and product_id='$product_id'::uuid and location_id in ('$source_id'::uuid,'$destination_id'::uuid)")"
+paired_net="$(psql -X -Atq -c "select coalesce(sum(quantity_delta),0) from public.duk_stock_movements where business_id='$business_id' and product_id='$product_id'::uuid and transaction_id in (select source_transaction_id from public.duk_stock_transfers where business_id='$business_id' and idempotency_key like 'ci-b12-transfer-%' union all select destination_transaction_id from public.duk_stock_transfers where business_id='$business_id' and idempotency_key like 'ci-b12-transfer-%')")"
 
 if [[ "$successes" != "10" || "$failures" != "2" || "$transfer_count" != "10" ||
       "$source_balance" != "0.000" && "$source_balance" != "0" ||
       "$destination_balance" != "10.000" && "$destination_balance" != "10" ||
-      "$ledger_net" != "0.000" && "$ledger_net" != "0" ]]; then
-  echo "Batch 12 transfer concurrency invariant failed: success=$successes failure=$failures rows=$transfer_count source=$source_balance destination=$destination_balance ledger_net=$ledger_net" >&2
+      "$ledger_net" != "10.000" && "$ledger_net" != "10" || "$paired_net" != "0.000" && "$paired_net" != "0" ]]; then
+  echo "Batch 12 transfer concurrency invariant failed: success=$successes failure=$failures rows=$transfer_count source=$source_balance destination=$destination_balance ledger_net=$ledger_net paired_transfer_net=$paired_net" >&2
   cat "$tmpdir"/*.log >&2
   exit 1
 fi
-echo "Batch 12 atomic transfer concurrency passed: $successes accepted, $failures safely rejected; source=$source_balance destination=$destination_balance; paired ledger net=$ledger_net"
+echo "Batch 12 atomic transfer concurrency passed: $successes accepted, $failures safely rejected; source=$source_balance destination=$destination_balance; opening stock + paired ledger net=$ledger_net; paired transfer net=$paired_net"
