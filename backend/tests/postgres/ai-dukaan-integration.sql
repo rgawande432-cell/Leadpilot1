@@ -25,6 +25,7 @@ select public.duk_post_inventory_document(
  jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',10,'unit_price',100)),
  :'supplier_id',null,null,'CI-INV-001',current_date,'CI integration purchase',true
 ) as purchase_result \gset
+select (:'purchase_result'::jsonb->>'document_id') as purchase_id \gset
 select :'purchase_result' as purchase_rpc_result;
 select ((:'purchase_result'::jsonb->>'success')::boolean)::text as check_purchase \gset
 \if :check_purchase
@@ -32,6 +33,115 @@ select ((:'purchase_result'::jsonb->>'success')::boolean)::text as check_purchas
 \echo 'purchase RPC failed'
 \quit 1
 \endif
+
+-- A late invalid line must roll back the document, earlier item rows and stock movements.
+do $
+begin
+  begin
+    perform public.duk_post_inventory_document(
+      '22222222-2222-4222-8222-222222222222','purchase', :'location_id',
+      'ci-atomic-rollback-01',
+      jsonb_build_array(
+        jsonb_build_object('product_id',:'product_id','quantity',1,'unit_price',100),
+        jsonb_build_object('product_id','00000000-0000-4000-8000-000000000001','quantity',1,'unit_price',100)
+      ),
+      :'supplier_id',null,null,null,current_date,'atomic rollback',true
+    );
+    raise exception 'expected invalid second line to abort purchase';
+  exception when sqlstate '22023' then
+    null;
+  end;
+  if exists(select 1 from public.duk_purchases where business_id='22222222-2222-4222-8222-222222222222' and idempotency_key='ci-atomic-rollback-01') then
+    raise exception 'failed multi-line purchase header was not rolled back';
+  end if;
+  if exists(select 1 from public.duk_stock_transactions where business_id='22222222-2222-4222-8222-222222222222' and idempotency_key=md5('duk-doc-stock:'||'22222222-2222-4222-8222-222222222222'||':purchase:ci-atomic-rollback-01')) then
+    raise exception 'failed multi-line purchase stock transaction was not rolled back';
+  end if;
+end $;
+
+-- Reusing a document idempotency key with a different payload must fail closed.
+do $
+begin
+  begin
+    perform public.duk_post_inventory_document(
+      '22222222-2222-4222-8222-222222222222','purchase', :'location_id',
+      'ci-purchase-0001',
+      jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',11,'unit_price',100)),
+      :'supplier_id',null,null,'CI-INV-001',current_date,'different payload',true
+    );
+    raise exception 'expected idempotency payload conflict';
+  exception when sqlstate '22023' then
+    null;
+  end;
+end $;
+
+-- Return quantities cannot exceed the original purchase quantity; successful returns reduce stock.
+select public.duk_post_inventory_document(
+ '22222222-2222-4222-8222-222222222222','purchase_return', :'location_id',
+ 'ci-purchase-return-01',
+ jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',4,'unit_cost',100)),
+ null,:'purchase_id','CI test return',null,current_date,'purchase return',true
+) as purchase_return_result \gset
+select (:'purchase_return_result'::jsonb->>'success') as purchase_return_success;
+do $
+begin
+  begin
+    perform public.duk_post_inventory_document(
+      '22222222-2222-4222-8222-222222222222','purchase_return', :'location_id',
+      'ci-purchase-return-over-01',
+      jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',7,'unit_cost',100)),
+      null,:'purchase_id','over return',null,current_date,'over purchase return',true
+    );
+    raise exception 'expected purchase return cap rejection';
+  exception when check_violation then
+    null;
+  end;
+end $;
+
+-- Sale and customer return update the ledger in opposite directions and enforce return caps.
+select public.duk_post_inventory_document(
+ '22222222-2222-4222-8222-222222222222','sale', :'location_id',
+ 'ci-sale-0001',
+ jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',2,'unit_price',150)),
+ null,null,null,'CI-SALE-001',current_date,'CI integration sale',true
+) as sale_result \gset
+select (:'sale_result'::jsonb->>'document_id') as sale_id \gset
+select public.duk_post_inventory_document(
+ '22222222-2222-4222-8222-222222222222','sale_return', :'location_id',
+ 'ci-sale-return-01',
+ jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',1,'unit_price',150)),
+ null,:'sale_id','customer return',null,current_date,'sale return',true
+) as sale_return_result \gset
+do $
+begin
+  begin
+    perform public.duk_post_inventory_document(
+      '22222222-2222-4222-8222-222222222222','sale_return', :'location_id',
+      'ci-sale-return-over-01',
+      jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',2,'unit_price',150)),
+      null,:'sale_id','over return',null,current_date,'over sale return',true
+    );
+    raise exception 'expected sales return cap rejection';
+  exception when check_violation then
+    null;
+  end;
+end $;
+
+-- Posted stock ledger rows are immutable even for the service role.
+reset role;
+set role service_role;
+do $
+begin
+  begin
+    update public.duk_stock_movements set quantity_delta=quantity_delta
+    where business_id='22222222-2222-4222-8222-222222222222';
+    raise exception 'expected immutable ledger rejection';
+  exception when sqlstate '55000' then
+    null;
+  end;
+end $;
+reset role;
+
 reset role;
 set role service_role;
 select business_id, product_id, location_id, quantity from public.duk_stock_balances;
