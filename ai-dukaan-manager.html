@@ -70,17 +70,25 @@
  <h3>Purchase orders</h3><div id="purchaseOrderResults" class="preview"></div>
  <h3>Supplier performance & open orders</h3><div id="supplierTrackingResults" class="preview"></div>
 </section>
+<section class="card" id="shopTwin">
+ <span class="tag">Shop Digital Twin</span><h2 id="shopTwinTitle">Live shop snapshot</h2>
+ <p class="small">Read-only view of this shop's catalogue, stock balances, suppliers and recent ledger activity. Estimated stock cost uses current catalogue cost prices; it is not an accounting valuation.</p>
+ <button class="btn alt" id="refreshShopTwin" type="button">Refresh shop snapshot</button>
+ <p id="shopTwinStatus" class="status" role="status" aria-live="polite">Snapshot loads after sign-in.</p>
+ <div id="shopTwinResults" class="preview" aria-live="polite"></div>
+</section>
 </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script type="module">
 import {parseDukaanVoiceCommand,makeDukaanStockDraft} from "/ai-dukaan/voice-command.js";
 import {recognizeInvoiceImage,scanBarcode} from "/ai-dukaan/invoice-capture.js";
+import {buildShopTwinSnapshot,renderShopTwinSnapshot} from "/ai-dukaan/shop-twin.js";
 const SUPABASE_URL="https://hbuttmjdlzqwxlqdkgca.supabase.co";
 const SUPABASE_KEY="sb_publishable_rHbGO86cBuo3tlGmtKl9DA_fRDlJl-N";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
-let user=null,business=null,products=[],draft=null,recognition=null,posting=false,barcodeStream=null,barcodeLoop=false;
+let user=null,business=null,products=[],locations=[],suppliers=[],draft=null,recognition=null,posting=false,barcodeStream=null,barcodeLoop=false;
 const status=(id,msg)=>$(id).textContent=msg;
 const show=(id)=>$(id).classList.remove("hidden");
 const hide=(id)=>$(id).classList.add("hidden");
@@ -174,6 +182,7 @@ $("saveAlertSettings").onclick=async()=>{
  if(result.error){status("intelligenceStatus","Settings not saved: "+result.error.message);return;}
  status("intelligenceStatus","Alert settings saved.");await loadStockIntelligence();
  loadProcurement();
+ loadShopTwin();
 };
 $("saveExpiryLot").onclick=async()=>{
  if(!business)return;
@@ -288,6 +297,26 @@ async function loadProcurement(){
  status("procurementStatus",(reorders.data||[]).length+" reorder recommendations · "+(orders.data||[]).length+" purchase orders · "+(suppliers.data||[]).length+" suppliers loaded.");
 }
 $("refreshProcurement").onclick=loadProcurement;
+async function loadShopTwin(){
+ if(!business)return;
+ status("shopTwinStatus","Loading this shop's read-only catalogue, stock and ledger snapshot…");
+ try{
+  const [balances,movements]=await Promise.all([
+   db.from("duk_stock_balances").select("product_id,location_id,quantity,updated_at").eq("business_id",business.id).order("updated_at",{ascending:false}).limit(500),
+   db.from("duk_stock_movements").select("product_id,location_id,movement_type,quantity_delta,unit,created_at").eq("business_id",business.id).order("created_at",{ascending:false}).limit(15)
+  ]);
+  if(balances.error)throw balances.error;
+  if(movements.error)throw movements.error;
+  const snapshot=buildShopTwinSnapshot({products,locations,suppliers,balances:balances.data||[],movements:movements.data||[]});
+  renderShopTwinSnapshot($("shopTwinResults"),snapshot);
+  $("shopTwinTitle").textContent=(business.name||"Shop")+" · live snapshot";
+  status("shopTwinStatus","Read-only snapshot refreshed. "+snapshot.productCount+" products · "+snapshot.stockedLines+" stocked product/location lines · "+snapshot.lowStockLines+" low-stock lines. Stock was not changed.");
+ }catch(error){
+  status("shopTwinStatus","Shop snapshot unavailable: "+(error?.message||"Check the inventory schema and owner access."));
+ }
+}
+$("refreshShopTwin").onclick=loadShopTwin;
+
 async function loadWorkspace(){
  const {data:{user:u}}=await db.auth.getUser();user=u;
  if(!user){show("authCard");hide("assistant");return;}
@@ -295,16 +324,16 @@ async function loadWorkspace(){
  if(error||!biz){status("authStatus",error?.message||"No business profile found. Create your business profile in UrbanLeads first.");show("authCard");hide("assistant");return;}
  business=biz;$("shopName").textContent=biz.name||"Your shop";
  const [p,l,s,pur,sales]=await Promise.all([
-  db.from("duk_products").select("id,name,sku,base_unit,cost_price,selling_price").eq("business_id",biz.id).eq("is_active",true).order("name"),
+  db.from("duk_products").select("id,name,sku,base_unit,cost_price,selling_price,reorder_level").eq("business_id",biz.id).eq("is_active",true).order("name"),
   db.from("duk_inventory_locations").select("id,name").eq("business_id",biz.id).eq("is_active",true).order("name"),
   db.from("duk_suppliers").select("id,name").eq("business_id",biz.id).eq("is_active",true).order("name"),
   db.from("duk_purchases").select("id,invoice_number,created_at").eq("business_id",biz.id).order("created_at",{ascending:false}).limit(50),
   db.from("duk_sales").select("id,invoice_number,created_at").eq("business_id",biz.id).order("created_at",{ascending:false}).limit(50)
  ]);
  if(p.error||l.error||s.error||pur.error||sales.error){status("authStatus","Inventory schema is not yet applied to this environment. Sign-in works, but voice posting is unavailable until the approved feature migration is deployed.");return;}
- products=p.data||[];
- $("location").innerHTML=(l.data||[]).map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
- $("supplier").innerHTML='<option value="">Choose supplier</option>'+(s.data||[]).map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+ products=p.data||[];locations=l.data||[];suppliers=s.data||[];
+ $("location").innerHTML=locations.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+ $("supplier").innerHTML='<option value="">Choose supplier</option>'+suppliers.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
  $("reference").innerHTML='<option value="">Choose original document</option>'+
   (pur.data||[]).map(x=>'<option data-type="purchase_return" value="'+x.id+'">Purchase · '+escapeHtml(x.invoice_number||x.id.slice(0,8))+'</option>').join("")+
   (sales.data||[]).map(x=>'<option data-type="sale_return" value="'+x.id+'">Sale · '+escapeHtml(x.invoice_number||x.id.slice(0,8))+'</option>').join("");
