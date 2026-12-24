@@ -64,8 +64,12 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224130000_ai_dukaan_inventory_foundation.sql
       - name: Execute Batch 4 commercial documents migration on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224140000_ai_dukaan_purchases_sales_returns.sql
-      - name: Run Batch 3 and Batch 4 PostgreSQL integration smoke tests
-        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
+      - name: Execute Batch 7 stock intelligence migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224150000_ai_dukaan_stock_intelligence.sql
+      - name: Run Batch 3, 4 and 7 PostgreSQL integration smoke tests
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch7.sql
       - name: Verify concurrent posting and return serialization
         run: bash tests/postgres/concurrency.sh
       - name: Install free Playwright browser test dependency
