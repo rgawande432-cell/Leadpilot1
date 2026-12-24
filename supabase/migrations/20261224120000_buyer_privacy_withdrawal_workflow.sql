@@ -278,7 +278,7 @@ END $matcher_patch$;
 -- Guard duplicate retries. Lock the existing request before reading revocation
 -- state, so a retry cannot race past a concurrent withdrawal.
 DO $submit_patch$
-DECLARE v_definition text; v_old text; v_new text; v_old2 text; v_new2 text;
+DECLARE v_definition text; v_old text; v_new text; v_old2 text; v_new2 text; v_select_old text; v_select_new text;
 BEGIN
  SELECT pg_get_functiondef('public.submit_urbanleads_buyer_request(jsonb)'::regprocedure) INTO v_definition;
  v_old := $old$  if exists (
@@ -309,6 +309,12 @@ BEGIN
     end if;
     return jsonb_build_object('success',true,'duplicate',true,'matched_business_count',0);
   end if;$new$;
+ v_select_old := $selectold$    from public.urbanleads_buyer_requests r
+    where r.dedupe_key = v_dedupe_key
+    limit 1;$selectold$;
+ v_select_new := $selectnew$    from public.urbanleads_buyer_requests r
+    where r.dedupe_key = v_dedupe_key
+    limit 1 FOR UPDATE OF r;$selectnew$;
  v_old2 := $old2$    return jsonb_build_object(
       'success', true,
       'duplicate', true,
@@ -333,6 +339,7 @@ BEGIN
  IF position(v_old IN v_definition)>0 THEN
   v_definition:=replace(v_definition,v_old,v_new);
  ELSIF position(v_old2 IN v_definition)>0 THEN
+  v_definition:=replace(v_definition,v_select_old,v_select_new);
   v_definition:=replace(v_definition,v_old2,v_new2);
  ELSIF position('consent_revoked' IN v_definition)=0 THEN
   RAISE EXCEPTION 'Buyer duplicate branch not recognized; refusing revocation patch';
