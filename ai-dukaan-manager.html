@@ -111,7 +111,7 @@ $("post").onclick=async()=>{
  const {data,error}=await db.rpc("duk_post_inventory_document",{
   p_business_id:business.id,p_document_type:built.documentType,p_location_id:built.locationId,
   p_idempotency_key:idempotencyKey,p_lines:built.lines,p_supplier_id:built.supplierId,
-  p_reference_id:built.referenceId,p_reason:built.reason,p_invoice_number:null,p_document_date:new Date().toISOString().slice(0,10),p_notes:"Voice command: "+parsed.transcript
+  p_reference_id:built.referenceId,p_reason:built.reason,p_invoice_number:null,p_document_date:new Date().toISOString().slice(0,10),p_notes:"Voice command: "+parsed.transcript,p_owner_confirmed:true
  });
  if(error){status("workStatus","Stock was not updated: "+error.message);$("post").disabled=false;return;}
  status("workStatus","Stock transaction posted. Transaction ID: "+(data.stock_transaction_id||"recorded")+".");
