@@ -42,3 +42,16 @@ test("buyer form cannot bypass the three-step OTP flow", () => {
   assert.match(portal, /operation:'submit'/);
   assert.match(portal, /proof\}\)/);
 });
+
+test("OTP delivery failures return a generic unavailable response without exposing provider details", () => {
+  assert.match(endpoint, /try\s*\{\s*await provider\.send\([\s\S]*?catch\s*\{\s*return respond\(req, 503, \{ success: false, error: "Verification delivery is unavailable\. No request was submitted\." \}\)/);
+  assert.doesNotMatch(endpoint, /console\.(?:log|error|warn).*?(?:destination|code|payload|provider)/i);
+  assert.doesNotMatch(endpoint, /provider\.send\([\s\S]{0,300}return respond\(req, 200/);
+});
+
+test("OTP database and proof failures never return successful submission acknowledgements", () => {
+  assert.match(endpoint, /if \(challenge\.error\) return respond\(req, challenge\.error\.message\?\.includes\("rate limit"\) \? 429 : 400/);
+  assert.match(endpoint, /if \(result\.error\) return respond\(req, 500, \{ success: false/);
+  assert.match(endpoint, /if \(result\.data\?\.success === false\) return respond\(req, 409, \{ success: false/);
+  assert.doesNotMatch(endpoint, /catch\s*\{[^}]*success:\s*true/);
+});
