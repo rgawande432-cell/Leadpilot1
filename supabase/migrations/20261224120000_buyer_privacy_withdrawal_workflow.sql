@@ -200,7 +200,7 @@ END $approve$;
 
 CREATE OR REPLACE FUNCTION public.revoke_urbanleads_buyer_request_consent(
  p_request_id uuid,p_verified_actor text,p_source text,p_reason text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=public,pg_temp AS $revoke$
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $revoke$
 DECLARE v_request_id uuid; v_revoked_at timestamptz;
 BEGIN
  IF current_user NOT IN ('service_role','postgres') THEN
