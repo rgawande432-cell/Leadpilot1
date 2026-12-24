@@ -94,7 +94,7 @@ begin
   begin
     update public.duk_sale_items set unit_cost_snapshot=0
     where business_id='22222222-2222-4222-8222-222222222222'
-      and product_id=:'margin_product_id';
+      and product_id=(select id from public.duk_products where business_id='22222222-2222-4222-8222-222222222222' and name='CI Batch7 margin product');
     raise exception 'expected immutable sale cost snapshot rejection';
   exception when sqlstate '55000' then
     null;
