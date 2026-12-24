@@ -35,6 +35,22 @@
  <p class="small">Live summaries from this shop's inventory ledger and posted sales. Profit figures are estimates using the current catalogue cost price.</p>
  <div class="actions"><button class="btn alt" id="refreshIntelligence" type="button">Refresh insights</button></div>
  <p id="intelligenceStatus" class="status" role="status" aria-live="polite">Insights load after sign-in.</p>
+<div class="grid">
+<div class="field"><label for="lowStockMultiplier">Low-stock threshold multiplier</label><input id="lowStockMultiplier" type="number" min="0" max="100" step="0.1" value="1"></div>
+<div class="field"><label for="expiryWarningDays">Expiry warning (days)</label><input id="expiryWarningDays" type="number" min="0" max="3650" value="30"></div>
+<div class="field"><label for="deadStockDays">Dead-stock inactivity (days)</label><input id="deadStockDays" type="number" min="1" max="3650" value="90"></div>
+<div class="field"><label>&nbsp;</label><button class="btn alt" id="saveAlertSettings" type="button">Save alert settings</button></div>
+</div>
+<h3>Register expiry lot</h3>
+<div class="grid">
+<div class="field"><label for="expiryProduct">Product</label><select id="expiryProduct"></select></div>
+<div class="field"><label for="expiryLocation">Location</label><select id="expiryLocation"></select></div>
+<div class="field"><label for="expiryLotCode">Lot / batch code</label><input id="expiryLotCode" maxlength="120" placeholder="Supplier batch code"></div>
+<div class="field"><label for="expiryQuantity">Received quantity</label><input id="expiryQuantity" type="number" min="0.001" step="0.001"></div>
+<div class="field"><label for="expiryDate">Expiry date</label><input id="expiryDate" type="date"></div>
+<div class="field"><label>&nbsp;</label><button class="btn" id="saveExpiryLot" type="button">Save expiry lot</button></div>
+</div>
+<p class="small">Expiry lot registration records batch traceability. It does not add stock; purchase posting remains the stock-ledger source of truth.</p>
  <div id="intelligenceResults" class="preview" aria-live="polite"></div>
 </section>
 </section>
@@ -59,13 +75,20 @@ async function loadStockIntelligence(){
   const results=await Promise.all(names.map(name=>db.from(name).select("*").eq("business_id",business.id).limit(100)));
   const failed=results.find(r=>r.error);if(failed)throw failed.error;
   const [low,expiry,dead,demand,profit]=results.map(r=>r.data||[]);
+  const settings=await db.from("duk_alert_settings").select("*").eq("business_id",business.id).maybeSingle();
+  if(settings.error)throw settings.error;
+  $("lowStockMultiplier").value=settings.data?.low_stock_multiplier??1;
+  $("expiryWarningDays").value=settings.data?.expiry_warning_days??30;
+  $("deadStockDays").value=settings.data?.dead_stock_days??90;
+  $("expiryProduct").innerHTML=products.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+  $("expiryLocation").innerHTML=Array.from($("location").options).map(x=>'<option value="'+x.value+'">'+escapeHtml(x.textContent)+'</option>').join("");
   const root=$("intelligenceResults");root.replaceChildren();
   const sections=[
-   ["Low stock",low.map(x=>x.product_name+" · "+x.location_name+" · "+x.available_quantity+" "+x.base_unit+" (threshold "+x.alert_threshold+")")],
+   ["Low stock",low.map(x=>x.product_name+" · "+x.location_name+" · "+x.available_quantity+" "+x.base_unit+" (threshold "+Number(x.alert_threshold).toFixed(2)+", suggested reorder "+Number(x.suggested_reorder_quantity||0).toFixed(2)+")")],
    ["Expiry warnings",expiry.map(x=>x.product_name+" · lot "+x.lot_code+" · "+x.remaining_quantity+" remaining · "+x.days_until_expiry+" days ("+x.alert_type+")")],
    ["Dead stock",dead.map(x=>x.product_name+" · "+x.location_name+" · "+x.available_quantity+" "+x.base_unit+" · inactive "+x.inactive_days+" days")],
    ["Demand (30 / 90 days)",demand.map(x=>x.product_name+" · "+(x.units_sold_30d||0)+" / "+(x.units_sold_90d||0)+" "+x.base_unit+" · avg/day "+x.avg_daily_demand_30d)],
-   ["Estimated gross profit",profit.map(x=>x.product_name+" · revenue ₹"+Number(x.gross_revenue||0).toFixed(2)+" · estimated profit ₹"+Number(x.estimated_gross_profit||0).toFixed(2))]
+   ["Gross profit",profit.map(x=>x.product_name+" · revenue ₹"+Number(x.gross_revenue||0).toFixed(2)+" · cost ₹"+Number(x.cost_of_goods||0).toFixed(2)+" · gross profit ₹"+Number(x.gross_profit||0).toFixed(2))]
   ];
   for(const [heading,items] of sections){
    const h=document.createElement("h3");h.textContent=heading;root.append(h);
@@ -75,6 +98,24 @@ async function loadStockIntelligence(){
   status("intelligenceStatus","Insights refreshed. "+low.length+" low-stock · "+expiry.length+" expiry · "+dead.length+" dead-stock alerts.");
  }catch(error){status("intelligenceStatus","Insights unavailable: "+(error?.message||"Check that the Batch 7 migration is applied in this environment."));}
 }
+$("saveAlertSettings").onclick=async()=>{
+ if(!business)return;
+ const payload={business_id:business.id,low_stock_multiplier:Number($("lowStockMultiplier").value),expiry_warning_days:Number($("expiryWarningDays").value),dead_stock_days:Number($("deadStockDays").value)};
+ if(!Number.isFinite(payload.low_stock_multiplier)||payload.low_stock_multiplier<0||payload.low_stock_multiplier>100||!Number.isInteger(payload.expiry_warning_days)||payload.expiry_warning_days<0||payload.expiry_warning_days>3650||!Number.isInteger(payload.dead_stock_days)||payload.dead_stock_days<1||payload.dead_stock_days>3650){status("intelligenceStatus","Check alert settings: values are outside allowed ranges.");return;}
+ const result=await db.from("duk_alert_settings").upsert(payload,{onConflict:"business_id"});
+ if(result.error){status("intelligenceStatus","Settings not saved: "+result.error.message);return;}
+ status("intelligenceStatus","Alert settings saved.");await loadStockIntelligence();
+};
+$("saveExpiryLot").onclick=async()=>{
+ if(!business)return;
+ const qty=Number($("expiryQuantity").value);
+ const payload={business_id:business.id,product_id:$("expiryProduct").value,location_id:$("expiryLocation").value,lot_code:$("expiryLotCode").value.trim(),received_quantity:qty,remaining_quantity:qty,expires_on:$("expiryDate").value,created_by:user.id};
+ if(!payload.product_id||!payload.location_id||!payload.lot_code||!Number.isFinite(qty)||qty<=0||!payload.expires_on){status("intelligenceStatus","Enter product, location, lot code, positive quantity and expiry date.");return;}
+ const result=await db.from("duk_expiry_lots").insert(payload);
+ if(result.error){status("intelligenceStatus","Expiry lot not saved: "+result.error.message);return;}
+ $("expiryLotCode").value="";$("expiryQuantity").value="";$("expiryDate").value="";
+ status("intelligenceStatus","Expiry lot saved. Stock balance was not changed.");await loadStockIntelligence();
+};
 async function loadWorkspace(){
  const {data:{user:u}}=await db.auth.getUser();user=u;
  if(!user){show("authCard");hide("assistant");return;}
