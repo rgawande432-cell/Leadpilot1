@@ -68,7 +68,7 @@ async function startOtp(req: Request, db: ReturnType<typeof getDb>, body: Record
   const data = normalizePayload(raw as Record<string, unknown>);
   const channel: OtpChannel = data.phone ? "phone" : "email";
   const destination = normalizeContact(channel, { phone: data.phone, email: data.email });
-  const channelHash = await sha256(channel === 'phone' ? destination.replace(/\\D/g, '') : destination.toLowerCase());
+  const channelHash = await hmac(secret, ['urbanleads-otp-contact-v1', channel, channel === 'phone' ? destination.replace(/\\D/g, '') : destination.toLowerCase()].join(':'));
   const secret = getOtpSecret();
   const env = (key: string) => Deno.env.get(key);
   if (!isOtpProviderConfigured(env)) return respond(req, 503, { success: false, error: "Verification delivery is unavailable. No request was submitted." });
@@ -83,7 +83,7 @@ async function startOtp(req: Request, db: ReturnType<typeof getDb>, body: Record
     category: data.category, customer_location: data.location, requirement: data.requirement,
     customer_name: data.name, phone: data.phone || null, email: data.email || null,
     budget: data.budget, timeline: data.timeline, contact_hash: contactHash, dedupe_key: dedupeKey,
-    intent_score: scoring.score, consent_at: new Date().toISOString(),
+    intent_score: scoring.score, consent_at: new Date().toISOString(),\n    otp_channel_kind: channel, otp_channel_hash: channelHash,
   };
   const draft = await db.rpc("create_urbanleads_buyer_request_draft", { p_id: draftId, p_payload: payload });
   if (draft.error) return respond(req, 400, { success: false, error: "Unable to start verification." });
@@ -111,7 +111,7 @@ async function verifyOtp(req: Request, db: ReturnType<typeof getDb>, body: Recor
   if (draftError || !draft?.payload) return respond(req, 400, { success: false, error: "Verification could not be completed." });
   const channel: OtpChannel = draft.payload.phone ? "phone" : "email";
   const destination = normalizeContact(channel, draft.payload);
-  const channelHash = await sha256(channel === 'phone' ? destination.replace(/\\D/g, '') : destination.toLowerCase());
+  const channelHash = await hmac(secret, ['urbanleads-otp-contact-v1', channel, channel === 'phone' ? destination.replace(/\\D/g, '') : destination.toLowerCase()].join(':'));
   const candidateHash = await hmac(secret, ["urbanleads-buyer-otp-v1", draftId, challengeId, channelHash, code].join(":"));
   const verified = await db.rpc("verify_urbanleads_buyer_request_otp", {
     p_id: challengeId, p_draft_id: draftId, p_channel_hash: channelHash, p_candidate_hash: candidateHash,
