@@ -18,7 +18,7 @@ window.supabase={createClient:()=>({
   onAuthStateChange:(cb)=>{window.__authCallback=cb;return {data:{subscription:{unsubscribe(){}}}}}
  },
  from:(table)=>{
-  const q={eq(){return q;},order(){return q;},limit(){return q;},maybeSingle:async()=>({data:{id:"22222222-2222-4222-8222-222222222222",name:"CI Shop"},error:null}),
+  const q={select(){return q;},eq(){return q;},order(){return q;},limit(){return q;},maybeSingle:async()=>({data:{id:"22222222-2222-4222-8222-222222222222",name:"CI Shop"},error:null}),
    then(resolve){const data={
     duk_products:[
      {id:"p-en",name:"Rice",base_unit:"kg",cost_price:100,selling_price:150},
