@@ -57,7 +57,7 @@ window.supabase={createClient:()=>({
     duk_stock_transfer_events:[{id:"transfer-event-20",transfer_id:"transfer-ci-20",source_location_id:"loc-source-20",destination_location_id:"loc-dest-20",source_transaction_id:"tx-out-20",destination_transaction_id:"tx-in-20",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-24T10:05:00Z"}],
     duk_stock_adjustment_events:[{id:"adjust-event-21",adjustment_id:"adjustment-ci-21",location_id:"loc-adjust-21",stock_transaction_id:"tx-adjust-21",reason:"Damaged during handling",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-24T10:06:00Z"}],
     duk_sale_events:[{id:"sale-event-23",sale_id:"sale-ci-23",stock_transaction_id:"tx-sale-23",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-25T10:08:00Z"}],
-    duk_sale_event_items:[{id:"sale-line-event-24",sale_id:"sale-ci-23",line_no:1,product_id:"p-en",quantity:2,unit_price:125,line_total:250}]
+    duk_sale_event_items:[{id:"sale-line-event-24",sale_id:"sale-ci-23",line_no:1,product_id:"p-en",quantity:1,unit_price:125,line_total:125}]
    }[table]||[];if(table==="duk_stock_balances"&&window.__largeBalanceCount)data=Array.from({length:window.__largeBalanceCount},(_,i)=>({product_id:"p-en",location_id:"loc-1",quantity:1,updated_at:"2026-12-24T10:00:00Z"}));const pageData=Array.isArray(data)&&q.rangeBounds?data.slice(q.rangeBounds[0],q.rangeBounds[1]+1):data;return Promise.resolve({data:pageData,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
   };return q;
  },
