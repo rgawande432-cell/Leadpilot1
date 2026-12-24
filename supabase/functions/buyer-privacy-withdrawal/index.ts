@@ -51,9 +51,9 @@ Deno.serve(async(req:Request)=>{
     p_request_id:requestId,p_challenge_id:id,p_channel_kind:contact.channel,
     p_channel_hash:contact.channelHash,p_code_hash:codeHash,
    });
-   if(error)return respond(req,202,{...generic,challenge_id:id});
+   if(error)return respond(req,503,{success:false,message:"Privacy verification is temporarily unavailable. No withdrawal action was taken."});
    try{await send.send({channel:contact.channel,destination:contact.destination,code,expiresInSeconds:600});}
-   catch{return respond(req,202,{...generic,challenge_id:id});}
+   catch{return respond(req,503,{success:false,message:"Privacy verification is temporarily unavailable. No withdrawal action was taken."});}
    return respond(req,202,{...generic,challenge_id:id});
   }
   if(operation==="verify"){
