@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ff6a00"><title>AI Dukaan Manager | UrbanLeads</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#202b3c;background:#fff8f2;--brand:#ff6a00;--line:#f2d2b9}*{box-sizing:border-box}body{margin:0}.wrap{max-width:920px;margin:auto;padding:20px}.top,.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 8px 25px #5b2a1010}h1{font-size:clamp(28px,6vw,42px);margin:12px 0}p{color:#65738b;line-height:1.5}.tag{font-size:12px;letter-spacing:1px;color:#a84b00;font-weight:bold;text-transform:uppercase}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{margin:10px 0}.field label{display:block;font-weight:bold;font-size:13px;margin-bottom:6px}input,select,textarea{width:100%;padding:12px;border:1px solid #d7dfe8;border-radius:9px;font:inherit;background:white}.btn{border:0;border-radius:10px;background:var(--brand);color:white;font-weight:bold;padding:12px 16px;cursor:pointer}.btn.alt{background:#fff0e4;color:#a84b00;border:1px solid var(--line)}.btn:disabled{opacity:.5;cursor:not-allowed}.status{padding:12px;border-radius:10px;background:#fff0e4;color:#914300;white-space:pre-wrap}.preview{border:1px dashed #ff9b4a;border-radius:12px;padding:14px;background:#fffaf6}.hidden{display:none!important}.small{font-size:12px;color:#7b879a}.confirm{display:flex;gap:9px;align-items:flex-start;margin:14px 0}.confirm input{width:auto;margin-top:3px}.danger{color:#a52a2a}.back{color:#a84b00;text-decoration:none;font-weight:bold}@media(max-width:650px){.grid{grid-template-columns:1fr}.wrap{padding:13px}.card{padding:15px}}
+</style>
+</head>
+<body><main class="wrap">
+<div class="top"><a class="back" href="/">← UrbanLeads</a><span class="tag">AI Dukaan Manager</span></div>
+<h1>Voice Stock Assistant</h1><p>Speak or type in English, Hindi or Marathi. The assistant prepares a stock draft; nothing changes until you review and explicitly confirm it.</p>
+<section class="card" id="authCard"><h2>Sign in to your shop</h2><div class="grid"><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password"></div></div><div class="actions"><button class="btn" id="login">Login</button><button class="btn alt" id="signup">Create account</button></div><p id="authStatus" class="status" role="status">Sign in with your UrbanLeads account.</p></section>
+<section class="card hidden" id="assistant">
+<div class="top"><div><span class="tag">Your inventory workspace</span><h2 id="shopName">Shop</h2></div><button class="btn alt" id="logout">Sign out</button></div>
+<div class="grid">
+<div class="field"><label>Voice language</label><select id="language"><option value="en-IN">English (India)</option><option value="hi-IN">Hindi</option><option value="mr-IN">Marathi</option></select></div>
+<div class="field"><label>Stock location</label><select id="location"></select></div>
+</div>
+<div class="field"><label>Speak a stock command or type it below</label><textarea id="command" rows="3" placeholder="Example: Purchase 10 kg rice / 10 किलो चावल खरीदा / पाच किलो तांदूळ खरेदी"></textarea></div>
+<div class="actions"><button class="btn" id="listen">🎙 Start speaking</button><button class="btn alt" id="parse">Understand command</button></div>
+<p class="small">Examples: “purchase 10 kg rice”, “sell 2 pieces soap”, “10 किलो चावल खरीदा”, “पाच किलो तांदूळ खरेदी”. Microphone access depends on browser permission and HTTPS.</p>
+<div class="grid">
+<div class="field"><label>Supplier (purchase)</label><select id="supplier"><option value="">Choose supplier</option></select></div>
+<div class="field"><label>Original document (for returns)</label><select id="reference"><option value="">Choose original document</option></select></div>
+</div>
+<div class="field"><label>Reason (returns / adjustment)</label><input id="reason" placeholder="e.g. damaged goods, expiry, customer return"></div>
+<div id="preview" class="preview hidden" aria-live="polite"></div>
+<label class="confirm hidden" id="confirmRow"><input type="checkbox" id="ownerConfirm"><span>I reviewed the product, quantity, action and location. I authorize this stock change.</span></label>
+<div class="actions"><button class="btn hidden" id="post" disabled>Confirm and update stock</button><button class="btn alt hidden" id="cancel">Cancel draft</button></div>
+<p id="workStatus" class="status" role="status" aria-live="polite">Your stock will not change until you confirm a reviewed draft.</p>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module">
+import {parseDukaanVoiceCommand,makeDukaanStockDraft} from "/ai-dukaan/voice-command.js";
+const SUPABASE_URL="https://hbuttmjdlzqwxlqdkgca.supabase.co";
+const SUPABASE_KEY="sb_publishable_rHbGO86cBuo3tlGmtKl9DA_fRDlJl-N";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+let user=null,business=null,products=[],draft=null,recognition=null;
+const status=(id,msg)=>$(id).textContent=msg;
+const show=(id)=>$(id).classList.remove("hidden");
+const hide=(id)=>$(id).classList.add("hidden");
+async function loadWorkspace(){
+ const {data:{user:u}}=await db.auth.getUser();user=u;
+ if(!user){show("authCard");hide("assistant");return;}
+ const {data:biz,error}=await db.from("businesses").select("id,name").eq("owner_user_id",user.id).limit(1).maybeSingle();
+ if(error||!biz){status("authStatus",error?.message||"No business profile found. Create your business profile in UrbanLeads first.");show("authCard");hide("assistant");return;}
+ business=biz;$("shopName").textContent=biz.name||"Your shop";
+ const [p,l,s,pur,sales]=await Promise.all([
+  db.from("duk_products").select("id,name,sku,base_unit,cost_price,selling_price").eq("business_id",biz.id).eq("is_active",true).order("name"),
+  db.from("duk_inventory_locations").select("id,name").eq("business_id",biz.id).eq("is_active",true).order("name"),
+  db.from("duk_suppliers").select("id,name").eq("business_id",biz.id).eq("is_active",true).order("name"),
+  db.from("duk_purchases").select("id,invoice_number,created_at").eq("business_id",biz.id).order("created_at",{ascending:false}).limit(50),
+  db.from("duk_sales").select("id,invoice_number,created_at").eq("business_id",biz.id).order("created_at",{ascending:false}).limit(50)
+ ]);
+ if(p.error||l.error||s.error||pur.error||sales.error){status("authStatus","Inventory schema is not yet applied to this environment. Sign-in works, but voice posting is unavailable until the approved feature migration is deployed.");return;}
+ products=p.data||[];
+ $("location").innerHTML=(l.data||[]).map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+ $("supplier").innerHTML='<option value="">Choose supplier</option>'+(s.data||[]).map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+ $("reference").innerHTML='<option value="">Choose original document</option>'+
+  (pur.data||[]).map(x=>'<option data-type="purchase_return" value="'+x.id+'">Purchase · '+escapeHtml(x.invoice_number||x.id.slice(0,8))+'</option>').join("")+
+  (sales.data||[]).map(x=>'<option data-type="sale_return" value="'+x.id+'">Sale · '+escapeHtml(x.invoice_number||x.id.slice(0,8))+'</option>').join("");
+ hide("authCard");show("assistant");status("workStatus","Loaded "+products.length+" products. Speak or type a command; stock remains unchanged until owner confirmation.");
+}
+function escapeHtml(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function signIn(signup=false){
+ const email=$("email").value.trim(),password=$("password").value;
+ if(!email||!password){status("authStatus","Enter your email and password.");return;}
+ const r=signup?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});
+ if(r.error){status("authStatus",r.error.message);return;}
+ status("authStatus",signup?"Account created. Verify your email if prompted, then sign in.":"Signed in.");
+ await loadWorkspace();
+}
+$("login").onclick=()=>signIn(false);$("signup").onclick=()=>signIn(true);
+$("logout").onclick=async()=>{await db.auth.signOut();location.reload();};
+function renderDraft(){
+ const parsed=parseDukaanVoiceCommand($("command").value,products);
+ if(parsed.requiresClarification){
+  draft=null;hide("confirmRow");hide("post");hide("cancel");
+  $("preview").innerHTML="<b>Need clarification</b><p>"+escapeHtml(parsed.missing.join(", "))+"</p><p>Check the action, quantity and product name. If the product is missing, add it to your catalogue first.</p>";
+  show("preview");status("workStatus","No stock change. Please clarify the command.");return;
+ }
+ const original=$("reference").selectedOptions[0];
+ const referenceId=$("reference").value;
+ const referenceType=original?.dataset?.type;
+ if(parsed.action==="purchase_return"&&referenceType!=="purchase_return"||parsed.action==="sale_return"&&referenceType!=="sale_return"){
+  draft=null;hide("confirmRow");hide("post");hide("cancel");show("preview");
+  $("preview").innerHTML="<b>Select a matching original document</b><p>Choose a purchase for supplier returns or a sale for customer returns.</p>";return;
+ }
+ const options={locationId:$("location").value,supplierId:$("supplier").value,referenceId,reason:$("reason").value};
+ const built=makeDukaanStockDraft(parsed,options);
+ if(!built.ok){draft=null;hide("confirmRow");hide("post");hide("cancel");show("preview");$("preview").innerHTML="<b>More details required</b><p>"+escapeHtml(built.missing.join(", "))+"</p>";return;}
+ if(parsed.action==="sale")built.lines[0].unit_price=Number(parsed.product.selling_price||0);
+ if(parsed.action==="purchase"||parsed.action==="purchase_return")built.lines[0].unit_cost=Number(parsed.product.cost_price||0);
+ if(parsed.action==="sale_return")built.lines[0].unit_price=Number(parsed.product.selling_price||0);
+ draft={parsed,built};
+ $("preview").innerHTML="<b>Review before stock update</b><p>Action: <strong>"+escapeHtml(built.documentType)+"</strong><br>Product: <strong>"+escapeHtml(parsed.product.name)+"</strong><br>Quantity: <strong>"+parsed.quantity+" "+escapeHtml(parsed.unit)+"</strong><br>Location: <strong>"+escapeHtml($("location").selectedOptions[0]?.textContent||"")+"</strong></p><p>Estimated line value: ₹"+(parsed.quantity*Number(built.lines[0].unit_cost??built.lines[0].unit_price??0)).toFixed(2)+"</p><p class='small'>No change has been saved yet. Review carefully.</p>";
+ show("preview");show("confirmRow");show("post");show("cancel");$("ownerConfirm").checked=false;$("post").disabled=true;status("workStatus","Draft ready. Check the confirmation box to authorize posting.");
+}
+$("parse").onclick=renderDraft;
+$("ownerConfirm").onchange=()=>{$("post").disabled=!$("ownerConfirm").checked||!draft;};
+$("cancel").onclick=()=>{draft=null;$("ownerConfirm").checked=false;hide("preview");hide("confirmRow");hide("post");hide("cancel");status("workStatus","Draft cancelled. Stock was not changed.");};
+$("post").onclick=async()=>{
+ if(!draft||!$("ownerConfirm").checked||!user||!business)return;
+ $("post").disabled=true;status("workStatus","Posting confirmed transaction…");
+ const {parsed,built}=draft;
+ const {data:{user:current}}=await db.auth.getUser();
+ if(!current||current.id!==user.id){status("workStatus","Session changed. Sign in again.");return;}
+ const {data,error}=await db.rpc("duk_post_inventory_document",{
+  p_business_id:business.id,p_document_type:built.documentType,p_location_id:built.locationId,
+  p_idempotency_key:crypto.randomUUID(),p_lines:built.lines,p_supplier_id:built.supplierId,
+  p_reference_id:built.referenceId,p_reason:built.reason,p_invoice_number:null,p_document_date:new Date().toISOString().slice(0,10),p_notes:"Voice command: "+parsed.transcript
+ });
+ if(error){status("workStatus","Stock was not updated: "+error.message);$("post").disabled=false;return;}
+ status("workStatus","Stock transaction posted. Transaction ID: "+(data.stock_transaction_id||"recorded")+". Reloading current stock records…");
+ draft=null;hide("confirmRow");hide("post");hide("cancel");$("command").value="";$("ownerConfirm").checked=false;
+};
+$("listen").onclick=()=>{
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){status("workStatus","Speech recognition is not supported in this browser. Type the command instead.");return;}
+ if(recognition){recognition.stop();recognition=null;}
+ recognition=new SR();recognition.lang=$("language").value;recognition.interimResults=false;recognition.maxAlternatives=1;
+ recognition.onstart=()=>status("workStatus","Listening…");
+ recognition.onerror=e=>status("workStatus","Microphone error: "+e.error+". You can type the command instead.");
+ recognition.onresult=e=>{$("command").value=e.results[0][0].transcript;status("workStatus","Speech captured. Tap Understand command to review.");};
+ recognition.onend=()=>{recognition=null;};recognition.start();
+};
+db.auth.onAuthStateChange(()=>{loadWorkspace().catch(e=>status("authStatus",e.message));});
+loadWorkspace().catch(e=>status("authStatus",e.message));
+</script></body></html>
