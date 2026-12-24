@@ -6,7 +6,7 @@ DECLARE
  v_payload jsonb;
  v_status text;
  v_result jsonb;
- v_channel text:=encode(digest('900000000001','sha256'),'hex');
+ v_channel text:=encode(digest('919000000001','sha256'),'hex');
  v_code text:=repeat('b',64);
  v_proof text:=repeat('c',64);
  v_dedupe text:=encode(digest(gen_random_uuid()::text,'sha256'),'hex');
