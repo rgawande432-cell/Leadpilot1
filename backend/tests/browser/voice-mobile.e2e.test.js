@@ -55,7 +55,8 @@ window.supabase={createClient:()=>({
     duk_supplier_tracking:[{supplier_id:"sup-1",supplier_name:"CI Supplier",posted_purchase_count:1,total_purchased:200,last_purchase_at:null,open_order_count:1,open_order_value:800,partially_received_order_count:1,received_order_count:0,last_received_at:null}],
     duk_expiry_lot_allocations:[{sale_id:"sale-ci-15",lot_code:"BATCH-15-A",expires_on:"2027-06-30",quantity:2,allocated_at:"2026-12-24T10:00:00Z"}],
     duk_stock_transfer_events:[{id:"transfer-event-20",transfer_id:"transfer-ci-20",source_location_id:"loc-source-20",destination_location_id:"loc-dest-20",source_transaction_id:"tx-out-20",destination_transaction_id:"tx-in-20",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-24T10:05:00Z"}],
-    duk_stock_adjustment_events:[{id:"adjust-event-21",adjustment_id:"adjustment-ci-21",location_id:"loc-adjust-21",stock_transaction_id:"tx-adjust-21",reason:"Damaged during handling",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-24T10:06:00Z"}]
+    duk_stock_adjustment_events:[{id:"adjust-event-21",adjustment_id:"adjustment-ci-21",location_id:"loc-adjust-21",stock_transaction_id:"tx-adjust-21",reason:"Damaged during handling",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-24T10:06:00Z"}],
+    duk_sale_events:[{id:"sale-event-23",sale_id:"sale-ci-23",stock_transaction_id:"tx-sale-23",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-25T10:08:00Z"}]
    }[table]||[];if(table==="duk_stock_balances"&&window.__largeBalanceCount)data=Array.from({length:window.__largeBalanceCount},(_,i)=>({product_id:"p-en",location_id:"loc-1",quantity:1,updated_at:"2026-12-24T10:00:00Z"}));const pageData=Array.isArray(data)&&q.rangeBounds?data.slice(q.rangeBounds[0],q.rangeBounds[1]+1):data;return Promise.resolve({data:pageData,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
   };return q;
  },
@@ -658,6 +659,21 @@ test("Android-sized low-stock alert acknowledgement is owner-scoped, idempotent 
  assert.deepEqual(call.args,{p_business_id:"22222222-2222-4222-8222-222222222222",p_product_id:"p-en",p_location_id:"loc-1",p_note:""});
  await page.waitForFunction(()=>document.querySelector("#intelligenceResults").textContent.includes("Acknowledged for this stock snapshot."));
  assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_low_stock_acknowledgements")),false);
+ assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+
+test("Android-sized customer sale audit history is tenant-scoped, immutable and read-only",async()=>{
+ const page=await signedInPage();
+ await page.waitForFunction(()=>document.querySelector("#intelligenceResults").textContent.includes("Recent customer sales"));
+ const text=await page.locator("#intelligenceResults").innerText();
+ assert.match(text,/Sale sale-ci-2/);
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_sale_events"));
+ assert.ok(reads.length>0);
+ assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_sale_events")),false);
  assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
  await page.close();
