@@ -21,8 +21,8 @@ window.supabase={createClient:()=>({
  from:(table)=>{
   window.__tableReads.push(table);
   const filters=[];
-  const q={select(){return q;},eq(column,value){filters.push({column,value});return q;},order(){return q;},limit(){return q;},maybeSingle:async()=>{window.__tableQueries.push({table,filters:[...filters]});return {data:{id:"22222222-2222-4222-8222-222222222222",name:"CI Shop"},error:null};},
-   then(resolve){window.__tableQueries.push({table,filters:[...filters]});const data={
+  const q={select(){return q;},insert(rows){q.insertRows=rows;window.__tableWrites.push({table,rows});return q;},eq(column,value){filters.push({column,value});return q;},order(){return q;},limit(){return q;},single:async()=>({data:{id:"loc-new",name:q.insertRows?.name||"New Location"},error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:null}),maybeSingle:async()=>{window.__tableQueries.push({table,filters:[...filters]});return {data:{id:"22222222-2222-4222-8222-222222222222",name:"CI Shop"},error:null};},
+   then(resolve){window.__tableQueries.push({table,filters:[...filters]});const data=q.insertRows?(Array.isArray(q.insertRows)?q.insertRows:[q.insertRows]).map((row,i)=>({id:"inserted-"+i,...row})): {
     duk_products:[
      {id:"p-en",name:"Rice",base_unit:"kg",cost_price:100,selling_price:150,reorder_level:5},
      {id:"p-hi",name:"चावल",base_unit:"kg",cost_price:100,selling_price:150,reorder_level:0},
