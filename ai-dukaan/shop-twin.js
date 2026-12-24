@@ -52,6 +52,7 @@ export function renderShopTwinSnapshot(root, snapshot, documentRef = document) {
   const metrics = [
     ["Active products", snapshot.productCount],
     ["Suppliers", snapshot.supplierCount],
+    ["Stock locations", snapshot.locationCount],
     ["Stocked product/location lines", snapshot.stockedLines],
     ["Low-stock lines", snapshot.lowStockLines],
     ["Estimated stock cost", "₹" + snapshot.estimatedInventoryCost.toFixed(2)]
