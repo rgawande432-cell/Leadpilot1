@@ -68,7 +68,7 @@ async function startOtp(req: Request, db: ReturnType<typeof getDb>, body: Record
   const data = normalizePayload(raw as Record<string, unknown>);
   const channel: OtpChannel = data.phone ? "phone" : "email";
   const destination = normalizeContact(channel, { phone: data.phone, email: data.email });
-  const channelHash = await sha256(destination.toLowerCase());
+  const channelHash = await sha256(channel === 'phone' ? destination.replace(/\\D/g, '') : destination.toLowerCase());
   const secret = getOtpSecret();
   const provider = configuredProvider((key) => Deno.env.get(key));
   const draftId = crypto.randomUUID();
@@ -109,7 +109,7 @@ async function verifyOtp(req: Request, db: ReturnType<typeof getDb>, body: Recor
   if (draftError || !draft?.payload) return respond(req, 400, { success: false, error: "Verification could not be completed." });
   const channel: OtpChannel = draft.payload.phone ? "phone" : "email";
   const destination = normalizeContact(channel, draft.payload);
-  const channelHash = await sha256(destination.toLowerCase());
+  const channelHash = await sha256(channel === 'phone' ? destination.replace(/\\D/g, '') : destination.toLowerCase());
   const candidateHash = await hmac(secret, ["urbanleads-buyer-otp-v1", draftId, challengeId, channelHash, code].join(":"));
   const verified = await db.rpc("verify_urbanleads_buyer_request_otp", {
     p_id: challengeId, p_draft_id: draftId, p_channel_hash: channelHash, p_candidate_hash: candidateHash,
