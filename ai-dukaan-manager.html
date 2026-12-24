@@ -169,7 +169,7 @@ async function loadProcurement(){
     action.disabled=true;
     const result=await db.rpc("duk_transition_purchase_order",{p_business_id:business.id,p_purchase_order_id:po.id,p_action:next,p_owner_confirmed:true});
     if(result.error){status("procurementStatus","PO status not changed: "+result.error.message);action.disabled=false;return;}
-    status("procurementStatus","PO "+next+"d successfully.");await loadProcurement();
+    status("procurementStatus",next==="approve"?"PO approved.":"PO marked as sent.");await loadProcurement();
    };row.append(action);
   }
   pr.append(row);
