@@ -2,6 +2,9 @@
 -- Branch-only migration; CI applies this only to disposable PostgreSQL.
 begin;
 
+create unique index if not exists duk_sale_items_business_id_id_uq
+ on public.duk_sale_items(business_id,id);
+
 create table public.duk_expiry_lot_allocations (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null references public.businesses(id) on delete cascade,
