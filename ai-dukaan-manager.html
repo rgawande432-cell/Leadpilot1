@@ -129,13 +129,14 @@ $("saveExpiryLot").onclick=async()=>{
 async function loadProcurement(){
  if(!business)return;
  status("procurementStatus","Loading reorder recommendations and supplier tracking…");
- const [reorders,orders,suppliers]=await Promise.all([
+ const [reorders,orders,suppliers,poItems]=await Promise.all([
   db.from("duk_reorder_recommendations").select("*").eq("business_id",business.id).limit(100),
   db.from("duk_purchase_orders").select("id,supplier_id,status,subtotal,expected_delivery_date,created_at").eq("business_id",business.id).order("created_at",{ascending:false}).limit(50),
-  db.from("duk_supplier_tracking").select("*").eq("business_id",business.id).order("supplier_name")
+  db.from("duk_supplier_tracking").select("*").eq("business_id",business.id).order("supplier_name"),
+  db.from("duk_purchase_order_items").select("id,purchase_order_id,product_id,ordered_quantity,received_quantity,unit_cost").eq("business_id",business.id).limit(500)
  ]);
- const failed=[reorders,orders,suppliers].find(x=>x.error);
- if(failed){status("procurementStatus","Procurement unavailable: "+failed.error.message+" (Batch 8 migration must be applied to this test environment).");return;}
+ const failed=[reorders,orders,suppliers,poItems].find(x=>x.error);
+ if(failed){status("procurementStatus","Procurement unavailable: "+failed.error.message+" (Batch 8 migrations must be applied to this test environment).");return;}
  const rr=$("reorderResults");rr.replaceChildren();
  for(const item of reorders.data||[]){
   const row=document.createElement("div");row.className="field";
@@ -161,23 +162,43 @@ async function loadProcurement(){
  for(const po of orders.data||[]){
   const row=document.createElement("div");row.className="field";
   const p=document.createElement("p");p.textContent="PO "+po.id.slice(0,8)+" · "+po.status+" · ₹"+Number(po.subtotal).toFixed(2)+" · expected "+(po.expected_delivery_date||"not set");row.append(p);
-  if(po.status==="draft"||po.status==="approved"){
-   const action=document.createElement("button");action.className="btn alt";action.type="button";action.textContent=po.status==="draft"?"Approve PO":"Mark as sent";
-   action.onclick=async()=>{
-    const next=po.status==="draft"?"approve":"send";
-    if(!window.confirm("Owner confirmation: "+next+" this purchase order?"))return;
-    action.disabled=true;
-    const result=await db.rpc("duk_transition_purchase_order",{p_business_id:business.id,p_purchase_order_id:po.id,p_action:next,p_owner_confirmed:true});
-    if(result.error){status("procurementStatus","PO status not changed: "+result.error.message);action.disabled=false;return;}
-    status("procurementStatus",next==="approve"?"PO approved.":"PO marked as sent.");await loadProcurement();
-   };row.append(action);
+  const lines=(poItems.data||[]).filter(x=>x.purchase_order_id===po.id);
+  for(const line of lines){
+   const product=products.find(x=>x.id===line.product_id);
+   const remaining=Math.max(0,Number(line.ordered_quantity)-Number(line.received_quantity));
+   const detail=document.createElement("label");detail.className="field";
+   detail.textContent=(product?.name||"Product")+" · received "+line.received_quantity+" / "+line.ordered_quantity+" · remaining "+remaining+" · ₹"+Number(line.unit_cost).toFixed(2);
+   row.append(detail);
+   if(["sent","partially_received"].includes(po.status)&&remaining>0){
+    const qty=document.createElement("input");qty.type="number";qty.inputMode="decimal";qty.min="0";qty.max=String(remaining);qty.step="0.001";qty.placeholder="Receive quantity (max "+remaining+")";qty.setAttribute("aria-label","Receive quantity for "+(product?.name||"product"));qty.dataset.poItemId=line.id;qty.dataset.remaining=String(remaining);row.append(qty);
+   }
+  }
+  if(["sent","partially_received"].includes(po.status)&&lines.some(x=>Number(x.ordered_quantity)>Number(x.received_quantity))){
+   const invoice=document.createElement("input");invoice.type="text";invoice.maxLength=120;invoice.placeholder="Supplier invoice reference";invoice.setAttribute("aria-label","Supplier invoice reference");row.append(invoice);
+   const receive=document.createElement("button");receive.className="btn";receive.type="button";receive.textContent="Receive selected quantities";
+   receive.dataset.receiptKey=crypto.randomUUID();
+   receive.onclick=async()=>{
+    const receiptLines=[...row.querySelectorAll("input[data-po-item-id]")].map(el=>({purchase_order_item_id:el.dataset.poItemId,quantity_received:Number(el.value)})).filter(x=>Number.isFinite(x.quantity_received)&&x.quantity_received>0);
+    if(!receiptLines.length){status("procurementStatus","Enter at least one positive received quantity.");return;}
+    if(!invoice.value.trim()){status("procurementStatus","Enter the supplier invoice reference before receiving.");invoice.focus();return;}
+    const invalid=[...row.querySelectorAll("input[data-po-item-id]")].some(el=>Number(el.value||0)>Number(el.dataset.remaining));
+    if(invalid){status("procurementStatus","A receipt quantity exceeds the remaining ordered quantity.");return;}
+    if(!window.confirm("Owner confirmation: receive "+receiptLines.length+" selected PO line(s) against supplier invoice "+invoice.value.trim()+"? Stock will be updated atomically."))return;
+    receive.disabled=true;
+    const {data,error}=await db.rpc("duk_receive_purchase_order",{p_business_id:business.id,p_purchase_order_id:po.id,p_idempotency_key:receive.dataset.receiptKey,p_supplier_invoice_reference:invoice.value.trim(),p_lines:receiptLines,p_document_date:new Date().toISOString().slice(0,10),p_notes:"PO receipt",p_owner_confirmed:true});
+    if(error){status("procurementStatus","Receipt was not posted: "+error.message+" The retry key is retained.");receive.disabled=false;return;}
+    receive.dataset.receiptKey=crypto.randomUUID();
+    status("procurementStatus","Receipt posted. PO status: "+data.status+". Stock ledger and balances updated.");
+    await loadProcurement();await loadStockIntelligence();
+   };
+   row.append(receive);
   }
   pr.append(row);
  }
  if(!(orders.data||[]).length)pr.textContent="No purchase orders yet.";
  const sr=$("supplierTrackingResults");sr.replaceChildren();
  for(const s of suppliers.data||[]){
-  const p=document.createElement("p");p.textContent=s.supplier_name+" · "+s.posted_purchase_count+" posted purchases · ₹"+Number(s.total_purchased).toFixed(2)+" purchased · "+s.open_order_count+" open orders · ₹"+Number(s.open_order_value).toFixed(2)+" open value · next delivery "+(s.next_expected_delivery||"not scheduled");sr.append(p);
+  const p=document.createElement("p");p.textContent=s.supplier_name+" · "+s.posted_purchase_count+" posted purchases · ₹"+Number(s.total_purchased).toFixed(2)+" purchased · "+s.open_order_count+" open orders ("+s.partially_received_order_count+" partially received) · "+s.received_order_count+" fully received · ₹"+Number(s.open_order_value).toFixed(2)+" outstanding · last receipt "+(s.last_received_at||"none");sr.append(p);
  }
  if(!(suppliers.data||[]).length)sr.textContent="No supplier records.";
  status("procurementStatus",(reorders.data||[]).length+" reorder recommendations · "+(orders.data||[]).length+" purchase orders · "+(suppliers.data||[]).length+" suppliers loaded.");
