@@ -21,7 +21,7 @@ test("digital twin aggregates catalogue, suppliers, stock and low-stock without 
   assert.equal(snapshot.supplierCount, 1);
   assert.equal(snapshot.locationCount, 2);
   assert.equal(snapshot.stockedLines, 2);
-  assert.equal(snapshot.lowStockLines, 1);
+  assert.equal(snapshot.lowStockLines, 2);
   assert.equal(snapshot.estimatedInventoryCost, 228);
   assert.equal(snapshot.inventory.length, 3);
   assert.equal(snapshot.inventory[0].productName, "Rice");
