@@ -273,14 +273,15 @@ $("postCount").onclick=async()=>{
 async function loadProcurement(){
  if(!business)return;
  status("procurementStatus","Loading reorder recommendations and supplier tracking…");
- const [reorders,orders,suppliers,poItems,poEvents]=await Promise.all([
+ const [reorders,orders,suppliers,poItems,poEvents,receiptEvents]=await Promise.all([
   db.from("duk_reorder_recommendations").select("*").eq("business_id",business.id).limit(100),
   db.from("duk_purchase_orders").select("id,supplier_id,status,subtotal,expected_delivery_date,created_at").eq("business_id",business.id).order("created_at",{ascending:false}).limit(50),
   db.from("duk_supplier_tracking").select("*").eq("business_id",business.id).order("supplier_name"),
   db.from("duk_purchase_order_items").select("id,purchase_order_id,product_id,ordered_quantity,received_quantity,unit_cost").eq("business_id",business.id).limit(500),
-  db.from("duk_purchase_order_status_events").select("id,purchase_order_id,from_status,to_status,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:true}).limit(500)
+  db.from("duk_purchase_order_status_events").select("id,purchase_order_id,from_status,to_status,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:true}).limit(500),
+  db.from("duk_purchase_order_receipt_events").select("id,purchase_order_id,receipt_id,purchase_id,supplier_invoice_reference,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(500)
  ]);
- const failed=[reorders,orders,suppliers,poItems,poEvents].find(x=>x.error);
+ const failed=[reorders,orders,suppliers,poItems,poEvents,receiptEvents].find(x=>x.error);
  if(failed){status("procurementStatus","Procurement unavailable: "+failed.error.message+" (Batch 8 migrations must be applied to this test environment).");return;}
  const rr=$("reorderResults");rr.replaceChildren();
  for(const item of reorders.data||[]){
@@ -312,6 +313,11 @@ async function loadProcurement(){
   historyLine.textContent="Status history: "+(history.length?history.map(event=>event.to_status.replaceAll("_"," ")).join(" → "):"No recorded events");
   historyLine.setAttribute("aria-label","Purchase order status history");
   row.append(historyLine);
+  const receipts=(receiptEvents.data||[]).filter(event=>event.purchase_order_id===po.id);
+  const receiptLine=document.createElement("p");receiptLine.className="small";
+  receiptLine.textContent="Goods receipts: "+(receipts.length?receipts.map(event=>event.supplier_invoice_reference+" · "+new Date(event.occurred_at).toLocaleString()).join(" | "):"No posted receipts");
+  receiptLine.setAttribute("aria-label","Purchase order goods receipt history");
+  row.append(receiptLine);
   if(po.status==="draft"||po.status==="approved"){
    const action=document.createElement("button");action.className="btn alt";action.type="button";action.textContent=po.status==="draft"?"Approve PO":"Mark as sent";
    action.onclick=async()=>{
