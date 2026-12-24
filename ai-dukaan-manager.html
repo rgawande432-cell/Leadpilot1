@@ -173,6 +173,20 @@ async function loadProcurement(){
     status("procurementStatus",next==="approve"?"PO approved.":"PO marked as sent.");await loadProcurement();
    };row.append(action);
   }
+  if(["draft","approved"].includes(po.status)){
+   const action=po.status==="draft"?"approve":"send";
+   const transition=document.createElement("button");transition.className="btn alt";transition.type="button";
+   transition.textContent=action==="approve"?"Approve purchase order":"Mark purchase order sent";
+   transition.onclick=async()=>{
+    if(!window.confirm("Owner confirmation: "+(action==="approve"?"approve":"mark as sent")+" purchase order "+po.id+"? This does not update stock."))return;
+    transition.disabled=true;
+    const {data,error}=await db.rpc("duk_transition_purchase_order",{p_business_id:business.id,p_purchase_order_id:po.id,p_action:action,p_owner_confirmed:true});
+    if(error){status("procurementStatus","PO state was not changed: "+error.message);transition.disabled=false;return;}
+    status("procurementStatus","Purchase order status: "+data.status+". Stock is unchanged until a receipt is posted.");
+    await loadProcurement();
+   };
+   row.append(transition);
+  }
   const lines=(poItems.data||[]).filter(x=>x.purchase_order_id===po.id);
   for(const line of lines){
    const product=products.find(x=>x.id===line.product_id);
