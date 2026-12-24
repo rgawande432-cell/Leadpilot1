@@ -71,6 +71,20 @@
 <label class="confirm hidden" id="countConfirmRow"><input type="checkbox" id="countOwnerConfirm"><span>I verified the physical count and authorize this exact variance adjustment.</span></label>
 <button class="btn hidden" id="postCount" type="button" disabled>Confirm stock count adjustment</button>
 <p id="countStatus" class="status" role="status" aria-live="polite">No physical count has been prepared.</p>
+ <section class="card" id="salePayments">
+  <span class="tag">Customer payments</span><h3>Record a sale payment</h3>
+  <p class="small">Record cash, UPI, card, bank transfer or cheque against a posted sale. Partial payments are supported. The ledger is append-only; overpayments and duplicate submissions are rejected.</p>
+  <div class="field"><label for="paymentSale">Posted sale</label><select id="paymentSale"><option value="">Choose posted sale</option></select></div>
+  <div class="grid">
+   <div class="field"><label for="paymentAmount">Amount (₹)</label><input id="paymentAmount" type="number" min="0.01" step="0.01" inputmode="decimal"></div>
+   <div class="field"><label for="paymentMethod">Payment method</label><select id="paymentMethod"><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option><option value="cheque">Cheque</option><option value="other">Other</option></select></div>
+  </div>
+  <div class="field"><label for="paymentReference">Reference (optional)</label><input id="paymentReference" maxlength="120" placeholder="UPI reference / receipt number"></div>
+  <label class="confirm"><input type="checkbox" id="paymentOwnerConfirm"><span>I verified the selected sale, amount and payment method, and authorize recording this payment.</span></label>
+  <button class="btn" id="recordSalePayment" type="button" disabled>Record payment</button>
+  <p id="paymentStatus" class="status" role="status" aria-live="polite">No payment recorded.</p>
+  <div id="paymentResults" class="preview" aria-live="polite">Payment history loads after sign-in.</div>
+ </section>
  <div id="intelligenceResults" class="preview" aria-live="polite"></div>
 </section>
 <section class="card" id="procurement">
@@ -186,6 +200,8 @@ async function loadStockIntelligence(){
   const saleEventsResult=await db.from("duk_sale_events").select("id,sale_id,stock_transaction_id,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(100);
   const saleEventItemsResult=await db.from("duk_sale_event_items").select("id,sale_id,line_no,product_id,quantity,unit_price,line_total").eq("business_id",business.id).order("sale_id",{ascending:false}).order("line_no",{ascending:true}).limit(300);
   const saleEventHeadersResult=await db.from("duk_sale_event_headers").select("id,sale_id,location_id,invoice_number,document_date,subtotal,captured_at").eq("business_id",business.id).order("sale_id",{ascending:false}).limit(100);
+  const salePaymentEventsResult=await db.from("duk_sale_payment_events").select("id,sale_id,amount,payment_method,reference,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(200);
+  const postedSalesResult=await db.from("duk_sales").select("id,invoice_number,document_date,subtotal,stock_transaction_id").eq("business_id",business.id).order("created_at",{ascending:false}).limit(100);
  try{
   const results=await Promise.all(names.map(name=>db.from(name).select("*").eq("business_id",business.id).limit(100)));
   const failed=results.find(r=>r.error);if(failed)throw failed.error;
@@ -201,6 +217,12 @@ async function loadStockIntelligence(){
   $("countProduct").innerHTML=products.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
   $("countLocation").innerHTML=locations.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
   $("expiryLocation").innerHTML=Array.from($("location").options).map(x=>'<option value="'+x.value+'">'+escapeHtml(x.textContent)+'</option>').join("");
+  const paymentSelect=$("paymentSale");
+  paymentSelect.innerHTML='<option value="">Choose posted sale</option>'+(postedSalesResult.error?[]:(postedSalesResult.data||[]).filter(s=>!!s.stock_transaction_id).map(s=>'<option value="'+escapeHtml(s.id)+'">'+escapeHtml(s.invoice_number||s.id.slice(0,8))+' · ₹'+Number(s.subtotal).toFixed(2)+'</option>')).join("");
+  const paymentRoot=$("paymentResults");paymentRoot.replaceChildren();
+  if(salePaymentEventsResult.error){paymentRoot.textContent="Payment history unavailable until the Batch 26 migration is applied.";}
+  else if(!(salePaymentEventsResult.data||[]).length){paymentRoot.textContent="No customer payments recorded yet.";}
+  else for(const payment of salePaymentEventsResult.data){const row=document.createElement("p");row.textContent="Sale "+payment.sale_id.slice(0,8)+" · ₹"+Number(payment.amount).toFixed(2)+" · "+payment.payment_method+(payment.reference?" · "+payment.reference:"")+" · "+new Date(payment.occurred_at).toLocaleString();paymentRoot.append(row);}
   const root=$("intelligenceResults");root.replaceChildren();
   const acknowledged=new Set((acknowledgementsResult.data||[]).map(x=>[x.product_id,x.location_id,String(Number(x.available_quantity)),String(Number(x.alert_threshold))].join("|")));
   const lowHeading=document.createElement("h3");lowHeading.textContent="Low stock";root.append(lowHeading);
@@ -292,6 +314,22 @@ $("postCount").onclick=async()=>{
  }catch(error){status("countStatus","Count adjustment not confirmed: "+(error?.message||"Retry after checking stock history."));$("postCount").disabled=!$("countOwnerConfirm").checked;}
  finally{window.__postingCount=false;}
 };
+$("paymentOwnerConfirm").addEventListener("change",()=>{$("recordSalePayment").disabled=!$("paymentOwnerConfirm").checked;});
+$("recordSalePayment").addEventListener("click",async()=>{
+ if(!business||!user||!$("paymentOwnerConfirm").checked)return;
+ const saleId=$("paymentSale").value,amount=Number($("paymentAmount").value),method=$("paymentMethod").value,reference=$("paymentReference").value.trim();
+ if(!saleId||!Number.isFinite(amount)||amount<=0||!Number.isInteger(Math.round(amount*100))||Math.abs(amount*100-Math.round(amount*100))>0.000001){status("paymentStatus","Choose a posted sale and enter a valid positive amount with at most two decimals.");return;}
+ const button=$("recordSalePayment");button.disabled=true;status("paymentStatus","Verifying owner session and recording payment…");
+ try{
+  const current=await db.auth.getUser();if(current.error||!current.data?.user||current.data.user.id!==user.id)throw new Error("Session changed. Sign in again.");
+  const result=await db.rpc("duk_record_sale_payment",{p_business_id:business.id,p_sale_id:saleId,p_amount:amount,p_payment_method:method,p_idempotency_key:crypto.randomUUID(),p_reference:reference,p_owner_confirmed:true});
+  if(result.error)throw result.error;if(!result.data?.success)throw new Error("Payment was not recorded.");
+  $("paymentAmount").value="";$("paymentReference").value="";$("paymentOwnerConfirm").checked=false;
+  status("paymentStatus",result.data.duplicate?"Duplicate payment request safely ignored.":"Payment recorded. Paid total ₹"+Number(result.data.paid_total).toFixed(2)+" · remaining ₹"+Number(result.data.remaining).toFixed(2)+".");
+  await loadStockIntelligence();
+ }catch(error){status("paymentStatus","Payment not recorded: "+(error?.message||"Check the sale balance and retry."));}
+ finally{button.disabled=!$("paymentOwnerConfirm").checked;}
+});
 async function loadProcurement(){
  if(!business)return;
  status("procurementStatus","Loading reorder recommendations and supplier tracking…");
