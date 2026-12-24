@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const voiceUi = readFileSync(new URL("../../ai-dukaan-manager.html", import.meta.url), "utf8");
 import { parseDukaanVoiceCommand, makeDukaanStockDraft } from "../../ai-dukaan/voice-command.js";
 
 const products=[
@@ -55,4 +57,29 @@ test("stock adjustment requires an explicit direction and preserves signed quant
  assert.equal(decrease.action,"adjustment");assert.equal(decrease.direction,"decrease");
  const decreaseDraft=makeDukaanStockDraft(decrease,{locationId:"loc-1",reason:"damaged goods"});
  assert.equal(decreaseDraft.lines[0].quantity_delta,-2);
+});
+
+test("voice UI exposes English India, Hindi and Marathi recognition locales",()=>{
+ assert.match(voiceUi,/<option value="en-IN">English \(India\)<\/option>/);
+ assert.match(voiceUi,/<option value="hi-IN">Hindi<\/option>/);
+ assert.match(voiceUi,/<option value="mr-IN">Marathi<\/option>/);
+ assert.match(voiceUi,/recognition\.lang=\$\("language"\)\.value/);
+});
+
+test("voice UI fails closed until the owner checks explicit confirmation",()=>{
+ assert.match(voiceUi,/<input type="checkbox" id="ownerConfirm">/);
+ assert.match(voiceUi,/<button class="btn hidden" id="post" disabled>/);
+ assert.match(voiceUi,/if\(!draft\|\|!\$\("ownerConfirm"\)\.checked\|\|!user\|\|!business\)return/);
+ assert.match(voiceUi,/p_owner_confirmed:true/);
+});
+
+test("voice UI has text-entry fallback when browser speech recognition is unavailable",()=>{
+ assert.match(voiceUi,/<textarea id="command"/);
+ assert.match(voiceUi,/if\(!SR\)\{status\("workStatus","Speech recognition is not supported in this browser\. Type the command instead\."/);
+ assert.match(voiceUi,/Microphone error: /);
+});
+
+test("voice UI includes mobile viewport and single-column small-screen layout",()=>{
+ assert.match(voiceUi,/name="viewport" content="width=device-width,initial-scale=1"/);
+ assert.match(voiceUi,/@media\(max-width:650px\)\{\.grid\{grid-template-columns:1fr\}/);
 });
