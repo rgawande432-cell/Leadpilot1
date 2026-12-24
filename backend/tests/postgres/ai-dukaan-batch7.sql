@@ -86,6 +86,25 @@ where business_id='22222222-2222-4222-2222-222222222222'
 \quit 1
 \endif
 
+-- Even privileged maintenance code cannot rewrite the captured unit cost.
+reset role;
+set role service_role;
+do $do$
+begin
+  begin
+    update public.duk_sale_items set unit_cost_snapshot=0
+    where business_id='22222222-2222-4222-8222-222222222222'
+      and product_id=:'margin_product_id';
+    raise exception 'expected immutable sale cost snapshot rejection';
+  exception when sqlstate '55000' then
+    null;
+  end;
+end
+$do$;
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+
 -- A second tenant must not see this business's alert settings or expiry lots.
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
 select count(*)=0 as cross_tenant_settings_hidden
