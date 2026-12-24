@@ -78,6 +78,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224200000_ai_dukaan_fefo_allocation_audit.sql
       - name: Execute Batch 16 atomic stock-count migration on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224210000_ai_dukaan_atomic_stock_count.sql
+      - name: Execute Batch 17 PO status audit migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224220000_ai_dukaan_po_status_audit.sql
       - name: Run Batch 3, 4, 7 and 8 PostgreSQL integration smoke tests
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
@@ -90,6 +92,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch15-stock-count.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch15-fefo-audit.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch16-atomic-count.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch17-po-status-audit.sql
       # Batch 9 security fixtures run only against this disposable CI PostgreSQL service.
       - name: Verify concurrent posting, returns and buyer draft duplicate serialization
         run: |
@@ -101,6 +104,7 @@ jobs:
           bash tests/postgres/duk-batch15-stock-count-concurrency.sh
           bash tests/postgres/duk-batch15-fefo-concurrency.sh
           bash tests/postgres/duk-batch16-atomic-count-concurrency.sh
+          bash tests/postgres/duk-batch17-po-status-concurrency.sh
       - name: Install free Playwright browser test dependency
         run: npm install --no-save playwright@1.56.1
       - name: Install isolated Chromium browser
