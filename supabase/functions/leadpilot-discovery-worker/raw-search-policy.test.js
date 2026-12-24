@@ -16,3 +16,9 @@ test("rejects known adult domains and their subdomains", () => {
   assert.equal(isSafeRawSearchUrl("https://pornhub.com/example"), false);
   assert.equal(isSafeRawSearchUrl("https://sub.xvideos.com/example"), false);
 });
+
+test("rejects URLs carrying common credential or personal-contact query parameters", () => {
+  for (const key of ["token","access_token","api_key","auth","email","phone","password","session","signature"]) {
+    assert.equal(isSafeRawSearchUrl("https://example.org/research?"+key+"=sensitive"), false, key);
+  }
+});
