@@ -21,8 +21,8 @@ window.supabase={createClient:()=>({
  from:(table)=>{
   window.__tableReads.push(table);
   const filters=[];
-  const q={select(){return q;},insert(rows){q.insertRows=rows;window.__tableWrites.push({table,rows});return q;},eq(column,value){filters.push({column,value});return q;},order(){return q;},limit(){return q;},single:async()=>({data:{id:"loc-new",name:q.insertRows?.name||"New Location"},error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:null}),maybeSingle:async()=>{window.__tableQueries.push({table,filters:[...filters]});return {data:table==="businesses"?{id:"22222222-2222-4222-8222-222222222222",name:"CI Shop"}:table==="duk_stock_balances"?{quantity:3}:null,error:null};},
-   then(resolve){window.__tableQueries.push({table,filters:[...filters]});const data=q.insertRows?(Array.isArray(q.insertRows)?q.insertRows:[q.insertRows]).map((row,i)=>({id:"inserted-"+i,...row})): {
+  const q={select(){return q;},insert(rows){q.insertRows=rows;window.__tableWrites.push({table,rows});return q;},eq(column,value){filters.push({column,value});return q;},order(){return q;},limit(){return q;},range(from,to){q.rangeBounds=[from,to];return q;},single:async()=>({data:{id:"loc-new",name:q.insertRows?.name||"New Location"},error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:null}),maybeSingle:async()=>{window.__tableQueries.push({table,filters:[...filters],range:q.rangeBounds||null});return {data:table==="businesses"?{id:"22222222-2222-4222-8222-222222222222",name:"CI Shop"}:table==="duk_stock_balances"?{quantity:3}:null,error:null};},
+   then(resolve){window.__tableQueries.push({table,filters:[...filters],range:q.rangeBounds||null});const data=q.insertRows?(Array.isArray(q.insertRows)?q.insertRows:[q.insertRows]).map((row,i)=>({id:"inserted-"+i,...row})): {
     duk_products:[
      {id:"p-en",name:"Rice",sku:"R-1",base_unit:"kg",cost_price:100,selling_price:150,reorder_level:5},
      {id:"p-hi",name:"चावल",base_unit:"kg",cost_price:100,selling_price:150,reorder_level:0},
@@ -314,7 +314,7 @@ test("Buyer WhatsApp draft UI fails closed when the server function rejects acce
 test("Android-sized Shop Digital Twin is read-only, tenant-filtered and renders the live inventory snapshot",async()=>{
  const page=await signedInPage();
  await page.locator("#shopTwin").scrollIntoViewIfNeeded();
- await page.waitForFunction(()=>document.querySelector("#shopTwinStatus").textContent.includes("Read-only snapshot refreshed"));
+ await page.waitForFunction(()=>document.querySelector("#shopTwinStatus").textContent.includes("Complete read-only snapshot refreshed"));
  const content=await page.locator("#shopTwinResults").innerText();
  assert.match(content,/Active products/);
  assert.match(content,/Rice/);
@@ -324,6 +324,8 @@ test("Android-sized Shop Digital Twin is read-only, tenant-filtered and renders 
  const twinQueries=await page.evaluate(()=>window.__tableQueries.filter(x=>["duk_stock_balances","duk_stock_movements"].includes(x.table)));
  assert.equal(twinQueries.length,2);
  for(const query of twinQueries)assert.ok(query.filters.some(x=>x.column==="business_id"&&x.value==="22222222-2222-4222-8222-222222222222"));
+ const balanceQuery=twinQueries.find(x=>x.table==="duk_stock_balances");
+ assert.deepEqual(balanceQuery.range,[0,499],"inventory balances must be fetched in deterministic pages");
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  await page.locator("#refreshShopTwin").click();
  await page.waitForFunction(()=>document.querySelector("#shopTwinStatus").textContent.includes("Read-only snapshot refreshed"));
