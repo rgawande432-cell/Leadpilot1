@@ -184,6 +184,7 @@ async function loadStockIntelligence(){
   const transferEventsResult=await db.from("duk_stock_transfer_events").select("id,transfer_id,source_location_id,destination_location_id,source_transaction_id,destination_transaction_id,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(100);
   const adjustmentEventsResult=await db.from("duk_stock_adjustment_events").select("id,adjustment_id,location_id,stock_transaction_id,reason,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(100);
   const saleEventsResult=await db.from("duk_sale_events").select("id,sale_id,stock_transaction_id,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(100);
+  const saleEventItemsResult=await db.from("duk_sale_event_items").select("id,sale_id,line_no,product_id,quantity,unit_price,line_total").eq("business_id",business.id).order("sale_id",{ascending:false}).order("line_no",{ascending:true}).limit(300);
  try{
   const results=await Promise.all(names.map(name=>db.from(name).select("*").eq("business_id",business.id).limit(100)));
   const failed=results.find(r=>r.error);if(failed)throw failed.error;
@@ -219,7 +220,7 @@ async function loadStockIntelligence(){
    ["Recent FEFO lot allocations",allocations.map(x=>"Sale "+x.sale_id+" · lot "+x.lot_code+" · "+x.quantity+" units · expires "+x.expires_on+" · "+new Date(x.allocated_at).toLocaleString())],
    ["Recent stock transfers",transferEventsResult.error?["Transfer audit history unavailable until the Batch 20 migration is applied."]:(transferEventsResult.data||[]).map(x=>"Transfer "+x.transfer_id.slice(0,8)+" · "+x.source_location_id.slice(0,8)+" → "+x.destination_location_id.slice(0,8)+" · "+new Date(x.occurred_at).toLocaleString())],
    ["Recent stock adjustments",adjustmentEventsResult.error?["Adjustment audit history unavailable until the Batch 21 migration is applied."]:(adjustmentEventsResult.data||[]).map(x=>"Adjustment "+x.adjustment_id.slice(0,8)+" · "+x.reason+" · "+x.location_id.slice(0,8)+" · "+new Date(x.occurred_at).toLocaleString())],
-   ["Recent customer sales",saleEventsResult.error?["Sale audit history unavailable until the Batch 23 migration is applied."]:(saleEventsResult.data||[]).map(x=>"Sale "+x.sale_id.slice(0,8)+" · posted "+new Date(x.occurred_at).toLocaleString())]
+   ["Recent customer sales",saleEventsResult.error?["Sale audit history unavailable until the Batch 23 migration is applied."]:(saleEventsResult.data||[]).map(x=>{const lines=(saleEventItemsResult.data||[]).filter(i=>i.sale_id===x.sale_id);const detail=lines.map(i=>i.quantity+" × "+Number(i.unit_price).toFixed(2)+" = "+Number(i.line_total).toFixed(2)).join(", ");return "Sale "+x.sale_id.slice(0,8)+(detail?" · "+detail:" · line snapshot unavailable")+" · posted "+new Date(x.occurred_at).toLocaleString();})]
   ];
   for(const [heading,items] of sections){
    const h=document.createElement("h3");h.textContent=heading;root.append(h);
