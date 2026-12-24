@@ -36,7 +36,7 @@ test("Supplier master writes are owner-scoped and child supplier-product links a
 test("Document posting checks authenticated business ownership and uses atomic ledger RPC", () => {
   assert.match(batch4, /security definer[\s\S]*set search_path=pg_catalog,public,auth/i);
   assert.match(batch4, /b\.owner_user_id=v_user/i);
-  assert.match(batch4, /public\.duk_post_stock_transaction\(p_business_id,p_location_id,p_idempotency_key,v_stock_type,v_stock_lines\)/i);
+  assert.match(batch4, /public\\.duk_post_stock_transaction\\(p_business_id,p_location_id,md5\\('duk-doc-stock:'/i);
   assert.match(batch4, /Idempotency key reused with different payload/i);
   assert.match(batch4, /pg_advisory_xact_lock\(hashtextextended/i);
   assert.match(batch4, /duk_purchases[\s\S]*for update/i);
@@ -46,7 +46,7 @@ test("Document posting checks authenticated business ownership and uses atomic l
 
 test("Purchases, sales, returns and adjustments have correct stock signs and return quantity caps", () => {
   assert.match(batch4, /p_document_type='purchase' or p_document_type='sale_return' then v_delta:=v_qty/i);
-  assert.match(batch4, /p_document_type in\s*\('sale','purchase_return'\)\s*then v_delta:=-v_qty/i);
+  assert.match(batch4, /if p_document_type='purchase' or p_document_type='sale_return' then v_delta:=v_qty; else v_delta:=-v_qty; end if/i);
   assert.match(batch4, /Purchase return exceeds original purchased quantity/i);
   assert.match(batch4, /Sales return exceeds original sold quantity/i);
   assert.match(batch4, /Adjustment quantity_delta must be non-zero/i);
