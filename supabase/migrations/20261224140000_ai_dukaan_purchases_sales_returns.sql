@@ -174,6 +174,7 @@ begin
  elsif p_document_type='purchase_return' then v_table:='duk_purchase_returns';v_stock_type:='purchase_return';
  elsif p_document_type='sale_return' then v_table:='duk_sales_returns';v_stock_type:='sale_return';
  else v_table:='duk_stock_adjustments';v_stock_type:='manual_adjustment'; end if;
+ perform pg_advisory_xact_lock(hashtextextended(p_business_id::text||':'||p_document_type||':'||p_idempotency_key,0));
  execute format('select id,request_hash from public.%I where business_id=$1 and idempotency_key=$2 for update',v_table)
  into v_doc,v_old_hash using p_business_id,p_idempotency_key;
  if v_doc is not null then
@@ -187,11 +188,13 @@ begin
   insert into public.duk_sales(business_id,location_id,idempotency_key,request_hash,invoice_number,document_date,notes,created_by)
   values(p_business_id,p_location_id,p_idempotency_key,v_hash,p_invoice_number,p_document_date,coalesce(p_notes,''),v_user) returning id into v_doc;
  elsif p_document_type='purchase_return' then
-  if not exists(select 1 from public.duk_purchases where business_id=p_business_id and id=p_reference_id and location_id=p_location_id) then raise exception 'Purchase reference/location mismatch' using errcode='22023'; end if;
+  perform 1 from public.duk_purchases where business_id=p_business_id and id=p_reference_id and location_id=p_location_id for update;
+  if not found then raise exception 'Purchase reference/location mismatch' using errcode='22023'; end if;
   insert into public.duk_purchase_returns(business_id,purchase_id,location_id,idempotency_key,request_hash,reason,created_by)
   values(p_business_id,p_reference_id,p_location_id,p_idempotency_key,v_hash,p_reason,v_user) returning id into v_doc;
  elsif p_document_type='sale_return' then
-  if not exists(select 1 from public.duk_sales where business_id=p_business_id and id=p_reference_id and location_id=p_location_id) then raise exception 'Sale reference/location mismatch' using errcode='22023'; end if;
+  perform 1 from public.duk_sales where business_id=p_business_id and id=p_reference_id and location_id=p_location_id for update;
+  if not found then raise exception 'Sale reference/location mismatch' using errcode='22023'; end if;
   insert into public.duk_sales_returns(business_id,sale_id,location_id,idempotency_key,request_hash,reason,created_by)
   values(p_business_id,p_reference_id,p_location_id,p_idempotency_key,v_hash,p_reason,v_user) returning id into v_doc;
  else
