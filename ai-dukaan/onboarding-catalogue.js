@@ -58,6 +58,7 @@ export function prepareCatalogueImport(csv, { existingProducts = [], maxRows = 5
     if (cells.slice(headers.length).some(cell => text(cell))) errors.push("row has values beyond the declared CSV columns");
     if (!name || name.length > 180) errors.push("name is required and must be at most 180 characters");
     if (!unit || unit.length > 32) errors.push("base_unit is required and must be at most 32 characters");
+    if (!sku) errors.push("sku is required for safe bulk import; use a unique SKU per product");
     if (sku.length > 120) errors.push("sku must be at most 120 characters");
     if (text(item.description).length > 4000) errors.push("description must be at most 4000 characters");
     if (![selling, cost].every(n => Number.isFinite(n) && n >= 0 && Math.round(n * 100) === n * 100)) errors.push("prices must be non-negative values with at most 2 decimals");
