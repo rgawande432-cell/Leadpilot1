@@ -41,7 +41,10 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.create_urbanleads_buyer_request_otp(
  p_id uuid,p_draft_id uuid,p_channel_kind text,p_channel_hash text,p_code_hash text)
-RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+DECLARE
+ v_payload jsonb;
+ v_expected_channel_hash text;
 BEGIN
  IF p_id IS NULL OR p_channel_kind NOT IN ('email','phone')
    OR p_channel_hash !~ '^[0-9a-f]{64}$' OR p_code_hash !~ '^[0-9a-f]{64}$'
