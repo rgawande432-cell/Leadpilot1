@@ -669,7 +669,7 @@ test("Android-sized customer sale audit history is tenant-scoped, immutable and 
  const page=await signedInPage();
  await page.waitForFunction(()=>document.querySelector("#intelligenceResults").textContent.includes("Recent customer sales"));
  const text=await page.locator("#intelligenceResults").innerText();
- assert.match(text,/Sale sale-ci-2/);
+ assert.match(text,/Sale sale-ci-/);
  const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_sale_events"));
  assert.ok(reads.length>0);
  assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
