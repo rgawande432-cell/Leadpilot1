@@ -54,3 +54,9 @@ test("OTP database and proof failures never return successful submission acknowl
   assert.match(endpoint, /if \(result\.data\?\.success === false\) return respond\(req, 409, \{ success: false/);
   assert.doesNotMatch(endpoint, /catch\s*\{[^}]*success:\s*true/);
 });
+
+test("failed OTP challenge creation and delivery delete the orphan draft", () => {
+  assert.match(endpoint, /if \(challenge\.error\) \{\s*await db\.from\("urbanleads_buyer_request_drafts"\)\.delete\(\)\.eq\("id", draftId\)/);
+  assert.match(endpoint, /catch \{\s*await db\.from\("urbanleads_buyer_request_drafts"\)\.delete\(\)\.eq\("id", draftId\)/);
+  assert.match(migration, /ON DELETE CASCADE/);
+});
