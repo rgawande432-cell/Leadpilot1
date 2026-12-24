@@ -132,8 +132,14 @@ BEGIN
 END $rate_limit$;
 
 DO $service_role$
+DECLARE v_result jsonb;
 BEGIN
  SET LOCAL ROLE service_role;
- PERFORM public.apply_urbanleads_buyer_withdrawal_approval(gen_random_uuid());
+ v_result:=public.revoke_urbanleads_buyer_request_consent(
+  '20000000-0000-0000-0000-000000000001','service-role-test','support_verified',
+  'Synthetic service role execution test');
+ IF coalesce((v_result->>'revoked')::boolean,false)=false THEN
+  RAISE EXCEPTION 'service_role could not execute revocation: %',v_result;
+ END IF;
  RESET ROLE;
 END $service_role$;
