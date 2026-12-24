@@ -40,7 +40,7 @@ window.supabase={createClient:()=>({
    }[table]||[];return Promise.resolve({data,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
   };return q;
  },
- rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};return {data:name==="duk_receive_purchase_order"?{status:"partially_received",receipt_id:"receipt-ci-1"}:{stock_transaction_id:"stock-ci-1"},error:null};}
+ rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};return {data:name==="duk_receive_purchase_order"?{status:"partially_received",receipt_id:"receipt-ci-1"}:name==="duk_post_stock_transfer"?{success:true,duplicate:false,transfer_id:"transfer-ci-1"}:{stock_transaction_id:"stock-ci-1"},error:null};}
 })};
 `;
 
@@ -411,5 +411,33 @@ test("concurrent duplicate-SKU import rejection is surfaced without overwriting 
  await page.locator("#importCatalogue").click();
  await page.waitForFunction(()=>document.querySelector("#catalogueStatus").textContent.includes("Import failed"));
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.close();
+});
+
+
+test("Android-sized multi-location transfer requires owner review and posts one atomic RPC",async()=>{
+ const page=await signedInPage();
+ await page.locator("#transferProduct").selectOption("p-en");
+ await page.locator("#transferFrom").selectOption("loc-1");
+ await page.locator("#transferTo").selectOption("loc-2");
+ await page.locator("#transferQuantity").fill("2");
+ await page.locator("#prepareTransfer").click();
+ await page.waitForFunction(()=>document.querySelector("#transferPreview").textContent.includes("awaiting owner approval"));
+ assert.equal(await page.locator("#postTransfer").isDisabled(),true);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.some(x=>x.name==="duk_post_stock_transfer")),false);
+ await page.locator("#transferOwnerReview").check();
+ assert.equal(await page.locator("#postTransfer").isDisabled(),false);
+ await page.locator("#postTransfer").click();
+ await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_post_stock_transfer"));
+ const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_post_stock_transfer"));
+ assert.equal(call.args.p_business_id,"22222222-2222-4222-8222-222222222222");
+ assert.equal(call.args.p_source_location_id,"loc-1");
+ assert.equal(call.args.p_destination_location_id,"loc-2");
+ assert.equal(call.args.p_lines[0].product_id,"p-en");
+ assert.equal(call.args.p_lines[0].quantity,2);
+ assert.equal(call.args.p_owner_confirmed,true);
+ assert.equal(typeof call.args.p_idempotency_key,"string");
+ assert.ok(call.args.p_idempotency_key.length>=8);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),true);
  await page.close();
 });
