@@ -17,8 +17,8 @@ create table public.duk_stock_transfer_events (
  foreign key(business_id,transfer_id) references public.duk_stock_transfers(business_id,id),
  foreign key(business_id,source_location_id) references public.duk_inventory_locations(business_id,id),
  foreign key(business_id,destination_location_id) references public.duk_inventory_locations(business_id,id),
- foreign key(business_id,source_transaction_id) references public.duk_stock_transactions(business_id,id),
- foreign key(business_id,destination_transaction_id) references public.duk_stock_transactions(business_id,id),
+ foreign key(business_id,source_transaction_id) references public.duk_stock_transactions(business_id,id) deferrable initially deferred,
+ foreign key(business_id,destination_transaction_id) references public.duk_stock_transactions(business_id,id) deferrable initially deferred,
  constraint duk_stock_transfer_events_distinct_locations check(source_location_id<>destination_location_id)
 );
 create index duk_stock_transfer_events_business_time_idx
