@@ -63,6 +63,28 @@ async function signedInPage(initScript=""){
  return page;
 }
 
+test("Android-sized procurement UI posts an owner-confirmed partial PO receipt",async()=>{
+ const page=await signedInPage();
+ page.on("dialog",dialog=>dialog.accept());
+ await page.locator("#refreshProcurement").click();
+ await page.waitForFunction(()=>document.querySelector("#procurementStatus").textContent.includes("purchase orders"));
+ const receive=page.getByRole("button",{name:"Receive selected quantities"}).first();
+ await receive.scrollIntoViewIfNeeded();
+ const qty=page.getByLabel("Receive quantity for Rice");
+ await qty.fill("3");
+ await page.getByLabel("Supplier invoice reference").fill("MOBILE-INV-001");
+ await receive.click();
+ await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_receive_purchase_order"));
+ const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_receive_purchase_order"));
+ assert.equal(call.args.p_business_id,"22222222-2222-4222-8222-222222222222");
+ assert.equal(call.args.p_owner_confirmed,true);
+ assert.equal(call.args.p_supplier_invoice_reference,"MOBILE-INV-001");
+ assert.equal(call.args.p_lines[0].quantity_received,3);
+ assert.equal(call.args.p_lines[0].purchase_order_item_id,"poi-1");
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
 test("Android-sized UI selects all supported language locales and parses localized commands",async()=>{
  const page=await signedInPage();
  for(const [locale,command] of [["en-IN","purchase 10 kg rice"],["hi-IN","10 किलो चावल खरीदा"],["mr-IN","पाच किलो तांदूळ खरेदी"]]){
