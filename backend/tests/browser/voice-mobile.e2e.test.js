@@ -36,7 +36,7 @@ window.supabase={createClient:()=>({
      {product_id:"p-hi",location_id:"loc-1",quantity:0,updated_at:"2026-12-24T10:00:00Z"}
     ],
     duk_stock_movements:[{product_id:"p-en",location_id:"loc-1",movement_type:"purchase",quantity_delta:10,unit:"kg",created_at:"2026-12-24T10:00:00Z"}],
-    duk_product_barcodes:[{product_id:"p-en",barcode:"8901234567890",barcode_type:"ean13"}],\n    duk_reorder_recommendations:[],\n    duk_purchase_orders:[{id:"po-1",supplier_id:"sup-1",status:"sent",subtotal:1000,expected_delivery_date:"2026-12-30",created_at:"2026-12-24"}],\n    duk_purchase_order_items:[{id:"poi-1",purchase_order_id:"po-1",product_id:"p-en",ordered_quantity:10,received_quantity:2,unit_cost:100}],\n    duk_supplier_tracking:[{supplier_id:"sup-1",supplier_name:"CI Supplier",posted_purchase_count:1,total_purchased:200,last_purchase_at:null,open_order_count:1,open_order_value:800,partially_received_order_count:1,received_order_count:0,last_received_at:null}]
+    duk_product_barcodes:[{product_id:"p-en",barcode:"8901234567890",barcode_type:"ean13"}],\n    duk_reorder_recommendations:[],\n    duk_purchase_orders:[{id:"po-1",supplier_id:"sup-1",status:"sent",subtotal:1000,expected_delivery_date:"2026-12-30",created_at:"2026-12-24"}],\n    duk_purchase_order_items:[{id:"poi-1",purchase_order_id:"po-1",product_id:"p-en",ordered_quantity:10,received_quantity:2,unit_cost:100}],\n    duk_supplier_tracking:[{supplier_id:"sup-1",supplier_name:"CI Supplier",posted_purchase_count:1,total_purchased:200,last_purchase_at:null,open_order_count:1,open_order_value:800,partially_received_order_count:1,received_order_count:0,last_received_at:null}],\n    duk_expiry_lot_allocations:[{sale_id:"sale-ci-15",lot_code:"BATCH-15-A",expires_on:"2027-06-30",quantity:2,allocated_at:"2026-12-24T10:00:00Z"}]
    }[table]||[];if(table==="duk_stock_balances"&&window.__largeBalanceCount)data=Array.from({length:window.__largeBalanceCount},(_,i)=>({product_id:"p-en",location_id:"loc-1",quantity:1,updated_at:"2026-12-24T10:00:00Z"}));const pageData=Array.isArray(data)&&q.rangeBounds?data.slice(q.rangeBounds[0],q.rangeBounds[1]+1):data;return Promise.resolve({data:pageData,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
   };return q;
  },
@@ -502,5 +502,19 @@ test("Android-sized multi-location transfer requires owner review and posts one 
  assert.equal(typeof call.args.p_idempotency_key,"string");
  assert.ok(call.args.p_idempotency_key.length>=8);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),true);
+ await page.close();
+});
+
+test("Android-sized FEFO lot traceability displays sale allocations with tenant-scoped reads",async()=>{
+ const page=await signedInPage();
+ await page.waitForFunction(()=>document.querySelector("#intelligenceResults").textContent.includes("Recent FEFO lot allocations"));
+ const text=await page.locator("#intelligenceResults").innerText();
+ assert.match(text,/BATCH-15-A/);
+ assert.match(text,/sale-ci-15/);
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_expiry_lot_allocations"));
+ assert.ok(reads.length>0);
+ assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_expiry_lot_allocations")),false);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
  await page.close();
 });
