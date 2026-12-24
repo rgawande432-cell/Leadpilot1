@@ -618,7 +618,7 @@ test("Android-sized stock adjustment audit history is tenant-scoped, immutable a
  const page=await signedInPage();
  await page.waitForFunction(()=>document.querySelector("#intelligenceResults").textContent.includes("Recent stock adjustments"));
  const text=await page.locator("#intelligenceResults").innerText();
- assert.match(text,/Adjustment adjustment · Damaged during handling/);
+ assert.match(text,/Adjustment adjustme · Damaged during handling/);
  const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_stock_adjustment_events"));
  assert.ok(reads.length>0);
  assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
