@@ -90,7 +90,7 @@ test("concurrent repeated preparation is read-only and deterministic", async () 
 test("edge endpoint authenticates owner and never exposes browser-side buyer-table reads or send APIs", () => {
   const source = readFileSync(new URL("../../supabase/functions/duk-whatsapp-order-drafts/index.ts", import.meta.url), "utf8");
   assert.match(source, /db\.auth\.getUser\(token\)/);
-  assert.match(source, /\.eq("owner_user_id", user\.id)/);
+  assert.match(source, /\.eq("id", businessId)\.eq("owner_user_id", user\.id)/);
   assert.match(source, /\.eq("business_id", businessId)/);
   assert.match(source, /\.in("id", requestIds)/);
   assert.match(source, /\.eq("business_id", businessId)\.eq("source", "UrbanLeads Buyer Request")\.in("id", leadIds)/);
