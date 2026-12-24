@@ -11,7 +11,7 @@ select set_config('request.jwt.claim.sub','$owner',false);
 select public.duk_post_inventory_document('$shop','purchase','$location_id','B22-CONCURRENT-PURCHASE',jsonb_build_array(jsonb_build_object('product_id','$product_id','quantity',2,'unit_cost',100)),null,null,null,'B22-PURCHASE',current_date,'concurrency purchase',true);
 SQL
 )"
-purchase_id="$(sed -n 's/.*"document_id": "\\([^"]*\\)".*/\\1/p' <<<"$purchase" | tail -n1)"
+purchase_id="$(psql -X -Atq -c "select id from public.duk_purchases where business_id='$shop' and idempotency_key='B22-CONCURRENT-PURCHASE'")"
 [[ -n "$purchase_id" ]] || { echo "Could not create purchase fixture: $purchase" >&2; exit 1; }
 tmp_dir="$(mktemp -d)"; trap 'rm -rf "$tmp_dir"' EXIT
 pids=()
