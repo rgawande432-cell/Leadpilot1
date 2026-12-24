@@ -73,6 +73,7 @@ select public.duk_post_inventory_document(
 SQL
 }
 
+balance_before_idempotent_purchase="$(psql -X -At -c "select quantity from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id='$product_id'::uuid and location_id='$location_id'::uuid")"
 run_purchase "$tmpdir/purchase-a.log" & pid_a=$!
 run_purchase "$tmpdir/purchase-b.log" & pid_b=$!
 wait "$pid_a"
@@ -87,8 +88,9 @@ fi
 
 docs="$(psql -X -At -c "select count(*) from public.duk_purchases where business_id='22222222-2222-4222-8222-222222222222' and idempotency_key='ci-concurrent-purchase-001'")"
 balance="$(psql -X -At -c "select quantity from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id='$product_id'::uuid and location_id='$location_id'::uuid")"
-if [[ "$docs" != "1" || "$balance" != "2.000" && "$balance" != "2" ]]; then
-  echo "Concurrent idempotency invariant failed: docs=$docs balance=$balance" >&2
+balance_ok="$(psql -X -At -c "select $balance::numeric = ($balance_before_idempotent_purchase::numeric + 1)")"
+if [[ "$docs" != "1" || "$balance_ok" != "t" ]]; then
+  echo "Concurrent idempotency invariant failed: docs=$docs before=$balance_before_idempotent_purchase after=$balance" >&2
   exit 1
 fi
 
