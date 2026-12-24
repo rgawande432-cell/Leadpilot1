@@ -162,6 +162,17 @@ async function loadProcurement(){
  for(const po of orders.data||[]){
   const row=document.createElement("div");row.className="field";
   const p=document.createElement("p");p.textContent="PO "+po.id.slice(0,8)+" · "+po.status+" · ₹"+Number(po.subtotal).toFixed(2)+" · expected "+(po.expected_delivery_date||"not set");row.append(p);
+  if(po.status==="draft"||po.status==="approved"){
+   const action=document.createElement("button");action.className="btn alt";action.type="button";action.textContent=po.status==="draft"?"Approve PO":"Mark as sent";
+   action.onclick=async()=>{
+    const next=po.status==="draft"?"approve":"send";
+    if(!window.confirm("Owner confirmation: "+next+" this purchase order?"))return;
+    action.disabled=true;
+    const result=await db.rpc("duk_transition_purchase_order",{p_business_id:business.id,p_purchase_order_id:po.id,p_action:next,p_owner_confirmed:true});
+    if(result.error){status("procurementStatus","PO status not changed: "+result.error.message);action.disabled=false;return;}
+    status("procurementStatus",next==="approve"?"PO approved.":"PO marked as sent.");await loadProcurement();
+   };row.append(action);
+  }
   const lines=(poItems.data||[]).filter(x=>x.purchase_order_id===po.id);
   for(const line of lines){
    const product=products.find(x=>x.id===line.product_id);
