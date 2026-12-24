@@ -386,7 +386,7 @@ async function loadProcurement(){
   row.textContent="Return "+event.return_id.slice(0,8)+" · Sale "+event.sale_id.slice(0,8)+" · "+event.reason+" · "+new Date(event.occurred_at).toLocaleString();
   row.setAttribute("aria-label","Customer sales return audit event");returns.append(row);
  }
- if(!(salesReturnEvents.data||[]).length)returns.textContent="No posted customer returns.";
+ if(!salesReturnEvents.error&&!(salesReturnEvents.data||[]).length)returns.textContent="No posted customer returns.";
  const sr=$("supplierTrackingResults");sr.replaceChildren();
  for(const s of suppliers.data||[]){
   const p=document.createElement("p");p.textContent=s.supplier_name+" · "+s.posted_purchase_count+" posted purchases · ₹"+Number(s.total_purchased).toFixed(2)+" purchased · "+s.open_order_count+" open orders ("+s.partially_received_order_count+" partially received) · "+s.received_order_count+" fully received · ₹"+Number(s.open_order_value).toFixed(2)+" outstanding · last receipt "+(s.last_received_at||"none");sr.append(p);
