@@ -12,6 +12,7 @@ on:
       - "supabase/config.toml"
       - "backend/**"
       - "supabase/functions/**"
+      - ".github/workflows/backend-lead-tests.yml"
       - ".github/workflows/urbanleads-quality.yml"
   pull_request:
     branches: [main, urbanleads/consolidated-development, urbanleads-batch1-location-qualification]
@@ -24,6 +25,7 @@ on:
       - "supabase/config.toml"
       - "backend/**"
       - "supabase/functions/**"
+      - ".github/workflows/backend-lead-tests.yml"
       - ".github/workflows/urbanleads-quality.yml"
 
 permissions:
