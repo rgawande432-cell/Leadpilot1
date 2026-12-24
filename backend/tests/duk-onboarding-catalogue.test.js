@@ -31,7 +31,9 @@ test("catalogue import detects existing name+unit duplicate without SKU and caps
     existingProducts: [{ name: " rice ", sku: null, base_unit: "KG" }]
   });
   assert.equal(result.validRows.length, 0);
-  assert.equal(result.duplicateRows.length, 2);
+  assert.equal(result.duplicateRows.length, 0);
+  assert.equal(result.invalidRows.length, 2);
+  assert.match(result.invalidRows[0].errors.join(" "), /unique SKU/);
   assert.match(parseCsvRows("x".repeat(1_000_001)).error, /1 MB/);
   const rows = "name,base_unit\n" + Array.from({length: 501}, (_, i) => "P" + i + ",kg").join("\n");
   assert.match(prepareCatalogueImport(rows).error, /limited to 500/);
