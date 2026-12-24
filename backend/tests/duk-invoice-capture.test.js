@@ -80,7 +80,7 @@ test("Batch 7 shop intelligence UI uses real report views and owner-scoped setti
 test("Batch 7 migration implements FEFO, refuses insufficient tracked lots and protects historical costs",()=>{
  const sql=readFileSync(new URL("../../supabase/migrations/20261224150000_ai_dukaan_stock_intelligence.sql",import.meta.url),"utf8");
  assert.match(sql,/duk_consume_expiry_lots_fefo/);
- assert.match(sql,/order by x\\.expires_on asc/);
+ assert.match(sql,/order by x\.expires_on asc/);
  assert.match(sql,/Insufficient non-expired lot quantity for FEFO sale/);
  assert.match(sql,/Sale-time cost snapshots are immutable/);
  assert.match(sql,/security_invoker=true/);
