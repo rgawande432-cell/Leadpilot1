@@ -16,6 +16,9 @@ values ('22222222-2222-4222-8222-222222222222','CI supplier')
 returning id as supplier_id \gset
 insert into public.duk_supplier_products(business_id,supplier_id,product_id,last_cost)
 values ('22222222-2222-4222-8222-222222222222', :'supplier_id', :'product_id', 100);
+select set_config('ci.product_id', :'product_id', false);
+select set_config('ci.location_id', :'location_id', false);
+select set_config('ci.supplier_id', :'supplier_id', false);
 
 -- Owner confirmation is mandatory; successful purchase creates document, stock transaction,
 -- immutable movement, and the matching balance in one transaction.
@@ -26,6 +29,7 @@ select public.duk_post_inventory_document(
  :'supplier_id',null,null,'CI-INV-001',current_date,'CI integration purchase',true
 ) as purchase_result \gset
 select (:'purchase_result'::jsonb->>'document_id') as purchase_id \gset
+select set_config('ci.purchase_id', :'purchase_id', false);
 select :'purchase_result' as purchase_rpc_result;
 select ((:'purchase_result'::jsonb->>'success')::boolean)::text as check_purchase \gset
 \if :check_purchase
@@ -115,13 +119,13 @@ do $do$
 begin
   begin
     perform public.duk_post_inventory_document(
-      '22222222-2222-4222-8222-222222222222','purchase', :'location_id',
+      '22222222-2222-4222-8222-222222222222','purchase', current_setting('ci.location_id')::uuid,
       'ci-atomic-rollback-01',
       jsonb_build_array(
-        jsonb_build_object('product_id',:'product_id','quantity',1,'unit_price',100),
+        jsonb_build_object('product_id',current_setting('ci.product_id')::uuid,'quantity',1,'unit_price',100),
         jsonb_build_object('product_id','00000000-0000-4000-8000-000000000001','quantity',1,'unit_price',100)
       ),
-      :'supplier_id',null,null,null,current_date,'atomic rollback',true
+      current_setting('ci.supplier_id')::uuid,null,null,null,current_date,'atomic rollback',true
     );
     raise exception 'expected invalid second line to abort purchase';
   exception when sqlstate '22023' then
@@ -140,10 +144,10 @@ do $do$
 begin
   begin
     perform public.duk_post_inventory_document(
-      '22222222-2222-4222-8222-222222222222','purchase', :'location_id',
+      '22222222-2222-4222-8222-222222222222','purchase', current_setting('ci.location_id')::uuid,
       'ci-purchase-0001',
-      jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',11,'unit_price',100)),
-      :'supplier_id',null,null,'CI-INV-001',current_date,'different payload',true
+      jsonb_build_array(jsonb_build_object('product_id',current_setting('ci.product_id')::uuid,'quantity',11,'unit_price',100)),
+      current_setting('ci.supplier_id')::uuid,null,null,'CI-INV-001',current_date,'different payload',true
     );
     raise exception 'expected idempotency payload conflict';
   exception when sqlstate '22023' then
@@ -153,20 +157,20 @@ end $do$;
 
 -- Return quantities cannot exceed the original purchase quantity; successful returns reduce stock.
 select public.duk_post_inventory_document(
- '22222222-2222-4222-8222-222222222222','purchase_return', :'location_id',
+ '22222222-2222-4222-8222-222222222222','purchase_return', current_setting('ci.location_id')::uuid,
  'ci-purchase-return-01',
- jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',4,'unit_cost',100)),
- null,:'purchase_id','CI test return',null,current_date,'purchase return',true
+ jsonb_build_array(jsonb_build_object('product_id',current_setting('ci.product_id')::uuid,'quantity',4,'unit_cost',100)),
+ null,current_setting('ci.purchase_id')::uuid,'CI test return',null,current_date,'purchase return',true
 ) as purchase_return_result \gset
 select (:'purchase_return_result'::jsonb->>'success') as purchase_return_success;
 do $do$
 begin
   begin
     perform public.duk_post_inventory_document(
-      '22222222-2222-4222-8222-222222222222','purchase_return', :'location_id',
+      '22222222-2222-4222-8222-222222222222','purchase_return', current_setting('ci.location_id')::uuid,
       'ci-purchase-return-over-01',
-      jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',7,'unit_cost',100)),
-      null,:'purchase_id','over return',null,current_date,'over purchase return',true
+      jsonb_build_array(jsonb_build_object('product_id',current_setting('ci.product_id')::uuid,'quantity',7,'unit_cost',100)),
+      null,current_setting('ci.purchase_id')::uuid,'over return',null,current_date,'over purchase return',true
     );
     raise exception 'expected purchase return cap rejection';
   exception when check_violation then
@@ -176,26 +180,27 @@ end $do$;
 
 -- Sale and customer return update the ledger in opposite directions and enforce return caps.
 select public.duk_post_inventory_document(
- '22222222-2222-4222-8222-222222222222','sale', :'location_id',
+ '22222222-2222-4222-8222-222222222222','sale', current_setting('ci.location_id')::uuid,
  'ci-sale-0001',
- jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',2,'unit_price',150)),
+ jsonb_build_array(jsonb_build_object('product_id',current_setting('ci.product_id')::uuid,'quantity',2,'unit_price',150)),
  null,null,null,'CI-SALE-001',current_date,'CI integration sale',true
 ) as sale_result \gset
 select (:'sale_result'::jsonb->>'document_id') as sale_id \gset
+select set_config('ci.sale_id', :'sale_id', false);
 select public.duk_post_inventory_document(
- '22222222-2222-4222-8222-222222222222','sale_return', :'location_id',
+ '22222222-2222-4222-8222-222222222222','sale_return', current_setting('ci.location_id')::uuid,
  'ci-sale-return-01',
- jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',1,'unit_price',150)),
- null,:'sale_id','customer return',null,current_date,'sale return',true
+ jsonb_build_array(jsonb_build_object('product_id',current_setting('ci.product_id')::uuid,'quantity',1,'unit_price',150)),
+ null,current_setting('ci.sale_id')::uuid,'customer return',null,current_date,'sale return',true
 ) as sale_return_result \gset
 do $do$
 begin
   begin
     perform public.duk_post_inventory_document(
-      '22222222-2222-4222-8222-222222222222','sale_return', :'location_id',
+      '22222222-2222-4222-8222-222222222222','sale_return', current_setting('ci.location_id')::uuid,
       'ci-sale-return-over-01',
-      jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',2,'unit_price',150)),
-      null,:'sale_id','over return',null,current_date,'over sale return',true
+      jsonb_build_array(jsonb_build_object('product_id',current_setting('ci.product_id')::uuid,'quantity',2,'unit_price',150)),
+      null,current_setting('ci.sale_id')::uuid,'over return',null,current_date,'over sale return',true
     );
     raise exception 'expected sales return cap rejection';
   exception when check_violation then
