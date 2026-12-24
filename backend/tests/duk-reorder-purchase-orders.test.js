@@ -59,9 +59,9 @@ test("procurement UI exposes reorder, owner-confirmed PO actions and supplier tr
 });
 
 test("PO receiving is owner-confirmed, tenant-scoped, idempotent and prevents over-receipt",()=>{
- assert.match(receivingMigration,/create table public\\.duk_purchase_order_receipts/);
+ assert.ok(receivingMigration.includes("create table public.duk_purchase_order_receipts"));
  assert.match(receivingMigration,/supplier_invoice_reference/);
- assert.match(receivingMigration,/unique\\(business_id,idempotency_key\\)/);
+ assert.ok(receivingMigration.includes("unique(business_id,idempotency_key)"));
  assert.match(receivingMigration,/p_owner_confirmed is distinct from true/);
  assert.match(receivingMigration,/pg_advisory_xact_lock/);
  assert.match(receivingMigration,/for update/);
@@ -70,14 +70,14 @@ test("PO receiving is owner-confirmed, tenant-scoped, idempotent and prevents ov
  assert.match(receivingMigration,/partially_received/);
  assert.match(receivingMigration,/v_status:='received'/);
  assert.match(receivingMigration,/security_invoker=true/);
- assert.match(receivingMigration,/revoke all on function public\\.duk_receive_purchase_order/);
+ assert.ok(receivingMigration.includes("revoke all on function public.duk_receive_purchase_order"));
 });
 test("PO receipt UI displays received quantities and requires invoice plus owner confirmation",()=>{
  assert.match(html,/Receive selected quantities/);
  assert.match(html,/Supplier invoice reference/);
  assert.match(html,/duk_receive_purchase_order/);
  assert.match(html,/p_owner_confirmed:true/);
- assert.match(html,/data\\.status/);
+ assert.ok(html.includes("data.status"));
  assert.match(html,/retry key is retained/);
  assert.match(html,/partially_received_order_count/);
 });
@@ -86,5 +86,5 @@ test("concurrent receipt test covers the PO receipt RPC and ledger/balance recon
  assert.match(concurrency,/ci-concurrent-rec-/);
  assert.match(concurrency,/duk_receive_purchase_order/);
  assert.match(concurrency,/Concurrent PO receipt quantity/);
- assert.match(concurrency,/stock ledger\\/balance mismatch/);
+ assert.ok(concurrency.includes("stock ledger/balance mismatch"));
 });
