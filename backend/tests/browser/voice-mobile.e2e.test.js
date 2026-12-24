@@ -8,7 +8,7 @@ import { chromium } from "playwright";
 const root = resolve(process.cwd(), "..");
 let server, browser, baseUrl;
 const supabaseStub = `
-window.__rpcCalls=[];window.__functionCalls=[];window.__tableReads=[];
+window.__rpcCalls=[];window.__functionCalls=[];window.__tableReads=[];window.__tableQueries=[];
 window.supabase={createClient:()=>({
  auth:{
   getUser:async()=>({data:{user:window.__signedIn?{id:"11111111-1111-4111-8111-111111111111"}:null}}),
@@ -20,16 +20,23 @@ window.supabase={createClient:()=>({
  functions:{invoke:async(name,options)=>{window.__functionCalls.push({name,options});return {data:window.__buyerDraftResponse||{success:true,drafts:[],safe_to_send:false},error:null};}},
  from:(table)=>{
   window.__tableReads.push(table);
-  const q={select(){return q;},eq(){return q;},order(){return q;},limit(){return q;},maybeSingle:async()=>({data:{id:"22222222-2222-4222-8222-222222222222",name:"CI Shop"},error:null}),
-   then(resolve){const data={
+  const filters=[];
+  const q={select(){return q;},eq(column,value){filters.push({column,value});return q;},order(){return q;},limit(){return q;},maybeSingle:async()=>{window.__tableQueries.push({table,filters:[...filters]});return {data:{id:"22222222-2222-4222-8222-222222222222",name:"CI Shop"},error:null};},
+   then(resolve){window.__tableQueries.push({table,filters:[...filters]});const data={
     duk_products:[
-     {id:"p-en",name:"Rice",base_unit:"kg",cost_price:100,selling_price:150},
-     {id:"p-hi",name:"चावल",base_unit:"kg",cost_price:100,selling_price:150},
-     {id:"p-mr",name:"तांदूळ",base_unit:"kg",cost_price:100,selling_price:150}
+     {id:"p-en",name:"Rice",base_unit:"kg",cost_price:100,selling_price:150,reorder_level:5},
+     {id:"p-hi",name:"चावल",base_unit:"kg",cost_price:100,selling_price:150,reorder_level:0},
+     {id:"p-mr",name:"तांदूळ",base_unit:"kg",cost_price:100,selling_price:150,reorder_level:0}
     ],
     duk_inventory_locations:[{id:"loc-1",name:"Main Shop"}],
     duk_suppliers:[{id:"sup-1",name:"CI Supplier"}],
-    duk_purchases:[],duk_sales:[],duk_product_barcodes:[{product_id:"p-en",barcode:"8901234567890",barcode_type:"ean13"}],\n    duk_reorder_recommendations:[],\n    duk_purchase_orders:[{id:"po-1",supplier_id:"sup-1",status:"sent",subtotal:1000,expected_delivery_date:"2026-12-30",created_at:"2026-12-24"}],\n    duk_purchase_order_items:[{id:"poi-1",purchase_order_id:"po-1",product_id:"p-en",ordered_quantity:10,received_quantity:2,unit_cost:100}],\n    duk_supplier_tracking:[{supplier_id:"sup-1",supplier_name:"CI Supplier",posted_purchase_count:1,total_purchased:200,last_purchase_at:null,open_order_count:1,open_order_value:800,partially_received_order_count:1,received_order_count:0,last_received_at:null}]
+    duk_purchases:[],duk_sales:[],
+    duk_stock_balances:[
+     {product_id:"p-en",location_id:"loc-1",quantity:3,updated_at:"2026-12-24T10:00:00Z"},
+     {product_id:"p-hi",location_id:"loc-1",quantity:0,updated_at:"2026-12-24T10:00:00Z"}
+    ],
+    duk_stock_movements:[{product_id:"p-en",location_id:"loc-1",movement_type:"purchase",quantity_delta:10,unit:"kg",created_at:"2026-12-24T10:00:00Z"}],
+    duk_product_barcodes:[{product_id:"p-en",barcode:"8901234567890",barcode_type:"ean13"}],\n    duk_reorder_recommendations:[],\n    duk_purchase_orders:[{id:"po-1",supplier_id:"sup-1",status:"sent",subtotal:1000,expected_delivery_date:"2026-12-30",created_at:"2026-12-24"}],\n    duk_purchase_order_items:[{id:"poi-1",purchase_order_id:"po-1",product_id:"p-en",ordered_quantity:10,received_quantity:2,unit_cost:100}],\n    duk_supplier_tracking:[{supplier_id:"sup-1",supplier_name:"CI Supplier",posted_purchase_count:1,total_purchased:200,last_purchase_at:null,open_order_count:1,open_order_value:800,partially_received_order_count:1,received_order_count:0,last_received_at:null}]
    }[table]||[];return Promise.resolve({data,error:null}).then(resolve);}
   };return q;
  },
@@ -300,6 +307,40 @@ test("Buyer WhatsApp draft UI fails closed when the server function rejects acce
  await page.locator("#refreshBuyerDrafts").click();
  await page.waitForFunction(()=>document.querySelector("#buyerDraftStatus").textContent.includes("Shop not found"));
  assert.equal(await page.locator("#buyerDraftResults").innerText(),"No buyer requests loaded.");
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.close();
+});
+
+test("Android-sized Shop Digital Twin is read-only, tenant-filtered and renders the live inventory snapshot",async()=>{
+ const page=await signedInPage();
+ await page.locator("#shopTwin").scrollIntoViewIfNeeded();
+ await page.waitForFunction(()=>document.querySelector("#shopTwinStatus").textContent.includes("Read-only snapshot refreshed"));
+ const content=await page.locator("#shopTwinResults").innerText();
+ assert.match(content,/Active products/);
+ assert.match(content,/Rice/);
+ assert.match(content,/Main Shop/);
+ assert.match(content,/purchase/);
+ assert.match(content,/Reorder watch/);
+ const twinQueries=await page.evaluate(()=>window.__tableQueries.filter(x=>["duk_stock_balances","duk_stock_movements"].includes(x.table)));
+ assert.equal(twinQueries.length,2);
+ for(const query of twinQueries)assert.ok(query.filters.some(x=>x.column==="business_id"&&x.value==="22222222-2222-4222-8222-222222222222"));
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.locator("#refreshShopTwin").click();
+ await page.waitForFunction(()=>document.querySelector("#shopTwinStatus").textContent.includes("Read-only snapshot refreshed"));
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ const dimensions=await page.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
+ assert.equal(dimensions.width,393);assert.equal(dimensions.scrollWidth,393);
+ await page.close();
+});
+
+test("Shop Digital Twin fails closed when tenant-scoped stock data cannot be read",async()=>{
+ const page=await signedInPage();
+ await page.evaluate(()=>{
+  const original=window.supabase.createClient;
+  window.supabase.createClient=()=>{const client=original();const from=client.from;client.from=(table)=>{if(table==="duk_stock_balances")return {select(){return this;},eq(){return this;},order(){return this;},limit(){return Promise.resolve({data:null,error:{message:"permission denied"}});}};return from(table);};return client;};
+ });
+ await page.locator("#refreshShopTwin").click();
+ await page.waitForFunction(()=>document.querySelector("#shopTwinStatus").textContent.includes("permission denied"));
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  await page.close();
 });
