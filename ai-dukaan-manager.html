@@ -91,10 +91,10 @@
 </section>
 <section class="card" id="multiLocationOps">
  <span class="tag">Multi-location inventory</span><h2>Location transfer review</h2>
- <p class="small">Compare stock by location and prepare a transfer draft. This release does not have an atomic cross-location transfer RPC, so the draft is review-only and cannot change stock.</p>
+ <p class="small">Prepare a transfer between two locations. Stock changes only after you review the source, destination, quantity and explicitly approve the atomic transfer.</p>
  <div class="grid"><div class="field"><label for="transferProduct">Product</label><select id="transferProduct"></select></div><div class="field"><label for="transferQuantity">Quantity to transfer</label><input id="transferQuantity" type="number" min="0.001" step="0.001"></div><div class="field"><label for="transferFrom">From location</label><select id="transferFrom"></select></div><div class="field"><label for="transferTo">To location</label><select id="transferTo"></select></div></div>
  <button class="btn alt" id="prepareTransfer" type="button">Prepare transfer for owner review</button><div id="transferPreview" class="preview" aria-live="polite">Choose a product and two different locations.</div>
- <label class="confirm"><input type="checkbox" id="transferOwnerReview"><span>I reviewed this transfer draft. I understand it is not posted and stock will not change.</span></label><p id="transferStatus" class="status" role="status">No transfer has been posted.</p>
+ <label class="confirm"><input type="checkbox" id="transferOwnerReview"><span>I am the shop owner. I reviewed and approve this exact transfer; the source will decrease and destination will increase atomically.</span></label><button class="btn" id="postTransfer" type="button" disabled>Approve & transfer stock</button><p id="transferStatus" class="status" role="status">No transfer has been posted.</p>
 </section>
 </section>
 </main>
@@ -396,11 +396,32 @@ $("prepareTransfer").onclick=async()=>{
   if(error)throw error;
   const result=buildLocationTransferDraft({product,fromLocation,toLocation,quantity:$("transferQuantity").value,sourceQuantity:data?.quantity??0});
   if(!result.ok){$("transferPreview").textContent=result.error;status("transferStatus","Transfer draft was not prepared.");return;}
-  pendingTransferDraft=result.draft;$("transferPreview").textContent=product.name+" · "+result.draft.quantity+" "+product.base_unit+"\nFrom: "+fromLocation.name+" (available "+(data?.quantity??0)+")\nTo: "+toLocation.name+"\nStatus: owner review required. Not posted.";
-  status("transferStatus",result.reason+" No stock mutation was attempted.");
+  pendingTransferDraft={...result.draft,idempotencyKey:crypto.randomUUID()};$("transferOwnerReview").checked=false;$("postTransfer").disabled=true;
+  $("transferPreview").textContent=product.name+" · "+result.draft.quantity+" "+product.base_unit+"\nFrom: "+fromLocation.name+" (available "+(data?.quantity??0)+")\nTo: "+toLocation.name+"\nStatus: awaiting owner approval. Not posted.";
+  status("transferStatus","Transfer draft prepared. Review and approve below; no stock has changed.");
  }catch(error){status("transferStatus","Transfer draft unavailable: "+(error?.message||"Check location access."));}
 };
-$("transferOwnerReview").onchange=()=>{if($("transferOwnerReview").checked&&pendingTransferDraft)status("transferStatus","Owner reviewed the transfer draft locally. No transaction was posted and balances remain unchanged.");};
+$("transferOwnerReview").onchange=()=>{$("postTransfer").disabled=!($("transferOwnerReview").checked&&pendingTransferDraft);if($("transferOwnerReview").checked&&pendingTransferDraft)status("transferStatus","Owner approval recorded in this page. Press Approve & transfer stock to post the atomic transfer.");};
+$("postTransfer").onclick=async()=>{
+ if(!$("transferOwnerReview").checked||!pendingTransferDraft||posting||!business||!user)return;
+ posting=true;$("postTransfer").disabled=true;status("transferStatus","Rechecking owner session and posting both ledger legs atomically…");
+ try{
+  const {data:{user:current},error:authError}=await db.auth.getUser();
+  if(authError||!current||current.id!==user.id)throw new Error("Sign-in changed. Sign in again; the transfer draft is retained.");
+  const d=pendingTransferDraft;
+  const {data,error}=await db.rpc("duk_post_stock_transfer",{
+   p_business_id:business.id,p_source_location_id:d.fromLocationId,p_destination_location_id:d.toLocationId,
+   p_idempotency_key:d.idempotencyKey,p_lines:[{product_id:d.productId,quantity:d.quantity}],p_owner_confirmed:true
+  });
+  if(error)throw error;
+  if(!data?.success)throw new Error("Transfer was not confirmed by the database.");
+  pendingTransferDraft=null;$("transferOwnerReview").checked=false;$("transferOwnerReview").disabled=true;
+  $("transferPreview").textContent="Transfer "+(data.duplicate?"already posted (safe retry).":"posted successfully.")+" Both source and destination ledger entries were committed together.";
+  status("transferStatus","Stock transfer confirmed. Refreshing location balances…");
+  await loadWorkspace();status("transferStatus","Transfer complete. Source and destination balances have been refreshed.");
+ }catch(error){status("transferStatus","Transfer not confirmed: "+(error?.message||"The draft remains available for a safe retry."));$("postTransfer").disabled=!$("transferOwnerReview").checked;}
+ finally{posting=false;}
+};
 async function loadWorkspace(){
  const {data:{user:u}}=await db.auth.getUser();user=u;
  if(!user){show("authCard");hide("assistant");return;}
