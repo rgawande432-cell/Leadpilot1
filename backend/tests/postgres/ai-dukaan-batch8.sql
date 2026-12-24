@@ -71,7 +71,7 @@ where business_id='22222222-2222-4222-8222-222222222222' and purchase_order_id=:
 -- Draft creation does not change inventory; approval and supplier dispatch require explicit confirmation.
 select (select quantity::text from public.duk_stock_balances
  where business_id='22222222-2222-4222-8222-222222222222'
-  and product_id=:'product_id' and location_id=:'location_id')=: 'before_quantity' as stock_unchanged \gset
+  and product_id=:'product_id' and location_id=:'location_id')=:'before_quantity' as stock_unchanged \gset
 \if :stock_unchanged
 \else
 \echo 'purchase order draft unexpectedly changed stock'
