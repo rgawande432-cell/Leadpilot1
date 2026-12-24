@@ -1,55 +1,55 @@
 -- Batch 22 immutable purchase-return audit integration.
 -- Runs only on disposable CI PostgreSQL after Batch 21 migration.
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 select id as product_id from public.duk_products
- where business_id='22222222-2222-4222-8222-222222222222' and name='CI cement bag' \\gset
+ where business_id='22222222-2222-4222-8222-222222222222' and name='CI cement bag' \gset
 select id as location_id from public.duk_inventory_locations
- where business_id='22222222-2222-4222-8222-222222222222' and name='CI shop' \\gset
+ where business_id='22222222-2222-4222-8222-222222222222' and name='CI shop' \gset
 select public.duk_post_inventory_document(
  '22222222-2222-4222-8222-222222222222','purchase',:'location_id','B22-PURCHASE-0001',
  jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',2,'unit_cost',100)),
  null,null,null,'B22-PUR-INV',current_date,'Batch 22 purchase fixture',true
-) as purchase_result \\gset
-select (:'purchase_result'::jsonb->>'document_id') as purchase_id \\gset
+) as purchase_result \gset
+select (:'purchase_result'::jsonb->>'document_id') as purchase_id \gset
 select public.duk_post_inventory_document(
  '22222222-2222-4222-8222-222222222222','purchase_return',:'location_id','B22-RETURN-0001',
  jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',1,'unit_cost',100)),
  null,:'purchase_id','Supplier sent damaged material',null,current_date,'Batch 22 return fixture',true
-) as return_result \\gset
-select (:'return_result'::jsonb->>'document_id') as return_id \\gset
+) as return_result \gset
+select (:'return_result'::jsonb->>'document_id') as return_id \gset
 select count(*)=1 as one_audit_event from public.duk_purchase_return_events
  where business_id='22222222-2222-4222-8222-222222222222' and return_id=:'return_id'
  and purchase_id=:'purchase_id' and event_type='purchase_return_posted'
  and reason='Supplier sent damaged material' and stock_transaction_id is not null
- and actor_user_id='11111111-1111-4111-8111-111111111111' \\gset
-\\if :one_audit_event
-\\else
-\\echo 'purchase return audit event missing or incomplete'
-\\quit 1
-\\endif
+ and actor_user_id='11111111-1111-4111-8111-111111111111' \gset
+\if :one_audit_event
+\else
+\echo 'purchase return audit event missing or incomplete'
+\quit 1
+\endif
 -- Replaying the same idempotency key must not add another event.
 select public.duk_post_inventory_document(
  '22222222-2222-4222-8222-222222222222','purchase_return',:'location_id','B22-RETURN-0001',
  jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',1,'unit_cost',100)),
  null,:'purchase_id','Supplier sent damaged material',null,current_date,'Batch 22 return fixture',true
-) as replay \\gset
+) as replay \gset
 select count(*)=1 as replay_kept_one_event from public.duk_purchase_return_events
- where business_id='22222222-2222-4222-8222-222222222222' and return_id=:'return_id' \\gset
-\\if :replay_kept_one_event
-\\else
-\\echo 'idempotent replay duplicated purchase return audit event'
-\\quit 1
-\\endif
+ where business_id='22222222-2222-4222-8222-222222222222' and return_id=:'return_id' \gset
+\if :replay_kept_one_event
+\else
+\echo 'idempotent replay duplicated purchase return audit event'
+\quit 1
+\endif
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
 select count(*)=0 as other_tenant_cannot_read from public.duk_purchase_return_events
- where business_id='22222222-2222-4222-8222-222222222222' \\gset
-\\if :other_tenant_cannot_read
-\\else
-\\echo 'foreign tenant can read purchase return audit events'
-\\quit 1
-\\endif
+ where business_id='22222222-2222-4222-8222-222222222222' \gset
+\if :other_tenant_cannot_read
+\else
+\echo 'foreign tenant can read purchase return audit events'
+\quit 1
+\endif
 do $$
 begin
  begin
