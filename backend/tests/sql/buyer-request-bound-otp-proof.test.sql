@@ -6,7 +6,7 @@ DECLARE
  v_payload jsonb;
  v_status text;
  v_result jsonb;
- v_channel text:=repeat('a',64);
+ v_channel text:=encode(digest('900000000001','sha256'),'hex');
  v_code text:=repeat('b',64);
  v_proof text:=repeat('c',64);
  v_dedupe text:=encode(digest(gen_random_uuid()::text,'sha256'),'hex');
@@ -17,6 +17,12 @@ BEGIN
   'contact_hash',encode(digest('synthetic-otp-test','sha256'),'hex'),
   'dedupe_key',v_dedupe,'intent_score',65,'consent_at',now());
  PERFORM public.create_urbanleads_buyer_request_draft(v_draft,v_payload);
+ BEGIN
+  PERFORM public.create_urbanleads_buyer_request_otp(gen_random_uuid(),v_draft,'phone',repeat('a',64),v_code);
+  RAISE EXCEPTION 'Challenge destination substitution unexpectedly succeeded';
+ EXCEPTION WHEN OTHERS THEN
+  IF SQLERRM='Challenge destination substitution unexpectedly succeeded' THEN RAISE; END IF;
+ END;
  PERFORM public.create_urbanleads_buyer_request_otp(v_challenge,v_draft,'phone',v_channel,v_code);
  v_status:=public.verify_urbanleads_buyer_request_otp(v_challenge,v_draft,v_channel,v_code);
  IF v_status<>'verified' THEN RAISE EXCEPTION 'Correct OTP was not verified: %',v_status; END IF;
