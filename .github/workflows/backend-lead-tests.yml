@@ -103,9 +103,9 @@ jobs:
       - name: Execute Batch 26 immutable sale payment ledger migration on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224310000_ai_dukaan_sale_payment_ledger.sql
       - name: Execute Batch 27 immutable sale payment refund migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224320000_ai_dukaan_sale_payment_refunds.sql
       - name: Execute Batch 28 complete sale reconciliation summary migration on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224330000_ai_dukaan_sale_reconciliation_summary.sql
-        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224320000_ai_dukaan_sale_payment_refunds.sql
       - name: Run Batch 3, 4, 7 and 8 PostgreSQL integration smoke tests
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
