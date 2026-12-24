@@ -13,6 +13,14 @@
 <section class="card" id="authCard"><h2>Sign in to your shop</h2><div class="grid"><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password"></div></div><div class="actions"><button class="btn" id="login">Login</button><button class="btn alt" id="signup">Create account</button></div><p id="authStatus" class="status" role="status">Sign in with your UrbanLeads account.</p></section>
 <section class="card hidden" id="assistant">
 <div class="top"><div><span class="tag">Your inventory workspace</span><h2 id="shopName">Shop</h2></div><button class="btn alt" id="logout">Sign out</button></div>
+<section class="card" id="buyerFollowups">
+ <span class="tag">UrbanLeads Buyer Engine</span><h2>Buyer WhatsApp follow-up drafts</h2>
+ <p>Only genuine buyer requests already matched to this shop are shown. Buyer phone numbers are OTP-verified. Drafts are fetched through a private server function after shop-owner authentication; buyer tables are never queried by this browser page.</p>
+ <p class="small">Your shop must have public listing and buyer-request opt-in enabled. Verified privacy-withdrawal requests are held back. Nothing is sent automatically.</p>
+ <div class="actions"><button class="btn" id="refreshBuyerDrafts" type="button">Load matched buyer requests</button></div>
+ <p id="buyerDraftStatus" class="status" role="status" aria-live="polite">Sign in and load matched buyer requests when you are ready.</p>
+ <div id="buyerDraftResults" class="preview" aria-live="polite">No buyer requests loaded.</div>
+</section>
 <div class="grid">
 <div class="field"><label>Voice language</label><select id="language"><option value="en-IN">English (India)</option><option value="hi-IN">Hindi</option><option value="mr-IN">Marathi</option></select></div>
 <div class="field"><label>Stock location</label><select id="location"></select></div>
@@ -76,6 +84,57 @@ let user=null,business=null,products=[],draft=null,recognition=null,posting=fals
 const status=(id,msg)=>$(id).textContent=msg;
 const show=(id)=>$(id).classList.remove("hidden");
 const hide=(id)=>$(id).classList.add("hidden");
+function renderBuyerDrafts(drafts){
+ const root=$("buyerDraftResults");root.replaceChildren();
+ if(!drafts.length){root.textContent="No eligible, consented buyer requests are currently matched to this shop.";return;}
+ for(const draft of drafts){
+  const card=document.createElement("article");card.className="card";
+  const heading=document.createElement("h3");heading.textContent=draft.buyerName+" · "+draft.category;card.append(heading);
+  const locality=document.createElement("p");locality.textContent="Location: "+draft.locality+" · OTP-verified phone: "+draft.buyerPhone;card.append(locality);
+  const requirement=document.createElement("p");requirement.textContent="Buyer requirement: "+draft.requirement;card.append(requirement);
+  const messageLabel=document.createElement("label");messageLabel.textContent="WhatsApp message draft";
+  const message=document.createElement("textarea");message.rows=7;message.readOnly=true;message.value=draft.message;message.setAttribute("aria-label","WhatsApp message draft for "+draft.buyerName);
+  card.append(messageLabel,message);
+  const confirm=document.createElement("label");confirm.className="confirm";
+  const check=document.createElement("input");check.type="checkbox";
+  const confirmText=document.createElement("span");confirmText.textContent="I reviewed the buyer's request, verified contact-sharing consent and this message. Approve this draft for copying only.";
+  confirm.append(check,confirmText);card.append(confirm);
+  const approve=document.createElement("button");approve.className="btn";approve.type="button";approve.textContent="Approve draft & copy message";approve.disabled=true;card.append(approve);
+  check.addEventListener("change",()=>{approve.disabled=!check.checked;});
+  approve.addEventListener("click",async()=>{
+   if(!check.checked||approve.disabled)return;
+   approve.disabled=true;
+   const current=await db.auth.getUser();
+   if(current.error||!current.data?.user||current.data.user.id!==user?.id){
+    status("buyerDraftStatus","Your sign-in changed. Sign in again before approving a draft.");approve.disabled=false;return;
+   }
+   try{
+    if(!navigator.clipboard?.writeText)throw new Error("Clipboard access is unavailable. Select and copy the message text manually.");
+    await navigator.clipboard.writeText(draft.message);
+    check.disabled=true;approve.textContent="Approved — message copied";
+    status("buyerDraftStatus","Draft approved and copied for manual use. No WhatsApp message was sent.");
+   }catch(error){
+    status("buyerDraftStatus",error?.message||"Copy failed. Select the draft text and copy it manually.");
+    approve.disabled=false;
+   }
+  });
+  root.append(card);
+ }
+}
+async function refreshBuyerDrafts(){
+ if(!business){status("buyerDraftStatus","Sign in to your shop first.");return;}
+ const button=$("refreshBuyerDrafts");button.disabled=true;
+ status("buyerDraftStatus","Verifying shop ownership, buyer consent, OTP and privacy status…");
+ try{
+  const {data,error}=await db.functions.invoke("duk-whatsapp-order-drafts",{body:{business_id:business.id}});
+  if(error)throw error;
+  if(!data?.success||data.safe_to_send!==false||!Array.isArray(data.drafts))throw new Error(data?.error||"The draft service returned an invalid response.");
+  renderBuyerDrafts(data.drafts);
+  status("buyerDraftStatus",data.drafts.length+" eligible buyer draft(s) loaded. Review and approve individually; nothing is sent.");
+ }catch(error){status("buyerDraftStatus",error?.message||"Buyer drafts are unavailable. No buyer data was loaded.");}
+ finally{button.disabled=false;}
+}
+$("refreshBuyerDrafts").addEventListener("click",refreshBuyerDrafts);
 async function loadStockIntelligence(){
  if(!business)return;
  status("intelligenceStatus","Loading stock alerts and shop insights…");
