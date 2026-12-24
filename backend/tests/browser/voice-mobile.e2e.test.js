@@ -602,7 +602,7 @@ test("Android-sized stock transfer audit history is tenant-scoped and read-only"
  const page=await signedInPage();
  await page.waitForFunction(()=>document.querySelector("#intelligenceResults").textContent.includes("Recent stock transfers"));
  const text=await page.locator("#intelligenceResults").innerText();
- assert.match(text,/transfer-ci-/);
+ assert.match(text,/Transfer transfer · loc-sour/);
  assert.match(text,/loc-sour/);
  const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_stock_transfer_events"));
  assert.ok(reads.length>0);
