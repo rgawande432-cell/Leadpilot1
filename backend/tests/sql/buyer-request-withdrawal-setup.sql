@@ -120,9 +120,9 @@ BEGIN
     SELECT count(*) FROM public.urbanleads_buyer_request_matches m WHERE m.request_id = r.id
   ),0)::integer
   INTO v_request_id,v_count
-  FROM public.urbanleads_buyer_requests r
-  WHERE r.dedupe_key = v_dedupe_key
-  LIMIT 1;
+  from public.urbanleads_buyer_requests r
+  where r.dedupe_key = v_dedupe_key
+  limit 1;
   IF v_request_id IS NOT NULL THEN
     return jsonb_build_object(
       'success', true,
