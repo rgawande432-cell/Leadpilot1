@@ -116,12 +116,13 @@ DECLARE
   v_request_id uuid;
   v_count integer := 0;
 BEGIN
-  SELECT r.id, count(m.id)::integer
-  INTO v_request_id, v_count
+  SELECT r.id, coalesce((
+    SELECT count(*) FROM public.urbanleads_buyer_request_matches m WHERE m.request_id = r.id
+  ),0)::integer
+  INTO v_request_id,v_count
   FROM public.urbanleads_buyer_requests r
-  LEFT JOIN public.urbanleads_buyer_request_matches m ON m.request_id = r.id
   WHERE r.dedupe_key = v_dedupe_key
-  GROUP BY r.id;
+  LIMIT 1;
   IF v_request_id IS NOT NULL THEN
     return jsonb_build_object(
       'success', true,
