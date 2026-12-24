@@ -38,6 +38,9 @@ test("Document posting checks authenticated business ownership and uses atomic l
   assert.match(batch4, /b\.owner_user_id=v_user/i);
   assert.match(batch4, /public\.duk_post_stock_transaction\(p_business_id,p_location_id,p_idempotency_key,v_stock_type,v_stock_lines\)/i);
   assert.match(batch4, /Idempotency key reused with different payload/i);
+  assert.match(batch4, /pg_advisory_xact_lock\(hashtextextended/i);
+  assert.match(batch4, /duk_purchases[\s\S]*for update/i);
+  assert.match(batch4, /duk_sales[\s\S]*for update/i);
   assert.match(batch4, /revoke all on function public\.duk_post_inventory_document[\s\S]*from public,anon/i);
 });
 
