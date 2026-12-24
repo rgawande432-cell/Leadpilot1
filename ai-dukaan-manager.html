@@ -178,11 +178,11 @@ $("refreshBuyerDrafts").addEventListener("click",refreshBuyerDrafts);
 async function loadStockIntelligence(){
  if(!business)return;
  status("intelligenceStatus","Loading stock alerts and shop insights…");
- const names=["duk_low_stock_alerts","duk_expiry_alerts","duk_dead_stock_alerts","duk_demand_intelligence","duk_profit_summary"];
+ const names=["duk_low_stock_alerts","duk_expiry_alerts","duk_dead_stock_alerts","duk_demand_intelligence","duk_profit_summary","duk_expiry_lot_allocations"];
  try{
   const results=await Promise.all(names.map(name=>db.from(name).select("*").eq("business_id",business.id).limit(100)));
   const failed=results.find(r=>r.error);if(failed)throw failed.error;
-  const [low,expiry,dead,demand,profit]=results.map(r=>r.data||[]);
+  const [low,expiry,dead,demand,profit,allocations]=results.map(r=>r.data||[]);
   const settings=await db.from("duk_alert_settings").select("*").eq("business_id",business.id).maybeSingle();
   if(settings.error)throw settings.error;
   $("lowStockMultiplier").value=settings.data?.low_stock_multiplier??1;
@@ -198,7 +198,7 @@ async function loadStockIntelligence(){
    ["Expiry warnings",expiry.map(x=>x.product_name+" · lot "+x.lot_code+" · "+x.remaining_quantity+" remaining · "+x.days_until_expiry+" days ("+x.alert_type+")")],
    ["Dead stock",dead.map(x=>x.product_name+" · "+x.location_name+" · "+x.available_quantity+" "+x.base_unit+" · inactive "+x.inactive_days+" days")],
    ["Demand (30 / 90 days)",demand.map(x=>x.product_name+" · "+(x.units_sold_30d||0)+" / "+(x.units_sold_90d||0)+" "+x.base_unit+" · avg/day "+x.avg_daily_demand_30d)],
-   ["Gross profit",profit.map(x=>x.product_name+" · revenue ₹"+Number(x.gross_revenue||0).toFixed(2)+" · cost ₹"+Number(x.cost_of_goods||0).toFixed(2)+" · gross profit ₹"+Number(x.gross_profit||0).toFixed(2))]
+   ["Gross profit",profit.map(x=>x.product_name+" · revenue ₹"+Number(x.gross_revenue||0).toFixed(2)+" · cost ₹"+Number(x.cost_of_goods||0).toFixed(2)+" · gross profit ₹"+Number(x.gross_profit||0).toFixed(2))],\n   ["Recent FEFO lot allocations",allocations.map(x=>"Sale "+x.sale_id+" · lot "+x.lot_code+" · "+x.quantity+" units · expires "+x.expires_on+" · "+new Date(x.allocated_at).toLocaleString())]
   ];
   for(const [heading,items] of sections){
    const h=document.createElement("h3");h.textContent=heading;root.append(h);
