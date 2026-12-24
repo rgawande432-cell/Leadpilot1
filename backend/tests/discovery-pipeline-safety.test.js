@@ -82,3 +82,22 @@ test("raw and candidate research persistence normalize provider alternate public
   const normalizedDateMappings = worker.match(/published_at:validRawPublicationDate\(item\)\.slice\(0,100\),classification:"research_unqualified"/g) || [];
   assert.equal(normalizedDateMappings.length, 2, "both raw search and candidate research rows must preserve alternate dates");
 });
+
+test("SearXNG non-post results persist as research only and never enter buyer qualification", () => {
+  const adapter = readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/searxng-adapter.js", import.meta.url), "utf8");
+  assert.match(adapter, /import \{ isSafeRawSearchUrl \} from "\.\/raw-search-policy\.js"/);
+  assert.match(adapter, /rawResearchResults\.length >= 400/);
+  assert.match(worker, /const researchOnlyResults=\[\.\.\.all,\.\.\.\(Array\.isArray\(searxngStats\.rawResearchResults\)/);
+  assert.match(worker, /for\(const item of researchOnlyResults\)/);
+  assert.match(worker, /const candidateDedupe=deduplicatePublicPostCandidates\(all\)/);
+  assert.match(worker, /const candidates=candidateDedupe\.items\.slice\(0,60\)/);
+  assert.match(worker, /classification:"research_unqualified"/);
+});
+
+test("research persistence failures fail the run and enter retry handling", () => {
+  assert.match(worker, /persistenceFailed=true/);
+  assert.match(worker, /const runFailed=providerFailed\|\|persistenceFailed/);
+  assert.match(worker, /const runStatus=runFailed\?"failed":"completed"/);
+  assert.match(worker, /const retryDecision=runFailed\?evaluateDiscoveryRetry/);
+  assert.match(worker, /const retryQueuePatch=runFailed\?buildDiscoveryRetryQueuePatch/);
+});
