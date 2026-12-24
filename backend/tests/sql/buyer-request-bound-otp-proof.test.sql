@@ -6,6 +6,7 @@ DECLARE
  v_payload jsonb;
  v_status text;
  v_result jsonb;
+ v_request_id uuid;
  v_channel text:=encode(digest('919000000001','sha256'),'hex');
  v_code text:=repeat('b',64);
  v_proof text:=repeat('c',64);
@@ -37,6 +38,12 @@ BEGIN
  IF coalesce((v_result->>'success')::boolean,false)=false THEN
   RAISE EXCEPTION 'Valid proof did not submit request: %',v_result;
  END IF;
+ v_request_id:=(v_result->>'request_id')::uuid;
+ IF NOT EXISTS(
+  SELECT 1 FROM public.urbanleads_buyer_requests
+  WHERE id=v_request_id AND contact_verified_at IS NOT NULL
+    AND contact_verified_channel='phone' AND contact_verified_hash=v_channel
+ ) THEN RAISE EXCEPTION 'Verified contact proof was not persisted on buyer request'; END IF;
  v_result:=public.consume_urbanleads_buyer_request_otp_proof(v_challenge,v_draft,v_proof);
  IF v_result->>'error'<>'draft_unavailable' THEN
   RAISE EXCEPTION 'Proof replay must fail: %',v_result;
