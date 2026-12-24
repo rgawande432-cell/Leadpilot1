@@ -33,6 +33,7 @@ This checklist is for a real Android phone. The CI Playwright suite uses Android
 16. Confirm low-stock labels agree with the test shop's reorder levels; compare displayed stock quantities with the inventory balance screen.
 17. Confirm recent ledger entries show the correct product, location, movement type and signed quantity; check that an unavailable stock query displays an error instead of fabricated zero stock.
 18. Test with a long product name, Marathi text and a large catalogue. Confirm the snapshot remains readable, does not overflow horizontally, and long lists can be scrolled.
+19. Verify the displayed estimated stock cost is clearly labelled as an estimate based on current catalogue cost, not a tax, accounting, or statutory valuation.
 
 ## Evidence to record
 - Device model, Android version, Chrome version and test build SHA.
