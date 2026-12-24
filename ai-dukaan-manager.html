@@ -29,16 +29,18 @@
 <label class="confirm hidden" id="confirmRow"><input type="checkbox" id="ownerConfirm"><span>I reviewed the product, quantity, action and location. I authorize this stock change.</span></label>
 <div class="actions"><button class="btn hidden" id="post" disabled>Confirm and update stock</button><button class="btn alt hidden" id="cancel">Cancel draft</button></div>
 <p id="workStatus" class="status" role="status" aria-live="polite">Your stock will not change until you confirm a reviewed draft.</p>
+<section class="card" id="invoiceTools"><span class="tag">Invoice & barcode</span><h2>Capture purchase invoice</h2><p>Upload a supplier invoice image. OCR creates a draft for your review; it never posts stock.</p><div class="field"><label for="invoiceImage">Invoice photo</label><input id="invoiceImage" type="file" accept="image/*" capture="environment"></div><button class="btn" id="runOcr" type="button">Read invoice with OCR</button><p class="small">OCR runs in your browser using the open-source Tesseract.js library. Image data is processed by the browser library; check its CDN/privacy terms before use.</p><div id="ocrStatus" class="status" role="status" aria-live="polite">No invoice selected.</div><div id="invoiceReview" class="preview hidden" aria-live="polite"></div><label class="confirm hidden" id="invoiceConfirmRow"><input id="invoiceOwnerConfirm" type="checkbox"><span>I checked the invoice details and approve this draft for later posting.</span></label><p id="invoiceApproval" class="small" aria-live="polite">Not reviewed. No stock changes will be made here.</p><div class="divider"></div><h2>Scan product barcode</h2><p>Use the rear camera to read a barcode, or type the code manually.</p><video id="barcodeVideo" class="hidden" playsinline muted style="width:100%;max-height:260px;background:#211;border-radius:12px"></video><div class="actions"><button class="btn" id="startBarcode" type="button">Start camera scanner</button><button class="btn alt hidden" id="stopBarcode" type="button">Stop camera</button></div><div class="field"><label for="manualBarcode">Barcode number</label><input id="manualBarcode" inputmode="numeric" autocomplete="off" placeholder="Scan or enter barcode"></div><button class="btn alt" id="lookupBarcode" type="button">Find product</button><p id="barcodeStatus" class="status" role="status" aria-live="polite">Scanner has not started.</p></section>
 </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script type="module">
 import {parseDukaanVoiceCommand,makeDukaanStockDraft} from "/ai-dukaan/voice-command.js";
+import {recognizeInvoiceImage,scanBarcode} from "/ai-dukaan/invoice-capture.js";
 const SUPABASE_URL="https://hbuttmjdlzqwxlqdkgca.supabase.co";
 const SUPABASE_KEY="sb_publishable_rHbGO86cBuo3tlGmtKl9DA_fRDlJl-N";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
-let user=null,business=null,products=[],draft=null,recognition=null,posting=false;
+let user=null,business=null,products=[],draft=null,recognition=null,posting=false,barcodeStream=null,barcodeLoop=false;
 const status=(id,msg)=>$(id).textContent=msg;
 const show=(id)=>$(id).classList.remove("hidden");
 const hide=(id)=>$(id).classList.add("hidden");
@@ -129,6 +131,72 @@ $("listen").onclick=()=>{
  recognition.onresult=e=>{$("command").value=e.results[0][0].transcript;status("workStatus","Speech captured. Tap Understand command to review.");};
  recognition.onend=()=>{recognition=null;};recognition.start();
 };
+
+function stopBarcodeCamera(){
+ barcodeLoop=false;
+ if(barcodeStream){barcodeStream.getTracks().forEach(track=>track.stop());barcodeStream=null;}
+ $("barcodeVideo").srcObject=null;hide("barcodeVideo");hide("stopBarcode");show("startBarcode");
+}
+$("runOcr").onclick=async()=>{
+ const file=$("invoiceImage").files?.[0];
+ if(!file){status("ocrStatus","Choose an invoice image first.");return;}
+ $("runOcr").disabled=true;status("ocrStatus","Loading OCR engine and reading image…");
+ try{
+  const {createWorker}=await import("https://cdn.jsdelivr.net/npm/tesseract.js@6/dist/tesseract.esm.min.js");
+  const worker=await createWorker("eng");
+  let raw="";
+  try{const result=await worker.recognize(file);raw=result.data.text||"";}finally{await worker.terminate();}
+  const result=await recognizeInvoiceImage(file,{recognizeText:async()=>raw});
+  if(!result.ok){status("ocrStatus","OCR could not read usable text. Try a clearer, well-lit image.");hide("invoiceReview");return;}
+  window.__invoiceDraft=result;
+  $("invoiceReview").replaceChildren();
+  const heading=document.createElement("strong");heading.textContent="Invoice draft — owner review required";$("invoiceReview").append(heading);
+  const meta=document.createElement("p");meta.textContent="Invoice: "+(result.invoiceNumber||"Not detected")+" · Date: "+(result.date||"Not detected")+" · Items detected: "+result.items.length;$("invoiceReview").append(meta);
+  for(const item of result.items){
+   const line=document.createElement("p");line.textContent=item.description+" — "+item.quantity+" "+(item.unit||"unit")+" · "+(item.unitPrice===null?"Price not detected":"₹"+item.unitPrice)+" · "+(item.productMatch==="exact_name"?"Matched: "+item.productId:item.productMatch==="ambiguous"?"Needs product selection":"Unmatched product");$("invoiceReview").append(line);
+  }
+  const note=document.createElement("p");note.textContent="Review supplier, every product, quantity, unit, price, tax and invoice date. OCR can make mistakes. This draft is not saved and cannot update stock."; $("invoiceReview").append(note);
+  show("invoiceReview");show("invoiceConfirmRow");$("invoiceOwnerConfirm").checked=false;status("ocrStatus","OCR complete. Nothing has been saved or posted.");
+ }catch(error){status("ocrStatus","OCR unavailable: "+(error?.message||"Check internet access and try again."));}
+ finally{$("runOcr").disabled=false;}
+};
+$("invoiceOwnerConfirm").onchange=()=>{
+ const approved=$("invoiceOwnerConfirm").checked&&!!window.__invoiceDraft;
+ status("invoiceApproval",approved?"Owner reviewed this local draft. No inventory transaction has been created.":"Not reviewed. No stock changes will be made here.");
+};
+$("startBarcode").onclick=async()=>{
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error("Camera access is unavailable in this browser.");
+  if(typeof globalThis.BarcodeDetector!=="function")throw new Error("This browser does not support native barcode detection. Enter the barcode manually.");
+  stopBarcodeCamera();
+  barcodeStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+  const video=$("barcodeVideo");video.srcObject=barcodeStream;await video.play();show("barcodeVideo");hide("startBarcode");show("stopBarcode");barcodeLoop=true;status("barcodeStatus","Camera active. Hold one barcode steady in the frame.");
+  const detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","code_39","qr_code"]});
+  const scan=async()=>{
+   if(!barcodeLoop)return;
+   try{const result=await scanBarcode({video,detectorFactory:()=>detector});if(result.values.length===1){$("manualBarcode").value=result.values[0];status("barcodeStatus","Code detected. Verify it and tap Find product.");stopBarcodeCamera();return;}if(result.ambiguous)status("barcodeStatus","More than one code visible. Frame only one barcode.");}
+   catch(error){status("barcodeStatus","Scan error: "+error.message);}
+   if(barcodeLoop)requestAnimationFrame(scan);
+  };requestAnimationFrame(scan);
+ }catch(error){stopBarcodeCamera();status("barcodeStatus",error?.message||"Camera permission denied. Enter the barcode manually.");}
+};
+$("stopBarcode").onclick=stopBarcodeCamera;
+$("lookupBarcode").onclick=async()=>{
+ const code=$("manualBarcode").value.trim();
+ if(!code){status("barcodeStatus","Scan or enter a barcode first.");return;}
+ if(!business){status("barcodeStatus","Sign in to your shop first.");return;}
+ status("barcodeStatus","Looking up barcode in this shop catalogue…");
+ try{
+  const {data,error}=await db.from("duk_product_barcodes").select("product_id,barcode,barcode_type").eq("business_id",business.id).eq("barcode",code).limit(2);
+  if(error)throw error;
+  if(!data?.length){status("barcodeStatus","No matching product barcode in this shop. Ask the owner to map this code to a catalogue product.");return;}
+  if(data.length!==1){status("barcodeStatus","Multiple matches found. Owner must resolve the catalogue mapping.");return;}
+  const product=products.find(p=>p.id===data[0].product_id);
+  status("barcodeStatus",product?"Matched product: "+product.name+". Barcode verified; no stock change.":"Barcode belongs to a product not in the active catalogue. Owner review required.");
+ }catch(error){status("barcodeStatus","Barcode lookup failed: "+(error?.message||"Unknown error"));}
+};
+window.addEventListener("pagehide",stopBarcodeCamera);
+
 db.auth.onAuthStateChange(()=>{loadWorkspace().catch(e=>status("authStatus",e.message));});
 loadWorkspace().catch(e=>status("authStatus",e.message));
 </script></body></html>
