@@ -283,7 +283,7 @@ async function loadProcurement(){
   db.from("duk_purchase_order_receipt_events").select("id,purchase_order_id,receipt_id,purchase_id,supplier_invoice_reference,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(500),
   db.from("duk_sales_return_events").select("id,return_id,sale_id,reason,stock_transaction_id,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(100)
  ]);
- const failed=[reorders,orders,suppliers,poItems,poEvents,receiptEvents,salesReturnEvents].find(x=>x.error);
+ const failed=[reorders,orders,suppliers,poItems,poEvents,receiptEvents].find(x=>x.error);
  if(failed){status("procurementStatus","Procurement unavailable: "+failed.error.message+" (Batch 8 migrations must be applied to this test environment).");return;}
  const rr=$("reorderResults");rr.replaceChildren();
  for(const item of reorders.data||[]){
@@ -380,6 +380,7 @@ async function loadProcurement(){
  }
  if(!(orders.data||[]).length)pr.textContent="No purchase orders yet.";
  const returns=$("salesReturnAuditResults");returns.replaceChildren();
+ if(salesReturnEvents.error){returns.textContent="Sales return audit history is unavailable until its migration is applied.";}
  for(const event of salesReturnEvents.data||[]){
   const row=document.createElement("p");row.className="small";
   row.textContent="Return "+event.return_id.slice(0,8)+" · Sale "+event.sale_id.slice(0,8)+" · "+event.reason+" · "+new Date(event.occurred_at).toLocaleString();
