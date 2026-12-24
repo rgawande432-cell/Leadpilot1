@@ -51,11 +51,11 @@ Deno.serve(async(req:Request)=>{
     body:JSON.stringify({approval_id:approval.data.approval_id}),
    });
   }catch{
-   return respond(req,202,{success:true,approval_pending:true,message:"Approval is recorded. The privacy worker will retry completion."});
+   return respond(req,202,{success:true,approval_pending:true,message:"Approval is recorded. An authorized operator can safely retry this action if processing does not complete."});
   }
   const workerResult=await workerResponse.json().catch(()=>({}));
   if(!workerResponse.ok||workerResult?.success!==true)
-   return respond(req,202,{success:true,approval_pending:true,message:"Approval is recorded. The privacy worker will retry completion."});
+   return respond(req,202,{success:true,approval_pending:true,message:"Approval is recorded. An authorized operator can safely retry this action if processing does not complete."});
   return respond(req,200,{success:true,revoked:true,message:"The withdrawal has been completed and the request is no longer contactable."});
  }catch{
   return respond(req,500,{success:false,error:"Privacy approval could not be completed."});
