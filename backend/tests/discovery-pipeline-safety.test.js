@@ -101,3 +101,19 @@ test("research persistence failures fail the run and enter retry handling", () =
   assert.match(worker, /const retryDecision=runFailed\?evaluateDiscoveryRetry/);
   assert.match(worker, /const retryQueuePatch=runFailed\?buildDiscoveryRetryQueuePatch/);
 });
+
+test("provider funnel telemetry is based only on strict public-post candidates", () => {
+  assert.match(worker, /const providerFunnelCounts:Record<string,any>=\{\}/);
+  assert.match(worker, /providerBucket\.url_deduped_candidates\+\+/);
+  assert.match(worker, /providerBucket\.buyer_authored_posts\+\+/);
+  assert.match(worker, /providerBucket\.explicit_b2c_intent_posts\+\+/);
+  assert.match(worker, /providerBucket\.qualified_candidates\+\+/);
+  assert.match(worker, /provider_funnel: safeProviderFunnel\(input\.providerFunnel\)/);
+  assert.match(worker, /const candidates=candidateDedupe\.items\.slice\(0,60\)/);
+});
+
+test("raw research persistence errors cannot be reported as successful runs", () => {
+  assert.match(worker, /error_summary:runFailed\?failureNote:null/);
+  assert.match(worker, /const retryDecision=runFailed\?evaluateDiscoveryRetry/);
+  assert.match(worker, /const retryQueuePatch=runFailed\?buildDiscoveryRetryQueuePatch/);
+});
