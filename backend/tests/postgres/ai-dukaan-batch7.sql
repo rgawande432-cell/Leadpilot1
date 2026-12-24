@@ -86,6 +86,54 @@ where business_id='22222222-2222-4222-2222-222222222222'
 \quit 1
 \endif
 
+-- FEFO: a tracked sale consumes the soonest-expiring non-expired lot first.
+select public.duk_post_inventory_document(
+ '22222222-2222-4222-8222-222222222222','purchase',:'margin_location_id',
+ 'ci-b7-fefo-restock',
+ jsonb_build_array(jsonb_build_object('product_id',:'margin_product_id','quantity',4,'unit_cost',12.50)),
+ :'supplier_id',null,null,'CI-B7-FEFO-RESTOCK',current_date,'FEFO test restock',true
+) as fefo_purchase \gset
+insert into public.duk_expiry_lots(business_id,product_id,location_id,lot_code,received_quantity,remaining_quantity,expires_on)
+values
+ ('22222222-2222-4222-8222-222222222222',:'margin_product_id',:'margin_location_id','FEFO-EARLY',2,2,current_date+5),
+ ('22222222-2222-4222-8222-222222222222',:'margin_product_id',:'margin_location_id','FEFO-LATE',2,2,current_date+20);
+select public.duk_post_inventory_document(
+ '22222222-2222-4222-8222-222222222222','sale',:'margin_location_id',
+ 'ci-b7-fefo-sale',
+ jsonb_build_array(jsonb_build_object('product_id',:'margin_product_id','quantity',3,'unit_price',25.00)),
+ null,null,null,'CI-B7-FEFO-SALE',current_date,'FEFO sale test',true
+) as fefo_sale \gset
+select count(*)=1 as fefo_early_depleted
+from public.duk_expiry_lots
+where business_id='22222222-2222-4222-2222-222222222222'
+ and product_id=:'margin_product_id' and lot_code='FEFO-EARLY' and remaining_quantity=0 \gset
+\if :fefo_early_depleted
+\else
+\echo 'FEFO did not consume earliest-expiring lot first'
+\quit 1
+\endif
+select count(*)=1 as fefo_late_remaining
+from public.duk_expiry_lots
+where business_id='22222222-2222-4222-2222-222222222222'
+ and product_id=:'margin_product_id' and lot_code='FEFO-LATE' and remaining_quantity=1 \gset
+\if :fefo_late_remaining
+\else
+\echo 'FEFO remaining lot quantity incorrect'
+\quit 1
+\endif
+select count(*)=1 as fefo_reconciled
+where (select coalesce(sum(remaining_quantity),0) from public.duk_expiry_lots
+       where business_id='22222222-2222-4222-2222-222222222222'
+        and product_id=:'margin_product_id')=1
+  and (select coalesce(sum(quantity),0) from public.duk_sale_items
+       where business_id='22222222-2222-4222-2222-222222222222'
+        and product_id=:'margin_product_id')=5 \gset
+\if :fefo_reconciled
+\else
+\echo 'FEFO lot totals do not reconcile to tracked sales'
+\quit 1
+\endif
+
 -- Even privileged maintenance code cannot rewrite the captured unit cost.
 reset role;
 set role service_role;
