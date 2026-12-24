@@ -23,6 +23,17 @@ CREATE TABLE IF NOT EXISTS public.urbanleads_buyer_request_otp_challenges (
 );
 CREATE INDEX IF NOT EXISTS urbanleads_buyer_request_otp_rate_idx
   ON public.urbanleads_buyer_request_otp_challenges(channel_hash,created_at DESC);
+ALTER TABLE public.urbanleads_buyer_requests
+  ADD COLUMN IF NOT EXISTS contact_verified_at timestamptz,
+  ADD COLUMN IF NOT EXISTS contact_verified_channel text,
+  ADD COLUMN IF NOT EXISTS contact_verified_hash text;
+DO $
+BEGIN
+  ALTER TABLE public.urbanleads_buyer_requests
+    ADD CONSTRAINT urbanleads_buyer_requests_verified_channel_check
+    CHECK (contact_verified_channel IS NULL OR contact_verified_channel IN ('phone','email'));
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $;
 ALTER TABLE public.urbanleads_buyer_request_drafts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.urbanleads_buyer_request_otp_challenges ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.urbanleads_buyer_request_drafts, public.urbanleads_buyer_request_otp_challenges FROM PUBLIC, anon, authenticated;
@@ -106,14 +117,15 @@ END $$;
 CREATE OR REPLACE FUNCTION public.consume_urbanleads_buyer_request_otp_proof(
  p_id uuid,p_draft_id uuid,p_proof_hash text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $consume$
-DECLARE v_payload jsonb; v_result jsonb;
+DECLARE v_payload jsonb; v_result jsonb; v_channel_kind text; v_channel_hash text; v_request_id uuid;
 BEGIN
  SELECT d.payload INTO v_payload FROM public.urbanleads_buyer_request_drafts d
  WHERE d.id=p_draft_id AND d.submitted_at IS NULL AND d.expires_at>now() FOR UPDATE;
  IF NOT FOUND THEN RETURN jsonb_build_object('success',false,'error','draft_unavailable'); END IF;
- PERFORM 1 FROM public.urbanleads_buyer_request_otp_challenges
- WHERE id=p_id AND draft_id=p_draft_id AND proof_hash=p_proof_hash
-   AND proof_expires_at>now() AND verified_at IS NOT NULL AND consumed_at IS NULL
+ SELECT c.channel_kind,c.channel_hash INTO v_channel_kind,v_channel_hash
+ FROM public.urbanleads_buyer_request_otp_challenges c
+ WHERE c.id=p_id AND c.draft_id=p_draft_id AND c.proof_hash=p_proof_hash
+   AND c.proof_expires_at>now() AND c.verified_at IS NOT NULL AND c.consumed_at IS NULL
  FOR UPDATE;
  IF NOT FOUND THEN RETURN jsonb_build_object('success',false,'error','proof_invalid_or_consumed'); END IF;
  v_result:=public.submit_urbanleads_buyer_request(v_payload);
@@ -123,6 +135,12 @@ BEGIN
  IF coalesce((v_result->>'success')::boolean,false)=false THEN
    RAISE EXCEPTION 'Buyer request submission failed';
  END IF;
+ v_request_id:=nullif(v_result->>'request_id','')::uuid;
+ IF v_request_id IS NULL THEN RAISE EXCEPTION 'Buyer request ID missing after verified submission'; END IF;
+ UPDATE public.urbanleads_buyer_requests
+ SET contact_verified_at=now(),contact_verified_channel=v_channel_kind,contact_verified_hash=v_channel_hash
+ WHERE id=v_request_id;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Verified buyer request record missing'; END IF;
  UPDATE public.urbanleads_buyer_request_otp_challenges
  SET consumed_at=now()
  WHERE id=p_id AND draft_id=p_draft_id AND proof_hash=p_proof_hash AND consumed_at IS NULL;
