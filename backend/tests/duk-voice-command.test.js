@@ -27,7 +27,12 @@ test("return intents take precedence over purchase and sale keywords",()=>{
  assert.equal(parseDukaanVoiceCommand("sale return 1 piece soap",products).action,"sale_return");
 });
 
-test("unit mismatches require clarification to protect base-unit stock accuracy",()=>{\n const parsed=parseDukaanVoiceCommand("sell 2 kg soap",products);\n assert.equal(parsed.requiresClarification,true);assert.ok(parsed.missing.includes("unit_mismatch"));\n});\n\ntest("unknown or incomplete speech requests clarification and never posts",()=>{
+test("unit mismatches require clarification to protect base-unit stock accuracy",()=>{
+ const parsed=parseDukaanVoiceCommand("sell 2 kg soap",products);
+ assert.equal(parsed.requiresClarification,true);assert.ok(parsed.missing.includes("unit_mismatch"));
+});
+
+test("unknown or incomplete speech requests clarification and never posts",()=>{
  const parsed=parseDukaanVoiceCommand("please add some rice",products);
  assert.equal(parsed.requiresClarification,true);assert.ok(parsed.missing.includes("quantity"));assert.equal(parsed.safeToPost,false);
 });
