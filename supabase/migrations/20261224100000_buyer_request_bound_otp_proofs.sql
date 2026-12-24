@@ -53,7 +53,7 @@ BEGIN
  WHERE d.id=p_draft_id AND d.submitted_at IS NULL AND d.expires_at>now() FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Draft unavailable'; END IF;
  IF p_channel_kind='phone' THEN
-   v_expected_channel_hash:=encode(digest(regexp_replace(coalesce(v_payload->>'phone',''), '\\D', '', 'g'),'sha256'),'hex');
+   v_expected_channel_hash:=encode(digest(regexp_replace(coalesce(v_payload->>'phone',''), '[^0-9]', '', 'g'),'sha256'),'hex');
  ELSE
    v_expected_channel_hash:=encode(digest(lower(trim(coalesce(v_payload->>'email',''))),'sha256'),'hex');
  END IF;
