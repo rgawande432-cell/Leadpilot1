@@ -173,8 +173,8 @@ begin
   insert into public.duk_stock_transactions(
     id,business_id,idempotency_key,request_hash,transaction_type,location_id,created_by
   ) values
-    (v_source_tx,p_business_id,'transfer-out:'||p_idempotency_key,v_hash,'transfer_out',p_source_location_id,v_user_id),
-    (v_destination_tx,p_business_id,'transfer-in:'||p_idempotency_key,v_hash,'transfer_in',p_destination_location_id,v_user_id);
+    (v_source_tx,p_business_id,'transfer-out:'||md5(p_idempotency_key),v_hash,'transfer_out',p_source_location_id,v_user_id),
+    (v_destination_tx,p_business_id,'transfer-in:'||md5(p_idempotency_key),v_hash,'transfer_in',p_destination_location_id,v_user_id);
 
   for v_line in
     select value from jsonb_array_elements(p_lines)
