@@ -22,7 +22,7 @@ window.supabase={createClient:()=>({
   window.__tableReads.push(table);
   const filters=[];
   const q={select(){return q;},insert(rows){q.insertRows=rows;window.__tableWrites.push({table,rows});return q;},eq(column,value){filters.push({column,value});return q;},order(){return q;},limit(){return q;},range(from,to){q.rangeBounds=[from,to];return q;},single:async()=>({data:{id:"loc-new",name:q.insertRows?.name||"New Location"},error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:null}),maybeSingle:async()=>{window.__tableQueries.push({table,filters:[...filters],range:q.rangeBounds||null});return {data:table==="businesses"?{id:"22222222-2222-4222-8222-222222222222",name:"CI Shop"}:table==="duk_stock_balances"?{quantity:3}:null,error:null};},
-   then(resolve){window.__tableQueries.push({table,filters:[...filters],range:q.rangeBounds||null});const data=q.insertRows?(Array.isArray(q.insertRows)?q.insertRows:[q.insertRows]).map((row,i)=>({id:"inserted-"+i,...row})): {
+   then(resolve){window.__tableQueries.push({table,filters:[...filters],range:q.rangeBounds||null});let data=q.insertRows?(Array.isArray(q.insertRows)?q.insertRows:[q.insertRows]).map((row,i)=>({id:"inserted-"+i,...row})): {
     duk_products:[
      {id:"p-en",name:"Rice",sku:"R-1",base_unit:"kg",cost_price:100,selling_price:150,reorder_level:5},
      {id:"p-hi",name:"चावल",base_unit:"kg",cost_price:100,selling_price:150,reorder_level:0},
@@ -37,7 +37,7 @@ window.supabase={createClient:()=>({
     ],
     duk_stock_movements:[{product_id:"p-en",location_id:"loc-1",movement_type:"purchase",quantity_delta:10,unit:"kg",created_at:"2026-12-24T10:00:00Z"}],
     duk_product_barcodes:[{product_id:"p-en",barcode:"8901234567890",barcode_type:"ean13"}],\n    duk_reorder_recommendations:[],\n    duk_purchase_orders:[{id:"po-1",supplier_id:"sup-1",status:"sent",subtotal:1000,expected_delivery_date:"2026-12-30",created_at:"2026-12-24"}],\n    duk_purchase_order_items:[{id:"poi-1",purchase_order_id:"po-1",product_id:"p-en",ordered_quantity:10,received_quantity:2,unit_cost:100}],\n    duk_supplier_tracking:[{supplier_id:"sup-1",supplier_name:"CI Supplier",posted_purchase_count:1,total_purchased:200,last_purchase_at:null,open_order_count:1,open_order_value:800,partially_received_order_count:1,received_order_count:0,last_received_at:null}]
-   }[table]||[];return Promise.resolve({data,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
+   }[table]||[];if(table==="duk_stock_balances"&&window.__largeBalanceCount)data=Array.from({length:window.__largeBalanceCount},(_,i)=>({product_id:"p-en",location_id:"loc-1",quantity:1,updated_at:"2026-12-24T10:00:00Z"}));const pageData=Array.isArray(data)&&q.rangeBounds?data.slice(q.rangeBounds[0],q.rangeBounds[1]+1):data;return Promise.resolve({data:pageData,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
   };return q;
  },
  rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};return {data:name==="duk_receive_purchase_order"?{status:"partially_received",receipt_id:"receipt-ci-1"}:name==="duk_post_stock_transfer"?{success:true,duplicate:false,transfer_id:"transfer-ci-1"}:{stock_transaction_id:"stock-ci-1"},error:null};}
@@ -332,6 +332,17 @@ test("Android-sized Shop Digital Twin is read-only, tenant-filtered and renders 
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  const dimensions=await page.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
  assert.equal(dimensions.width,393);assert.equal(dimensions.scrollWidth,393);
+ await page.close();
+});
+
+
+test("Shop Digital Twin paginates beyond 500 tenant-scoped balances without truncating totals",async()=>{
+ const page=await signedInPage("window.__largeBalanceCount=501");
+ await page.waitForFunction(()=>document.querySelector("#shopTwinStatus").textContent.includes("Complete read-only snapshot refreshed"));
+ const ranges=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_stock_balances").map(x=>x.range));
+ assert.deepEqual(ranges,[[0,499],[500,999]]);
+ assert.match(await page.locator("#shopTwinStatus").innerText(),/501 stocked product\/location lines/);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  await page.close();
 });
 
