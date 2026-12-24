@@ -118,3 +118,10 @@ test("raw research persistence errors cannot be reported as successful runs", ()
   assert.match(worker, /const retryDecision=runFailed\?evaluateDiscoveryRetry/);
   assert.match(worker, /const retryQueuePatch=runFailed\?buildDiscoveryRetryQueuePatch/);
 });
+
+test("provider error details are not persisted in source-health or run summaries", () => {
+  assert.match(worker, /const providerErrorClass=buildDiscoveryRunObservability\(\{providerError:providerErrors\.join\(" \| "\)\}\)\.provider_error_class/);
+  assert.match(worker, /Provider error class: "\+providerErrorClass/);
+  assert.doesNotMatch(worker, /providerErrors\.slice\(0,5\)\.join\(" \| "\)/);
+  assert.doesNotMatch(worker, /error_summary:runFailed\?failureNote:null[\s\S]{0,200}providerErrors\.join/);
+});
