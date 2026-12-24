@@ -15,7 +15,8 @@ BEGIN
   'category','cement','customer_location','Baner, Pune','requirement','Need 100 bags of PPC cement for home construction',
   'customer_name','Synthetic OTP Test','phone','+919000000001','email',null,
   'contact_hash',encode(digest('synthetic-otp-test','sha256'),'hex'),
-  'dedupe_key',v_dedupe,'intent_score',65,'consent_at',now());
+  'dedupe_key',v_dedupe,'intent_score',65,'consent_at',now(),
+  'otp_channel_kind','phone','otp_channel_hash',v_channel);
  PERFORM public.create_urbanleads_buyer_request_draft(v_draft,v_payload);
  BEGIN
   PERFORM public.create_urbanleads_buyer_request_otp(gen_random_uuid(),v_draft,'phone',repeat('a',64),v_code);
@@ -94,7 +95,7 @@ DECLARE
  v_status text;
  i integer;
 BEGIN
- PERFORM public.create_urbanleads_buyer_request_draft(v_draft,jsonb_build_object('phone','+919000000099'));
+ PERFORM public.create_urbanleads_buyer_request_draft(v_draft,jsonb_build_object('phone','+919000000099','otp_channel_kind','phone','otp_channel_hash',v_channel));
  FOR i IN 1..3 LOOP
   PERFORM public.create_urbanleads_buyer_request_otp(gen_random_uuid(),v_draft,'phone',v_channel,v_code);
  END LOOP;
@@ -114,7 +115,7 @@ DECLARE
  v_status text;
  i integer;
 BEGIN
- PERFORM public.create_urbanleads_buyer_request_draft(v_draft,jsonb_build_object('phone','+919000000098'));
+ PERFORM public.create_urbanleads_buyer_request_draft(v_draft,jsonb_build_object('phone','+919000000098','otp_channel_kind','phone','otp_channel_hash',v_channel));
  PERFORM public.create_urbanleads_buyer_request_otp(v_challenge,v_draft,'phone',v_channel,repeat('e',64));
  FOR i IN 1..4 LOOP
   v_status:=public.verify_urbanleads_buyer_request_otp(v_challenge,v_draft,v_channel,repeat('f',64));
