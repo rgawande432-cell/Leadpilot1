@@ -401,7 +401,7 @@ $("prepareTransfer").onclick=async()=>{
   status("transferStatus","Transfer draft prepared. Review and approve below; no stock has changed.");
  }catch(error){status("transferStatus","Transfer draft unavailable: "+(error?.message||"Check location access."));}
 };
-$("transferOwnerReview").onchange=()=>{$("postTransfer").disabled=!($("transferOwnerReview").checked&&pendingTransferDraft);if($("transferOwnerReview").checked&&pendingTransferDraft)status("transferStatus","Owner approval recorded in this page. Press Approve & transfer stock to post the atomic transfer.");};
+$("transferOwnerReview").onchange=()=>{$("postTransfer").disabled=!($("transferOwnerReview").checked&&pendingTransferDraft);if($("transferOwnerReview").checked&&pendingTransferDraft)status("transferStatus","Owner approval recorded in this page; stock is not posted yet. Press Approve & transfer stock to post the atomic transfer.");};
 $("postTransfer").onclick=async()=>{
  if(!$("transferOwnerReview").checked||!pendingTransferDraft||posting||!business||!user)return;
  posting=true;$("postTransfer").disabled=true;status("transferStatus","Rechecking owner session and posting both ledger legs atomically…");
