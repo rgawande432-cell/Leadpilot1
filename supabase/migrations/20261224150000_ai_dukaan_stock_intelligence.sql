@@ -55,6 +55,12 @@ language plpgsql
 set search_path=pg_catalog,public
 as $function$
 begin
+  if tg_op='UPDATE' then
+    if new.unit_cost_snapshot is distinct from old.unit_cost_snapshot then
+      raise exception 'Sale-time cost snapshots are immutable' using errcode='55000';
+    end if;
+    return new;
+  end if;
   select p.cost_price into new.unit_cost_snapshot
   from public.duk_products p
   where p.business_id=new.business_id and p.id=new.product_id;
@@ -66,7 +72,7 @@ end;
 $function$;
 drop trigger if exists duk_sale_items_cost_snapshot on public.duk_sale_items;
 create trigger duk_sale_items_cost_snapshot
-before insert on public.duk_sale_items
+before insert or update on public.duk_sale_items
 for each row execute function public.duk_capture_sale_cost_snapshot();
 
 alter table public.duk_alert_settings enable row level security;
