@@ -203,3 +203,25 @@ test("manual barcode lookup stays inside the signed-in shop and never posts stoc
  assert.equal(dimensions.width,393);assert.equal(dimensions.scrollWidth,393);
  await page.close();
 });
+
+
+test("rear-camera barcode scan detects one code, releases camera and requires manual owner lookup",async()=>{
+ const page=await signedInPage(`
+  window.__cameraStopped=false;window.__cameraRequested=false;
+  Object.defineProperty(navigator,"mediaDevices",{configurable:true,value:{getUserMedia:async constraints=>{window.__cameraRequested=constraints.video.facingMode.ideal==="environment";return {getTracks:()=>[{stop:()=>{window.__cameraStopped=true;}}]};}}});
+  let streamValue=null;Object.defineProperty(HTMLMediaElement.prototype,"srcObject",{configurable:true,get(){return streamValue;},set(v){streamValue=v;}});
+  HTMLMediaElement.prototype.play=async()=>{};
+  window.BarcodeDetector=class{constructor(options){window.__barcodeFormats=options.formats;}async detect(){return [{rawValue:"8901234567890"}];}};
+ `);
+ await page.locator("#startBarcode").click();
+ await page.waitForFunction(()=>document.querySelector("#manualBarcode").value==="8901234567890");
+ assert.equal(await page.evaluate(()=>window.__cameraRequested),true);
+ assert.match(await page.locator("#barcodeStatus").innerText(),/Code detected/);
+ assert.equal(await page.evaluate(()=>window.__cameraStopped),true);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.locator("#lookupBarcode").click();
+ await page.waitForFunction(()=>document.querySelector("#barcodeStatus").textContent.includes("Matched product"));
+ assert.match(await page.locator("#barcodeStatus").innerText(),/Rice/);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.close();
+});
