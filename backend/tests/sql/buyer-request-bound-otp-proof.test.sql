@@ -85,7 +85,8 @@ DECLARE
   'public.create_urbanleads_buyer_request_otp(uuid,uuid,text,text,text)',
   'public.verify_urbanleads_buyer_request_otp(uuid,uuid,text,text)',
   'public.bind_urbanleads_buyer_request_otp_proof(uuid,uuid,text,text,timestamp with time zone)',
-  'public.consume_urbanleads_buyer_request_otp_proof(uuid,uuid,text)'
+  'public.consume_urbanleads_buyer_request_otp_proof(uuid,uuid,text)',
+  'public.submit_urbanleads_buyer_request(jsonb)'
  ];
 BEGIN
  FOREACH v_fn IN ARRAY v_functions LOOP
