@@ -80,6 +80,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-buyer-draft-security.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch11.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch12-transfers.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch12-transfers.sql
       # Batch 9 security fixtures run only against this disposable CI PostgreSQL service.
       - name: Verify concurrent posting, returns and buyer draft duplicate serialization
         run: |
