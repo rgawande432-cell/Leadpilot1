@@ -60,6 +60,15 @@ CREATE TABLE public.urbanleads_buyer_request_revocation_audit (
 ALTER TABLE public.urbanleads_buyer_request_withdrawal_challenges ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.urbanleads_buyer_request_withdrawal_approvals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.urbanleads_buyer_request_revocation_audit ENABLE ROW LEVEL SECURITY;
+CREATE POLICY urbanleads_withdrawal_challenges_service_role
+ ON public.urbanleads_buyer_request_withdrawal_challenges
+ FOR ALL TO service_role USING (true) WITH CHECK (true);
+CREATE POLICY urbanleads_withdrawal_approvals_service_role
+ ON public.urbanleads_buyer_request_withdrawal_approvals
+ FOR ALL TO service_role USING (true) WITH CHECK (true);
+CREATE POLICY urbanleads_revocation_audit_service_insert
+ ON public.urbanleads_buyer_request_revocation_audit
+ FOR INSERT TO service_role WITH CHECK (true);
 REVOKE ALL ON public.urbanleads_buyer_request_withdrawal_challenges,
   public.urbanleads_buyer_request_withdrawal_approvals,
   public.urbanleads_buyer_request_revocation_audit FROM PUBLIC,anon,authenticated;
