@@ -72,7 +72,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Run buyer-intent scoring regression tests
-        run: deno test supabase/functions/buyer-request/otp.test.ts supabase/functions/submit-lead/buyer-intent-scoring.test.ts supabase/functions/buyer-request/scoring.test.ts supabase/functions/buyer-request/validation.test.ts supabase/functions/buyer-request/identity.test.ts supabase/functions/buyer-request/consent.test.ts supabase/functions/leadpilot-discovery-worker/classifier.test.ts supabase/functions/leadpilot-discovery-worker/qualification-diagnostics.test.js supabase/functions/leadpilot-discovery-worker/query-builder.test.ts supabase/functions/leadpilot-discovery-worker/lead-priority-score.test.ts
+        run: deno test supabase/functions/duk-whatsapp-order-drafts/index.test.ts supabase/functions/buyer-request/otp.test.ts supabase/functions/submit-lead/buyer-intent-scoring.test.ts supabase/functions/buyer-request/scoring.test.ts supabase/functions/buyer-request/validation.test.ts supabase/functions/buyer-request/identity.test.ts supabase/functions/buyer-request/consent.test.ts supabase/functions/leadpilot-discovery-worker/classifier.test.ts supabase/functions/leadpilot-discovery-worker/qualification-diagnostics.test.js supabase/functions/leadpilot-discovery-worker/query-builder.test.ts supabase/functions/leadpilot-discovery-worker/lead-priority-score.test.ts
       - name: Run AI Dukaan Buyer Engine draft tenant-isolation and privacy policy tests
         run: node --test backend/tests/duk-whatsapp-owner-drafts.test.js backend/tests/buyer-request-withdrawal-policy.test.js
       - name: Run discovery worker operational policy tests
