@@ -25,7 +25,7 @@ begin
    jsonb_build_array(jsonb_build_object('product_id',v_product_id,'quantity_delta',-3)));
  if not coalesce((duplicate_result->>'duplicate')::boolean,false) then raise exception 'Retry was not idempotent'; end if;
  begin
-  perform public.duk_post_stock_transaction('33333333-3333-4333-8333-333333333333',location_id,'B15-FOREIGN-01','manual_adjustment',
+  perform public.duk_post_stock_transaction('33333333-3333-4333-8333-333333333333',v_location_id,'B15-FOREIGN-01','manual_adjustment',
    jsonb_build_array(jsonb_build_object('product_id',v_product_id,'quantity_delta',1)));
   raise exception 'Foreign owner unexpectedly posted a count adjustment';
  exception when insufficient_privilege then null;
