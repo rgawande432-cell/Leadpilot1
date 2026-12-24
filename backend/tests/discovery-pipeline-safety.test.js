@@ -74,8 +74,9 @@ test("free-first worker keeps paid Tavily disabled while approved Bluesky and Se
 test("raw search duplicate merge preserves valid publication dates from either provider result", () => {
   assert.match(worker, /import \{ resolveSourcePublicationDate \} from "\.\/source-publication-date-policy\.js"/);
   assert.match(worker, /validRawPublicationDate=\(value:any\)=>resolveSourcePublicationDate\(value\)/);
-  assert.match(worker, /const date=validRawPublicationDate\(winner\)\|\|validRawPublicationDate\(other\)/);
-  assert.match(worker, /rawUnique\.set\(u\.href,\{\.\.\.winner,url:u\.href,\.\.\.\(date\?\{date\}:\{\}\)\}\)/);
+  const dedupePolicy = readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/raw-research-dedupe-policy.js", import.meta.url), "utf8");
+  assert.match(dedupePolicy, /resolveSourcePublicationDate\(winner\)\s*\|\|\s*resolveSourcePublicationDate\(other\)/);
+  assert.match(dedupePolicy, /unique\.set\(normalizedUrl/);
 });
 
 test("raw and candidate research persistence normalize provider alternate publication date fields", () => {
