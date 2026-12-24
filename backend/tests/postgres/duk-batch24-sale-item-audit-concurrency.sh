@@ -10,7 +10,7 @@ from public.duk_sales where business_id='22222222-2222-4222-8222-222222222222'
  and idempotency_key='B24-SALE-0001'
 on conflict(business_id,idempotency_key) do nothing;
 insert into public.duk_sale_items(business_id,sale_id,product_id,line_no,quantity,unit_price)
-select s.business_id,s.id,p.id,1,2,125
+select s.business_id,s.id,p.id,1,1,125
 from public.duk_sales s join public.duk_products p on p.business_id=s.business_id and p.name='CI cement bag'
 where s.business_id='22222222-2222-4222-8222-222222222222' and s.idempotency_key='B24-RACE-SALE-0001'
 on conflict(business_id,sale_id,line_no) do nothing;
