@@ -39,6 +39,36 @@ create index duk_expiry_lots_due_idx
 create index duk_expiry_lots_product_idx
   on public.duk_expiry_lots(business_id, product_id, expires_on);
 
+-- Capture the product cost at sale time so profit reports remain stable when catalogue costs change.
+alter table public.duk_sale_items
+  add column if not exists unit_cost_snapshot numeric(14,2) not null default 0
+  check (unit_cost_snapshot >= 0);
+update public.duk_sale_items si
+set unit_cost_snapshot=p.cost_price
+from public.duk_products p
+where p.business_id=si.business_id and p.id=si.product_id
+  and si.unit_cost_snapshot=0 and p.cost_price>0;
+
+create or replace function public.duk_capture_sale_cost_snapshot()
+returns trigger
+language plpgsql
+set search_path=pg_catalog,public
+as $function$
+begin
+  select p.cost_price into new.unit_cost_snapshot
+  from public.duk_products p
+  where p.business_id=new.business_id and p.id=new.product_id;
+  if not found then
+    raise exception 'Sale product does not belong to this business' using errcode='23503';
+  end if;
+  return new;
+end;
+$function$;
+drop trigger if exists duk_sale_items_cost_snapshot on public.duk_sale_items;
+create trigger duk_sale_items_cost_snapshot
+before insert on public.duk_sale_items
+for each row execute function public.duk_capture_sale_cost_snapshot();
+
 alter table public.duk_alert_settings enable row level security;
 alter table public.duk_expiry_lots enable row level security;
 
@@ -134,14 +164,14 @@ join public.duk_sales s on s.business_id=si.business_id and s.id=si.sale_id
 join public.duk_products p on p.business_id=si.business_id and p.id=si.product_id
 group by si.business_id,si.product_id,p.name,p.base_unit;
 
--- Cost estimate uses current product cost_price; it is explicitly not a historical COGS ledger.
+-- Gross profit uses the immutable sale-time cost snapshot, not today's catalogue cost.
 create or replace view public.duk_profit_summary
 with (security_invoker=true) as
 select si.business_id,si.product_id,p.name as product_name,
        sum(si.quantity) as units_sold,
        sum(si.line_total) as gross_revenue,
-       sum(si.quantity*p.cost_price) as estimated_cost_at_current_cost_price,
-       sum(si.line_total)-sum(si.quantity*p.cost_price) as estimated_gross_profit
+       sum(si.quantity*si.unit_cost_snapshot) as cost_of_goods,
+       sum(si.line_total)-sum(si.quantity*si.unit_cost_snapshot) as gross_profit
 from public.duk_sale_items si
 join public.duk_sales s on s.business_id=si.business_id and s.id=si.sale_id
 join public.duk_products p on p.business_id=si.business_id and p.id=si.product_id
