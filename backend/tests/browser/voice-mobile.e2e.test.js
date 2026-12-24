@@ -8,7 +8,7 @@ import { chromium } from "playwright";
 const root = resolve(process.cwd(), "..");
 let server, browser, baseUrl;
 const supabaseStub = `
-window.__rpcCalls=[];window.__functionCalls=[];window.__tableReads=[];window.__tableQueries=[];
+window.__rpcCalls=[];window.__functionCalls=[];window.__tableReads=[];window.__tableQueries=[];window.__tableWrites=[];
 window.supabase={createClient:()=>({
  auth:{
   getUser:async()=>({data:{user:window.__signedIn?{id:"11111111-1111-4111-8111-111111111111"}:null}}),
@@ -28,7 +28,7 @@ window.supabase={createClient:()=>({
      {id:"p-hi",name:"चावल",base_unit:"kg",cost_price:100,selling_price:150,reorder_level:0},
      {id:"p-mr",name:"तांदूळ",base_unit:"kg",cost_price:100,selling_price:150,reorder_level:0}
     ],
-    duk_inventory_locations:[{id:"loc-1",name:"Main Shop"}],
+    duk_inventory_locations:[{id:"loc-1",name:"Main Shop"},{id:"loc-2",name:"Warehouse"}],
     duk_suppliers:[{id:"sup-1",name:"CI Supplier"}],
     duk_purchases:[],duk_sales:[],
     duk_stock_balances:[
@@ -37,7 +37,7 @@ window.supabase={createClient:()=>({
     ],
     duk_stock_movements:[{product_id:"p-en",location_id:"loc-1",movement_type:"purchase",quantity_delta:10,unit:"kg",created_at:"2026-12-24T10:00:00Z"}],
     duk_product_barcodes:[{product_id:"p-en",barcode:"8901234567890",barcode_type:"ean13"}],\n    duk_reorder_recommendations:[],\n    duk_purchase_orders:[{id:"po-1",supplier_id:"sup-1",status:"sent",subtotal:1000,expected_delivery_date:"2026-12-30",created_at:"2026-12-24"}],\n    duk_purchase_order_items:[{id:"poi-1",purchase_order_id:"po-1",product_id:"p-en",ordered_quantity:10,received_quantity:2,unit_cost:100}],\n    duk_supplier_tracking:[{supplier_id:"sup-1",supplier_name:"CI Supplier",posted_purchase_count:1,total_purchased:200,last_purchase_at:null,open_order_count:1,open_order_value:800,partially_received_order_count:1,received_order_count:0,last_received_at:null}]
-   }[table]||[];return Promise.resolve({data,error:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
+   }[table]||[];return Promise.resolve({data,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
   };return q;
  },
  rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};return {data:name==="duk_receive_purchase_order"?{status:"partially_received",receipt_id:"receipt-ci-1"}:{stock_transaction_id:"stock-ci-1"},error:null};}
