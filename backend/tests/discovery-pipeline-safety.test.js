@@ -89,7 +89,9 @@ test("SearXNG non-post results persist as research only and never enter buyer qu
   assert.match(adapter, /import \{ isSafeRawSearchUrl \} from "\.\/raw-search-policy\.js"/);
   assert.match(adapter, /rawResearchResults\.length >= 400/);
   assert.match(worker, /const researchOnlyResults=\[\.\.\.all,\.\.\.\(Array\.isArray\(searxngStats\.rawResearchResults\)/);
-  assert.match(worker, /for\(const item of researchOnlyResults\)/);
+  assert.match(worker, /deduplicateRawResearchResults\(researchOnlyResults,100\)/);
+  const dedupePolicy = readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/raw-research-dedupe-policy.js", import.meta.url), "utf8");
+  assert.match(dedupePolicy, /isSafeRawSearchUrl\(url\.href\)/);
   assert.match(worker, /const candidateDedupe=deduplicatePublicPostCandidates\(all\)/);
   assert.match(worker, /const candidates=candidateDedupe\.items\.slice\(0,60\)/);
   assert.match(worker, /classification:"research_unqualified"/);
