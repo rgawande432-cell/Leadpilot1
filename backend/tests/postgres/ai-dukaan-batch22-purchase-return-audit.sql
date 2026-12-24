@@ -7,10 +7,12 @@ select id as product_id from public.duk_products
  where business_id='22222222-2222-4222-8222-222222222222' and name='CI cement bag' \gset
 select id as location_id from public.duk_inventory_locations
  where business_id='22222222-2222-4222-8222-222222222222' and name='CI shop' \gset
+select id as supplier_id from public.duk_suppliers
+ where business_id='22222222-2222-4222-8222-222222222222' and name='CI supplier' \gset
 select public.duk_post_inventory_document(
  '22222222-2222-4222-8222-222222222222','purchase',:'location_id','B22-PURCHASE-0001',
  jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',2,'unit_cost',100)),
- null,null,null,'B22-PUR-INV',current_date,'Batch 22 purchase fixture',true
+ :'supplier_id',null,null,'B22-PUR-INV',current_date,'Batch 22 purchase fixture',true
 ) as purchase_result \gset
 select (:'purchase_result'::jsonb->>'document_id') as purchase_id \gset
 select public.duk_post_inventory_document(
