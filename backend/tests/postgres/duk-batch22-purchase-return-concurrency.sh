@@ -4,6 +4,7 @@ shop='22222222-2222-4222-8222-222222222222'
 owner='11111111-1111-4111-8111-111111111111'
 product_id="$(psql -X -Atq -c "select id from public.duk_products where business_id='$shop' and name='CI cement bag' limit 1")"
 location_id="$(psql -X -Atq -c "select id from public.duk_inventory_locations where business_id='$shop' and name='CI shop' limit 1")"
+supplier_id="$(psql -X -Atq -c "insert into public.duk_suppliers(business_id,name,is_active) values ('$shop','CI B22 concurrent supplier',true) returning id")"
 supplier_id="$(psql -X -Atq -c "select id from public.duk_suppliers where business_id='$shop' and name='CI supplier' limit 1")"
 [[ -n "$supplier_id" ]] || { echo "Batch 22 supplier fixture missing" >&2; exit 1; }
 before_qty="$(psql -X -Atq -c "select coalesce((select quantity from public.duk_stock_balances where business_id='$shop' and product_id='$product_id' and location_id='$location_id'),0)")"
