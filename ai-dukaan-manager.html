@@ -498,6 +498,12 @@ async function loadWorkspace(){
  ]);
  if(p.error||l.error||s.error||pur.error||sales.error){status("authStatus","Inventory schema is not yet applied to this environment. Sign-in works, but voice posting is unavailable until the approved feature migration is deployed.");return;}
  products=p.data||[];locations=l.data||[];suppliers=s.data||[];
+ // Populate stock-count and expiry selectors as soon as tenant-scoped workspace data is ready.
+ // These controls must not depend on the slower, optional stock-intelligence aggregate queries.
+ $("expiryProduct").innerHTML=products.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+ $("countProduct").innerHTML=products.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+ $("countLocation").innerHTML=locations.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+ $("expiryLocation").innerHTML=locations.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
  fillTransferSelectors();
  $("location").innerHTML=locations.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
  $("supplier").innerHTML='<option value="">Choose supplier</option>'+suppliers.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
