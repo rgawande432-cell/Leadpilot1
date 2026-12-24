@@ -317,20 +317,30 @@ async function loadProcurement(){
  status("procurementStatus",(reorders.data||[]).length+" reorder recommendations · "+(orders.data||[]).length+" purchase orders · "+(suppliers.data||[]).length+" suppliers loaded.");
 }
 $("refreshProcurement").onclick=loadProcurement;
+async function fetchAllShopBalancePages(pageSize=500){
+ const rows=[];
+ for(let offset=0;offset<100000;offset+=pageSize){
+  const {data,error}=await db.from("duk_stock_balances").select("product_id,location_id,quantity,updated_at")
+   .eq("business_id",business.id).order("updated_at",{ascending:false}).range(offset,offset+pageSize-1);
+  if(error)throw error;
+  const page=data||[];rows.push(...page);
+  if(page.length<pageSize)return rows;
+ }
+ throw new Error("Inventory snapshot exceeds the 100,000-row safety limit. Narrow the shop inventory before retrying.");
+}
 async function loadShopTwin(){
  if(!business)return;
  status("shopTwinStatus","Loading this shop's read-only catalogue, stock and ledger snapshot…");
  try{
   const [balances,movements]=await Promise.all([
-   db.from("duk_stock_balances").select("product_id,location_id,quantity,updated_at").eq("business_id",business.id).order("updated_at",{ascending:false}).limit(500),
+   fetchAllShopBalancePages(),
    db.from("duk_stock_movements").select("product_id,location_id,movement_type,quantity_delta,unit,created_at").eq("business_id",business.id).order("created_at",{ascending:false}).limit(15)
   ]);
-  if(balances.error)throw balances.error;
   if(movements.error)throw movements.error;
-  const snapshot=buildShopTwinSnapshot({products,locations,suppliers,balances:balances.data||[],movements:movements.data||[]});
+  const snapshot=buildShopTwinSnapshot({products,locations,suppliers,balances,movements:movements.data||[]});
   renderShopTwinSnapshot($("shopTwinResults"),snapshot);
   $("shopTwinTitle").textContent=(business.name||"Shop")+" · live snapshot";
-  status("shopTwinStatus","Read-only snapshot refreshed. "+snapshot.productCount+" products · "+snapshot.stockedLines+" stocked product/location lines · "+snapshot.lowStockLines+" low-stock lines. Stock was not changed.");
+  status("shopTwinStatus","Complete read-only snapshot refreshed. "+snapshot.productCount+" products · "+snapshot.stockedLines+" stocked product/location lines · "+snapshot.lowStockLines+" low-stock lines. Stock was not changed.");
  }catch(error){
   status("shopTwinStatus","Shop snapshot unavailable: "+(error?.message||"Check the inventory schema and owner access."));
  }
