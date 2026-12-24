@@ -156,7 +156,19 @@ begin
   end;
 end $$;
 
--- A late invalid line must roll back the document, earlier item rows and stock movements.
+-- A late invalid line must roll back the document, earlier item rows, movements and balance.
+select set_config('ci.rollback_balance_before',(
+ select quantity::text from public.duk_stock_balances
+ where business_id='22222222-2222-4222-8222-222222222222'
+   and product_id=current_setting('ci.product_id')::uuid
+   and location_id=current_setting('ci.location_id')::uuid
+),false);
+select set_config('ci.rollback_ledger_before',(
+ select coalesce(sum(quantity_delta),0)::text from public.duk_stock_movements
+ where business_id='22222222-2222-4222-8222-222222222222'
+   and product_id=current_setting('ci.product_id')::uuid
+   and location_id=current_setting('ci.location_id')::uuid
+),false);
 do $do$
 begin
   begin
@@ -178,6 +190,20 @@ begin
   end if;
   if exists(select 1 from public.duk_stock_transactions where business_id='22222222-2222-4222-8222-222222222222' and idempotency_key=md5('duk-doc-stock:'||'22222222-2222-4222-8222-222222222222'||':purchase:ci-atomic-rollback-01')) then
     raise exception 'failed multi-line purchase stock transaction was not rolled back';
+  end if;
+  if (select quantity::text from public.duk_stock_balances
+      where business_id='22222222-2222-4222-8222-222222222222'
+        and product_id=current_setting('ci.product_id')::uuid
+        and location_id=current_setting('ci.location_id')::uuid)
+     <> current_setting('ci.rollback_balance_before') then
+    raise exception 'failed multi-line purchase changed stock balance';
+  end if;
+  if (select coalesce(sum(quantity_delta),0)::text from public.duk_stock_movements
+      where business_id='22222222-2222-4222-8222-222222222222'
+        and product_id=current_setting('ci.product_id')::uuid
+        and location_id=current_setting('ci.location_id')::uuid)
+     <> current_setting('ci.rollback_ledger_before') then
+    raise exception 'failed multi-line purchase changed stock ledger';
   end if;
 end $do$;
 
