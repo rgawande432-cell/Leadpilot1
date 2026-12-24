@@ -141,4 +141,86 @@ if [[ "$sales_count" != "1" || "$sales_balance" != "3.000" && "$sales_balance" !
   exit 1
 fi
 
-echo "PostgreSQL concurrency checks passed: one return accepted, one rejected; one competing sale accepted, one rejected; duplicate posting applied once."
+
+# Higher-contention stock serialization: 12 competing sales against 120 units.
+# Exactly ten 11-unit sales can commit; two must fail without driving stock negative.
+stress_product="$(psql -X -Atq -c "insert into public.duk_products(business_id,name,base_unit) values ('22222222-2222-4222-8222-222222222222','CI 12-way sales stress','bag') returning id")"
+stress_location="$(psql -X -Atq -c "insert into public.duk_inventory_locations(business_id,name) values ('22222222-2222-4222-8222-222222222222','CI 12-way sales location') returning id")"
+psql -X -v ON_ERROR_STOP=1 -q -c "insert into public.duk_supplier_products(business_id,supplier_id,product_id,last_cost) values ('22222222-2222-4222-8222-222222222222','$supplier_id'::uuid,'$stress_product'::uuid,100)"
+seed_stress="$(psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select public.duk_post_inventory_document(
+ '22222222-2222-4222-8222-222222222222','purchase',
+ '$stress_location'::uuid,'ci-12way-sales-seed',
+ jsonb_build_array(jsonb_build_object('product_id','$stress_product'::uuid,'quantity',120,'unit_price',100)),
+ '$supplier_id'::uuid,null,null,'CI-12WAY-SEED',current_date,'12-way sales seed',true
+);
+SQL
+)"
+if ! grep -q '"success": true' <<<"$seed_stress"; then echo "12-way sales seed failed" >&2; exit 1; fi
+pids=()
+for n in $(seq 1 12); do
+  ( run_sale "ci-12way-sale-$n" "CI-12WAY-$n" "$tmpdir/12way-sale-$n.log" ) &
+  pids+=("$!")
+done
+successes=0
+failures=0
+for pid in "${pids[@]}"; do
+  if wait "$pid"; then successes=$((successes+1)); else failures=$((failures+1)); fi
+done
+stress_docs="$(psql -X -At -c "select count(*) from public.duk_sales where business_id='22222222-2222-4222-8222-222222222222' and idempotency_key like 'ci-12way-sale-%'")"
+stress_balance="$(psql -X -At -c "select quantity from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id='$stress_product'::uuid and location_id='$stress_location'::uuid")"
+stress_ledger="$(psql -X -At -c "select coalesce(sum(quantity_delta),0) from public.duk_stock_movements where business_id='22222222-2222-4222-8222-222222222222' and product_id='$stress_product'::uuid and location_id='$stress_location'::uuid")"
+if [[ "$successes" != "10" || "$failures" != "2" || "$stress_docs" != "10" || ( "$stress_balance" != "10.000" && "$stress_balance" != "10" ) || ( "$stress_ledger" != "10.000" && "$stress_ledger" != "10" ) ]]; then
+  echo "12-way sales invariant failed: success=$successes failure=$failures docs=$stress_docs balance=$stress_balance ledger=$stress_ledger" >&2
+  exit 1
+fi
+
+# Twelve simultaneous supplier returns compete for a ten-unit purchase cap.
+return_product="$(psql -X -Atq -c "insert into public.duk_products(business_id,name,base_unit) values ('22222222-2222-4222-8222-222222222222','CI 12-way return stress','bag') returning id")"
+return_location="$(psql -X -Atq -c "insert into public.duk_inventory_locations(business_id,name) values ('22222222-2222-4222-8222-222222222222','CI 12-way return location') returning id")"
+psql -X -v ON_ERROR_STOP=1 -q -c "insert into public.duk_supplier_products(business_id,supplier_id,product_id,last_cost) values ('22222222-2222-4222-8222-222222222222','$supplier_id'::uuid,'$return_product'::uuid,100)"
+return_seed="$(psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select public.duk_post_inventory_document(
+ '22222222-2222-4222-8222-222222222222','purchase',
+ '$return_location'::uuid,'ci-12way-return-seed',
+ jsonb_build_array(jsonb_build_object('product_id','$return_product'::uuid,'quantity',10,'unit_price',100)),
+ '$supplier_id'::uuid,null,null,'CI-12WAY-RETURN-SEED',current_date,'12-way return seed',true
+);
+SQL
+)"
+return_purchase="$(sed -n 's/.*"document_id":"\([^"]*\)".*/\1/p' <<<"$return_seed")"
+if [[ -z "$return_purchase" ]]; then echo "12-way return purchase id missing" >&2; exit 1; fi
+run_stress_return() {
+  local n="$1"
+  psql -X -v ON_ERROR_STOP=1 -Atq >"$tmpdir/12way-return-$n.log" 2>&1 <<SQL
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select public.duk_post_inventory_document(
+ '22222222-2222-4222-8222-222222222222','purchase_return',
+ '$return_location'::uuid,'ci-12way-return-$n',
+ jsonb_build_array(jsonb_build_object('product_id','$return_product'::uuid,'quantity',1,'unit_cost',100)),
+ null,'$return_purchase'::uuid,'12-way return stress',null,current_date,'12-way return',true
+);
+SQL
+}
+pids=()
+for n in $(seq 1 12); do ( run_stress_return "$n" ) & pids+=("$!"); done
+return_successes=0
+return_failures=0
+for pid in "${pids[@]}"; do
+  if wait "$pid"; then return_successes=$((return_successes+1)); else return_failures=$((return_failures+1)); fi
+done
+return_docs="$(psql -X -At -c "select count(*) from public.duk_purchase_returns where business_id='22222222-2222-4222-8222-222222222222' and idempotency_key like 'ci-12way-return-%'")"
+return_balance="$(psql -X -At -c "select quantity from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id='$return_product'::uuid and location_id='$return_location'::uuid")"
+return_ledger="$(psql -X -At -c "select coalesce(sum(quantity_delta),0) from public.duk_stock_movements where business_id='22222222-2222-4222-8222-222222222222' and product_id='$return_product'::uuid and location_id='$return_location'::uuid")"
+if [[ "$return_successes" != "10" || "$return_failures" != "2" || "$return_docs" != "10" || ( "$return_balance" != "0.000" && "$return_balance" != "0" ) || ( "$return_ledger" != "0.000" && "$return_ledger" != "0" ) ]]; then
+  echo "12-way returns invariant failed: success=$return_successes failure=$return_failures docs=$return_docs balance=$return_balance ledger=$return_ledger" >&2
+  exit 1
+fi
+
+echo "PostgreSQL concurrency checks passed: baseline return/sale serialization, one duplicate posting, 12-way sales (10 accepted/2 rejected), 12-way purchase returns (10 accepted/2 rejected), and ledger/balance reconciliation."
+
