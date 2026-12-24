@@ -7,6 +7,9 @@ select id as product_id from public.duk_products
  where business_id='22222222-2222-4222-8222-222222222222' and name='CI cement bag' \gset
 select id as location_id from public.duk_inventory_locations
  where business_id='22222222-2222-4222-8222-222222222222' and name='CI shop' \gset
+insert into public.duk_suppliers(business_id,name,is_active)
+ values('22222222-2222-4222-8222-222222222222','CI Batch 22 audit supplier',true)
+ returning id as supplier_id \gset
 select id as supplier_id from public.duk_suppliers
  where business_id='22222222-2222-4222-8222-222222222222' and is_active order by created_at limit 1 \gset
 select id as supplier_id from public.duk_suppliers
