@@ -84,6 +84,15 @@
   <button class="btn" id="recordSalePayment" type="button" disabled>Record payment</button>
   <p id="paymentStatus" class="status" role="status" aria-live="polite">No payment recorded.</p>
   <div id="paymentResults" class="preview" aria-live="polite">Payment history loads after sign-in.</div>
+  <hr><h3>Record a customer payment refund</h3>
+  <p class="small">Refunds must be tied to an original payment. Cumulative refunds cannot exceed that payment. A reason and owner confirmation are required.</p>
+  <div class="field"><label for="refundPayment">Original payment</label><select id="refundPayment"><option value="">Choose original payment</option></select></div>
+  <div class="grid"><div class="field"><label for="refundAmount">Refund amount (₹)</label><input id="refundAmount" type="number" min="0.01" step="0.01" inputmode="decimal"></div><div class="field"><label for="refundReference">Refund reference (optional)</label><input id="refundReference" maxlength="120" placeholder="Receipt / transaction reference"></div></div>
+  <div class="field"><label for="refundReason">Reason</label><input id="refundReason" maxlength="240" minlength="3" placeholder="Customer returned item"></div>
+  <label class="confirm"><input type="checkbox" id="refundOwnerConfirm"><span>I verified the original payment, refund amount and reason, and authorize recording this refund.</span></label>
+  <button class="btn" id="recordSaleRefund" type="button" disabled>Record refund</button>
+  <p id="refundStatus" class="status" role="status" aria-live="polite">No refund recorded.</p>
+  <div id="refundResults" class="preview" aria-live="polite">Refund history loads after sign-in.</div>
  </section>
  <div id="intelligenceResults" class="preview" aria-live="polite"></div>
 </section>
@@ -201,6 +210,7 @@ async function loadStockIntelligence(){
   const saleEventItemsResult=await db.from("duk_sale_event_items").select("id,sale_id,line_no,product_id,quantity,unit_price,line_total").eq("business_id",business.id).order("sale_id",{ascending:false}).order("line_no",{ascending:true}).limit(300);
   const saleEventHeadersResult=await db.from("duk_sale_event_headers").select("id,sale_id,location_id,invoice_number,document_date,subtotal,captured_at").eq("business_id",business.id).order("sale_id",{ascending:false}).limit(100);
   const salePaymentEventsResult=await db.from("duk_sale_payment_events").select("id,sale_id,amount,payment_method,reference,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(200);
+  const salePaymentRefundEventsResult=await db.from("duk_sale_payment_refund_events").select("id,payment_id,sale_id,amount,reason,reference,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(200);
   const postedSalesResult=await db.from("duk_sales").select("id,invoice_number,document_date,subtotal,stock_transaction_id").eq("business_id",business.id).order("created_at",{ascending:false}).limit(100);
  try{
   const results=await Promise.all(names.map(name=>db.from(name).select("*").eq("business_id",business.id).limit(100)));
@@ -219,6 +229,12 @@ async function loadStockIntelligence(){
   $("expiryLocation").innerHTML=Array.from($("location").options).map(x=>'<option value="'+x.value+'">'+escapeHtml(x.textContent)+'</option>').join("");
   const paymentSelect=$("paymentSale");
   paymentSelect.innerHTML='<option value="">Choose posted sale</option>'+(postedSalesResult.error?[]:(postedSalesResult.data||[]).filter(s=>!!s.stock_transaction_id).map(s=>'<option value="'+escapeHtml(s.id)+'">'+escapeHtml(s.invoice_number||s.id.slice(0,8))+' · ₹'+Number(s.subtotal).toFixed(2)+'</option>')).join("");
+  const refundPaymentSelect=$("refundPayment");
+  refundPaymentSelect.innerHTML='<option value="">Choose original payment</option>'+(salePaymentEventsResult.error?[]:(salePaymentEventsResult.data||[]).map(p=>'<option value="'+escapeHtml(p.id)+'">Sale '+escapeHtml(p.sale_id.slice(0,8))+' · ₹'+Number(p.amount).toFixed(2)+' · '+escapeHtml(p.payment_method)+'</option>')).join("");
+  const refundRoot=$("refundResults");refundRoot.replaceChildren();
+  if(salePaymentRefundEventsResult.error){refundRoot.textContent="Refund history unavailable until the Batch 27 migration is applied.";}
+  else if(!(salePaymentRefundEventsResult.data||[]).length){refundRoot.textContent="No customer refunds recorded yet.";}
+  else for(const refund of salePaymentRefundEventsResult.data){const row=document.createElement("p");row.textContent="Sale "+refund.sale_id.slice(0,8)+" · Refund ₹"+Number(refund.amount).toFixed(2)+" · "+refund.reason+(refund.reference?" · "+refund.reference:"")+" · "+new Date(refund.occurred_at).toLocaleString();refundRoot.append(row);}
   const paymentRoot=$("paymentResults");paymentRoot.replaceChildren();
   if(salePaymentEventsResult.error){paymentRoot.textContent="Payment history unavailable until the Batch 26 migration is applied.";}
   else if(!(salePaymentEventsResult.data||[]).length){paymentRoot.textContent="No customer payments recorded yet.";}
@@ -329,6 +345,22 @@ $("recordSalePayment").addEventListener("click",async()=>{
   await loadStockIntelligence();
  }catch(error){status("paymentStatus","Payment not recorded: "+(error?.message||"Check the sale balance and retry."));}
  finally{button.disabled=!$("paymentOwnerConfirm").checked;}
+});
+$("refundOwnerConfirm").addEventListener("change",()=>{$("recordSaleRefund").disabled=!$("refundOwnerConfirm").checked;});
+$("recordSaleRefund").addEventListener("click",async()=>{
+ if(!business||!user||!$("refundOwnerConfirm").checked)return;
+ const paymentId=$("refundPayment").value,amount=Number($("refundAmount").value),reason=$("refundReason").value.trim(),reference=$("refundReference").value.trim();
+ if(!paymentId||!Number.isFinite(amount)||amount<=0||Math.abs(amount*100-Math.round(amount*100))>0.000001||reason.length<3){status("refundStatus","Choose an original payment, enter a valid amount and provide a reason (at least 3 characters).");return;}
+ const button=$("recordSaleRefund");button.disabled=true;status("refundStatus","Verifying owner session and recording refund…");
+ try{
+  const current=await db.auth.getUser();if(current.error||!current.data?.user||current.data.user.id!==user.id)throw new Error("Session changed. Sign in again.");
+  const result=await db.rpc("duk_record_sale_payment_refund",{p_business_id:business.id,p_payment_id:paymentId,p_amount:amount,p_reason:reason,p_idempotency_key:crypto.randomUUID(),p_reference:reference,p_owner_confirmed:true});
+  if(result.error)throw result.error;if(!result.data?.success)throw new Error("Refund was not recorded.");
+  $("refundAmount").value="";$("refundReason").value="";$("refundReference").value="";$("refundOwnerConfirm").checked=false;
+  status("refundStatus",result.data.duplicate?"Duplicate refund request safely ignored.":"Refund recorded. Refunded total ₹"+Number(result.data.refunded_total).toFixed(2)+" · remaining refundable ₹"+Number(result.data.remaining).toFixed(2)+".");
+  await loadStockIntelligence();
+ }catch(error){status("refundStatus","Refund not recorded: "+(error?.message||"Check the payment balance and retry."));}
+ finally{button.disabled=!$("refundOwnerConfirm").checked;}
 });
 async function loadProcurement(){
  if(!business)return;
