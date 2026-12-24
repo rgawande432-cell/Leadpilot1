@@ -122,12 +122,13 @@ where business_id='22222222-2222-4222-2222-222222222222'
 \quit 1
 \endif
 select count(*)=1 as fefo_reconciled
-where (select coalesce(sum(remaining_quantity),0) from public.duk_expiry_lots
-       where business_id='22222222-2222-4222-2222-222222222222'
-        and product_id=:'margin_product_id')=1
-  and (select coalesce(sum(quantity),0) from public.duk_sale_items
-       where business_id='22222222-2222-4222-2222-222222222222'
-        and product_id=:'margin_product_id')=5 \gset
+where (select coalesce(sum(received_quantity-remaining_quantity),0) from public.duk_expiry_lots
+       where business_id='22222222-2222-4222-8222-222222222222'
+        and product_id=:'margin_product_id')=3
+  and (select coalesce(sum(si.quantity),0) from public.duk_sale_items si
+       join public.duk_sales s on s.business_id=si.business_id and s.id=si.sale_id
+       where si.business_id='22222222-2222-4222-8222-222222222222'
+        and si.product_id=:'margin_product_id' and s.idempotency_key='ci-b7-fefo-sale')=3 \gset
 \if :fefo_reconciled
 \else
 \echo 'FEFO lot totals do not reconcile to tracked sales'
