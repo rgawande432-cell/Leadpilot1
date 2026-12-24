@@ -772,11 +772,11 @@ test("Android-sized per-sale statement displays payment and refund balances from
  await page.waitForFunction(()=>document.querySelector("#saleStatementResults").textContent.includes("Outstanding:"));
  const text=await page.locator("#saleStatementResults").innerText();
  assert.match(text,/INV-CI-23/);
- assert.match(text,/Sale amount: ₹125\\.00/);
- assert.match(text,/Payments: ₹25\\.00/);
- assert.match(text,/Refunds: ₹5\\.00/);
- assert.match(text,/Net received: ₹20\\.00/);
- assert.match(text,/Outstanding: ₹105\\.00/);
+ assert.match(text,/Sale amount: ₹125\.00/);
+ assert.match(text,/Payments: ₹25\.00/);
+ assert.match(text,/Refunds: ₹5\.00/);
+ assert.match(text,/Net received: ₹20\.00/);
+ assert.match(text,/Outstanding: ₹105\.00/);
  const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_sale_reconciliation_by_sale"));
  assert.ok(reads.length>0);
  assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
