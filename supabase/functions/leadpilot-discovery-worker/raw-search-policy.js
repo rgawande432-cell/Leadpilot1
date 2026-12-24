@@ -27,6 +27,8 @@ export function isSafeRawSearchUrl(value) {
     if (url.protocol !== "https:") return false;
     // Search providers are untrusted. Never persist credential-bearing URLs.
     if (url.username || url.password) return false;
+    const sensitiveQueryKey = /^(?:access[_-]?token|api[_-]?key|auth(?:orization)?|bearer|credential|email|phone|password|secret|session|signature|token)$/i;
+    for (const key of url.searchParams.keys()) if (sensitiveQueryKey.test(key)) return false;
     const host = url.hostname.toLowerCase().replace(/^www\./, "");
     return !BLOCKED_ADULT_DOMAINS.some((domain) => isDomainOrSubdomain(host, domain));
   } catch {
