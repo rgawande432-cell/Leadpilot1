@@ -38,14 +38,18 @@ test("pending matcher is scheduled and service-role-only", () => {
 });
 
 test("buyer request endpoint validates explicit consent before database submission", () => {
-  const guard = endpoint.indexOf("if (!hasExplicitBuyerRequestConsent(payload.consent))");
-  const rpc = endpoint.indexOf('db.rpc("submit_urbanleads_buyer_request"');
+  const guard = endpoint.indexOf("if (!hasExplicitBuyerRequestConsent(raw.consent))");
+  const rpc = endpoint.indexOf('db.rpc("consume_urbanleads_buyer_request_otp_proof"');
   assert.ok(guard >= 0 && rpc > guard);
 });
 
 test("buyer portal requires consent and contact channel before submission", () => {
   assert.match(portal, /id="consent" type="checkbox" required/);
-  assert.match(portal, /if\(!phone&&!email\)/);
-  assert.match(portal, /consent:true/);
+  assert.match(portal, /operation:'start'/);
+  assert.match(portal, /operation:'verify'/);
+  assert.match(portal, /operation:'submit'/);
+  assert.match(portal, /document\.getElementById\('consent'\)\.checked/);
+  assert.match(portal, /document\.getElementById\('phone'\)\.value\.trim\(\)/);
+  assert.match(portal, /document\.getElementById\('email'\)\.value\.trim\(\)/);
   assert.match(portal, /pending_match===true/);
 });
