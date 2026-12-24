@@ -267,6 +267,7 @@ Deno.serve(async(req)=>{
    const sourceDateDiagnostics = summarizeSourceDates(all);
    const researchOnlyResults=[...all,...(Array.isArray(searxngStats.rawResearchResults)?searxngStats.rawResearchResults:[])];
    const rawUnique=deduplicateRawResearchResults(researchOnlyResults,100);
+   const validRawPublicationDate=(value:any)=>resolveSourcePublicationDate(value);
    const rawRows=rawUnique.map((item:any)=>({business_id:biz.id,job_id:job.id,run_id:runId,provider:String(item.provider||provider),query:String(item.query||queries[0]||"").slice(0,450),title:String(item.title||item.description||item.domain||"Untitled search result").slice(0,500),url:item.url,snippet:String(item.description||"").slice(0,4000),domain:String(item.domain||"").slice(0,250),published_at:validRawPublicationDate(item).slice(0,100),classification:"research_unqualified"}));
    let rawSearchSaved=0;
    if(rawRows.length){const rawSave=await admin.from("ai_discovery_search_results").upsert(rawRows,{onConflict:"business_id,url,job_id"});if(rawSave.error){persistenceFailed=true;providerErrors.push("raw search save failed: "+rawSave.error.message);}else rawSearchSaved=rawRows.length;}
