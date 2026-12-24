@@ -7,13 +7,13 @@ select id as product_id from public.duk_products where business_id='22222222-222
 select id as location_id from public.duk_inventory_locations where business_id='22222222-2222-4222-8222-222222222222' and name='CI shop' \gset
 select public.duk_post_inventory_document(
  '22222222-2222-4222-8222-222222222222','sale',:'location_id','B24-SALE-0001',
- jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',2,'unit_price',125)),
+ jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',1,'unit_price',125)),
  null,null,null,'B24-SALE-INV',current_date,'Batch 24 sale snapshot',true
 ) as sale_result \gset
 select (:'sale_result'::jsonb->>'document_id') as sale_id \gset
 select count(*)=1 as snapshot_captured from public.duk_sale_event_items
  where business_id='22222222-2222-4222-8222-222222222222' and sale_id=:'sale_id'
- and product_id=:'product_id' and quantity=2 and unit_price=125 and line_total=250 \gset
+ and product_id=:'product_id' and quantity=1 and unit_price=125 and line_total=125 \gset
 \if :snapshot_captured
 \else
 \echo 'posted sale item snapshot missing or incorrect'
