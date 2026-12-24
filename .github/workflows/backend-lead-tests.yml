@@ -72,6 +72,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224170000_ai_dukaan_purchase_order_receiving.sql
       - name: Execute Batch 12 atomic stock transfer migration on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224180000_ai_dukaan_atomic_stock_transfers.sql
+      - name: Execute Batch 14 expiry-lot security migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224190000_ai_dukaan_expiry_lot_security.sql
       - name: Run Batch 3, 4, 7 and 8 PostgreSQL integration smoke tests
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
@@ -80,6 +82,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-buyer-draft-security.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch11.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch12-transfers.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch14-expiry-security.sql
       # Batch 9 security fixtures run only against this disposable CI PostgreSQL service.
       - name: Verify concurrent posting, returns and buyer draft duplicate serialization
         run: |
@@ -87,6 +90,7 @@ jobs:
           bash tests/postgres/duk-whatsapp-draft-concurrency.sh
           bash tests/postgres/duk-batch11-concurrency.sh
           bash tests/postgres/duk-batch12-transfer-concurrency.sh
+          bash tests/postgres/duk-batch14-expiry-concurrency.sh
       - name: Install free Playwright browser test dependency
         run: npm install --no-save playwright@1.56.1
       - name: Install isolated Chromium browser
