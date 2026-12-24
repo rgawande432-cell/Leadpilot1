@@ -52,7 +52,7 @@ Deno.serve(async(req:Request)=>{
    });
    if(error)return respond(req,202,{...generic,challenge_id:id});
    try{await send.send({channel:contact.channel,destination:contact.destination,code,expiresInSeconds:600});}
-   catch{return respond(req,503,{success:false,message:"Verification delivery is unavailable. No withdrawal action was taken."});}
+   catch{return respond(req,202,{...generic,challenge_id:id});}
    return respond(req,202,{...generic,challenge_id:id});
   }
   if(operation==="verify"){
