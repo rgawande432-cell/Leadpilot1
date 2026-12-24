@@ -99,7 +99,7 @@ test("no RPC occurs until the owner checks confirmation and presses post",async(
 });
 
 test("unsupported microphone exposes working typed-command fallback",async()=>{
- const page=await signedInPage();
+ const page=await signedInPage(`Object.defineProperty(window,"SpeechRecognition",{configurable:true,value:undefined});Object.defineProperty(window,"webkitSpeechRecognition",{configurable:true,value:undefined});`);
  await page.locator("#listen").click();
  assert.match(await page.locator("#workStatus").innerText(),/not supported.*Type the command instead/i);
  await page.locator("#command").fill("purchase 10 kg rice");
