@@ -25,6 +25,8 @@ export function isSafeRawSearchUrl(value) {
   try {
     const url = new URL(String(value || ""));
     if (url.protocol !== "https:") return false;
+    // Search providers are untrusted. Never persist credential-bearing URLs.
+    if (url.username || url.password) return false;
     const host = url.hostname.toLowerCase().replace(/^www\./, "");
     return !BLOCKED_ADULT_DOMAINS.some((domain) => isDomainOrSubdomain(host, domain));
   } catch {
