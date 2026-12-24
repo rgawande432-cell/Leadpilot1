@@ -156,7 +156,11 @@ BEGIN
   RETURN 'invalid';
  END IF;
  IF EXISTS(SELECT 1 FROM public.urbanleads_buyer_request_withdrawal_challenges
-   WHERE id=p_challenge_id AND request_id=p_request_id AND verified_at IS NOT NULL AND consumed_at IS NULL) THEN RETURN 'verified'; END IF;
+   WHERE id=p_challenge_id AND request_id=p_request_id AND channel_hash=p_channel_hash
+     AND verified_at IS NOT NULL AND code_hash=p_candidate_hash AND consumed_at IS NULL) THEN RETURN 'verified'; END IF;
+ IF EXISTS(SELECT 1 FROM public.urbanleads_buyer_request_withdrawal_challenges
+   WHERE id=p_challenge_id AND request_id=p_request_id AND channel_hash=p_channel_hash
+     AND verified_at IS NOT NULL AND consumed_at IS NULL) THEN RETURN 'invalid'; END IF;
  IF EXISTS(SELECT 1 FROM public.urbanleads_buyer_request_withdrawal_challenges
    WHERE id=p_challenge_id AND request_id=p_request_id AND attempt_count>=5) THEN RETURN 'locked'; END IF;
  RETURN 'invalid';
@@ -187,7 +191,7 @@ BEGIN
  SELECT request_id INTO v_request_id
  FROM public.urbanleads_buyer_request_withdrawal_challenges
  WHERE id=p_challenge_id AND verified_at IS NOT NULL AND proof_hash IS NOT NULL
-   AND expires_at>now() AND consumed_at IS NULL FOR UPDATE;
+   AND proof_expires_at>now() AND expires_at>now() AND consumed_at IS NULL FOR UPDATE;
  IF NOT FOUND THEN RETURN jsonb_build_object('success',false,'error','verified_withdrawal_unavailable'); END IF;
  INSERT INTO public.urbanleads_buyer_request_withdrawal_approvals
  (challenge_id,request_id,operator_id,source,reason)
