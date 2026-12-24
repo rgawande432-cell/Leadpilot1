@@ -100,6 +100,18 @@ create table public.duk_stock_adjustment_items (
  foreign key(business_id,product_id) references public.duk_products(business_id,id)
 );
 
+-- Enforce that every posted commercial document points to a ledger transaction in the same business.
+alter table public.duk_purchases add constraint duk_purchases_stock_transaction_business_fk
+ foreign key(business_id,stock_transaction_id) references public.duk_stock_transactions(business_id,id);
+alter table public.duk_sales add constraint duk_sales_stock_transaction_business_fk
+ foreign key(business_id,stock_transaction_id) references public.duk_stock_transactions(business_id,id);
+alter table public.duk_purchase_returns add constraint duk_purchase_returns_stock_transaction_business_fk
+ foreign key(business_id,stock_transaction_id) references public.duk_stock_transactions(business_id,id);
+alter table public.duk_sales_returns add constraint duk_sales_returns_stock_transaction_business_fk
+ foreign key(business_id,stock_transaction_id) references public.duk_stock_transactions(business_id,id);
+alter table public.duk_stock_adjustments add constraint duk_stock_adjustments_stock_transaction_business_fk
+ foreign key(business_id,stock_transaction_id) references public.duk_stock_transactions(business_id,id);
+
 -- Business owners can maintain supplier master data; posted commercial/stock records are read-only to clients.
 alter table public.duk_suppliers enable row level security;
 alter table public.duk_supplier_products enable row level security;
