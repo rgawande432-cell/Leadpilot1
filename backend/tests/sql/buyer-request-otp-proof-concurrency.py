@@ -10,7 +10,7 @@ from psycopg.types.json import Jsonb
 
 DATABASE_URL = os.environ["DATABASE_URL"]
 draft_id, challenge_id = uuid.uuid4(), uuid.uuid4()
-channel_hash = hashlib.sha256(b"synthetic-channel").hexdigest()
+channel_hash = hashlib.sha256(b"919000000002").hexdigest()
 code_hash = hashlib.sha256(b"synthetic-code").hexdigest()
 proof_hash = hashlib.sha256(b"synthetic-signed-proof").hexdigest()
 payload = {
