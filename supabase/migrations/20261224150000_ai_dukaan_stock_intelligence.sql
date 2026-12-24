@@ -33,6 +33,8 @@ create table public.duk_expiry_lots (
   foreign key (business_id, purchase_id) references public.duk_purchases(business_id,id),
   foreign key (business_id, purchase_item_id) references public.duk_purchase_items(business_id,id)
 );
+create unique index if not exists duk_expiry_lots_business_location_product_lot_uq
+  on public.duk_expiry_lots(business_id,location_id,product_id,lot_code);
 create index duk_expiry_lots_due_idx
   on public.duk_expiry_lots(business_id, expires_on, location_id)
   where remaining_quantity > 0;
