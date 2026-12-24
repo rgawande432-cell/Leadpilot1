@@ -6,6 +6,8 @@ on:
     paths:
       - "index.html"
       - "buyer-request.html"
+      - "ai-dukaan/**"
+      - "ai-dukaan-manager.html"
       - "supabase/migrations/**"
       - "supabase/config.toml"
       - "backend/**"
@@ -16,6 +18,8 @@ on:
     paths:
       - "index.html"
       - "buyer-request.html"
+      - "ai-dukaan/**"
+      - "ai-dukaan-manager.html"
       - "supabase/migrations/**"
       - "supabase/config.toml"
       - "backend/**"
