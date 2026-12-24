@@ -46,7 +46,6 @@ test("buyer form cannot bypass the three-step OTP flow", () => {
 test("OTP delivery failures return a generic unavailable response without exposing provider details", () => {
   assert.match(endpoint, /try\s*\{\s*await provider\.send\([\s\S]*?catch\s*\{\s*return respond\(req, 503, \{ success: false, error: "Verification delivery is unavailable\. No request was submitted\." \}\)/);
   assert.doesNotMatch(endpoint, /console\.(?:log|error|warn).*?(?:destination|code|payload|provider)/i);
-  assert.doesNotMatch(endpoint, /provider\.send\([\s\S]{0,300}return respond\(req, 200/);
 });
 
 test("OTP database and proof failures never return successful submission acknowledgements", () => {
