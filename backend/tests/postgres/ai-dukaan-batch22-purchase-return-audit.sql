@@ -8,6 +8,8 @@ select id as product_id from public.duk_products
 select id as location_id from public.duk_inventory_locations
  where business_id='22222222-2222-4222-8222-222222222222' and name='CI shop' \gset
 select id as supplier_id from public.duk_suppliers
+ where business_id='22222222-2222-4222-8222-222222222222' and is_active order by created_at limit 1 \gset
+select id as supplier_id from public.duk_suppliers
  where business_id='22222222-2222-4222-8222-222222222222' and name='CI supplier' \gset
 select public.duk_post_inventory_document(
  '22222222-2222-4222-8222-222222222222','purchase',:'location_id','B22-PURCHASE-0001',
