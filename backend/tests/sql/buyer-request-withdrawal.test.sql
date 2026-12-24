@@ -72,6 +72,14 @@ BEGIN
   'Buyer verified identity and requested removal of contact sharing');
  IF coalesce((v_result->>'success')::boolean,false)=false THEN RAISE EXCEPTION 'Operator approval failed: %',v_result; END IF;
  v_approval:=(v_result->>'approval_id')::uuid;
+ -- A recorded operator approval remains retryable if the first worker call fails
+ -- and the short-lived buyer proof expires before the operator retries.
+ UPDATE public.urbanleads_buyer_request_withdrawal_challenges
+ SET proof_expires_at=now()-interval '1 second' WHERE id=v_challenge;
+ v_result:=public.approve_urbanleads_buyer_withdrawal(v_challenge,'trusted-operator-1',
+  'Buyer verified identity and requested removal of contact sharing');
+ IF (v_result->>'approval_id')::uuid IS DISTINCT FROM v_approval THEN
+  RAISE EXCEPTION 'Previously recorded approval was not reused for worker retry: %',v_result; END IF;
  v_result:=public.apply_urbanleads_buyer_withdrawal_approval(v_approval);
  IF coalesce((v_result->>'revoked')::boolean,false)=false THEN RAISE EXCEPTION 'Worker failed to revoke request: %',v_result; END IF;
  v_result:=public.revoke_urbanleads_buyer_request_consent(
