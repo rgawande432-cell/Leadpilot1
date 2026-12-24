@@ -232,5 +232,28 @@ if [[ "$return_successes" != "10" || "$return_failures" != "2" || "$return_docs"
   exit 1
 fi
 
+# Concurrent expiry-lot registration must preserve the tenant/location/product/lot uniqueness invariant.
+run_expiry_lot() {
+  local log="$1"
+  psql -X -v ON_ERROR_STOP=1 -Atq >"$log" 2>&1 <<SQL
+insert into public.duk_expiry_lots(
+ business_id,product_id,location_id,lot_code,received_quantity,remaining_quantity,expires_on
+) values (
+ '22222222-2222-4222-8222-222222222222','$product_id'::uuid,'$location_id'::uuid,
+ 'CI-CONCURRENT-EXPIRY-LOT',3,3,current_date+30
+) on conflict (business_id,location_id,product_id,lot_code) do nothing;
+SQL
+}
+run_expiry_lot "$tmpdir/expiry-a.log" & pid_a=$!
+run_expiry_lot "$tmpdir/expiry-b.log" & pid_b=$!
+wait "$pid_a"
+wait "$pid_b"
+expiry_lot_count="$(psql -X -At -c "select count(*) from public.duk_expiry_lots where business_id='22222222-2222-4222-8222-222222222222' and product_id='$product_id'::uuid and location_id='$location_id'::uuid and lot_code='CI-CONCURRENT-EXPIRY-LOT'")"
+if [[ "$expiry_lot_count" != "1" ]]; then
+  echo "Concurrent expiry-lot uniqueness invariant failed: rows=$expiry_lot_count" >&2
+  cat "$tmpdir/expiry-a.log" "$tmpdir/expiry-b.log" >&2
+  exit 1
+fi
+
 echo "PostgreSQL concurrency checks passed: baseline return/sale serialization, one duplicate posting, 12-way sales (10 accepted/2 rejected), 12-way purchase returns (10 accepted/2 rejected), and ledger/balance reconciliation."
 
