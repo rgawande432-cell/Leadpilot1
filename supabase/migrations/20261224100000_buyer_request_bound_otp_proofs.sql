@@ -41,7 +41,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.create_urbanleads_buyer_request_otp(
  p_id uuid,p_draft_id uuid,p_channel_kind text,p_channel_hash text,p_code_hash text)
-RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $otp$
 DECLARE
  v_payload jsonb;
  v_expected_channel_hash text;
@@ -66,7 +66,7 @@ BEGIN
  (id,draft_id,channel_kind,channel_hash,code_hash,expires_at)
  VALUES(p_id,p_draft_id,p_channel_kind,p_channel_hash,p_code_hash,now()+interval '10 minutes');
  RETURN p_id;
-END $$;
+END $otp$;
 
 CREATE OR REPLACE FUNCTION public.verify_urbanleads_buyer_request_otp(
  p_id uuid,p_draft_id uuid,p_channel_hash text,p_candidate_hash text)
