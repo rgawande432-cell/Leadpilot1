@@ -46,7 +46,7 @@ test("Document posting checks authenticated business ownership and uses atomic l
 
 test("Purchases, sales, returns and adjustments have correct stock signs and return quantity caps", () => {
   assert.match(batch4, /p_document_type='purchase' or p_document_type='sale_return' then v_delta:=v_qty/i);
-  assert.match(batch4, /p_document_type in\\s*\\('sale','purchase_return'\\)\\s*then v_delta:=-v_qty/i);
+  assert.match(batch4, /p_document_type in\s*\('sale','purchase_return'\)\s*then v_delta:=-v_qty/i);
   assert.match(batch4, /Purchase return exceeds original purchased quantity/i);
   assert.match(batch4, /Sales return exceeds original sold quantity/i);
   assert.match(batch4, /Adjustment quantity_delta must be non-zero/i);
