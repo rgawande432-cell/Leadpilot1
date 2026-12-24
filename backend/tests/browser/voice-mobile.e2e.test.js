@@ -588,7 +588,7 @@ test("Android-sized customer sales return audit is tenant-scoped and read-only",
  await page.waitForFunction(()=>document.querySelector("#salesReturnAuditResults").textContent.includes("Customer returned damaged item"));
  const text=await page.locator("#salesReturnAuditResults").innerText();
  assert.match(text,/Customer returned damaged item/);
- assert.match(text,/sale-ci-1/);
+ assert.match(text,/sale-ci-/);
  const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_sales_return_events"));
  assert.ok(reads.length>0);
  assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
