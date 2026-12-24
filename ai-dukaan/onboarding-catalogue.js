@@ -37,6 +37,7 @@ export function prepareCatalogueImport(csv, { existingProducts = [], maxRows = 5
   if (!parsed.ok) return { ok: false, error: parsed.error, validRows: [], invalidRows: [], duplicateRows: [] };
   if (parsed.rows.length < 2) return { ok: false, error: "Add a header row and at least one product.", validRows: [], invalidRows: [], duplicateRows: [] };
   const headers = parsed.rows[0].map(normalized);
+  if (headers.some(header => !header) || new Set(headers).size !== headers.length) return { ok: false, error: "CSV headers must be non-empty and unique.", validRows: [], invalidRows: [], duplicateRows: [] };
   const required = ["name", "base_unit"];
   const missing = required.filter(key => !headers.includes(key));
   if (missing.length) return { ok: false, error: "Missing required columns: " + missing.join(", "), validRows: [], invalidRows: [], duplicateRows: [] };
@@ -45,7 +46,7 @@ export function prepareCatalogueImport(csv, { existingProducts = [], maxRows = 5
   const seenSkus = new Set(), seenNames = new Set();
   for (const product of existingProducts) {
     if (text(product.sku)) seenSkus.add(normalized(product.sku));
-    if (!text(product.sku)) seenNames.add(normalized(product.name) + "|" + normalized(product.base_unit));
+    seenNames.add(normalized(product.name) + "|" + normalized(product.base_unit));
   }
   const validRows = [], invalidRows = [], duplicateRows = [];
   records.forEach((cells, index) => {
@@ -54,6 +55,7 @@ export function prepareCatalogueImport(csv, { existingProducts = [], maxRows = 5
     const name = text(item.name), unit = text(item.base_unit), sku = text(item.sku);
     const selling = numeric(item.selling_price), cost = numeric(item.cost_price), reorder = numeric(item.reorder_level);
     const errors = [];
+    if (cells.slice(headers.length).some(cell => text(cell))) errors.push("row has values beyond the declared CSV columns");
     if (!name || name.length > 180) errors.push("name is required and must be at most 180 characters");
     if (!unit || unit.length > 32) errors.push("base_unit is required and must be at most 32 characters");
     if (sku.length > 120) errors.push("sku must be at most 120 characters");
@@ -62,11 +64,12 @@ export function prepareCatalogueImport(csv, { existingProducts = [], maxRows = 5
     if (!Number.isFinite(reorder) || reorder < 0 || Math.round(reorder * 1000) !== reorder * 1000) errors.push("reorder_level must be non-negative with at most 3 decimals");
     if (errors.length) { invalidRows.push({ row: rowNumber, errors }); return; }
     const skuKey = normalized(sku), nameKey = normalized(name) + "|" + normalized(unit);
-    if ((skuKey && seenSkus.has(skuKey)) || (!skuKey && seenNames.has(nameKey))) {
+    if ((skuKey && seenSkus.has(skuKey)) || seenNames.has(nameKey)) {
       duplicateRows.push({ row: rowNumber, name, sku, reason: skuKey ? "SKU already exists in this file or catalogue" : "Same product name and unit already exists without a SKU" });
       return;
     }
-    if (skuKey) seenSkus.add(skuKey); else seenNames.add(nameKey);
+    if (skuKey) seenSkus.add(skuKey);
+    seenNames.add(nameKey);
     validRows.push({
       name, sku: sku || null, description: text(item.description),
       base_unit: unit, selling_price: selling, cost_price: cost, reorder_level: reorder,
