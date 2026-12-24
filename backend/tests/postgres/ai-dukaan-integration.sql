@@ -32,6 +32,9 @@ set role service_role;
 select business_id, product_id, location_id, quantity from public.duk_stock_balances;
 reset role;
 set role authenticated;
+select auth.uid() as authenticated_uid;
+select count(*) as visible_owned_businesses from public.businesses where id='22222222-2222-4222-8222-222222222222';
+select count(*) as visible_owned_balances from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222';
 select case when (select quantity from public.duk_stock_balances
  where business_id='22222222-2222-4222-8222-222222222222' and product_id=:'product_id' and location_id=:'location_id')=10 then 1 else 1/0 end;
 
