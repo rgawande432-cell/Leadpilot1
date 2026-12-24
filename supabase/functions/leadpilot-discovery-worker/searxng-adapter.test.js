@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolvePublishedDate, searchSearxngRawResults } from "./searxng-adapter.js";
+import { resolvePublishedDate, searchSearxngCustomerPosts, searchSearxngRawResults } from "./searxng-adapter.js";
 
 const base = "https://search.example.org/search";
 const token = "test-token";
