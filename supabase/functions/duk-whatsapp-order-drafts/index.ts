@@ -115,4 +115,4 @@ export async function handleRequest(req: Request, createClientImpl = createClien
   }
 }
 
-if (import.meta.main) Deno.serve(handleRequest);
+if (import.meta.main) Deno.serve((req: Request) => handleRequest(req));
