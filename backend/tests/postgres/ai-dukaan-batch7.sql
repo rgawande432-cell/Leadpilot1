@@ -52,6 +52,40 @@ where business_id='22222222-2222-4222-8222-222222222222';
 select count(*) >= 0 from public.duk_profit_summary
 where business_id='22222222-2222-4222-8222-222222222222';
 
+-- Verify sale-time cost snapshot remains stable after catalogue cost changes.
+select id as supplier_id from public.duk_suppliers
+where business_id='22222222-2222-4222-8222-222222222222' order by created_at limit 1 \gset
+insert into public.duk_products(business_id,name,base_unit,cost_price,selling_price)
+values('22222222-2222-4222-8222-222222222222','CI Batch7 margin product','piece',12.50,25.00)
+returning id as margin_product_id \gset
+insert into public.duk_inventory_locations(business_id,name)
+values('22222222-2222-4222-8222-222222222222','CI Batch7 margin location')
+returning id as margin_location_id \gset
+select public.duk_post_inventory_document(
+ '22222222-2222-4222-8222-222222222222','purchase',:'margin_location_id',
+ 'ci-b7-margin-purchase',
+ jsonb_build_array(jsonb_build_object('product_id',:'margin_product_id','quantity',4,'unit_cost',12.50)),
+ :'supplier_id',null,null,'CI-B7-MARGIN-PURCHASE',current_date,'Batch 7 profit fixture',true
+) as margin_purchase \gset
+select public.duk_post_inventory_document(
+ '22222222-2222-4222-8222-222222222222','sale',:'margin_location_id',
+ 'ci-b7-margin-sale',
+ jsonb_build_array(jsonb_build_object('product_id',:'margin_product_id','quantity',2,'unit_price',25.00)),
+ null,null,null,'CI-B7-MARGIN-SALE',current_date,'Batch 7 profit fixture',true
+) as margin_sale \gset
+update public.duk_products set cost_price=99.00
+where business_id='22222222-2222-4222-2222-222222222222' and id=:'margin_product_id';
+select count(*)=1 as cost_snapshot_stable
+from public.duk_profit_summary
+where business_id='22222222-2222-4222-2222-222222222222'
+  and product_id=:'margin_product_id'
+  and cost_of_goods=25.00 and gross_profit=25.00 \gset
+\if :cost_snapshot_stable
+\else
+\echo 'profit report did not preserve sale-time cost snapshot'
+\quit 1
+\endif
+
 -- A second tenant must not see this business's alert settings or expiry lots.
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
 select count(*)=0 as cross_tenant_settings_hidden
