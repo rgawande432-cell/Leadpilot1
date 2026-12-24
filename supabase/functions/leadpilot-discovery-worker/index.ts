@@ -21,6 +21,7 @@ import { selectSafeDiscoveryJobBatch, buildRejectedClaimReleasePatch } from "./d
 import { buildCompletedDiscoveryQueuePatch, buildDiscoveryRetryQueuePatch } from "./discovery-retry-queue-patch.js";
 import { buildDiscoveryRunObservability } from "./discovery-run-observability-policy.js";
 import { sanitizeProviderDiagnostics } from "./provider-diagnostics-policy.js";
+import { persistSourceHealth } from "./source-health-write-policy.js";
 import { buildAdditionalBuyerQueries } from "./additional-buyer-query-policy.js";
 import { buildBlueskyRecallQueries } from "./bluesky-recall-query-policy.js";
 import { filterOpportunityRadarEvidence } from "./opportunity-radar-evidence-policy.js";
@@ -131,12 +132,7 @@ async function createGrowthExperiment(admin:any,biz:any,area:string,category:str
  return "experiment-draft-created";
 }
 async function saveSourceHealth(admin:any,businessId:string,sourceKey:string,status:"healthy"|"degraded"|"failed"|"not_connected"|"disabled",notes:string){
- try{
-  const old=await admin.from("ai_discovery_source_health").select("consecutive_failures,last_success_at").eq("business_id",businessId).eq("source_key",sourceKey).maybeSingle();
-  const successful=status==="healthy"||status==="degraded";
-  const payload={business_id:businessId,source_key:sourceKey,last_checked_at:new Date().toISOString(),last_success_at:successful?new Date().toISOString():old.data?.last_success_at||null,consecutive_failures:status==="failed"?(Number(old.data?.consecutive_failures||0)+1):0,status,notes:notes.slice(0,1000)};
-  await admin.from("ai_discovery_source_health").upsert(payload,{onConflict:"business_id,source_key"});
- }catch{}
+ return await persistSourceHealth(admin,businessId,sourceKey,status,notes);
 }
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
