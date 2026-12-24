@@ -124,3 +124,41 @@ BEGIN
  v_status:=public.verify_urbanleads_buyer_request_otp(v_challenge,v_draft,v_channel,repeat('f',64));
  IF v_status<>'locked' THEN RAISE EXCEPTION 'Fifth incorrect OTP attempt did not lock challenge'; END IF;
 END $$;
+
+DO $$
+DECLARE
+ v_draft uuid:=gen_random_uuid();
+ v_challenge uuid:=gen_random_uuid();
+ v_contact text:=encode(digest('otp-rate-limited-submit-contact','sha256'),'hex');
+ v_dedupe text:=encode(digest('otp-rate-limited-submit-dedupe','sha256'),'hex');
+ v_channel text:=repeat('9',64);
+ v_proof text:=repeat('8',64);
+ v_result jsonb;
+ i integer;
+BEGIN
+ PERFORM public.create_urbanleads_buyer_request_draft(v_draft,jsonb_build_object(
+  'category','cement','customer_location','Baner, Pune',
+  'requirement','Need cement for a home construction project',
+  'customer_name','Synthetic Rate Limit Test','phone','+919000000097',
+  'contact_hash',v_contact,'dedupe_key',v_dedupe,'intent_score',60,'consent_at',now(),
+  'otp_channel_kind','phone','otp_channel_hash',v_channel));
+ FOR i IN 1..5 LOOP
+  INSERT INTO public.urbanleads_buyer_request_attempts(contact_hash,dedupe_key)
+  VALUES(v_contact,encode(digest('otp-rate-limit-attempt-'||i,'sha256'),'hex'));
+ END LOOP;
+ PERFORM public.create_urbanleads_buyer_request_otp(v_challenge,v_draft,'phone',v_channel,repeat('7',64));
+ IF public.verify_urbanleads_buyer_request_otp(v_challenge,v_draft,v_channel,repeat('7',64))<>'verified' THEN
+  RAISE EXCEPTION 'Rate-limit proof fixture failed verification';
+ END IF;
+ PERFORM public.bind_urbanleads_buyer_request_otp_proof(v_challenge,v_draft,v_channel,v_proof,now()+interval '4 minutes');
+ v_result:=public.consume_urbanleads_buyer_request_otp_proof(v_challenge,v_draft,v_proof);
+ IF coalesce((v_result->>'rate_limited')::boolean,false)=false THEN
+  RAISE EXCEPTION 'Expected buyer submission rate limit: %',v_result;
+ END IF;
+ IF EXISTS(SELECT 1 FROM public.urbanleads_buyer_request_otp_challenges WHERE id=v_challenge AND consumed_at IS NOT NULL) THEN
+  RAISE EXCEPTION 'Rate-limited submission must not consume OTP proof';
+ END IF;
+ IF EXISTS(SELECT 1 FROM public.urbanleads_buyer_request_drafts WHERE id=v_draft AND submitted_at IS NOT NULL) THEN
+  RAISE EXCEPTION 'Rate-limited submission must not finalize draft';
+ END IF;
+END $$;
