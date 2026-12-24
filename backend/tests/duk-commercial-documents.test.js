@@ -1,4 +1,3 @@
-  assert.match(batch4, /stock_transaction_business_fk/i);
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -54,4 +53,9 @@ test("Purchases, sales, returns and adjustments have correct stock signs and ret
   assert.match(batch4, /Duplicate product lines are not allowed/i);
   assert.ok(batch4.includes("md5('duk-doc-stock:'"));
   assert.match(batch4, /negative stock is blocked/i.test(batch3) ? /duk_post_stock_transaction/ : /never-match/);
+});
+
+
+test("Commercial documents reference their stock ledger transaction in the same business",()=>{
+ assert.match(batch4,/stock_transaction_business_fk/i);
 });
