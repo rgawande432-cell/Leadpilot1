@@ -128,7 +128,7 @@ test("repeated confirmation clicks submit only one RPC while the first request i
  await page.locator("#ownerConfirm").check();
  await page.evaluate(()=>window.__rpcDelay=250);
  await page.locator("#post").click();
- await page.locator("#post").click({force:true});
+ await page.evaluate(()=>document.querySelector("#post").dispatchEvent(new MouseEvent("click",{bubbles:true})));
  await page.waitForFunction(()=>window.__rpcCalls.length===1);
  await page.waitForTimeout(300);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),1);
@@ -140,7 +140,7 @@ test("session change between draft and confirmation blocks all stock mutation",a
  await page.locator("#command").fill("purchase 10 kg rice");
  await page.locator("#parse").click();
  await page.locator("#ownerConfirm").check();
- await page.evaluate(()=>{window.__signedIn=false;window.__authCallback?.("SIGNED_OUT",null);});
+ await page.evaluate(()=>{window.__signedIn=false;});
  await page.locator("#post").click({force:true});
  await page.waitForTimeout(100);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
