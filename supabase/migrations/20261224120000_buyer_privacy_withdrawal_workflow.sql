@@ -262,7 +262,7 @@ END $matcher_patch$;
 -- Guard duplicate retries. Lock the existing request before reading revocation
 -- state, so a retry cannot race past a concurrent withdrawal.
 DO $submit_patch$
-DECLARE v_definition text; v_old text; v_new text;
+DECLARE v_definition text; v_old text; v_new text; v_old2 text; v_new2 text;
 BEGIN
  SELECT pg_get_functiondef('public.submit_urbanleads_buyer_request(jsonb)'::regprocedure) INTO v_definition;
  v_old := $old$  if exists (
@@ -293,8 +293,31 @@ BEGIN
     end if;
     return jsonb_build_object('success',true,'duplicate',true,'matched_business_count',0);
   end if;$new$;
+ v_old2 := $old2$    return jsonb_build_object(
+      'success', true,
+      'duplicate', true,
+      'request_id', v_request_id,
+      'matched_business_count', coalesce(v_count, 0),
+      'pending_match', v_request_id is not null and coalesce(v_count, 0) < 5
+    );$old2$;
+ v_new2 := $new2$    IF v_request_id IS NOT NULL AND EXISTS (
+      SELECT 1 FROM public.urbanleads_buyer_requests r
+      WHERE r.id=v_request_id AND r.consent_revoked_at IS NOT NULL
+    ) THEN
+      RETURN jsonb_build_object('success',false,'duplicate',true,'consent_revoked',true,
+        'matched_business_count',0,'pending_match',false);
+    END IF;
+    return jsonb_build_object(
+      'success', true,
+      'duplicate', true,
+      'request_id', v_request_id,
+      'matched_business_count', coalesce(v_count, 0),
+      'pending_match', v_request_id is not null and coalesce(v_count, 0) < 5
+    );$new2$;
  IF position(v_old IN v_definition)>0 THEN
   v_definition:=replace(v_definition,v_old,v_new);
+ ELSIF position(v_old2 IN v_definition)>0 THEN
+  v_definition:=replace(v_definition,v_old2,v_new2);
  ELSIF position('consent_revoked' IN v_definition)=0 THEN
   RAISE EXCEPTION 'Buyer duplicate branch not recognized; refusing revocation patch';
  END IF;
