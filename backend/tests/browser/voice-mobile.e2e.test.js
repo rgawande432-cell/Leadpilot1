@@ -72,6 +72,30 @@ async function signedInPage(initScript=""){
  return page;
 }
 
+test("Android-sized physical stock count requires owner confirmation and posts only the scoped variance",async()=>{
+ const page=await signedInPage();
+ await page.waitForFunction(()=>document.querySelector("#countProduct").options.length>0&&document.querySelector("#countLocation").options.length>0);
+ await page.locator("#countProduct").selectOption("p-en");
+ await page.locator("#countLocation").selectOption("loc-1");
+ await page.locator("#countQuantity").fill("5");
+ await page.locator("#prepareCount").click();
+ await page.waitForFunction(()=>document.querySelector("#countPreview").textContent.includes("Variance: +2"));
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ assert.equal(await page.locator("#postCount").isEnabled(),false);
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_stock_balances"));
+ assert.ok(reads.some(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ await page.locator("#countOwnerConfirm").check();
+ await page.locator("#postCount").click();
+ await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_post_stock_transaction"));
+ const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_post_stock_transaction"));
+ assert.equal(call.args.p_business_id,"22222222-2222-4222-8222-222222222222");
+ assert.equal(call.args.p_transaction_type,"manual_adjustment");
+ assert.equal(call.args.p_lines[0].quantity_delta,2);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_stock_balances"||x.table==="duk_stock_movements")),false);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
 test("Android-sized expiry-lot registration uses the owner-checked idempotent RPC and never writes the lot table directly",async()=>{
  const page=await signedInPage();
  await page.waitForFunction(()=>document.querySelector("#expiryProduct").options.length>0&&document.querySelector("#expiryLocation").options.length>0);
