@@ -86,10 +86,10 @@ Deno.serve(async (req: Request) => {
 
     const result = buildOwnerWhatsAppDrafts({
       business,
-      matches,
-      requests: requestResult.data || [],
-      leads: leadResult.data || [],
-      pendingWithdrawals: withdrawalChallenges || [],
+      matches: (matches || []) as never[],
+      requests: (requestResult.data || []) as never[],
+      leads: (leadResult.data || []) as never[],
+      pendingWithdrawals: (withdrawalChallenges || []) as never[],
     });
     return respond(req, 200, {
       success: true,
