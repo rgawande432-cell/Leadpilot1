@@ -86,11 +86,9 @@ select public.duk_post_stock_transfer(
  current_setting('ci.transfer_destination')::uuid,'ci-transfer-atomic-0001',
  jsonb_build_array(jsonb_build_object('product_id',current_setting('ci.transfer_product'),'quantity',4)),true
 ) as duplicate_result \gset
+select 1 / ((:'duplicate_result'::jsonb->>'duplicate')::boolean::integer);
 do $test$
 begin
- if (:'duplicate_result'::jsonb->>'duplicate')::boolean is not true then
-   raise exception 'repeated transfer was not reported as duplicate';
- end if;
  begin
    perform public.duk_post_stock_transfer(
     current_setting('ci.transfer_business')::uuid,current_setting('ci.transfer_source')::uuid,
