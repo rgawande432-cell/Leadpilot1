@@ -100,6 +100,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224290000_ai_dukaan_sale_item_audit.sql
       - name: Execute Batch 25 immutable sale header audit migration on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224300000_ai_dukaan_sale_header_audit.sql
+      - name: Execute Batch 26 immutable sale payment ledger migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224310000_ai_dukaan_sale_payment_ledger.sql
       - name: Run Batch 3, 4, 7 and 8 PostgreSQL integration smoke tests
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
@@ -122,6 +124,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch23-sale-audit.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch24-sale-item-audit.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch25-sale-header-audit.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch26-sale-payment-ledger.sql
       # Batch 9 security fixtures run only against this disposable CI PostgreSQL service.
       - name: Verify concurrent posting, returns and buyer draft duplicate serialization
         run: |
@@ -143,6 +146,7 @@ jobs:
           bash tests/postgres/duk-batch23-sale-audit-concurrency.sh
           bash tests/postgres/duk-batch24-sale-item-audit-concurrency.sh
           bash tests/postgres/duk-batch25-sale-header-audit-concurrency.sh
+          bash tests/postgres/duk-batch26-sale-payment-concurrency.sh
       - name: Install free Playwright browser test dependency
         run: npm install --no-save playwright@1.56.1
       - name: Install isolated Chromium browser
