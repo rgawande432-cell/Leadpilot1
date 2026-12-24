@@ -186,6 +186,8 @@ async function loadStockIntelligence(){
   const results=await Promise.all(names.map(name=>db.from(name).select("*").eq("business_id",business.id).limit(100)));
   const failed=results.find(r=>r.error);if(failed)throw failed.error;
   const [low,expiry,dead,demand,profit,allocations]=results.map(r=>r.data||[]);
+  const acknowledgementsResult=await db.from("duk_low_stock_acknowledgements").select("id,product_id,location_id,available_quantity,alert_threshold,acknowledged_at").eq("business_id",business.id).order("acknowledged_at",{ascending:false}).limit(200);
+  if(acknowledgementsResult.error)throw acknowledgementsResult.error;
   const settings=await db.from("duk_alert_settings").select("*").eq("business_id",business.id).maybeSingle();
   if(settings.error)throw settings.error;
   $("lowStockMultiplier").value=settings.data?.low_stock_multiplier??1;
@@ -196,8 +198,18 @@ async function loadStockIntelligence(){
   $("countLocation").innerHTML=locations.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
   $("expiryLocation").innerHTML=Array.from($("location").options).map(x=>'<option value="'+x.value+'">'+escapeHtml(x.textContent)+'</option>').join("");
   const root=$("intelligenceResults");root.replaceChildren();
+  const acknowledged=new Set((acknowledgementsResult.data||[]).map(x=>[x.product_id,x.location_id,String(Number(x.available_quantity)),String(Number(x.alert_threshold))].join("|")));
+  const lowHeading=document.createElement("h3");lowHeading.textContent="Low stock";root.append(lowHeading);
+  if(!low.length){const p=document.createElement("p");p.textContent="No records currently.";root.append(p);}
+  for(const alert of low){
+   const key=[alert.product_id,alert.location_id,String(Number(alert.available_quantity)),String(Number(alert.alert_threshold))].join("|");
+   const row=document.createElement("div");row.className="field";
+   const detail=document.createElement("p");detail.textContent=alert.product_name+" · "+alert.location_name+" · "+alert.available_quantity+" "+alert.base_unit+" (threshold "+Number(alert.alert_threshold).toFixed(2)+", suggested reorder "+Number(alert.suggested_reorder_quantity||0).toFixed(2)+")";row.append(detail);
+   if(acknowledged.has(key)){const done=document.createElement("p");done.className="small";done.textContent="Acknowledged for this stock snapshot.";row.append(done);}
+   else{const button=document.createElement("button");button.type="button";button.className="btn alt";button.textContent="Acknowledge alert";button.addEventListener("click",async()=>{button.disabled=true;try{const result=await db.rpc("duk_acknowledge_low_stock_alert",{p_business_id:business.id,p_product_id:alert.product_id,p_location_id:alert.location_id,p_note:""});if(result.error)throw result.error;if(!result.data?.success)throw new Error("Acknowledgement was not saved.");await loadStockIntelligence();}catch(error){status("intelligenceStatus","Alert acknowledgement failed: "+(error?.message||"Retry after refreshing."));button.disabled=false;}});row.append(button);}
+   root.append(row);
+  }
   const sections=[
-   ["Low stock",low.map(x=>x.product_name+" · "+x.location_name+" · "+x.available_quantity+" "+x.base_unit+" (threshold "+Number(x.alert_threshold).toFixed(2)+", suggested reorder "+Number(x.suggested_reorder_quantity||0).toFixed(2)+")")],
    ["Expiry warnings",expiry.map(x=>x.product_name+" · lot "+x.lot_code+" · "+x.remaining_quantity+" remaining · "+x.days_until_expiry+" days ("+x.alert_type+")")],
    ["Dead stock",dead.map(x=>x.product_name+" · "+x.location_name+" · "+x.available_quantity+" "+x.base_unit+" · inactive "+x.inactive_days+" days")],
    ["Demand (30 / 90 days)",demand.map(x=>x.product_name+" · "+(x.units_sold_30d||0)+" / "+(x.units_sold_90d||0)+" "+x.base_unit+" · avg/day "+x.avg_daily_demand_30d)],
