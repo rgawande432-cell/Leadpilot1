@@ -94,6 +94,140 @@ where business_id='22222222-2222-4222-8222-222222222222'
 \quit 1
 \endif
 
+
+-- Partial receipt posts through the existing purchase-document RPC and updates received quantities atomically.
+select public.duk_receive_purchase_order(
+ '22222222-2222-4222-8222-222222222222',:'po_id','ci-b8-rec-0001','SUP-INV-001',
+ jsonb_build_array(jsonb_build_object('purchase_order_item_id',(
+  select id from public.duk_purchase_order_items where business_id='22222222-2222-4222-8222-222222222222' and purchase_order_id=:'po_id'
+ ),'quantity_received',5)),current_date,'First partial receipt',true
+) as receipt_one \gset
+select (:'receipt_one'::jsonb->>'status')='partially_received' as partial_state \gset
+\if :partial_state
+\else
+\echo 'partial receipt did not set partially_received state'
+\quit 1
+\endif
+select received_quantity=5 as received_qty_saved from public.duk_purchase_order_items
+where business_id='22222222-2222-4222-8222-222222222222' and purchase_order_id=:'po_id' \gset
+\if :received_qty_saved
+\else
+\echo 'partial receipt quantity was not persisted'
+\quit 1
+\endif
+select count(*)=1 as invoice_saved from public.duk_purchase_order_receipts
+where business_id='22222222-2222-4222-8222-222222222222' and purchase_order_id=:'po_id'
+ and supplier_invoice_reference='SUP-INV-001' \gset
+\if :invoice_saved
+\else
+\echo 'supplier invoice reference missing'
+\quit 1
+\endif
+select (select quantity from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id=:'product_id' and location_id=:'location_id')
+ = (:'before_quantity'::numeric+5) as partial_stock_posted \gset
+\if :partial_stock_posted
+\else
+\echo 'partial receipt did not update stock balance'
+\quit 1
+\endif
+select count(*)=1 as receipt_ledger_linked
+from public.duk_purchase_order_receipt_items ri
+join public.duk_purchase_items pi on pi.id=ri.purchase_item_id and pi.business_id=ri.business_id
+join public.duk_purchases p on p.id=pi.purchase_id and p.business_id=pi.business_id
+where ri.business_id='22222222-2222-4222-8222-222222222222' and ri.receipt_id=(:'receipt_one'::jsonb->>'receipt_id')::uuid
+ and p.stock_transaction_id is not null \gset
+\if :receipt_ledger_linked
+\else
+\echo 'receipt is not linked to posted purchase stock transaction'
+\quit 1
+\endif
+
+-- Same key + same payload is idempotent; it must not add another purchase or stock movement.
+select public.duk_receive_purchase_order(
+ '22222222-2222-4222-8222-222222222222',:'po_id','ci-b8-rec-0001','SUP-INV-001',
+ jsonb_build_array(jsonb_build_object('purchase_order_item_id',(
+  select id from public.duk_purchase_order_items where business_id='22222222-2222-4222-8222-222222222222' and purchase_order_id=:'po_id'
+ ),'quantity_received',5)),current_date,'First partial receipt',true
+) as receipt_retry \gset
+select (:'receipt_retry'::jsonb->>'duplicate')::boolean as receipt_duplicate \gset
+\if :receipt_duplicate
+\else
+\echo 'receipt retry was not idempotent'
+\quit 1
+\endif
+select count(*)=1 as single_receipt from public.duk_purchase_order_receipts
+where business_id='22222222-2222-4222-8222-222222222222' and idempotency_key='ci-b8-rec-0001' \gset
+\if :single_receipt
+\else
+\echo 'duplicate receipt header created'
+\quit 1
+\endif
+
+-- An over-receipt must fail while leaving both PO received quantity and stock unchanged.
+do $$
+declare v_item uuid;
+begin
+ select id into v_item from public.duk_purchase_order_items
+ where business_id='22222222-2222-4222-8222-222222222222'
+  and purchase_order_id=(select id from public.duk_purchase_orders where business_id='22222222-2222-4222-8222-222222222222' and idempotency_key='ci-b8-po-0001');
+ begin
+  perform public.duk_receive_purchase_order(
+   '22222222-2222-4222-8222-222222222222',
+   (select id from public.duk_purchase_orders where business_id='22222222-2222-4222-8222-222222222222' and idempotency_key='ci-b8-po-0001'),
+   'ci-b8-rec-over','SUP-INV-OVER',
+   jsonb_build_array(jsonb_build_object('purchase_order_item_id',v_item,'quantity_received',8)),
+   current_date,'Over receipt must fail',true
+  );
+  raise exception 'over-receipt unexpectedly succeeded';
+ exception when check_violation then
+  null;
+ end;
+end $$;
+select received_quantity=5 as overreceipt_did_not_change_po from public.duk_purchase_order_items
+where business_id='22222222-2222-4222-8222-222222222222' and purchase_order_id=:'po_id' \gset
+\if :overreceipt_did_not_change_po
+\else
+\echo 'over-receipt changed PO quantity'
+\quit 1
+\endif
+
+-- Final receipt moves the PO to received and outstanding supplier commitment to zero.
+select public.duk_receive_purchase_order(
+ '22222222-2222-4222-8222-222222222222',:'po_id','ci-b8-rec-0002','SUP-INV-002',
+ jsonb_build_array(jsonb_build_object('purchase_order_item_id',(
+  select id from public.duk_purchase_order_items where business_id='22222222-2222-4222-8222-222222222222' and purchase_order_id=:'po_id'
+ ),'quantity_received',7)),current_date,'Final receipt',true
+) as receipt_two \gset
+select (:'receipt_two'::jsonb->>'status')='received' as final_state \gset
+\if :final_state
+\else
+\echo 'final receipt did not set received state'
+\quit 1
+\endif
+select received_quantity=ordered_quantity as all_received from public.duk_purchase_order_items
+where business_id='22222222-2222-4222-8222-222222222222' and purchase_order_id=:'po_id' \gset
+\if :all_received
+\else
+\echo 'PO line is not fully received'
+\quit 1
+\endif
+select quantity::numeric=:'before_quantity'::numeric+12 as stock_reconciled from public.duk_stock_balances
+where business_id='22222222-2222-4222-8222-222222222222' and product_id=:'product_id' and location_id=:'location_id' \gset
+\if :stock_reconciled
+\else
+\echo 'stock balance does not reconcile with received PO quantities'
+\quit 1
+\endif
+select partially_received_order_count=0 and received_order_count=1 and open_order_value=0
+ as supplier_tracking_reconciled
+from public.duk_supplier_tracking
+where business_id='22222222-2222-4222-8222-222222222222' and supplier_id=:'supplier_id' \gset
+\if :supplier_tracking_reconciled
+\else
+\echo 'supplier tracking receipt totals are incorrect'
+\quit 1
+\endif
+
 -- A different tenant cannot see another shop's reorder advice, PO or supplier tracking.
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
 select count(*)=0 as cross_tenant_po_hidden from public.duk_purchase_orders
@@ -110,6 +244,18 @@ where business_id='22222222-2222-4222-8222-222222222222' \gset
 \echo 'cross-tenant reorder recommendations leaked'
 \quit 1
 \endif
+select count(*)=0 as cross_tenant_receipts_hidden from public.duk_purchase_order_receipts where business_id='22222222-2222-4222-8222-222222222222' \\gset
+\\if :cross_tenant_receipts_hidden
+\\else
+\\echo 'cross-tenant receipt leaked'
+\\quit 1
+\\endif
+select count(*)=0 as cross_tenant_receipt_items_hidden from public.duk_purchase_order_receipt_items where business_id='22222222-2222-4222-8222-222222222222' \\gset
+\\if :cross_tenant_receipt_items_hidden
+\\else
+\\echo 'cross-tenant receipt items leaked'
+\\quit 1
+\\endif
 select count(*)=0 as cross_tenant_supplier_hidden from public.duk_supplier_tracking
 where business_id='22222222-2222-4222-8222-222222222222' \gset
 \if :cross_tenant_supplier_hidden
