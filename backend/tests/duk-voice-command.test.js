@@ -43,3 +43,16 @@ test("draft creation requires location, supplier or return reason and remains co
  const draft=makeDukaanStockDraft(parsed,{locationId:"loc-1",supplierId:"sup-1"});
  assert.equal(draft.ok,true);assert.equal(draft.documentType,"purchase");assert.equal(draft.requiresOwnerConfirmation,true);assert.equal(draft.safeToPost,false);
 });
+
+test("stock adjustment requires an explicit direction and preserves signed quantity",()=>{
+ const unclear=parseDukaanVoiceCommand("adjust 3 kg rice",products);
+ assert.ok(unclear.missing.includes("adjustment_direction"));
+ const increase=parseDukaanVoiceCommand("increase stock 3 kg rice",products);
+ assert.equal(increase.action,"adjustment");assert.equal(increase.direction,"increase");
+ const increaseDraft=makeDukaanStockDraft(increase,{locationId:"loc-1",reason:"count correction"});
+ assert.equal(increaseDraft.lines[0].quantity_delta,3);
+ const decrease=parseDukaanVoiceCommand("damaged 2 kg rice",products);
+ assert.equal(decrease.action,"adjustment");assert.equal(decrease.direction,"decrease");
+ const decreaseDraft=makeDukaanStockDraft(decrease,{locationId:"loc-1",reason:"damaged goods"});
+ assert.equal(decreaseDraft.lines[0].quantity_delta,-2);
+});
