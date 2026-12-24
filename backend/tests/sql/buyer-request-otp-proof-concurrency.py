@@ -23,6 +23,8 @@ payload = {
     "dedupe_key": hashlib.sha256(str(uuid.uuid4()).encode()).hexdigest(),
     "intent_score": 65,
     "consent_at": datetime.now(timezone.utc).isoformat(),
+    "otp_channel_kind": "phone",
+    "otp_channel_hash": channel_hash,
 }
 
 with psycopg.connect(DATABASE_URL) as conn:
