@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildBlueskyPostQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, expandBuyerTerms, normalizeSearchArea, queryCoversTargetArea, rotateLocationCoverageQueries, scorePublicPostQueryIntent, selectBalancedPublicPostSearchQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
+import { buildBlueskyPostQueries, buildBroadBlueskyPostQueries, buildPublicPostQueries, buildTargetedPublicPostQueries, expandBuyerTerms, normalizeSearchArea, queryCoversTargetArea, rotateLocationCoverageQueries, scorePublicPostQueryIntent, selectBalancedPublicPostSearchQueries } from "../../supabase/functions/leadpilot-discovery-worker/query-builder.js";
 
 test("B2B digital marketing categories keep their synonyms but never create B2C lead searches",()=>{
  const terms=expandBuyerTerms("Digital Marketing",["digital marketing","lead generation"],["social media marketing"]);
@@ -511,4 +511,20 @@ test("universal targeted discovery adds budget and price intent lanes for produc
   assert.ok(queries.some(q=>/price for|price of|cost|quotation|quote|estimate/i.test(q)),category+" missing price lane");
   assert.ok(queries.every(q=>q.length<=180),category+" exceeded source query length");
  }
+});
+
+test("broad Bluesky fallback removes locality from search text but keeps buyer-intent phrases", () => {
+ const cases = [
+  ["Footwear", ["need footwear", "looking for footwear"]],
+  ["Electronics", ["need electronics", "looking for electronics"]],
+  ["Construction services", ["need house construction", "looking for house construction"]]
+ ];
+ for (const [category, expected] of cases) {
+  const queries = buildBroadBlueskyPostQueries(category, [category], [], 0, 3);
+  assert.ok(queries.length > 0, category + " should have broad fallback queries");
+  assert.ok(queries.every(query => !/\b(?:Pune|Mumbai|Nashik|India)\b/i.test(query)), category + " retained a locality token");
+  assert.ok(queries.every(query => query.length <= 180), category + " exceeded the provider query limit");
+  assert.ok(expected.some(phrase => queries.some(query => query.includes(phrase))), category + " lost buyer-intent wording");
+ }
+ assert.deepEqual(buildBroadBlueskyPostQueries("Digital Marketing", ["digital marketing"], []), []);
 });

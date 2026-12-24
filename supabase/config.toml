@@ -1,2 +1,11 @@
 [functions.buyer-request]
 verify_jwt = false
+
+[functions.buyer-privacy-withdrawal]
+verify_jwt = false
+
+[functions.buyer-privacy-operator]
+verify_jwt = true
+
+[functions.buyer-privacy-revocation-worker]
+verify_jwt = true

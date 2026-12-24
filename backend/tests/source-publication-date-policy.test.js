@@ -41,4 +41,6 @@ test("discovery worker uses provider publication provenance and never substitute
  const worker=readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/index.ts",import.meta.url),"utf8");
  assert.match(worker,/resolveSourcePublicationDate/);
  assert.match(worker,/const validRawPublicationDate=\(value:any\)=>resolveSourcePublicationDate\(value\)/);
+ const dedupePolicy=readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/raw-research-dedupe-policy.js",import.meta.url),"utf8");
+ assert.match(dedupePolicy,/resolveSourcePublicationDate\(winner\)\s*\|\|\s*resolveSourcePublicationDate\(other\)/);
 });
