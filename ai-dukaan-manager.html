@@ -114,7 +114,7 @@ $("post").onclick=async()=>{
   p_reference_id:built.referenceId,p_reason:built.reason,p_invoice_number:null,p_document_date:new Date().toISOString().slice(0,10),p_notes:"Voice command: "+parsed.transcript
  });
  if(error){status("workStatus","Stock was not updated: "+error.message);$("post").disabled=false;return;}
- status("workStatus","Stock transaction posted. Transaction ID: "+(data.stock_transaction_id||"recorded")+". Reloading current stock records…");
+ status("workStatus","Stock transaction posted. Transaction ID: "+(data.stock_transaction_id||"recorded")+".");
  draft=null;hide("confirmRow");hide("post");hide("cancel");$("command").value="";$("ownerConfirm").checked=false;
 };
 $("listen").onclick=()=>{
