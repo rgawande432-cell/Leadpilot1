@@ -91,7 +91,12 @@ BEGIN
    IF v_attempt>=5 THEN RETURN 'locked'; END IF;
    RETURN 'invalid';
  END IF;
- IF EXISTS(SELECT 1 FROM public.urbanleads_buyer_request_otp_challenges WHERE id=p_id AND draft_id=p_draft_id AND verified_at IS NOT NULL) THEN RETURN 'verified'; END IF;
+ IF EXISTS(SELECT 1 FROM public.urbanleads_buyer_request_otp_challenges
+   WHERE id=p_id AND draft_id=p_draft_id AND channel_hash=p_channel_hash
+     AND verified_at IS NOT NULL AND code_hash=p_candidate_hash AND consumed_at IS NULL) THEN RETURN 'verified'; END IF;
+ IF EXISTS(SELECT 1 FROM public.urbanleads_buyer_request_otp_challenges
+   WHERE id=p_id AND draft_id=p_draft_id AND channel_hash=p_channel_hash
+     AND verified_at IS NOT NULL AND consumed_at IS NULL) THEN RETURN 'invalid'; END IF;
  IF EXISTS(SELECT 1 FROM public.urbanleads_buyer_request_otp_challenges WHERE id=p_id AND draft_id=p_draft_id AND expires_at<=now()) THEN RETURN 'expired'; END IF;
  IF EXISTS(SELECT 1 FROM public.urbanleads_buyer_request_otp_challenges WHERE id=p_id AND draft_id=p_draft_id AND attempt_count>=5) THEN RETURN 'locked'; END IF;
  RETURN 'invalid';
