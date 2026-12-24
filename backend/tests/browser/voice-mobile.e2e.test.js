@@ -1,0 +1,121 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { resolve, extname, normalize } from "node:path";
+import { chromium } from "playwright";
+
+const root = resolve(process.cwd(), "..");
+let server, browser, baseUrl;
+const supabaseStub = `
+window.__rpcCalls=[];
+window.supabase={createClient:()=>({
+ auth:{
+  getUser:async()=>({data:{user:window.__signedIn?{id:"11111111-1111-4111-8111-111111111111"}:null}}),
+  signInWithPassword:async()=>{window.__signedIn=true;return {error:null};},
+  signUp:async()=>({error:null}),
+  signOut:async()=>{window.__signedIn=false;return {error:null};},
+  onAuthStateChange:(cb)=>{window.__authCallback=cb;return {data:{subscription:{unsubscribe(){}}}}}
+ },
+ from:(table)=>{
+  const q={eq(){return q;},order(){return q;},limit(){return q;},maybeSingle:async()=>({data:{id:"22222222-2222-4222-8222-222222222222",name:"CI Shop"},error:null}),
+   then(resolve){const data={
+    duk_products:[
+     {id:"p-en",name:"Rice",base_unit:"kg",cost_price:100,selling_price:150},
+     {id:"p-hi",name:"चावल",base_unit:"kg",cost_price:100,selling_price:150},
+     {id:"p-mr",name:"तांदूळ",base_unit:"kg",cost_price:100,selling_price:150}
+    ],
+    duk_inventory_locations:[{id:"loc-1",name:"Main Shop"}],
+    duk_suppliers:[{id:"sup-1",name:"CI Supplier"}],
+    duk_purchases:[],duk_sales:[]
+   }[table]||[];return Promise.resolve({data,error:null}).then(resolve);}
+  };return q;
+ },
+ rpc:async(name,args)=>{window.__rpcCalls.push({name,args});return {data:{stock_transaction_id:"stock-ci-1"},error:null};}
+})};
+`;
+
+test.before(async()=>{
+ server=createServer(async(req,res)=>{
+  const pathname=decodeURIComponent(new URL(req.url,"http://localhost").pathname);
+  if(pathname==="/__supabase_stub.js"){res.writeHead(200,{"content-type":"application/javascript"});res.end(supabaseStub);return;}
+  const file=normalize(resolve(root,"."+pathname));
+  if(!file.startsWith(root)){res.writeHead(403);res.end();return;}
+  try{const body=await readFile(file);const ext=extname(file);res.writeHead(200,{"content-type":ext===".js"||ext===".mjs"?"application/javascript":ext===".html"?"text/html":"text/plain"});res.end(body);}
+  catch{res.writeHead(404);res.end("not found");}
+ });
+ await new Promise(r=>server.listen(0,"127.0.0.1",r));
+ baseUrl=`http://127.0.0.1:${server.address().port}`;
+ browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+});
+test.after(async()=>{await browser?.close();await new Promise(r=>server?.close(r));});
+
+async function signedInPage(initScript=""){
+ const page=await browser.newPage({viewport:{width:393,height:873},deviceScaleFactor:2.75,isMobile:true,hasTouch:true});
+ await page.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",route=>route.fulfill({status:200,contentType:"application/javascript",body:supabaseStub}));
+ if(initScript) await page.addInitScript(initScript);
+ await page.goto(baseUrl+"/ai-dukaan-manager.html");
+ await page.locator("#email").fill("owner@example.test");
+ await page.locator("#password").fill("test-only-password");
+ await page.locator("#login").click();
+ await page.locator("#assistant").waitFor({state:"visible"});
+ await page.locator("#supplier").selectOption("sup-1");
+ return page;
+}
+
+test("Android-sized UI selects all supported language locales and parses localized commands",async()=>{
+ const page=await signedInPage();
+ for(const [locale,command] of [["en-IN","purchase 10 kg rice"],["hi-IN","10 किलो चावल खरीदा"],["mr-IN","पाच किलो तांदूळ खरेदी"]]){
+  await page.locator("#language").selectOption(locale);
+  await page.locator("#command").fill(command);
+  await page.locator("#parse").click();
+  await page.locator("#preview").waitFor({state:"visible"});
+  assert.match(await page.locator("#preview").innerText(),/Review before stock update/);
+  assert.equal(await page.locator("#post").isEnabled(),false);
+  await page.locator("#cancel").click();
+ }
+ const dimensions=await page.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,columns:getComputedStyle(document.querySelector(".grid")).gridTemplateColumns}));
+ assert.equal(dimensions.width,393);
+ assert.equal(dimensions.scrollWidth,393);
+ assert.equal(dimensions.columns.split(" ").length,1);
+ await page.close();
+});
+
+test("no RPC occurs until the owner checks confirmation and presses post",async()=>{
+ const page=await signedInPage();
+ await page.locator("#command").fill("purchase 10 kg rice");
+ await page.locator("#parse").click();
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ assert.equal(await page.locator("#post").isEnabled(),false);
+ await page.locator("#ownerConfirm").check();
+ assert.equal(await page.locator("#post").isEnabled(),true);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.locator("#post").click();
+ await page.waitForFunction(()=>window.__rpcCalls.length===1);
+ const call=await page.evaluate(()=>window.__rpcCalls[0]);
+ assert.equal(call.name,"duk_post_inventory_document");
+ assert.equal(call.args.p_owner_confirmed,true);
+ await page.close();
+});
+
+test("unsupported microphone exposes working typed-command fallback",async()=>{
+ const page=await signedInPage();
+ await page.locator("#listen").click();
+ assert.match(await page.locator("#workStatus").innerText(),/not supported.*Type the command instead/i);
+ await page.locator("#command").fill("purchase 10 kg rice");
+ await page.locator("#parse").click();
+ assert.match(await page.locator("#preview").innerText(),/Review before stock update/);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.close();
+});
+
+test("microphone error is announced and typed fallback remains usable",async()=>{
+ const page=await signedInPage(`class MockRecognition{start(){this.onerror?.({error:"not-allowed"});}stop(){}};window.SpeechRecognition=MockRecognition;`);
+ await page.locator("#listen").click();
+ assert.match(await page.locator("#workStatus").innerText(),/Microphone error: not-allowed/);
+ await page.locator("#command").fill("10 किलो चावल खरीदा");
+ await page.locator("#parse").click();
+ assert.match(await page.locator("#preview").innerText(),/Review before stock update/);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.close();
+});
