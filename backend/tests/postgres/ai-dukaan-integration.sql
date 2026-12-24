@@ -1,5 +1,10 @@
 -- Runs only against the ephemeral PostgreSQL service configured by backend-lead-tests.yml.
 \set ON_ERROR_STOP on
+create or replace function pg_temp.assert_true(p_condition boolean,p_message text)
+returns void language plpgsql as $
+begin
+ if p_condition is distinct from true then raise exception '%',p_message; end if;
+end $;
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 
@@ -26,7 +31,7 @@ select public.duk_post_inventory_document(
  :'supplier_id',null,null,'CI-INV-001',current_date,'CI integration purchase',true
 ) as purchase_result \gset
 select :'purchase_result' as purchase_rpc_result;
-select case when (:'purchase_result'::jsonb->>'success')::boolean then 1 else 1/0 end;
+select pg_temp.assert_true((:'purchase_result'::jsonb->>'success')::boolean,'purchase RPC failed');
 reset role;
 set role service_role;
 select business_id, product_id, location_id, quantity from public.duk_stock_balances;
@@ -35,8 +40,7 @@ set role authenticated;
 select auth.uid() as authenticated_uid;
 select count(*) as visible_owned_businesses from public.businesses where id='22222222-2222-4222-8222-222222222222';
 select count(*) as visible_owned_balances from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222';
-select case when (select quantity from public.duk_stock_balances
- where business_id='22222222-2222-4222-8222-222222222222' and product_id=:'product_id' and location_id=:'location_id')=10 then 1 else 1/0 end;
+select pg_temp.assert_true((select quantity from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id=:'product_id' and location_id=:'location_id')=10,'stock balance did not equal expected quantity');
 
 -- Idempotent retry returns the same document and does not double-post stock.
 select public.duk_post_inventory_document(
@@ -46,13 +50,11 @@ select public.duk_post_inventory_document(
  :'supplier_id',null,null,'CI-INV-001',current_date,'CI integration purchase',true
 ) as duplicate_result \gset
 select :'duplicate_result' as duplicate_rpc_result;
-select case when (:'duplicate_result'::jsonb->>'duplicate')::boolean then 1 else 1/0 end;
-select case when (select quantity from public.duk_stock_balances
- where business_id='22222222-2222-4222-8222-222222222222' and product_id=:'product_id' and location_id=:'location_id')=10 then 1 else 1/0 end;
+select pg_temp.assert_true((:'duplicate_result'::jsonb->>'duplicate')::boolean,'idempotent retry was not marked duplicate');
+select pg_temp.assert_true((select quantity from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id=:'product_id' and location_id=:'location_id')=10,'stock balance did not equal expected quantity');
 
 -- Cross-tenant reads are filtered by RLS.
-select case when count(*)=0 then 1 else 1/0 end
-from public.duk_products where business_id='44444444-4444-4444-8444-444444444444';
+select pg_temp.assert_true((select count(*)=0 from public.duk_products where business_id='44444444-4444-4444-8444-444444444444'),'cross-tenant products leaked through RLS');
 
 -- A caller cannot post a document for another business.
 do $$
