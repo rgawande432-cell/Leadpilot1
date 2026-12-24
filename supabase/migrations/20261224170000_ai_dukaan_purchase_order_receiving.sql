@@ -73,9 +73,9 @@ select s.business_id,s.id as supplier_id,s.name as supplier_name,s.phone,s.email
  p.last_purchase_at,
  coalesce(o.open_order_count,0) as open_order_count,
  coalesce(o.open_order_value,0)::numeric(14,2) as open_order_value,
+ o.next_expected_delivery,
  coalesce(o.partially_received_order_count,0) as partially_received_order_count,
  coalesce(o.received_order_count,0) as received_order_count,
- o.next_expected_delivery,
  r.last_received_at
 from public.duk_suppliers s
 left join lateral (
