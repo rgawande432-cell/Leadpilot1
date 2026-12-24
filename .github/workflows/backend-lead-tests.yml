@@ -16,6 +16,8 @@ on:
       - "backend/src/**"
       - "backend/tests/**"
       - "backend/package.json"
+      - "ai-dukaan/**"
+      - "ai-dukaan-manager.html"
       - "supabase/functions/**"
       - "supabase/migrations/**"
       - ".github/workflows/backend-lead-tests.yml"
