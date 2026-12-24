@@ -336,6 +336,7 @@ Deno.serve(async(req)=>{
    // Prepare eligible records, then duplicate-check and write in batches instead of serial DB round-trips.
    const eligible:any[]=[];
    const qualificationRejectionCounts:Record<string,number>={};
+   const providerFunnelCounts:Record<string,any>={};
    for(let i=0;i<candidates.length;i++){
     const item=candidates[i],evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000),heur=classify(evidence,terms,area,item.date,false),aiItem=ai?.find((x:any)=>Number(x.id)===i);
     const intent=heur.intent,heuristicScore=Math.round(Math.max(0,Math.min(100,heur.score))),matched=heur.matched;
@@ -345,7 +346,16 @@ Deno.serve(async(req)=>{
     const qualificationScore=Number.isFinite(aiRelevance)?Math.min(heuristicScore,Math.max(0,Math.min(100,Math.round(aiRelevance)))):heuristicScore;
     const rejectionReasons=qualificationRejectionReasons({item,heuristic:heur,score:qualificationScore,aiItem,locationEvidence:{required:configuredServiceAreas.length>0,matched:locationEvidence.matched}});
     for(const reasonCode of rejectionReasons)qualificationRejectionCounts[reasonCode]=(qualificationRejectionCounts[reasonCode]||0)+1;
+    const providerKey=String(item.provider||"unknown").toLowerCase();
+    const providerBucket=providerFunnelCounts[providerKey]||(providerFunnelCounts[providerKey]={url_deduped_candidates:0,fresh_posts:0,buyer_authored_posts:0,explicit_b2c_intent_posts:0,locality_evidence_posts:0,qualified_candidates:0,rejection_reasons:{}});
+    providerBucket.url_deduped_candidates++;
+    if(heur.fresh===true)providerBucket.fresh_posts++;
+    if(heur.buyerRole==="customer_or_buyer")providerBucket.buyer_authored_posts++;
+    if(heur.buyerRole==="customer_or_buyer"&&heur.hasDirectIntent===true&&["explicit","question"].includes(heur.intent))providerBucket.explicit_b2c_intent_posts++;
+    if(locationEvidence.matched===true)providerBucket.locality_evidence_posts++;
+    for(const reasonCode of rejectionReasons)providerBucket.rejection_reasons[reasonCode]=(providerBucket.rejection_reasons[reasonCode]||0)+1;
     if(rejectionReasons.length)continue;
+    providerBucket.qualified_candidates++;
     // Priority scoring runs only after the strict qualification gate has passed.
     const priority=calculateLeadPriorityScore({text:evidence,baseScore:qualificationScore});
     const score=priority.priorityScore;
@@ -386,7 +396,17 @@ Deno.serve(async(req)=>{
    if(!runWrite.ok){const failure=new Error("discovery_run_update_unverified:"+runWrite.reason);(failure as any).stage="run_update";throw failure;}
    const retryDecision=runFailed?evaluateDiscoveryRetry({jobId:job.id,businessId:biz.id,attempts:Number(job.attempts||1),error:providerErrors.join(" | ")||failureNote,now:Date.now()}):null;
    const retryQueuePatch=runFailed?buildDiscoveryRetryQueuePatch(retryDecision,now):buildCompletedDiscoveryQueuePatch(now);
-   const observability=buildDiscoveryRunObservability({startedAt:started,completedAt:now,attempt:Number(job.attempts||0),queryDiagnostics,providerResults:all.length,publicPosts:candidates.length,qualifiedCandidates:eligible.length,prospectsCreated,providerError:providerErrors.join(" | "),retryDecision,queueState:retryQueuePatch.queueState,searchDiagnostics:searxngStats,sourceDateDiagnostics,qualificationRejectionCounts,duplicatePublicPosts:candidateDedupe.duplicateUrlCount,rejectedPublicPostUrls:candidateDedupe.rejectedUrlCount,locationRejected:qualificationRejectionCounts.source_location_not_found||0});
+   const providerFunnel:Record<string,any>={};
+   for(const diagnostic of queryDiagnostics){
+    const key=String(diagnostic?.provider||"").toLowerCase();
+    if(!/^[a-z0-9_]{2,64}$/.test(key))continue;
+    const bucket=providerFunnel[key]||(providerFunnel[key]={query_attempts:0,raw_results:0});
+    if(diagnostic.status==="success"||diagnostic.status==="failed")bucket.query_attempts++;
+    bucket.raw_results+=Math.max(0,Number(diagnostic.returned)||0);
+   }
+   if(providerFunnel.searxng_self_hosted)providerFunnel.searxng_self_hosted.raw_results=Number(searxngStats.rawResultCount||0);
+   for(const [key,counts] of Object.entries(providerFunnelCounts))providerFunnel[key]={...(providerFunnel[key]||{query_attempts:0,raw_results:0}),...counts};
+   const observability=buildDiscoveryRunObservability({startedAt:started,completedAt:now,attempt:Number(job.attempts||0),queryDiagnostics,providerResults:all.length,publicPosts:candidates.length,qualifiedCandidates:eligible.length,prospectsCreated,providerError:providerErrors.join(" | "),retryDecision,queueState:retryQueuePatch.queueState,searchDiagnostics:searxngStats,sourceDateDiagnostics,qualificationRejectionCounts,duplicatePublicPosts:candidateDedupe.duplicateUrlCount,rejectedPublicPostUrls:candidateDedupe.rejectedUrlCount,locationRejected:qualificationRejectionCounts.source_location_not_found||0,providerFunnel});
    report.observability=observability;
    const jobUpdate=await admin.from("ai_discovery_jobs").update({...retryQueuePatch.update,metadata:{...(job.metadata||{}),report,observability,retry_decision:retryDecision,retry_queue_state:retryQueuePatch.queueState}}).eq("id",job.id).select("id,status").maybeSingle();
    const queueWrite=verifyDiscoveryJobQueueWrite(jobUpdate,retryQueuePatch.update.status);
