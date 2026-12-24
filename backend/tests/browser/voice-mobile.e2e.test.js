@@ -27,11 +27,11 @@ window.supabase={createClient:()=>({
     ],
     duk_inventory_locations:[{id:"loc-1",name:"Main Shop"}],
     duk_suppliers:[{id:"sup-1",name:"CI Supplier"}],
-    duk_purchases:[],duk_sales:[],duk_product_barcodes:[{product_id:"p-en",barcode:"8901234567890",barcode_type:"ean13"}]
+    duk_purchases:[],duk_sales:[],duk_product_barcodes:[{product_id:"p-en",barcode:"8901234567890",barcode_type:"ean13"}],\n    duk_reorder_recommendations:[],\n    duk_purchase_orders:[{id:"po-1",supplier_id:"sup-1",status:"sent",subtotal:1000,expected_delivery_date:"2026-12-30",created_at:"2026-12-24"}],\n    duk_purchase_order_items:[{id:"poi-1",purchase_order_id:"po-1",product_id:"p-en",ordered_quantity:10,received_quantity:2,unit_cost:100}],\n    duk_supplier_tracking:[{supplier_id:"sup-1",supplier_name:"CI Supplier",posted_purchase_count:1,total_purchased:200,last_purchase_at:null,open_order_count:1,open_order_value:800,partially_received_order_count:1,received_order_count:0,last_received_at:null}]
    }[table]||[];return Promise.resolve({data,error:null}).then(resolve);}
   };return q;
  },
- rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};return {data:{stock_transaction_id:"stock-ci-1"},error:null};}
+ rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};return {data:name==="duk_receive_purchase_order"?{status:"partially_received",receipt_id:"receipt-ci-1"}:{stock_transaction_id:"stock-ci-1"},error:null};}
 })};
 `;
 
@@ -223,5 +223,25 @@ test("rear-camera barcode scan detects one code, releases camera and requires ma
  await page.waitForFunction(()=>document.querySelector("#barcodeStatus").textContent.includes("Matched product"));
  assert.match(await page.locator("#barcodeStatus").innerText(),/Rice/);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.close();
+});
+
+test("Android-sized PO receiving submits partial quantity, invoice reference and owner confirmation",async()=>{
+ const page=await signedInPage();
+ page.on("dialog",dialog=>dialog.accept());
+ await page.getByRole("button",{name:"Receive selected quantities"}).waitFor();
+ const qty=page.getByLabel("Receive quantity for Rice");
+ await qty.fill("3");
+ await page.getByLabel("Supplier invoice reference").fill("SUP-INV-MOBILE-1");
+ await page.getByRole("button",{name:"Receive selected quantities"}).click();
+ await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_receive_purchase_order"));
+ const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_receive_purchase_order"));
+ assert.equal(call.args.p_owner_confirmed,true);
+ assert.equal(call.args.p_supplier_invoice_reference,"SUP-INV-MOBILE-1");
+ assert.equal(call.args.p_lines[0].purchase_order_item_id,"poi-1");
+ assert.equal(call.args.p_lines[0].quantity_received,3);
+ assert.ok(call.args.p_idempotency_key.length>=8);
+ const dimensions=await page.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
+ assert.equal(dimensions.width,393);assert.equal(dimensions.scrollWidth,393);
  await page.close();
 });
