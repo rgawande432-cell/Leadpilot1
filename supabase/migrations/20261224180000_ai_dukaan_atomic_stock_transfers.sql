@@ -21,9 +21,9 @@ create table if not exists public.duk_stock_transfers (
   constraint duk_stock_transfers_destination_fk foreign key (business_id,destination_location_id)
     references public.duk_inventory_locations(business_id,id),
   constraint duk_stock_transfers_source_tx_fk foreign key (business_id,source_transaction_id)
-    references public.duk_stock_transactions(business_id,id),
+    references public.duk_stock_transactions(business_id,id) deferrable initially deferred,
   constraint duk_stock_transfers_destination_tx_fk foreign key (business_id,destination_transaction_id)
-    references public.duk_stock_transactions(business_id,id)
+    references public.duk_stock_transactions(business_id,id) deferrable initially deferred
 );
 
 create table if not exists public.duk_stock_transfer_items (
