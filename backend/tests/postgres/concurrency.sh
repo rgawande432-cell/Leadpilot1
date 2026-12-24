@@ -35,6 +35,7 @@ select public.duk_post_inventory_document(
 SQL
 }
 
+balance_before_returns="$(psql -X -At -c "select quantity from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id='$product_id'::uuid and location_id='$location_id'::uuid")"
 run_return ci-concurrent-return-a "$tmpdir/return-a.log" & pid_a=$!
 run_return ci-concurrent-return-b "$tmpdir/return-b.log" & pid_b=$!
 if wait "$pid_a"; then status_a=0; else status_a=$?; fi
@@ -52,7 +53,8 @@ if [[ "$returned" != "8.000" && "$returned" != "8" ]]; then
   echo "Concurrent return cap invariant failed: returned=$returned" >&2
   exit 1
 fi
-if [[ "$balance" != "1.000" && "$balance" != "1" ]]; then
+expected_balance="$(psql -X -At -c "select ($balance_before_returns::numeric-8)::numeric(14,3)")"
+if [[ "$balance" != "$expected_balance" ]]; then
   echo "Concurrent return stock invariant failed: balance=$balance" >&2
   exit 1
 fi
@@ -359,7 +361,6 @@ if [[ "$receipt_received" != "6.000" && "$receipt_received" != "6" ]] || [[ "$re
  cat "$tmpdir/receipt-1.log" "$tmpdir/receipt-2.log" >&2
  exit 1
 fi
-expected_receipt_stock="$(psql -X -At -c "select quantity from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id='$product_id'::uuid and location_id='$location_id'::uuid")"
 if [[ "$receipt_stock" != "$receipt_movements" ]]; then
  echo "Concurrent PO receipt stock ledger/balance mismatch: balance=$receipt_stock ledger=$receipt_movements" >&2
  exit 1
