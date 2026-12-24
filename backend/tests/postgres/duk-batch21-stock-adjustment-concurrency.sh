@@ -7,7 +7,7 @@ location="$(psql -X -Atq -c "insert into public.duk_inventory_locations(business
 psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
 set role authenticated;
 select set_config('request.jwt.claim.sub','$owner',false);
-select public.duk_post_stock_transaction('$business','$location','ci-b21-adjust-seed-0001','purchase',jsonb_build_array(jsonb_build_object('product_id','$product','quantity_delta',8)));
+select public.duk_post_stock_transaction('$business','$location','ci-b21-concurrent-seed-0001','purchase',jsonb_build_array(jsonb_build_object('product_id','$product','quantity_delta',8)));
 SQL
 tmp="$(mktemp -d)";trap 'rm -rf "$tmp"' EXIT
 run_one(){ psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
