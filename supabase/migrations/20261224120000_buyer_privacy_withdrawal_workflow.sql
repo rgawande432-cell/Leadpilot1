@@ -63,9 +63,9 @@ ALTER TABLE public.urbanleads_buyer_request_revocation_audit ENABLE ROW LEVEL SE
 REVOKE ALL ON public.urbanleads_buyer_request_withdrawal_challenges,
   public.urbanleads_buyer_request_withdrawal_approvals,
   public.urbanleads_buyer_request_revocation_audit FROM PUBLIC,anon,authenticated;
-GRANT SELECT,INSERT,UPDATE,DELETE ON public.urbanleads_buyer_request_withdrawal_challenges,
-  public.urbanleads_buyer_request_withdrawal_approvals,
-  public.urbanleads_buyer_request_revocation_audit TO service_role;
+GRANT SELECT,INSERT,UPDATE ON public.urbanleads_buyer_request_withdrawal_challenges,
+  public.urbanleads_buyer_request_withdrawal_approvals TO service_role;
+GRANT SELECT,INSERT ON public.urbanleads_buyer_request_revocation_audit TO service_role;
 
 CREATE OR REPLACE FUNCTION public.prevent_urbanleads_revocation_audit_mutation()
 RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public AS $audit$
@@ -82,6 +82,22 @@ END $audit$;
 CREATE TRIGGER urbanleads_revocation_audit_immutable
 BEFORE UPDATE ON public.urbanleads_buyer_request_revocation_audit
 FOR EACH ROW EXECUTE FUNCTION public.prevent_urbanleads_revocation_audit_mutation();
+
+CREATE OR REPLACE FUNCTION public.notify_business_new_lead()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $notification$
+BEGIN
+ INSERT INTO public.leadpilot_notifications(business_id,lead_id,notification_type,title,message)
+ VALUES(
+  NEW.business_id,NEW.id,'new_enquiry',
+  CASE WHEN NEW.source='UrbanLeads Buyer Request' THEN 'New buyer request' ELSE 'New customer enquiry' END,
+  CASE WHEN NEW.source='UrbanLeads Buyer Request'
+    THEN 'A buyer request matched your business. Review the full requirement in your UrbanLeads CRM.'
+    ELSE left(coalesce(NEW.name,'Customer') || ' submitted an enquiry: ' || coalesce(NEW.message,''),500)
+  END
+ )
+ ON CONFLICT (lead_id,notification_type) WHERE lead_id IS NOT NULL DO NOTHING;
+ RETURN NEW;
+END $notification$;
 
 CREATE OR REPLACE FUNCTION public.create_urbanleads_buyer_withdrawal_challenge(
  p_request_id uuid,p_challenge_id uuid,p_channel_kind text,p_channel_hash text,p_code_hash text)
