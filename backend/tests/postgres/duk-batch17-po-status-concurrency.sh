@@ -12,14 +12,14 @@ po_id="$(sed -n 's/.*"purchase_order_id": "\([^"]*\)".*/\1/p' <<<"$created" | ta
 tmp_dir="$(mktemp -d)"; trap 'rm -rf "$tmp_dir"' EXIT
 psql -X -v ON_ERROR_STOP=1 -Atqc "set role authenticated; select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false); select public.duk_transition_purchase_order('$shop','$po_id','approve',true)" >"$tmp_dir/approve.log" 2>&1 &
 approve_pid=$!
-psql -X -v ON_ERROR_STOP=1 -Atqc "set role authenticated; select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false); select public.duk_transition_purchase_order('$shop','$po_id','cancel',true)" >"$tmp_dir/cancel.log" 2>&1 &
-cancel_pid=$!
-approve_ok=0; cancel_ok=0
+psql -X -v ON_ERROR_STOP=1 -Atqc "set role authenticated; select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false); select public.duk_transition_purchase_order('$shop','$po_id','approve',true)" >"$tmp_dir/approve-retry.log" 2>&1 &
+retry_pid=$!
+approve_ok=0; retry_ok=0
 wait "$approve_pid" && approve_ok=1 || true
-wait "$cancel_pid" && cancel_ok=1 || true
-if [[ "$approve_ok" -eq "$cancel_ok" ]]; then
- echo "Expected exactly one competing PO transition to succeed" >&2
- cat "$tmp_dir/approve.log" "$tmp_dir/cancel.log" >&2
+wait "$retry_pid" && retry_ok=1 || true
+if [[ "$approve_ok" -eq "$retry_ok" ]]; then
+ echo "Expected exactly one duplicate PO approval to succeed" >&2
+ cat "$tmp_dir/approve.log" "$tmp_dir/approve-retry.log" >&2
  exit 1
 fi
 event_count="$(psql -v ON_ERROR_STOP=1 -Atqc "select count(*) from public.duk_purchase_order_status_events where business_id='$shop' and purchase_order_id='$po_id'")"
@@ -28,4 +28,4 @@ if [[ "$event_count" != "2" || ( "$final_status" != "approved" && "$final_status
  echo "PO lifecycle audit mismatch: events=$event_count status=$final_status" >&2
  exit 1
 fi
-echo "PASS: concurrent approve/cancel serialized; exactly one transition committed, final status=$final_status, and immutable audit has exactly two events."
+echo "PASS: concurrent duplicate approve serialized; exactly one approval committed, final status=$final_status, and immutable audit has exactly two events."
