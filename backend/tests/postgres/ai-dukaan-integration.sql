@@ -20,6 +20,48 @@ select set_config('ci.product_id', :'product_id', false);
 select set_config('ci.location_id', :'location_id', false);
 select set_config('ci.supplier_id', :'supplier_id', false);
 
+-- A successful multi-line purchase posts both products atomically in an isolated location.
+insert into public.duk_products(business_id,name,base_unit)
+values ('22222222-2222-4222-8222-222222222222','CI multi-line product B','bag')
+returning id as multi_product_b \gset
+insert into public.duk_products(business_id,name,base_unit)
+values ('22222222-2222-4222-8222-222222222222','CI multi-line product C','bag')
+returning id as multi_product_c \gset
+insert into public.duk_inventory_locations(business_id,name)
+values ('22222222-2222-4222-8222-222222222222','CI multi-line location')
+returning id as multi_location \gset
+insert into public.duk_supplier_products(business_id,supplier_id,product_id,last_cost)
+values
+ ('22222222-2222-4222-8222-222222222222',:'supplier_id',:'multi_product_b',100),
+ ('22222222-2222-4222-8222-222222222222',:'supplier_id',:'multi_product_c',100);
+select public.duk_post_inventory_document(
+ '22222222-2222-4222-8222-222222222222','purchase', :'multi_location',
+ 'ci-multiline-valid-01',
+ jsonb_build_array(
+  jsonb_build_object('product_id',:'multi_product_b','quantity',2,'unit_price',100),
+  jsonb_build_object('product_id',:'multi_product_c','quantity',3,'unit_price',100)
+ ),
+ :'supplier_id',null,null,'CI-MULTI-001',current_date,'valid multi-line atomic purchase',true
+) as multiline_result \gset
+select (:'multiline_result'::jsonb->>'success')::text as multiline_success \gset
+\if :multiline_success
+\else
+\echo 'valid multi-line purchase failed'
+\quit 1
+\endif
+select (select quantity=2 from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id=:'multi_product_b' and location_id=:'multi_location')::text as multi_b_ok \gset
+\if :multi_b_ok
+\else
+\echo 'first multi-line balance mismatch'
+\quit 1
+\endif
+select (select quantity=3 from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id=:'multi_product_c' and location_id=:'multi_location')::text as multi_c_ok \gset
+\if :multi_c_ok
+\else
+\echo 'second multi-line balance mismatch'
+\quit 1
+\endif
+
 -- Owner confirmation is mandatory; successful purchase creates document, stock transaction,
 -- immutable movement, and the matching balance in one transaction.
 select public.duk_post_inventory_document(
