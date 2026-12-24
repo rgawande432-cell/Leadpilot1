@@ -7,6 +7,7 @@ on:
       - "backend/tests/**"
       - "backend/package.json"
       - "supabase/functions/**"
+      - "supabase/migrations/**"
       - ".github/workflows/backend-lead-tests.yml"
   pull_request:
     paths:
@@ -14,15 +15,36 @@ on:
       - "backend/tests/**"
       - "backend/package.json"
       - "supabase/functions/**"
+      - "supabase/migrations/**"
       - ".github/workflows/backend-lead-tests.yml"
 
 jobs:
   tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: urbanleads_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d urbanleads_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: backend
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: urbanleads_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,3 +54,11 @@ jobs:
         run: npm test
       - name: Validate processing pipeline syntax
         run: npm run health
+      - name: Bootstrap disposable Supabase-compatible PostgreSQL fixture
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/bootstrap.sql
+      - name: Execute Batch 3 inventory migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224130000_ai_dukaan_inventory_foundation.sql
+      - name: Execute Batch 4 commercial documents migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224140000_ai_dukaan_purchases_sales_returns.sql
+      - name: Run Batch 3 and Batch 4 PostgreSQL integration smoke tests
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
