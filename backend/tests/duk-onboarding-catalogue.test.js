@@ -21,8 +21,8 @@ test("catalogue import detects duplicate SKUs across file and existing tenant ca
     "name,sku,base_unit\nRice,R-1,kg\nRice bag,r-1,bag\nWheat,W-1,kg\nWheat,W-1,kg",
     { existingProducts: [{ name: "Salt", sku: "S-1", base_unit: "kg" }] }
   );
-  assert.equal(result.validRows.length, 1);
-  assert.equal(result.validRows[0].sku, "W-1".replace("W-1","W-1"));
+  assert.equal(result.validRows.length, 2);
+  assert.deepEqual(result.validRows.map(row => row.sku), ["R-1", "W-1"]);
   assert.equal(result.duplicateRows.length, 2);
 });
 
