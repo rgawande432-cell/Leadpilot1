@@ -1,5 +1,5 @@
 import { assertEquals, assertRejects } from "jsr:@std/assert@1";
-import { configuredProvider, issueProof, ProviderDeliveryError, ProviderNotConfiguredError, sha256, verifyProof } from "./otp.ts";
+import { configuredProvider, isOtpProviderConfigured, issueProof, ProviderDeliveryError, ProviderNotConfiguredError, sha256, verifyProof } from "./otp.ts";
 
 Deno.test("HMAC proof rejects tampering", async () => {
   const token = await issueProof("x".repeat(40), "draft-a", "challenge-a", await sha256("phone"), 1_000_000);
@@ -32,4 +32,10 @@ Deno.test("provider errors fail closed and are not surfaced", async () => {
 Deno.test("provider rejects non-HTTPS endpoint", async () => {
   const provider = configuredProvider((key) => key === "BUYER_OTP_PROVIDER_URL" ? "http://otp.invalid/send" : "test-key");
   await assertRejects(() => provider.send({ channel: "email", destination: "test@example.com", code: "123456", expiresInSeconds: 600 }), ProviderNotConfiguredError);
+});
+
+Deno.test("provider configuration is checked before challenge creation", () => {
+  assertEquals(isOtpProviderConfigured(() => undefined), false);
+  assertEquals(isOtpProviderConfigured((key) => key === "BUYER_OTP_PROVIDER_URL" ? "http://otp.invalid" : "key"), false);
+  assertEquals(isOtpProviderConfigured((key) => key === "BUYER_OTP_PROVIDER_URL" ? "https://otp.invalid" : "key"), true);
 });
