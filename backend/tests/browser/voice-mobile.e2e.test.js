@@ -37,7 +37,7 @@ window.supabase={createClient:()=>({
     ],
     duk_stock_movements:[{product_id:"p-en",location_id:"loc-1",movement_type:"purchase",quantity_delta:10,unit:"kg",created_at:"2026-12-24T10:00:00Z"}],
     duk_product_barcodes:[{product_id:"p-en",barcode:"8901234567890",barcode_type:"ean13"}],\n    duk_reorder_recommendations:[],\n    duk_purchase_orders:[{id:"po-1",supplier_id:"sup-1",status:"sent",subtotal:1000,expected_delivery_date:"2026-12-30",created_at:"2026-12-24"}],\n    duk_purchase_order_items:[{id:"poi-1",purchase_order_id:"po-1",product_id:"p-en",ordered_quantity:10,received_quantity:2,unit_cost:100}],\n    duk_supplier_tracking:[{supplier_id:"sup-1",supplier_name:"CI Supplier",posted_purchase_count:1,total_purchased:200,last_purchase_at:null,open_order_count:1,open_order_value:800,partially_received_order_count:1,received_order_count:0,last_received_at:null}]
-   }[table]||[];return Promise.resolve({data,error:null}).then(resolve);}
+   }[table]||[];return Promise.resolve({data,error:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
   };return q;
  },
  rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};return {data:name==="duk_receive_purchase_order"?{status:"partially_received",receipt_id:"receipt-ci-1"}:{stock_transaction_id:"stock-ci-1"},error:null};}
@@ -335,10 +335,7 @@ test("Android-sized Shop Digital Twin is read-only, tenant-filtered and renders 
 
 test("Shop Digital Twin fails closed when tenant-scoped stock data cannot be read",async()=>{
  const page=await signedInPage();
- await page.evaluate(()=>{
-  const original=window.supabase.createClient;
-  window.supabase.createClient=()=>{const client=original();const from=client.from;client.from=(table)=>{if(table==="duk_stock_balances")return {select(){return this;},eq(){return this;},order(){return this;},limit(){return Promise.resolve({data:null,error:{message:"permission denied"}});}};return from(table);};return client;};
- });
+ await page.evaluate(()=>{window.__tableErrors={duk_stock_balances:"permission denied"};});
  await page.locator("#refreshShopTwin").click();
  await page.waitForFunction(()=>document.querySelector("#shopTwinStatus").textContent.includes("permission denied"));
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
