@@ -76,3 +76,7 @@ test("withdrawal challenge and approval responses do not log contact or verifica
  assert.doesNotMatch(worker,/console\.(?:log|error|warn)/);
  assert.match(intake,/Cache-Control":"no-store"/);
 });
+
+test("undelivered withdrawal challenge is deleted so provider outages do not consume retry quota",()=>{
+ assert.match(intake,/catch\{\s*await db\.from\("urbanleads_buyer_request_withdrawal_challenges"\)\.delete\(\)\.eq\("id",id\)/);
+});
