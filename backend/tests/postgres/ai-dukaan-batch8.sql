@@ -263,4 +263,21 @@ where business_id='22222222-2222-4222-8222-222222222222' \gset
 \echo 'cross-tenant supplier tracking leaked'
 \quit 1
 \endif
+do $$
+begin
+ begin
+  perform public.duk_receive_purchase_order(
+   '22222222-2222-4222-8222-222222222222',
+   (select id from public.duk_purchase_orders where business_id='22222222-2222-4222-8222-222222222222' and idempotency_key='ci-b8-po-0001'),
+   'ci-b8-cross-tenant','SUP-INV-CROSS',
+   jsonb_build_array(jsonb_build_object('purchase_order_item_id',(
+    select id from public.duk_purchase_order_items where business_id='22222222-2222-4222-8222-222222222222'
+     and purchase_order_id=(select id from public.duk_purchase_orders where business_id='22222222-2222-4222-8222-222222222222' and idempotency_key='ci-b8-po-0001')
+   ),'quantity_received',1)),current_date,'cross tenant attempt',true
+  );
+  raise exception 'cross-tenant receipt unexpectedly succeeded';
+ exception when insufficient_privilege then
+  null;
+ end;
+end $$;
 reset role;
