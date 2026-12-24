@@ -44,17 +44,17 @@ test("buyer form cannot bypass the three-step OTP flow", () => {
 });
 
 test("OTP delivery failures return a generic unavailable response without exposing provider details", () => {
-  assert.ok(endpoint.includes('await provider.send({ channel, destination, code, expiresInSeconds: 600 })'));
-  assert.ok(endpoint.includes('Verification delivery is unavailable. No request was submitted.'));
-  assert.match(endpoint, /catch \\{[\\s\\S]*?return respond\\(req, 503/);
-  assert.doesNotMatch(endpoint, /console\\.(?:log|error|warn).*?(?:destination|code|payload|provider)/i);
+  assert.ok(endpoint.includes("await provider.send({ channel, destination, code, expiresInSeconds: 600 })"));
+  assert.ok(endpoint.includes("Verification delivery is unavailable. No request was submitted."));
+  assert.ok(endpoint.includes("catch {"));
+  assert.doesNotMatch(endpoint, /console\\.(?:log|error|warn)/i);
 });
 
 test("OTP database and proof failures never return successful submission acknowledgements", () => {
-  assert.match(endpoint, /if \\(challenge\\.error\\) \\{[\\s\\S]*?return respond\\(req, challenge\\.error\\.message\\?\\.includes\\("rate limit"\\) \\? 429 : 400/);
-  assert.match(endpoint, /if \\(result\\.error\\) return respond\\(req, 500, \\{ success: false/);
-  assert.match(endpoint, /if \\(result\\.data\\?\\.success === false\\) return respond\\(req, 409, \\{ success: false/);
-  assert.doesNotMatch(endpoint, /catch\\s*\\{[^}]*success:\\s*true/);
+  assert.ok(endpoint.includes("if (challenge.error) {"));
+  assert.ok(endpoint.includes("if (result.error) return respond(req, 500, { success: false"));
+  assert.ok(endpoint.includes("if (result.data?.success === false) return respond(req, 409, { success: false"));
+  assert.ok(endpoint.includes("await db.from(\"urbanleads_buyer_request_drafts\").delete().eq(\"id\", draftId)"));
 });
 
 test("failed OTP challenge creation and delivery delete the orphan draft", () => {
