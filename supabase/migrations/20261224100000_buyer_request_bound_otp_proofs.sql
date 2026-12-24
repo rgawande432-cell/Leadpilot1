@@ -27,13 +27,9 @@ ALTER TABLE public.urbanleads_buyer_requests
   ADD COLUMN IF NOT EXISTS contact_verified_at timestamptz,
   ADD COLUMN IF NOT EXISTS contact_verified_channel text,
   ADD COLUMN IF NOT EXISTS contact_verified_hash text;
-DO $
-BEGIN
-  ALTER TABLE public.urbanleads_buyer_requests
-    ADD CONSTRAINT urbanleads_buyer_requests_verified_channel_check
-    CHECK (contact_verified_channel IS NULL OR contact_verified_channel IN ('phone','email'));
-EXCEPTION WHEN duplicate_object THEN NULL;
-END $;
+ALTER TABLE public.urbanleads_buyer_requests
+  ADD CONSTRAINT urbanleads_buyer_requests_verified_channel_check
+  CHECK (contact_verified_channel IS NULL OR contact_verified_channel IN ('phone','email'));
 ALTER TABLE public.urbanleads_buyer_request_drafts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.urbanleads_buyer_request_otp_challenges ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.urbanleads_buyer_request_drafts, public.urbanleads_buyer_request_otp_challenges FROM PUBLIC, anon, authenticated;
