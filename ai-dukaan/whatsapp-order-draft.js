@@ -1,21 +1,16 @@
 /**
  * AI Dukaan -> UrbanLeads Buyer Engine WhatsApp draft policy.
- *
- * This module only prepares text for an owner-reviewed draft. It has no
- * WhatsApp API, network, send, or auto-open capability. The caller must pass
- * qualification evidence produced by the trusted server-side Buyer Engine;
- * browser-supplied flags are not authorization to disclose buyer data.
+ * Draft-only: no WhatsApp API, network, send, or auto-open capability.
+ * Qualification evidence must come from the trusted server-side Buyer Engine.
  */
 const clean = (value, max = 500) => String(value ?? "").trim().slice(0, max);
 const normalizePhone = value => {
-  const raw = clean(value, 32);
-  const digits = raw.replace(/\\D/g, "");
-  if (digits.length < 10 || digits.length > 15) return null;
-  return digits;
+  const digits = clean(value, 32).replace(/\D/g, "");
+  return digits.length >= 10 && digits.length <= 15 ? digits : null;
 };
 const normalizedLocality = value => clean(value, 160)
   .normalize("NFKC").toLocaleLowerCase("en-IN")
-  .replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+  .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 function eligibleBuyerRequest(request, qualification) {
   if (!request || !qualification) return false;
@@ -39,10 +34,7 @@ function eligibleSupplier(supplier) {
     Boolean(normalizePhone(supplier.whatsapp_phone || supplier.phone));
 }
 
-/**
- * Prepare no more than five distinct supplier drafts from already-qualified
- * Buyer Engine matches. No database writes or messages are sent here.
- */
+/** Prepare at most five distinct supplier drafts. Never sends or persists. */
 export function buildDukaanWhatsAppOrderDrafts({
   buyerRequest,
   qualification,
@@ -57,11 +49,8 @@ export function buildDukaanWhatsAppOrderDrafts({
   if (!Number.isFinite(createdAt) || createdAt > now || now - createdAt > 21 * 24 * 60 * 60 * 1000) {
     return { ok: false, reason: "buyer_request_outside_freshness_window", drafts: [], safeToSend: false };
   }
-
   const buyerLocality = normalizedLocality(buyerRequest.customer_location);
-  if (!buyerLocality) {
-    return { ok: false, reason: "buyer_locality_missing", drafts: [], safeToSend: false };
-  }
+  if (!buyerLocality) return { ok: false, reason: "buyer_locality_missing", drafts: [], safeToSend: false };
 
   const seen = new Set();
   const drafts = [];
@@ -74,35 +63,31 @@ export function buildDukaanWhatsAppOrderDrafts({
         !eligibleSupplier(supplier)) continue;
 
     const recipient = normalizePhone(supplier.whatsapp_phone || supplier.phone);
-    if (!recipient) continue;
-    seen.add(supplierId);
-
     const buyerName = clean(buyerRequest.customer_name, 100);
     const buyerPhone = normalizePhone(buyerRequest.phone);
     const category = clean(buyerRequest.category, 120);
     const requirement = clean(buyerRequest.requirement, 800);
     const locality = clean(buyerRequest.customer_location, 160);
-    if (!buyerName || !category || requirement.length < 15) continue;
-
-    const message = [
-      "UrbanLeads customer enquiry — please review availability.",
-      "Buyer: " + buyerName,
-      "Requirement: " + requirement,
-      "Category: " + category,
-      "Location: " + locality,
-      "Buyer contact (shared with explicit consent): " + buyerPhone,
-      "Please reply directly to the buyer only if you can fulfil this request."
-    ].join("\\n");
+    if (!recipient || !buyerName || !category || requirement.length < 15) continue;
 
     drafts.push({
       supplierId,
       supplierName: clean(supplier.name, 120),
       recipientPhone: recipient,
-      message,
+      message: [
+        "UrbanLeads customer enquiry — please review availability.",
+        "Buyer: " + buyerName,
+        "Requirement: " + requirement,
+        "Category: " + category,
+        "Location: " + locality,
+        "Buyer contact (shared with explicit consent): " + buyerPhone,
+        "Please reply directly to the buyer only if you can fulfil this request."
+      ].join("\n"),
       status: ownerApproved ? "owner_approved_draft" : "awaiting_owner_approval",
       ownerApproved: ownerApproved === true,
       safeToSend: false,
     });
+    seen.add(supplierId);
     if (drafts.length === 5) break;
   }
 
