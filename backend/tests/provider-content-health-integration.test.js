@@ -41,3 +41,9 @@ test("query-level diagnostics are emitted for every active customer-post provide
   assert.match(worker, /provider:"bluesky_public_search",query_index:queryIndex,query,returned:results\.length,\.\.\.queryYield/);
   assert.match(worker, /provider:"tavily_search",query_index:0,query:queries\[0\],returned:results\.length,\.\.\.queryYield/);
 });
+
+test("locality yield counters use the strict owner-review source location evidence helper", () => {
+  assert.match(worker, /const classifyBuyerYield=\(item:any\)=>/);
+  assert.match(worker, /matchSourceLocationEvidence\(\[item\.title,item\.description\]\.filter\(Boolean\)\.join\(" "\),configuredServiceAreas/);
+  assert.match(worker, /areaMatch:configuredServiceAreas\.length>0&&location\.matched===true/);
+});
