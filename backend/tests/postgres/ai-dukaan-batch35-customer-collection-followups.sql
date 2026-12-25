@@ -46,7 +46,7 @@ begin
   raise exception 'owner-confirmed collection follow-up was not recorded correctly';
  end if;
 end $$;
-do $
+do $$
 declare v jsonb;
 begin
  v:=public.duk_record_customer_collection_followup(
