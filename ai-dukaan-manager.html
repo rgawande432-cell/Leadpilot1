@@ -134,6 +134,10 @@
   <p class="small">Customer-level view of committed promise amounts against deduplicated open invoice balances. Use it to spot overdue concentration; read-only and tenant-scoped.</p>
   <p id="promiseExposureStatus" class="status" role="status" aria-live="polite">Customer promise exposure loads after sign-in.</p>
   <div id="collectionPromiseExposure" class="preview" aria-live="polite">Customer promise exposure loads after sign-in.</div>
+  <h4>Customer collection priority portfolio</h4>
+  <p class="small">Business-level read-only totals by priority band. Values summarize the customer queue below; no collection action is triggered.</p>
+  <p id="collectionPrioritySummaryStatus" class="status" role="status" aria-live="polite">Priority portfolio loads after sign-in.</p>
+  <div id="collectionPrioritySummary" class="preview" aria-live="polite">Priority portfolio loads after sign-in.</div>
   <h4>Customer collection priority</h4>
   <p class="small">A read-only queue that combines oldest open invoice age and overdue customer-agreed promises. Priority bands are rules-based triage, not credit scoring; contact and collection actions remain manual.</p>
   <div class="field"><label for="collectionPriorityFilter">Priority band</label><select id="collectionPriorityFilter"><option value="">All customers</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="standard">Standard</option></select></div>
@@ -202,7 +206,7 @@ let customerCollectionRows=[];
 let customerCollectionFollowups=[];
 let customerCollectionPromiseRows=[];
 let customerCollectionPromisePortfolio=[];
-let customerCollectionPromiseForecast=[];let customerCollectionPromiseExposure=[];let customerCollectionPriority=[];
+let customerCollectionPromiseForecast=[];let customerCollectionPromiseExposure=[];let customerCollectionPriority=[];let customerCollectionPrioritySummary=[];
 const status=(id,msg)=>$(id).textContent=msg;
 const show=(id)=>$(id).classList.remove("hidden");
 const hide=(id)=>$(id).classList.add("hidden");
@@ -853,7 +857,7 @@ async function loadCustomerCollectionWorklist(){
  if(!business)return;
  const root=$("customerCollectionWorklist"),statusRoot=$("collectionWorklistStatus");
  root.replaceChildren();statusRoot.textContent="Loading open invoices…";
- const [worklistResult,followupsResult,promiseResult,portfolioResult,forecastResult,exposureResult,priorityResult]=await Promise.all([
+ const [worklistResult,followupsResult,promiseResult,portfolioResult,forecastResult,exposureResult,priorityResult,prioritySummaryResult]=await Promise.all([
   db.from("duk_customer_collection_worklist")
    .select("customer_id,display_name,sale_id,invoice_number,document_date,invoice_total,payment_count,payments_received,refund_count,refunds_total,net_received,outstanding_balance,age_days,aging_bucket")
    .eq("business_id",business.id).order("age_days",{ascending:false}).limit(500),
@@ -874,7 +878,10 @@ async function loadCustomerCollectionWorklist(){
    .eq("business_id",business.id).order("overdue_promised_amount",{ascending:false}).limit(100),
   db.from("duk_customer_collection_priority")
    .select("business_id,customer_id,display_name,open_invoice_count,total_outstanding,oldest_open_invoice_age_days,overdue_promise_count,overdue_promise_amount,next_promise_date,priority_band")
-   .eq("business_id",business.id).order("total_outstanding",{ascending:false}).limit(100)
+   .eq("business_id",business.id).order("total_outstanding",{ascending:false}).limit(100),
+  db.from("duk_customer_collection_priority_summary")
+   .select("business_id,priority_band,customer_count,open_invoice_count,total_outstanding,overdue_promise_count,overdue_promise_amount,oldest_open_invoice_age_days")
+   .eq("business_id",business.id).order("total_outstanding",{ascending:false})
  ]);
  if(worklistResult.error){statusRoot.textContent="Collection worklist unavailable: "+worklistResult.error.message;return;}
  if(followupsResult.error){statusRoot.textContent="Collection follow-up history unavailable: "+followupsResult.error.message;return;}
@@ -883,6 +890,7 @@ async function loadCustomerCollectionWorklist(){
  if(forecastResult.error){$("promiseForecastStatus").textContent="Promise forecast unavailable: "+forecastResult.error.message;return;}
  if(exposureResult.error){$("promiseExposureStatus").textContent="Customer promise exposure unavailable: "+exposureResult.error.message;return;}
  if(priorityResult.error){$("collectionPriorityStatus").textContent="Customer collection priority unavailable: "+priorityResult.error.message;return;}
+ if(prioritySummaryResult.error){$("collectionPrioritySummaryStatus").textContent="Priority portfolio unavailable: "+prioritySummaryResult.error.message;return;}
  customerCollectionRows=worklistResult.data||[];
  customerCollectionFollowups=followupsResult.data||[];
  customerCollectionPromiseRows=promiseResult.data||[];
@@ -890,12 +898,14 @@ async function loadCustomerCollectionWorklist(){
  customerCollectionPromiseForecast=forecastResult.data||[];
  customerCollectionPromiseExposure=exposureResult.data||[];
  customerCollectionPriority=priorityResult.data||[];
+ customerCollectionPrioritySummary=prioritySummaryResult.data||[];
  renderCustomerCollectionWorklist();
  renderCustomerCollectionPromiseTracker();
  renderCustomerCollectionPromisePortfolio();
  renderCustomerCollectionPromiseForecast();
  renderCustomerCollectionPromiseExposure();
  renderCustomerCollectionPriority();
+ renderCustomerCollectionPrioritySummary();
 }
 function renderCustomerCollectionWorklist(){
  const root=$("customerCollectionWorklist"),statusRoot=$("collectionWorklistStatus");
@@ -994,6 +1004,20 @@ function renderCustomerCollectionPromiseExposure(){
   const balance=document.createElement("p");balance.className="small";
   balance.textContent=Number(item.open_invoice_count||0)+" open invoices · Outstanding ₹"+Number(item.outstanding_balance||0).toFixed(2)+" · Next promise "+(item.next_promise_date||"—");
   card.append(heading,detail,balance);root.append(card);
+ }
+}
+function renderCustomerCollectionPrioritySummary(){
+ const root=$("collectionPrioritySummary"),statusRoot=$("collectionPrioritySummaryStatus");
+ if(!root||!statusRoot)return;
+ root.replaceChildren();
+ statusRoot.textContent=customerCollectionPrioritySummary.length+" priority bands · read-only portfolio";
+ if(!customerCollectionPrioritySummary.length){root.textContent="No open customer balances in the priority portfolio.";return;}
+ for(const item of customerCollectionPrioritySummary){
+  const card=document.createElement("article");card.className="field";
+  const heading=document.createElement("strong");heading.textContent=String(item.priority_band||"standard").toUpperCase()+" · "+Number(item.customer_count||0)+" customers";
+  const detail=document.createElement("p");detail.textContent=Number(item.open_invoice_count||0)+" open invoices · Outstanding ₹"+Number(item.total_outstanding||0).toFixed(2);
+  const promise=document.createElement("p");promise.className="small";promise.textContent=Number(item.overdue_promise_count||0)+" overdue promises · ₹"+Number(item.overdue_promise_amount||0).toFixed(2)+" overdue exposure · Oldest invoice "+Number(item.oldest_open_invoice_age_days||0)+" days";
+  card.append(heading,detail,promise);root.append(card);
  }
 }
 function renderCustomerCollectionPriority(){
