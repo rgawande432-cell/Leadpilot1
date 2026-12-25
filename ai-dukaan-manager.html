@@ -122,6 +122,10 @@
   <div class="field"><label for="collectionAgingFilter">Aging bucket</label><select id="collectionAgingFilter"><option value="">All open invoices</option><option value="0-30">0–30 days</option><option value="31-60">31–60 days</option><option value="61-90">61–90 days</option><option value="90+">90+ days</option></select></div>
   <p id="collectionWorklistStatus" class="status" role="status" aria-live="polite">Invoice worklist loads after sign-in.</p>
   <div id="customerCollectionWorklist" class="preview" aria-live="polite">Invoice collection worklist loads after sign-in.</div>
+  <h4>Collection promise cash-flow forecast</h4>
+  <p class="small">Daily expected collection amounts from customer-agreed promises, reconciled against current outstanding balances. Read-only forecast; no payment or reminder is initiated.</p>
+  <p id="promiseForecastStatus" class="status" role="status" aria-live="polite">Promise forecast loads after sign-in.</p>
+  <div id="collectionPromiseForecast" class="preview" aria-live="polite">Promise forecast loads after sign-in.</div>
   <h4>Collection promise portfolio</h4>
   <p class="small">Business-scoped summary of customer-agreed promises by current status and committed amount. Read-only; this does not send reminders or post payments.</p>
   <p id="promisePortfolioStatus" class="status" role="status" aria-live="polite">Promise portfolio loads after sign-in.</p>
@@ -189,6 +193,7 @@ let customerCollectionRows=[];
 let customerCollectionFollowups=[];
 let customerCollectionPromiseRows=[];
 let customerCollectionPromisePortfolio=[];
+let customerCollectionPromiseForecast=[];
 const status=(id,msg)=>$(id).textContent=msg;
 const show=(id)=>$(id).classList.remove("hidden");
 const hide=(id)=>$(id).classList.add("hidden");
@@ -839,7 +844,7 @@ async function loadCustomerCollectionWorklist(){
  if(!business)return;
  const root=$("customerCollectionWorklist"),statusRoot=$("collectionWorklistStatus");
  root.replaceChildren();statusRoot.textContent="Loading open invoices…";
- const [worklistResult,followupsResult,promiseResult,portfolioResult]=await Promise.all([
+ const [worklistResult,followupsResult,promiseResult,portfolioResult,forecastResult]=await Promise.all([
   db.from("duk_customer_collection_worklist")
    .select("customer_id,display_name,sale_id,invoice_number,document_date,invoice_total,payment_count,payments_received,refund_count,refunds_total,net_received,outstanding_balance,age_days,aging_bucket")
    .eq("business_id",business.id).order("age_days",{ascending:false}).limit(500),
@@ -851,19 +856,25 @@ async function loadCustomerCollectionWorklist(){
    .eq("business_id",business.id).order("promised_date",{ascending:true}).limit(1000),
   db.from("duk_customer_collection_promise_portfolio")
    .select("business_id,total_promises,overdue_promises,due_today_promises,upcoming_promises,settled_promises,overdue_promised_amount,due_today_promised_amount,upcoming_promised_amount,settled_promised_amount,next_promise_date")
-   .eq("business_id",business.id).limit(1)
+   .eq("business_id",business.id).limit(1),
+  db.from("duk_customer_collection_promise_forecast")
+   .select("business_id,promised_date,promise_status,promise_count,expected_collection_amount")
+   .eq("business_id",business.id).order("promised_date",{ascending:true}).limit(90)
  ]);
  if(worklistResult.error){statusRoot.textContent="Collection worklist unavailable: "+worklistResult.error.message;return;}
  if(followupsResult.error){statusRoot.textContent="Collection follow-up history unavailable: "+followupsResult.error.message;return;}
  if(promiseResult.error){$("promiseTrackerStatus").textContent="Promise tracker unavailable: "+promiseResult.error.message;return;}
  if(portfolioResult.error){$("promisePortfolioStatus").textContent="Promise portfolio unavailable: "+portfolioResult.error.message;return;}
+ if(forecastResult.error){$("promiseForecastStatus").textContent="Promise forecast unavailable: "+forecastResult.error.message;return;}
  customerCollectionRows=worklistResult.data||[];
  customerCollectionFollowups=followupsResult.data||[];
  customerCollectionPromiseRows=promiseResult.data||[];
  customerCollectionPromisePortfolio=portfolioResult.data||[];
+ customerCollectionPromiseForecast=forecastResult.data||[];
  renderCustomerCollectionWorklist();
  renderCustomerCollectionPromiseTracker();
  renderCustomerCollectionPromisePortfolio();
+ renderCustomerCollectionPromiseForecast();
 }
 function renderCustomerCollectionWorklist(){
  const root=$("customerCollectionWorklist"),statusRoot=$("collectionWorklistStatus");
@@ -918,6 +929,19 @@ function renderCustomerCollectionWorklist(){
  }
 }
 $("collectionAgingFilter").onchange=renderCustomerCollectionWorklist;
+function renderCustomerCollectionPromiseForecast(){
+ const root=$("collectionPromiseForecast"),statusRoot=$("promiseForecastStatus");
+ if(!root||!statusRoot)return;
+ root.replaceChildren();
+ if(!customerCollectionPromiseForecast.length){statusRoot.textContent="No dated collection promises recorded.";root.textContent="No collection forecast yet.";return;}
+ statusRoot.textContent=customerCollectionPromiseForecast.length+" daily promise buckets · read-only";
+ for(const item of customerCollectionPromiseForecast){
+  const row=document.createElement("article");row.className="field";
+  const heading=document.createElement("strong");heading.textContent=item.promised_date+" · "+String(item.promise_status||"").replaceAll("_"," ").toUpperCase();
+  const detail=document.createElement("p");detail.textContent=Number(item.promise_count||0)+" promise(s) · Expected collection: ₹"+Number(item.expected_collection_amount||0).toFixed(2);
+  row.append(heading,detail);root.append(row);
+ }
+}
 function renderCustomerCollectionPromisePortfolio(){
  const root=$("collectionPromisePortfolio"),statusRoot=$("promisePortfolioStatus");
  if(!root||!statusRoot)return;
