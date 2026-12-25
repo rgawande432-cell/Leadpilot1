@@ -226,6 +226,14 @@ Deno.serve(async(req)=>{
    // Rotate a small query subset per job attempt: fewer external requests, broader coverage over successive scans.
    const rotationSeed=(Number(job.attempts||0)+Number(String(job.id||"").slice(-2).replace(/\D/g,"")||0)+new Date().getUTCDate())%allQueries.length;
    const queries=rotateDiscoveryQueries(allQueries,rotationSeed,6);
+   // "Locality matched" source-yield metrics use the same explicit location
+   // evidence helper as owner-review qualification, never a broad city-token guess.
+   const classifyBuyerYield=(item:any)=>{
+    const evidence=(item.title+" — "+(item.description||"")+" — "+(item.domain||"")+" — "+(item.date||"")).slice(0,2000);
+    const result=classify(evidence,terms,area,item.date,false);
+    const location=matchSourceLocationEvidence([item.title,item.description].filter(Boolean).join(" "),configuredServiceAreas,item.authorProfileDescription||"");
+    return {...result,areaMatch:configuredServiceAreas.length>0&&location.matched===true};
+   };
    let all:any[]=[],blueskyResults:any[]=[],providerErrors:string[]=[],searxngQueries:string[]=[],blueskyQueries:string[]=[],queryDiagnostics:any[]=[],searxngStats:any={rawResultCount:0,allowedPostUrlCount:0,rejectedNonPostUrlCount:0,missingTitleCount:0},searxngSuccess=0,searxngFailure=0,tavilySuccess=0,tavilyFailure=0,blueskySuccess=0,blueskyFailure=0;
     let searxngCooldown=false,tavilyCooldown=false,blueskyCooldown=false,quotaDeferred=false,quotaDeferredReason="";
     if(searxngApproved){
@@ -233,7 +241,7 @@ Deno.serve(async(req)=>{
      searxngCooldown=isSourceCoolingDown(healthRes.data);
      if(searxngCooldown){queryDiagnostics.push({provider:"searxng_self_hosted",status:"cooldown",returned:0});}else{
       const targetedQueries=[...buildTargetedPublicPostQueries(category,area,terms,biz.services||[]),...buildAdditionalBuyerQueries(category,area,"web")];const balancedHostQueries=selectBalancedPublicPostSearchQueries(targetedQueries,rotationSeed,4);searxngQueries=balancedHostQueries.slice(0,4);if(!searxngQueries.length)searxngQueries=rotateLocationCoverageQueries(targetedQueries,area,rotationSeed,4);
-      for(const [queryIndex,query] of searxngQueries.entries()){try{const results=await searchSearxngCustomerPosts(query,searxngEndpoint,searxngApiKey,fetch,searxngStats);all.push(...results);searxngSuccess++;const queryYield=summarizeProviderQueryYield(results,(item:any)=>classify((item.title+" — "+(item.description||"")+" — "+(item.domain||"")+" — "+(item.date||"")).slice(0,2000),terms,area,item.date,false),isPublicCustomerPostUrl);queryDiagnostics.push({provider:"searxng_self_hosted",query_index:queryIndex,query,returned:results.length,...queryYield,status:"success"});}catch(e){searxngFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"searxng_self_hosted",query,returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("searxng_self_hosted: "+message);}}
+      for(const [queryIndex,query] of searxngQueries.entries()){try{const results=await searchSearxngCustomerPosts(query,searxngEndpoint,searxngApiKey,fetch,searxngStats);all.push(...results);searxngSuccess++;const queryYield=summarizeProviderQueryYield(results,classifyBuyerYield,isPublicCustomerPostUrl);queryDiagnostics.push({provider:"searxng_self_hosted",query_index:queryIndex,query,returned:results.length,...queryYield,status:"success"});}catch(e){searxngFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"searxng_self_hosted",query,returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("searxng_self_hosted: "+message);}}
      }
     }else{queryDiagnostics.push({provider:"searxng_self_hosted",status:"skipped",returned:0});}
     if(provider==="tavily_customer_posts"){
@@ -243,14 +251,14 @@ Deno.serve(async(req)=>{
      const lastGlobalSuccess=globalHealth.data?.last_success_at?Date.parse(globalHealth.data.last_success_at):0;
      quotaDeferred=!!globalHealth.error||(!!lastGlobalSuccess&&Date.now()-lastGlobalSuccess<60*60*1000);
      if(globalHealth.error)quotaDeferredReason="Shared free-tier usage check unavailable; search paused to protect quota.";else if(quotaDeferred)quotaDeferredReason="Shared free-tier hourly limit reached; no search credits spent this run.";
-     if(tavilyApproved&&!tavilyCooldown&&!quotaDeferred){const platformQuery="(site:facebook.com/groups/ OR site:linkedin.com/posts/ OR site:x.com/ OR site:instagram.com/p/ OR site:quora.com/) ";try{const results=await searchTavilyCustomerPosts(platformQuery+queries[0]);all.push(...results);tavilySuccess++;const queryYield=summarizeProviderQueryYield(results,(item:any)=>classify((item.title+" — "+(item.description||"")+" — "+(item.domain||"")+" — "+(item.date||"")).slice(0,2000),terms,area,item.date,false),isPublicCustomerPostUrl);queryDiagnostics.push({provider:"tavily_search",query_index:0,query:queries[0],returned:results.length,...queryYield,status:"success"});}catch(e){tavilyFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"tavily_search",query:queries[0],returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("tavily_search: "+message);}}else{queryDiagnostics.push({provider:"tavily_search",status:tavilyCooldown?"cooldown":"skipped",returned:0});}
+     if(tavilyApproved&&!tavilyCooldown&&!quotaDeferred){const platformQuery="(site:facebook.com/groups/ OR site:linkedin.com/posts/ OR site:x.com/ OR site:instagram.com/p/ OR site:quora.com/) ";try{const results=await searchTavilyCustomerPosts(platformQuery+queries[0]);all.push(...results);tavilySuccess++;const queryYield=summarizeProviderQueryYield(results,classifyBuyerYield,isPublicCustomerPostUrl);queryDiagnostics.push({provider:"tavily_search",query_index:0,query:queries[0],returned:results.length,...queryYield,status:"success"});}catch(e){tavilyFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"tavily_search",query:queries[0],returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("tavily_search: "+message);}}else{queryDiagnostics.push({provider:"tavily_search",status:tavilyCooldown?"cooldown":"skipped",returned:0});}
     }
     if(blueskyApproved){
      const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","bluesky_public_search").maybeSingle();
      blueskyCooldown=isSourceCoolingDown(healthRes.data);
      if(blueskyCooldown){queryDiagnostics.push({provider:"bluesky_public_search",status:"cooldown",returned:0});}else{
       blueskyQueries=rotateLocationCoverageQueries([...buildBlueskyPostQueries(category,area,terms,biz.services||[]),...buildAdditionalBuyerQueries(category,area,"bluesky"),...buildBlueskyRecallQueries(category,terms,biz.services||[]).flatMap(query=>String(area||"India").split(/[;|]/).map(target=>String(target||"").split(",")[0].trim()+" "+query))],area,rotationSeed,6);
-      for(const [queryIndex,query] of blueskyQueries.entries()){try{const results=await searchBlueskyCustomerPosts(query);all.push(...results);blueskyResults.push(...results);blueskySuccess++;const queryYield=summarizeProviderQueryYield(results,(item:any)=>classify((item.title+" — "+(item.description||"")+" — "+(item.domain||"")+" — "+(item.date||"")).slice(0,2000),terms,area,item.date,false),isPublicCustomerPostUrl);queryDiagnostics.push({provider:"bluesky_public_search",query_index:queryIndex,query,returned:results.length,...queryYield,status:"success"});}catch(e){blueskyFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"bluesky_public_search",query,returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("bluesky_public_search: "+message);}}
+      for(const [queryIndex,query] of blueskyQueries.entries()){try{const results=await searchBlueskyCustomerPosts(query);all.push(...results);blueskyResults.push(...results);blueskySuccess++;const queryYield=summarizeProviderQueryYield(results,classifyBuyerYield,isPublicCustomerPostUrl);queryDiagnostics.push({provider:"bluesky_public_search",query_index:queryIndex,query,returned:results.length,...queryYield,status:"success"});}catch(e){blueskyFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"bluesky_public_search",query,returned:0,status:"failed",error:message.slice(0,240)});providerErrors.push("bluesky_public_search: "+message);}}
       // Retry once with category-specific buyer phrases but without a locality token.
       // The downstream location-evidence policy still enforces the configured service area.
       if(blueskySuccess===blueskyQueries.length&&blueskyResults.length===0){
@@ -258,7 +266,7 @@ Deno.serve(async(req)=>{
        for(const query of broadQueries){
         const queryIndex=blueskyQueries.length;
         blueskyQueries.push(query);
-        try{const results=await searchBlueskyCustomerPosts(query);all.push(...results);blueskyResults.push(...results);blueskySuccess++;const queryYield=summarizeProviderQueryYield(results,(item:any)=>classify((item.title+" — "+(item.description||"")+" — "+(item.domain||"")+" — "+(item.date||"")).slice(0,2000),terms,area,item.date,false),isPublicCustomerPostUrl);queryDiagnostics.push({provider:"bluesky_public_search",query_index:queryIndex,query,returned:results.length,...queryYield,status:"success",query_mode:"broad_recall_fallback"});}
+        try{const results=await searchBlueskyCustomerPosts(query);all.push(...results);blueskyResults.push(...results);blueskySuccess++;const queryYield=summarizeProviderQueryYield(results,classifyBuyerYield,isPublicCustomerPostUrl);queryDiagnostics.push({provider:"bluesky_public_search",query_index:queryIndex,query,returned:results.length,...queryYield,status:"success",query_mode:"broad_recall_fallback"});}
         catch(e){blueskyFailure++;const message=String((e as any)?.message||e);queryDiagnostics.push({provider:"bluesky_public_search",query,returned:0,status:"failed",query_mode:"broad_recall_fallback",error:message.slice(0,240)});providerErrors.push("bluesky_public_search: "+message);}
        }
       }
@@ -299,7 +307,7 @@ Deno.serve(async(req)=>{
      bluesky_public_search:all.filter((item:any)=>item.provider==="bluesky_public_search").length,
      tavily_search:all.filter((item:any)=>item.provider==="tavily_search").length,
     },
-    classifyCandidate:(item:any)=>classify((item.title+" — "+(item.description||"")+" — "+(item.domain||"")+" — "+(item.date||"")).slice(0,2000),terms,area,item.date,false),
+    classifyCandidate:classifyBuyerYield,
    });
    const providerYieldStats=(providerKey:string)=>providerYieldBySource[providerKey]||{rawResultCount:0,publicPostCount:0,freshPublicPostCount:0,qualifiedBuyerPostCount:0,localityMatchedQualifiedPostCount:0};
    const searxngYieldStats=providerYieldStats("searxng_self_hosted");
