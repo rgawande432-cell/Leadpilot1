@@ -69,6 +69,7 @@ window.supabase={createClient:()=>({
     duk_customer_collection_promise_exposure:[{business_id:"22222222-2222-4222-8222-222222222222",customer_id:"customer-ci-30",display_name:"CI Customer",promise_count:1,overdue_promises:0,promised_invoice_count:1,open_invoice_count:1,outstanding_balance:105,promised_amount:30,overdue_promised_amount:0,next_promise_date:"2026-12-26"}],
     duk_customer_collection_priority:[{business_id:"22222222-2222-4222-8222-222222222222",customer_id:"customer-ci-30",display_name:"CI Customer",open_invoice_count:1,total_outstanding:105,oldest_open_invoice_age_days:42,overdue_promise_count:0,overdue_promise_amount:0,next_promise_date:"2026-12-26",priority_band:"medium",suggested_next_step:"Share the account statement for customer review"}],
     duk_customer_collection_promise_lateness:[{business_id:"22222222-2222-4222-8222-222222222222",promise_status:"upcoming",lateness_band:"not_overdue",promise_count:1,customer_count:1,promised_exposure:50,outstanding_balance:105}],
+    duk_customer_collection_promise_recovery_queue:[{business_id:"22222222-2222-4222-8222-222222222222",followup_id:"followup-overdue-43",sale_id:"sale-ci-23",customer_id:"customer-ci-30",display_name:"CI Customer",invoice_number:"INV-CI-23",promised_date:"2026-12-20",promised_amount:50,note:"Customer requested a revised date",outstanding_balance:105,days_past_promise:5,recovery_band:"overdue_1_7_days",recoverable_promise_amount:50,suggested_manual_step:"Check whether the customer needs the invoice statement or payment details"}],
     duk_customer_collection_priority_summary:[{business_id:"22222222-2222-4222-8222-222222222222",priority_band:"medium",customer_count:1,open_invoice_count:1,total_outstanding:105,overdue_promise_count:0,overdue_promise_amount:0,oldest_open_invoice_age_days:42}],
     duk_customer_collection_promise_portfolio:[{business_id:"22222222-2222-4222-8222-222222222222",total_promises:1,overdue_promises:0,due_today_promises:0,upcoming_promises:1,settled_promises:0,overdue_promised_amount:0,due_today_promised_amount:0,upcoming_promised_amount:50,settled_promised_amount:0,next_promise_date:"2026-12-26"}],
     duk_customer_collection_followup_status:[{business_id:"22222222-2222-4222-8222-222222222222",followup_id:"followup-ci-35",sale_id:"sale-ci-23",customer_id:"customer-ci-30",display_name:"CI Customer",invoice_number:"INV-CI-23",promised_date:"2026-12-26",promised_amount:50,note:"Customer agreed to pay next week",occurred_at:"2026-12-25T10:00:00Z",outstanding_balance:105,promise_status:"upcoming",days_past_promise:0}]
@@ -950,6 +951,22 @@ test("Android-sized promise lateness breakdown is tenant-scoped and read-only",a
  assert.ok(reads.length>0);
  assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
  assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_customer_collection_promise_lateness")),false);
+ assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+
+test("Android-sized overdue promise recovery queue is tenant-scoped, balance-capped and read-only",async()=>{
+ const page=await signedInPage();
+ await page.waitForFunction(()=>document.querySelector("#promiseRecoveryResults").textContent.includes("CI Customer"));
+ const text=await page.locator("#promiseRecoveryResults").innerText();
+ assert.match(text,/OVERDUE 1 7 DAYS · 5 days overdue · Promise ₹50\.00 · Recoverable exposure ₹50\.00 · Outstanding ₹105\.00/);
+ assert.match(text,/Suggested next step \(manual\): Check whether the customer needs the invoice statement or payment details/);
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_customer_collection_promise_recovery_queue"));
+ assert.ok(reads.length>0);
+ assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_customer_collection_promise_recovery_queue")),false);
  assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
  await page.close();
