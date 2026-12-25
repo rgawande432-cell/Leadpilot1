@@ -877,7 +877,7 @@ async function loadCustomerCollectionWorklist(){
    .select("business_id,customer_id,display_name,promise_count,overdue_promises,promised_invoice_count,open_invoice_count,outstanding_balance,promised_amount,overdue_promised_amount,next_promise_date")
    .eq("business_id",business.id).order("overdue_promised_amount",{ascending:false}).limit(100),
   db.from("duk_customer_collection_priority")
-   .select("business_id,customer_id,display_name,open_invoice_count,total_outstanding,oldest_open_invoice_age_days,overdue_promise_count,overdue_promise_amount,next_promise_date,priority_band")
+   .select("business_id,customer_id,display_name,open_invoice_count,total_outstanding,oldest_open_invoice_age_days,overdue_promise_count,overdue_promise_amount,next_promise_date,priority_band,suggested_next_step")
    .eq("business_id",business.id).order("total_outstanding",{ascending:false}).limit(100),
   db.from("duk_customer_collection_priority_summary")
    .select("business_id,priority_band,customer_count,open_invoice_count,total_outstanding,overdue_promise_count,overdue_promise_amount,oldest_open_invoice_age_days")
@@ -1017,7 +1017,7 @@ function renderCustomerCollectionPrioritySummary(){
   const heading=document.createElement("strong");heading.textContent=String(item.priority_band||"standard").toUpperCase()+" · "+Number(item.customer_count||0)+" customers";
   const detail=document.createElement("p");detail.textContent=Number(item.open_invoice_count||0)+" open invoices · Outstanding ₹"+Number(item.total_outstanding||0).toFixed(2);
   const promise=document.createElement("p");promise.className="small";promise.textContent=Number(item.overdue_promise_count||0)+" overdue promises · ₹"+Number(item.overdue_promise_amount||0).toFixed(2)+" overdue exposure · Oldest invoice "+Number(item.oldest_open_invoice_age_days||0)+" days";
-  card.append(heading,detail,promise);root.append(card);
+  card.append(heading,detail,promise,nextStep);root.append(card);
  }
 }
 function renderCustomerCollectionPriority(){
@@ -1036,6 +1036,9 @@ function renderCustomerCollectionPriority(){
   detail.textContent=Number(item.open_invoice_count||0)+" open invoices · Outstanding ₹"+Number(item.total_outstanding||0).toFixed(2)+" · Oldest invoice "+Number(item.oldest_open_invoice_age_days||0)+" days";
   const promise=document.createElement("p");promise.className="small";
   promise.textContent=Number(item.overdue_promise_count||0)+" overdue promises · ₹"+Number(item.overdue_promise_amount||0).toFixed(2)+" overdue promise exposure · Next promise "+(item.next_promise_date||"—");
+  const nextStep=document.createElement("p");nextStep.className="small";
+  nextStep.textContent="Suggested next step (manual): "+(item.suggested_next_step||"Review account manually");
+
   card.append(heading,detail,promise);root.append(card);
  }
 }
