@@ -5,6 +5,8 @@ import { createBuyerRequestDedupeKey } from "./identity.ts";
 import { hasExplicitBuyerRequestConsent } from "./consent.ts";
 import { hasMeaningfulBuyerCategory } from "./validation.ts";
 import { validateConstructionPurchase } from "./construction.ts";
+import { createBuyerOtpChallenge, buyerOtpCandidateHash, deliverBuyerOtp, type BuyerOtpDeliveryAdapter } from "./otp.ts";
+import { hashBuyerOtpChannel, resolveBuyerOtpChannel, submitBuyerRequestWithVerifiedOtp } from "./otp-flow.ts";
 
 const allowedOrigins = new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"]);
 const isAllowedOrigin = (origin: string | null) => {
@@ -32,6 +34,9 @@ const digest = async (value: string) => {
   return Array.from(new Uint8Array(bytes)).map((x) => x.toString(16).padStart(2, "0")).join("");
 };
 
+// No delivery provider is approved/configured; production OTP issuance remains fail-closed.
+function getBuyerOtpDeliveryAdapter(): BuyerOtpDeliveryAdapter | null { return null; }
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req.headers.get("Origin")) });
   if (req.method !== "POST") return respond(req, 405, { success: false, error: "POST required" });
@@ -46,6 +51,53 @@ Deno.serve(async (req: Request) => {
       return respond(req, 202, { success: true, message: "Request received" });
     }
 
+    const action = clean(payload.action, 24);
+    if (action === "otp_start" || action === "otp_verify") {
+      const phoneForOtp = clean(payload.phone, 24);
+      const emailForOtp = clean(payload.email, 254).toLowerCase();
+      const preferenceForOtp = clean(payload.preferred_contact_method || "no_preference", 24);
+      const selected = resolveBuyerOtpChannel(preferenceForOtp, phoneForOtp, emailForOtp);
+      if (!selected) return respond(req, 400, { success: false, error: "Provide the contact detail required by your preferred response method." });
+      const otpUrl = Deno.env.get("SUPABASE_URL");
+      const otpServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (!otpUrl || !otpServiceKey) return respond(req, 500, { success: false, error: "Buyer request service is not configured." });
+      const otpDb = createClient(otpUrl, otpServiceKey, { auth: { persistSession: false } });
+      const channelHash = await hashBuyerOtpChannel(selected.channel, selected.destination);
+
+      if (action === "otp_start") {
+        const adapter = getBuyerOtpDeliveryAdapter();
+        if (!adapter) return respond(req, 503, { success: false, error: "Contact verification delivery is not configured. Your request has not been submitted." });
+        const signingKey = Deno.env.get("URBANLEADS_BUYER_OTP_SIGNING_KEY") || "";
+        const challengeId = crypto.randomUUID();
+        const challenge = await createBuyerOtpChallenge(challengeId, signingKey);
+        const { error: createError } = await otpDb.rpc("create_urbanleads_buyer_otp_challenge", {
+          p_challenge_id: challengeId, p_channel_kind: selected.channel,
+          p_channel_hash: channelHash, p_code_hash: challenge.codeHash,
+        });
+        if (createError) return respond(req, 429, { success: false, error: "A verification code could not be issued. Please wait and retry." });
+        try {
+          const delivery = await deliverBuyerOtp(adapter, { channel: selected.channel, destination: selected.destination, code: challenge.code });
+          if (delivery.status !== "accepted") return respond(req, 503, { success: false, error: "Contact verification delivery is not configured." });
+        } catch {
+          return respond(req, 502, { success: false, error: "Verification delivery failed. Your request has not been submitted." });
+        }
+        return respond(req, 202, { success: true, challenge_id: challengeId, channel: selected.channel, expires_in_seconds: 600 });
+      }
+
+      const challengeId = clean(payload.otp_challenge_id, 64);
+      const code = clean(payload.otp_code, 6);
+      if (!challengeId || !/^\d{6}$/.test(code)) return respond(req, 400, { success: false, error: "Enter the six-digit verification code." });
+      const signingKey = Deno.env.get("URBANLEADS_BUYER_OTP_SIGNING_KEY") || "";
+      if (signingKey.length < 32) return respond(req, 503, { success: false, error: "Contact verification is not configured." });
+      const candidateHash = await buyerOtpCandidateHash(challengeId, code, signingKey);
+      const { data: verification, error: verifyError } = await otpDb.rpc("verify_urbanleads_buyer_otp_challenge", {
+        p_challenge_id: challengeId, p_channel_hash: channelHash, p_candidate_hash: candidateHash,
+      });
+      if (verifyError) return respond(req, 500, { success: false, error: "Verification could not be checked. Please retry." });
+      if (verification !== "verified") return respond(req, 400, { success: false, error: "The code is invalid, expired, locked or already used." });
+      return respond(req, 200, { success: true, verified: true, challenge_id: challengeId, channel: selected.channel });
+    }
+
     const category = clean(payload.category, 120);
     const vertical = clean(payload.vertical, 40).toLowerCase();
     const quantity = clean(payload.quantity, 40);
@@ -55,8 +107,10 @@ Deno.serve(async (req: Request) => {
     const name = clean(payload.customer_name || payload.name, 100);
     const phone = clean(payload.phone, 24);
     const email = clean(payload.email, 254).toLowerCase();
+    const preferredContactMethod = clean(payload.preferred_contact_method || "no_preference", 24);
     const budget = clean(payload.budget, 120);
     const timeline = clean(payload.timeline, 120);
+    if (!["phone_call", "whatsapp", "email", "no_preference"].includes(preferredContactMethod)) return respond(req, 400, { success: false, error: "Please choose a valid contact preference." });
     if (!hasExplicitBuyerRequestConsent(payload.consent)) return respond(req, 400, { success: false, error: "Please agree to share your request with relevant opted-in businesses." });
     if (vertical === "construction") {
       const constructionCheck = validateConstructionPurchase(category, quantity, unit);
@@ -86,14 +140,27 @@ Deno.serve(async (req: Request) => {
     const dedupeKey = await createBuyerRequestDedupeKey(contactHash, category, location, requirement, day);
     const scoring = scoreBuyerRequest(requirement, budget, timeline);
 
-    const { data, error } = await db.rpc("submit_urbanleads_buyer_request", {
-      p_payload: {
+    const selectedOtpChannel = resolveBuyerOtpChannel(preferredContactMethod, phone, email);
+    const challengeId = clean(payload.otp_challenge_id, 64);
+    const submittedOtpChannel = clean(payload.otp_channel, 10);
+    if (!selectedOtpChannel || !challengeId || submittedOtpChannel !== selectedOtpChannel.channel) {
+      return respond(req, 401, { success: false, error: "Verify the same contact method before submitting your request." });
+    }
+    const channelHash = await hashBuyerOtpChannel(selectedOtpChannel.channel, selectedOtpChannel.destination);
+    const submission = await submitBuyerRequestWithVerifiedOtp(
+      (rpcName, args) => db.rpc(rpcName, args),
+      {
         category, customer_location: location, requirement, customer_name: name,
         phone: phone || null, email: email || null, budget, timeline,
         contact_hash: contactHash, dedupe_key: dedupeKey,
         intent_score: scoring.score, consent_at: new Date().toISOString(),
+        preferred_contact_method: preferredContactMethod, otp_channel: selectedOtpChannel.channel,
       },
-    });
+      challengeId,
+      channelHash,
+    );
+    const data = submission.data;
+    const error = submission.error;
     if (error) {
       console.error("buyer request RPC failed", error.message);
       return respond(req, 500, { success: false, error: "We could not process this request right now. Please try again later." });
