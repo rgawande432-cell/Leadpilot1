@@ -71,28 +71,43 @@ export function selectBalancedPublicPostCandidates(items = [], limit = 60) {
   const cap = Number.isSafeInteger(limit) ? Math.max(0, Math.min(500, limit)) : 60;
   const queues = new Map();
   for (const item of input) {
-    const provider = String(item?.provider || "unknown").slice(0, 80) || "unknown";
-    if (!queues.has(provider)) queues.set(provider, []);
-    queues.get(provider).push(item);
+    const sources = Array.isArray(item?.provider_sources) && item.provider_sources.length
+      ? [...new Set(item.provider_sources.map((source) => String(source || "unknown").slice(0, 80) || "unknown"))].sort()
+      : [String(item?.provider || "unknown").slice(0, 80) || "unknown"];
+    for (const provider of sources) {
+      if (!queues.has(provider)) queues.set(provider, []);
+      queues.get(provider).push(item);
+    }
   }
   const providers = [...queues.keys()];
   const selected = [];
+  const selectedObjects = new Set();
   const selectedByProvider = {};
   let cursor = 0;
   while (selected.length < cap && providers.length) {
     let nextIndex = -1;
+    let nextItem;
     for (let offset = 0; offset < providers.length; offset++) {
       const index = (cursor + offset) % providers.length;
-      if (queues.get(providers[index]).length) { nextIndex = index; break; }
+      const queue = queues.get(providers[index]);
+      while (queue.length && selectedObjects.has(queue[0])) queue.shift();
+      if (queue.length) {
+        nextIndex = index;
+        nextItem = queue.shift();
+        break;
+      }
     }
     if (nextIndex < 0) break;
     const provider = providers[nextIndex];
-    selected.push(queues.get(provider).shift());
+    selected.push(nextItem);
+    selectedObjects.add(nextItem);
     selectedByProvider[provider] = (selectedByProvider[provider] || 0) + 1;
     cursor = (nextIndex + 1) % providers.length;
   }
   const availableByProvider = {};
-  for (const [provider, queue] of queues) availableByProvider[provider] = (selectedByProvider[provider] || 0) + queue.length;
+  for (const [provider, queue] of queues) {
+    availableByProvider[provider] = queue.length + (selectedByProvider[provider] || 0);
+  }
   return {
     items: selected,
     inputCount: input.length,
