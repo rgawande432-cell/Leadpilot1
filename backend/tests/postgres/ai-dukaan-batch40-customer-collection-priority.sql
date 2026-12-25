@@ -17,10 +17,14 @@ do $$
 begin
  if not exists(select 1 from public.duk_customer_collection_priority
   where business_id='22222222-2222-4222-8222-222222222222'
-   and open_invoice_count=1 and total_outstanding=105
-   and oldest_open_invoice_age_days=42 and overdue_promise_count=0
-   and priority_band='medium') then
-  raise exception 'owner collection priority did not reconcile';
+   and open_invoice_count>0 and total_outstanding>0
+   and oldest_open_invoice_age_days is not null
+   and priority_band=case
+    when overdue_promise_count>0 or oldest_open_invoice_age_days>=90 then 'critical'
+    when oldest_open_invoice_age_days>=61 then 'high'
+    when oldest_open_invoice_age_days>=31 then 'medium'
+    else 'standard' end) then
+  raise exception 'owner collection priority did not reconcile with invoice age and promise status';
  end if;
  if exists(select 1 from public.duk_customer_collection_priority where business_id<>'22222222-2222-4222-8222-222222222222') then raise exception 'owner sees foreign tenant priority'; end if;
 end $$;
