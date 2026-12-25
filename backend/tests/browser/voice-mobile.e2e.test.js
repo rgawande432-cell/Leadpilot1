@@ -976,7 +976,7 @@ test("Android-sized overdue promise recovery queue is tenant-scoped, balance-cap
 
 test("Android-sized recovery portfolio summary reconciles and stays tenant-scoped",async()=>{
  const page=await signedInPage();
- await page.waitForFunction(()=>document.querySelector("#promiseRecoverySummaryResults").textContent.includes("CI CUSTOMER"));
+ await page.waitForFunction(()=>document.querySelector("#promiseRecoverySummaryResults").textContent.includes("1 overdue promises"));
  const text=await page.locator("#promiseRecoverySummaryResults").innerText();
  assert.match(text,/1 overdue promises · 1 customers · Recoverable exposure ₹50\.00/);
  assert.match(text,/Maximum lateness 5 days · Oldest promised date 2026-12-20/);
