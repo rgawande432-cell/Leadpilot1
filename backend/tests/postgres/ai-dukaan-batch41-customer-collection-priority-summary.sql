@@ -14,15 +14,33 @@ end $$;
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 do $$
-declare direct_count integer; summary_count integer; direct_outstanding numeric(14,2); summary_outstanding numeric(14,2);
 begin
- select count(*),coalesce(sum(total_outstanding),0) into direct_count,direct_outstanding
-  from public.duk_customer_collection_priority where business_id='22222222-2222-4222-8222-222222222222' and priority_band='medium';
- select customer_count,total_outstanding into summary_count,summary_outstanding
-  from public.duk_customer_collection_priority_summary where business_id='22222222-2222-4222-8222-222222222222' and priority_band='medium';
- if summary_count is distinct from direct_count or summary_outstanding is distinct from direct_outstanding then
-  raise exception 'priority summary does not reconcile with customer priority rows';
+ if not exists(select 1 from public.duk_customer_collection_priority_summary
+  where business_id='22222222-2222-4222-8222-222222222222') then
+  raise exception 'owner priority summary is missing';
  end if;
+ if exists(
+  with expected as (
+   select business_id,priority_band,count(*)::integer as customer_count,
+    coalesce(sum(open_invoice_count),0)::integer as open_invoice_count,
+    coalesce(sum(total_outstanding),0)::numeric(14,2) as total_outstanding,
+    coalesce(sum(overdue_promise_count),0)::integer as overdue_promise_count,
+    coalesce(sum(overdue_promise_amount),0)::numeric(14,2) as overdue_promise_amount,
+    max(oldest_open_invoice_age_days)::integer as oldest_open_invoice_age_days
+   from public.duk_customer_collection_priority
+   where business_id='22222222-2222-4222-8222-222222222222'
+   group by business_id,priority_band
+  )
+  select 1 from expected e full join public.duk_customer_collection_priority_summary s
+   on s.business_id=e.business_id and s.priority_band=e.priority_band
+  where coalesce(e.business_id,s.business_id)='22222222-2222-4222-8222-222222222222'
+   and (e.customer_count is distinct from s.customer_count
+    or e.open_invoice_count is distinct from s.open_invoice_count
+    or e.total_outstanding is distinct from s.total_outstanding
+    or e.overdue_promise_count is distinct from s.overdue_promise_count
+    or e.overdue_promise_amount is distinct from s.overdue_promise_amount
+    or e.oldest_open_invoice_age_days is distinct from s.oldest_open_invoice_age_days)
+ ) then raise exception 'priority summary does not reconcile with customer priority rows'; end if;
  if exists(select 1 from public.duk_customer_collection_priority_summary where business_id<>'22222222-2222-4222-8222-222222222222') then raise exception 'owner sees foreign tenant priority summary'; end if;
 end $$;
 reset role;
