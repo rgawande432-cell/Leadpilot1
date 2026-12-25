@@ -76,18 +76,17 @@ export function selectBalancedPublicPostCandidates(items = [], limit = 60) {
   const selected = [];
   const selectedByProvider = {};
   let cursor = 0;
-  while (selected.length < cap) {
-    let added = false;
-    for (let offset = 0; offset < providers.length && selected.length < cap; offset++) {
-      const provider = providers[(cursor + offset) % providers.length];
-      const queue = queues.get(provider);
-      if (!queue.length) continue;
-      selected.push(queue.shift());
-      selectedByProvider[provider] = (selectedByProvider[provider] || 0) + 1;
-      added = true;
+  while (selected.length < cap && providers.length) {
+    let nextIndex = -1;
+    for (let offset = 0; offset < providers.length; offset++) {
+      const index = (cursor + offset) % providers.length;
+      if (queues.get(providers[index]).length) { nextIndex = index; break; }
     }
-    if (!added) break;
-    cursor = (cursor + 1) % Math.max(1, providers.length);
+    if (nextIndex < 0) break;
+    const provider = providers[nextIndex];
+    selected.push(queues.get(provider).shift());
+    selectedByProvider[provider] = (selectedByProvider[provider] || 0) + 1;
+    cursor = (nextIndex + 1) % providers.length;
   }
   const availableByProvider = {};
   for (const [provider, queue] of queues) availableByProvider[provider] = (selectedByProvider[provider] || 0) + queue.length;
