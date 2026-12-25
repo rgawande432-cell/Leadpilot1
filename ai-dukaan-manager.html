@@ -148,6 +148,7 @@
   <div class="field"><label for="promiseStatusFilter">Promise status</label><select id="promiseStatusFilter"><option value="">All promises</option><option value="overdue">Overdue</option><option value="due_today">Due today</option><option value="upcoming">Upcoming</option><option value="settled">Settled</option></select></div>
   <p id="promiseTrackerStatus" class="status" role="status" aria-live="polite">Promise tracker loads after sign-in.</p>
   <div id="collectionPromiseTracker" class="preview" aria-live="polite">Collection promises load after sign-in.</div>
+  <h4>Promise lateness breakdown</h4><p class="small">Read-only counts and capped promise exposure grouped by current status and lateness band. No automatic contact or payment action.</p><p id="promiseLatenessStatus" class="status" role="status" aria-live="polite">Promise lateness breakdown loads after sign-in.</p><div id="promiseLatenessResults" class="preview" aria-live="polite">Promise lateness breakdown loads after sign-in.</div>
  </section>
  <div id="intelligenceResults" class="preview" aria-live="polite"></div>
 </section>
@@ -204,7 +205,7 @@ let user=null,business=null,products=[],locations=[],suppliers=[],draft=null,rec
 let customerActivityRows=[],customerActivityNames=new Map();
 let customerCollectionRows=[];
 let customerCollectionFollowups=[];
-let customerCollectionPromiseRows=[];
+let customerCollectionPromiseRows=[];let customerPromiseLatenessBands=[];
 let customerCollectionPromisePortfolio=[];
 let customerCollectionPromiseForecast=[];let customerCollectionPromiseExposure=[];let customerCollectionPriority=[];let customerCollectionPrioritySummary=[];
 const status=(id,msg)=>$(id).textContent=msg;
@@ -857,7 +858,7 @@ async function loadCustomerCollectionWorklist(){
  if(!business)return;
  const root=$("customerCollectionWorklist"),statusRoot=$("collectionWorklistStatus");
  root.replaceChildren();statusRoot.textContent="Loading open invoices…";
- const [worklistResult,followupsResult,promiseResult,portfolioResult,forecastResult,exposureResult,priorityResult,prioritySummaryResult]=await Promise.all([
+ const [worklistResult,followupsResult,promiseResult,portfolioResult,forecastResult,exposureResult,priorityResult,prioritySummaryResult,latenessResult]=await Promise.all([
   db.from("duk_customer_collection_worklist")
    .select("customer_id,display_name,sale_id,invoice_number,document_date,invoice_total,payment_count,payments_received,refund_count,refunds_total,net_received,outstanding_balance,age_days,aging_bucket")
    .eq("business_id",business.id).order("age_days",{ascending:false}).limit(500),
@@ -881,7 +882,10 @@ async function loadCustomerCollectionWorklist(){
    .eq("business_id",business.id).order("total_outstanding",{ascending:false}).limit(100),
   db.from("duk_customer_collection_priority_summary")
    .select("business_id,priority_band,customer_count,open_invoice_count,total_outstanding,overdue_promise_count,overdue_promise_amount,oldest_open_invoice_age_days")
-   .eq("business_id",business.id).order("total_outstanding",{ascending:false})
+   .eq("business_id",business.id).order("total_outstanding",{ascending:false}),
+  db.from("duk_customer_collection_promise_lateness")
+   .select("business_id,promise_status,lateness_band,promise_count,customer_count,promised_exposure,outstanding_balance")
+   .eq("business_id",business.id).order("promise_status").order("lateness_band")
  ]);
  if(worklistResult.error){statusRoot.textContent="Collection worklist unavailable: "+worklistResult.error.message;return;}
  if(followupsResult.error){statusRoot.textContent="Collection follow-up history unavailable: "+followupsResult.error.message;return;}
@@ -891,6 +895,7 @@ async function loadCustomerCollectionWorklist(){
  if(exposureResult.error){$("promiseExposureStatus").textContent="Customer promise exposure unavailable: "+exposureResult.error.message;return;}
  if(priorityResult.error){$("collectionPriorityStatus").textContent="Customer collection priority unavailable: "+priorityResult.error.message;return;}
  if(prioritySummaryResult.error){$("collectionPrioritySummaryStatus").textContent="Priority portfolio unavailable: "+prioritySummaryResult.error.message;return;}
+ if(latenessResult.error){$("promiseLatenessStatus").textContent="Promise lateness breakdown unavailable: "+latenessResult.error.message;return;}
  customerCollectionRows=worklistResult.data||[];
  customerCollectionFollowups=followupsResult.data||[];
  customerCollectionPromiseRows=promiseResult.data||[];
@@ -899,6 +904,7 @@ async function loadCustomerCollectionWorklist(){
  customerCollectionPromiseExposure=exposureResult.data||[];
  customerCollectionPriority=priorityResult.data||[];
  customerCollectionPrioritySummary=prioritySummaryResult.data||[];
+ customerPromiseLatenessBands=latenessResult.data||[];
  renderCustomerCollectionWorklist();
  renderCustomerCollectionPromiseTracker();
  renderCustomerCollectionPromisePortfolio();
@@ -906,6 +912,7 @@ async function loadCustomerCollectionWorklist(){
  renderCustomerCollectionPromiseExposure();
  renderCustomerCollectionPriority();
  renderCustomerCollectionPrioritySummary();
+ renderCustomerPromiseLateness();
 }
 function renderCustomerCollectionWorklist(){
  const root=$("customerCollectionWorklist"),statusRoot=$("collectionWorklistStatus");
@@ -1043,6 +1050,20 @@ function renderCustomerCollectionPriority(){
  }
 }
 $("collectionPriorityFilter").onchange=renderCustomerCollectionPriority;
+
+function renderCustomerPromiseLateness(){
+ const root=$("promiseLatenessResults"),statusRoot=$("promiseLatenessStatus");
+ if(!root||!statusRoot)return;
+ root.replaceChildren();
+ if(!customerPromiseLatenessBands.length){statusRoot.textContent="No promise records available for lateness analysis.";root.textContent="No promise lateness data yet.";return;}
+ statusRoot.textContent=customerPromiseLatenessBands.length+" status/lateness buckets · read-only";
+ for(const item of customerPromiseLatenessBands){
+  const row=document.createElement("article");row.className="field";
+  const heading=document.createElement("strong");heading.textContent=String(item.promise_status||"").replaceAll("_"," ").toUpperCase()+" · "+String(item.lateness_band||"").replaceAll("_"," ").toUpperCase();
+  const detail=document.createElement("p");detail.textContent=Number(item.promise_count||0)+" promise(s) · "+Number(item.customer_count||0)+" customer(s) · Promise exposure ₹"+Number(item.promised_exposure||0).toFixed(2)+" · Current outstanding ₹"+Number(item.outstanding_balance||0).toFixed(2);
+  row.append(heading,detail);root.append(row);
+ }
+}
 function renderCustomerCollectionPromiseTracker(){
  const root=$("collectionPromiseTracker"),statusRoot=$("promiseTrackerStatus");
  if(!root||!statusRoot)return;
