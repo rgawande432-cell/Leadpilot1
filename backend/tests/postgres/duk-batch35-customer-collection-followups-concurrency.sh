@@ -10,7 +10,6 @@ select public.duk_record_customer_collection_followup(
  '22222222-2222-4222-8222-222222222222','b2500000-0000-4000-8000-000000000001',
  current_date+14,25,'Concurrent retry test','batch35-concurrent-key-002',true
 ) ->> 'followup_id';
-reset role;
 SQL
  ) &
 done
@@ -27,7 +26,6 @@ foreign="$(psql -q -v ON_ERROR_STOP=1 -At <<'SQL'
 set role authenticated;
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
 select count(*) from public.duk_customer_collection_followups where business_id='22222222-2222-4222-8222-222222222222';
-reset role;
 SQL
 )"
 foreign="$(echo "$foreign" | tail -n 1)"
