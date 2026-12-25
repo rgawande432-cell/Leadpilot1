@@ -103,7 +103,15 @@
   <label class="confirm"><input type="checkbox" id="customerAssignConfirm"><span>I verified this sale and customer identity. Link this sale to the selected customer.</span></label>
   <button class="btn" id="assignSaleCustomer" type="button" disabled>Confirm customer link</button>
   <h4>Consolidated customer statements</h4><div id="customerAccountResults" class="preview" aria-live="polite">Customer statements load after sign-in.</div>\n  <h4>Customer activity timeline</h4>
-  <p class="small">Read-only chronological history of invoices, payments, refunds and customer-link changes for this shop.</p>
+  <p class="small">Filter and export this shop's read-only invoice, payment, refund and customer-link history. Results remain limited to the latest 500 events.</p>
+  <div class="grid">
+   <div class="field"><label for="activityCustomerFilter">Customer</label><select id="activityCustomerFilter"><option value="">All customers</option></select></div>
+   <div class="field"><label for="activityTypeFilter">Activity type</label><select id="activityTypeFilter"><option value="">All activity</option><option value="sale_invoice">Invoices</option><option value="payment_received">Payments received</option><option value="payment_refund">Payment refunds</option><option value="customer_linked">Customer linked</option><option value="customer_unlinked">Customer unlinked</option></select></div>
+   <div class="field"><label for="activityFromDate">From date</label><input id="activityFromDate" type="date"></div>
+   <div class="field"><label for="activityToDate">To date</label><input id="activityToDate" type="date"></div>
+  </div>
+  <div class="grid"><button class="btn alt" id="clearActivityFilters" type="button">Clear filters</button><button class="btn" id="exportCustomerActivity" type="button" disabled>Export filtered CSV</button></div>
+  <p id="customerActivityFilterStatus" class="status" role="status" aria-live="polite">No filters applied.</p>
   <div id="customerActivityResults" class="preview" aria-live="polite">Customer activity loads after sign-in.</div>
  </section>
  <div id="intelligenceResults" class="preview" aria-live="polite"></div>
@@ -158,6 +166,7 @@ const SUPABASE_KEY="sb_publishable_rHbGO86cBuo3tlGmtKl9DA_fRDlJl-N";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
 let user=null,business=null,products=[],locations=[],suppliers=[],draft=null,recognition=null,posting=false,barcodeStream=null,barcodeLoop=false;
+let customerActivityRows=[],customerActivityNames=new Map();
 const status=(id,msg)=>$(id).textContent=msg;
 const show=(id)=>$(id).classList.remove("hidden");
 const hide=(id)=>$(id).classList.add("hidden");
@@ -743,6 +752,52 @@ $("listen").onclick=()=>{
 };
 
 
+function renderCustomerActivity(){
+ const root=$("customerActivityResults");root.replaceChildren();
+ const customerId=$("activityCustomerFilter").value,type=$("activityTypeFilter").value;
+ const fromValue=$("activityFromDate").value,toValue=$("activityToDate").value;
+ const from=fromValue?new Date(fromValue+"T00:00:00").getTime():null;
+ const to=toValue?new Date(toValue+"T23:59:59.999").getTime():null;
+ if(from!==null&&to!==null&&from>to){status("customerActivityFilterStatus","From date must be on or before the to date.");$("exportCustomerActivity").disabled=true;return;}
+ const rows=customerActivityRows.filter(event=>{
+  const time=new Date(event.occurred_at).getTime();
+  return (!customerId||event.customer_id===customerId)&&(!type||event.event_type===type)&&(from===null||time>=from)&&(to===null||time<=to);
+ });
+ const labels={sale_invoice:"Invoice",payment_received:"Payment received",payment_refund:"Payment refund",customer_linked:"Customer linked",customer_unlinked:"Customer unlinked"};
+ if(!rows.length)root.textContent="No activity matches these filters.";
+ for(const event of rows){
+  const row=document.createElement("p");
+  const amount=Number(event.amount||0)>0?" · ₹"+Number(event.amount).toFixed(2):"";
+  row.textContent=(customerActivityNames.get(event.customer_id)||"Customer")+" · "+(labels[event.event_type]||event.event_type)+amount+" · "+new Date(event.occurred_at).toLocaleString()+" · "+(event.details||"");
+  root.append(row);
+ }
+ $("exportCustomerActivity").disabled=rows.length===0;
+ status("customerActivityFilterStatus",rows.length+" of "+customerActivityRows.length+" activity events shown · "+(customerId?"customer filtered · ":"")+(type?"type filtered · ":"")+(fromValue||toValue?"date range filtered":"all dates")+".");
+}
+["activityCustomerFilter","activityTypeFilter","activityFromDate","activityToDate"].forEach(id=>$(id).addEventListener("change",renderCustomerActivity));
+$("clearActivityFilters").addEventListener("click",()=>{
+ $("activityCustomerFilter").value="";$("activityTypeFilter").value="";$("activityFromDate").value="";$("activityToDate").value="";renderCustomerActivity();
+});
+$("exportCustomerActivity").addEventListener("click",()=>{
+ if(!business)return;
+ const customerId=$("activityCustomerFilter").value,type=$("activityTypeFilter").value;
+ const fromValue=$("activityFromDate").value,toValue=$("activityToDate").value;
+ const from=fromValue?new Date(fromValue+"T00:00:00").getTime():null,to=toValue?new Date(toValue+"T23:59:59.999").getTime():null;
+ if(from!==null&&to!==null&&from>to)return;
+ const rows=customerActivityRows.filter(event=>{
+  const time=new Date(event.occurred_at).getTime();
+  return (!customerId||event.customer_id===customerId)&&(!type||event.event_type===type)&&(from===null||time>=from)&&(to===null||time<=to);
+ });
+ if(!rows.length)return;
+ const csvCell=value=>'"'+String(value??"").replace(/"/g,'""')+'"';
+ const header=["Customer","Activity","Occurred at","Amount (INR)","Sale ID","Details"];
+ const labels={sale_invoice:"Invoice",payment_received:"Payment received",payment_refund:"Payment refund",customer_linked:"Customer linked",customer_unlinked:"Customer unlinked"};
+ const csv=[header,...rows.map(event=>[customerActivityNames.get(event.customer_id)||"Customer",labels[event.event_type]||event.event_type,event.occurred_at,Number(event.amount||0).toFixed(2),event.sale_id||"",event.details||""])].map(row=>row.map(csvCell).join(",")).join("\r\n");
+ const blob=new Blob(["\\ufeff",csv],{type:"text/csv;charset=utf-8"});
+ const url=URL.createObjectURL(blob),link=document.createElement("a");
+ link.href=url;link.download="customer-activity-"+new Date().toISOString().slice(0,10)+".csv";
+ document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+});
 async function loadCustomerAccounts(){
  if(!business)return;
  const [customersResult,salesResult,accountsResult,activityResult]=await Promise.all([
@@ -771,18 +826,15 @@ async function loadCustomerAccounts(){
   for(const [label,value] of rows){const line=document.createElement("p");line.textContent=label+": "+value;card.append(line);}
   root.append(card);
  }
- const activityRoot=$("customerActivityResults");activityRoot.replaceChildren();
- const customerNames=new Map(customers.map(customer=>[customer.id,customer.display_name]));
- const activities=activityResult.data||[];
- if(!activities.length)activityRoot.textContent="No customer activity recorded yet.";
- for(const event of activities){
-  const row=document.createElement("p");
-  const label=({sale_invoice:"Invoice",payment_received:"Payment received",payment_refund:"Payment refund",customer_linked:"Customer linked",customer_unlinked:"Customer unlinked"})[event.event_type]||event.event_type;
-  const amount=Number(event.amount||0)>0?" · ₹"+Number(event.amount).toFixed(2):"";
-  row.textContent=(customerNames.get(event.customer_id)||"Customer")+ " · "+label+amount+" · "+new Date(event.occurred_at).toLocaleString()+" · "+(event.details||"");
-  activityRoot.append(row);
- }
- statusRoot.textContent=customers.length+" active customers · "+sales.length+" posted sales available for explicit linking · "+activities.length+" activity events.";
+ customerActivityNames=new Map(customers.map(customer=>[customer.id,customer.display_name]));
+ customerActivityRows=activityResult.data||[];
+ const activityCustomerFilter=$("activityCustomerFilter");
+ const selectedActivityCustomer=activityCustomerFilter.value;
+ activityCustomerFilter.replaceChildren(new Option("All customers",""));
+ for(const customer of customers)activityCustomerFilter.add(new Option(customer.display_name,customer.id));
+ if(selectedActivityCustomer&&customers.some(customer=>customer.id===selectedActivityCustomer))activityCustomerFilter.value=selectedActivityCustomer;
+ renderCustomerActivity();
+ statusRoot.textContent=customers.length+" active customers · "+sales.length+" posted sales available for explicit linking · "+customerActivityRows.length+" activity events.";
 }
 $("createCustomer").onclick=async()=>{
  if(!business||!user)return;
