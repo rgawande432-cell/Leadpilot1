@@ -31,5 +31,6 @@ select count(*) from public.duk_customer_account_activity
 reset role;
 SQL
 )"
+foreign="$(printf '%s\\n' "$foreign" | tail -n 1)"
 if [[ "$foreign" != "0" ]]; then echo "foreign tenant saw $foreign activity rows" >&2; exit 1; fi
 echo "8 concurrent tenant-scoped activity reads returned $expected rows; foreign tenant returned 0."
