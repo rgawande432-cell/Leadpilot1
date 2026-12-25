@@ -120,6 +120,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224390000_ai_dukaan_customer_collection_worklist.sql
       - name: Execute Batch 35 customer collection follow-ups migration on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224400000_ai_dukaan_customer_collection_followups.sql
+      - name: Execute Batch 36 customer collection follow-up status view on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224410000_ai_dukaan_customer_collection_followup_status.sql
       - name: Run Batch 3, 4, 7 and 8 PostgreSQL integration smoke tests
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
@@ -152,6 +154,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch33-customer-receivables-aging.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch34-customer-collection-worklist.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch35-customer-collection-followups.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch36-customer-collection-followup-status.sql
       # Batch 9 security fixtures run only against this disposable CI PostgreSQL service.
       - name: Verify concurrent posting, returns and buyer draft duplicate serialization
         run: |
@@ -183,6 +186,7 @@ jobs:
           bash tests/postgres/duk-batch33-customer-receivables-aging-concurrency.sh
           bash tests/postgres/duk-batch34-customer-collection-worklist-concurrency.sh
           bash tests/postgres/duk-batch35-customer-collection-followups-concurrency.sh
+          bash tests/postgres/duk-batch36-customer-collection-followup-status-concurrency.sh
       - name: Install free Playwright browser test dependency
         run: npm install --no-save playwright@1.56.1
       - name: Install isolated Chromium browser
