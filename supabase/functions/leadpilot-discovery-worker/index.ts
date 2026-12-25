@@ -358,7 +358,7 @@ Deno.serve(async(req)=>{
      // Attribute a deduplicated post to every provider that returned its URL.
      // This avoids silently losing a source's contribution when another provider
      // supplied the richer title/description and became the retained record.
-     const providerKeys=[...new Set((Array.isArray(item.provider_sources)?item.provider_sources:[item.provider||"unknown"]).map((value:any)=>/^[a-z0-9_]{2,64}$/i.test(String(value||""))?String(value):"unknown"))];
+     const providerKeys:string[]=Array.from(new Set<string>((Array.isArray(item.provider_sources)?item.provider_sources:[item.provider||"unknown"]).map((value:any):string=>/^[a-z0-9_]{2,64}$/i.test(String(value||""))?String(value):"unknown")));
      for(const providerKey of providerKeys){
       const providerReasons=qualificationRejectionCountsByProvider[providerKey]||(qualificationRejectionCountsByProvider[providerKey]={});
       providerReasons[reasonCode]=(providerReasons[reasonCode]||0)+1;
