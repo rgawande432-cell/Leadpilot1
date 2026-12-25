@@ -65,6 +65,7 @@ window.supabase={createClient:()=>({
     duk_sale_reconciliation_summary:[{business_id:"22222222-2222-4222-8222-222222222222",sale_count:1,sale_amount:125,payment_count:1,payments_received:25,refund_count:1,refunds_total:5,net_received:20,outstanding_balance:105,customer_credit:0}],
     duk_sale_reconciliation_by_sale:[{business_id:"22222222-2222-4222-8222-222222222222",sale_id:"sale-ci-23",invoice_number:"INV-CI-23",document_date:"2026-12-25",subtotal:125,captured_at:"2026-12-25T10:00:00Z",payment_count:1,payments_received:25,refund_count:1,refunds_total:5,net_received:20,outstanding_balance:105,customer_credit:0}],
     duk_customer_collection_worklist:[{business_id:"22222222-2222-4222-8222-222222222222",customer_id:"customer-ci-30",display_name:"CI Customer",sale_id:"sale-ci-23",invoice_number:"INV-CI-23",document_date:"2026-11-13",invoice_total:125,payment_count:1,payments_received:25,refund_count:1,refunds_total:5,net_received:20,outstanding_balance:105,age_days:42,aging_bucket:"31-60"}],duk_customer_collection_followups:[],
+    duk_customer_collection_promise_portfolio:[{business_id:"22222222-2222-4222-8222-222222222222",total_promises:1,overdue_promises:0,due_today_promises:0,upcoming_promises:1,settled_promises:0,overdue_promised_amount:0,due_today_promised_amount:0,upcoming_promised_amount:50,settled_promised_amount:0,next_promise_date:"2026-12-26"}],
     duk_customer_collection_followup_status:[{business_id:"22222222-2222-4222-8222-222222222222",followup_id:"followup-ci-35",sale_id:"sale-ci-23",customer_id:"customer-ci-30",display_name:"CI Customer",invoice_number:"INV-CI-23",promised_date:"2026-12-26",promised_amount:50,note:"Customer agreed to pay next week",occurred_at:"2026-12-25T10:00:00Z",outstanding_balance:105,promise_status:"upcoming",days_past_promise:0}]
    }[table]||[];if(table==="duk_stock_balances"&&window.__largeBalanceCount)data=Array.from({length:window.__largeBalanceCount},(_,i)=>({product_id:"p-en",location_id:"loc-1",quantity:1,updated_at:"2026-12-24T10:00:00Z"}));const pageData=Array.isArray(data)&&q.rangeBounds?data.slice(q.rangeBounds[0],q.rangeBounds[1]+1):data;return Promise.resolve({data:pageData,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
   };return q;
@@ -865,9 +866,14 @@ test("Android-sized customer account flow requires explicit identity confirmatio
 test("Android-sized collection promise tracker is tenant-scoped, status-filterable and read-only",async()=>{
  const page=await signedInPage();
  await page.waitForFunction(()=>document.querySelector("#collectionPromiseTracker").textContent.includes("Customer agreed to pay next week"));
+ await page.waitForFunction(()=>document.querySelector("#collectionPromisePortfolio").textContent.includes("Upcoming: 1 · ₹50.00"));
  const text=await page.locator("#collectionPromiseTracker").innerText();
  assert.match(text,/CI Customer · INV-CI-23/);
  assert.match(text,/UPCOMING · Promise: 2026-12-26 · ₹50\.00 · Current outstanding: ₹105\.00/);
+ const portfolioReads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_customer_collection_promise_portfolio"));
+ assert.ok(portfolioReads.length>0);
+ assert.ok(portfolioReads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.match(await page.locator("#collectionPromisePortfolio").innerText(),/Overdue: 0 · ₹0.00/);
  const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_customer_collection_followup_status"));
  assert.ok(reads.length>0);
  assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
