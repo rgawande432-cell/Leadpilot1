@@ -1,23 +1,28 @@
 #!/usr/bin/env bash
 set -euo pipefail
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-# Eight parallel owner-scoped reads must agree; foreign tenant must see no rows.
+# Eight concurrent retries share one idempotency key and must persist one event.
 for n in $(seq 1 8); do
- (psql -q -v ON_ERROR_STOP=1 -At <<'SQL' >"$tmp/read-$n"
+ (psql -q -v ON_ERROR_STOP=1 -At <<'SQL' >"$tmp/write-$n"
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
-select count(*)||':'||coalesce(sum(promised_amount),0)::numeric(14,2)
- from public.duk_customer_collection_followups where business_id='22222222-2222-4222-8222-222222222222';
+select public.duk_record_customer_collection_followup(
+ '22222222-2222-4222-8222-222222222222','b2500000-0000-4000-8000-000000000001',
+ current_date+14,25,'Concurrent retry test','batch35-concurrent-key-002',true
+) ->> 'followup_id';
 reset role;
 SQL
  ) &
 done
 wait
-expected="$(tail -n 1 "$tmp/read-1")"
+expected="$(tail -n 1 "$tmp/write-1")"
+[[ -n "$expected" ]] || { echo "concurrent RPC returned no follow-up id" >&2; exit 1; }
 for n in $(seq 2 8); do
- actual="$(tail -n 1 "$tmp/read-$n")"
- [[ "$actual" == "$expected" ]] || { echo "concurrent follow-up read mismatch: $actual != $expected" >&2; exit 1; }
+ actual="$(tail -n 1 "$tmp/write-$n")"
+ [[ "$actual" == "$expected" ]] || { echo "concurrent idempotency mismatch: $actual != $expected" >&2; exit 1; }
 done
+count="$(psql -q -v ON_ERROR_STOP=1 -At -c "select count(*) from public.duk_customer_collection_followups where idempotency_key='batch35-concurrent-key-002'")"
+[[ "$count" == "1" ]] || { echo "expected one idempotent follow-up row, got $count" >&2; exit 1; }
 foreign="$(psql -q -v ON_ERROR_STOP=1 -At <<'SQL'
 set role authenticated;
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
@@ -27,4 +32,4 @@ SQL
 )"
 foreign="$(echo "$foreign" | tail -n 1)"
 [[ "$foreign" == "0" ]] || { echo "foreign tenant follow-up rows: $foreign" >&2; exit 1; }
-echo "8 concurrent tenant-scoped follow-up reads stable ($expected); foreign tenant returned 0 rows."
+echo "8 concurrent owner RPC retries returned $expected and persisted one row; foreign tenant returned 0 rows."
