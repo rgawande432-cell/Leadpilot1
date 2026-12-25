@@ -95,6 +95,14 @@
   <div id="refundResults" class="preview" aria-live="polite">Refund history loads after sign-in.</div>
   <hr><h3>Customer sale reconciliation</h3><p class="small">Complete totals from immutable posted-sale, payment and refund ledgers. This read-only summary is not limited by recent-history display caps.</p><div id="saleReconciliationResults" class="preview" aria-live="polite">Reconciliation loads after sign-in.</div>
   <h4>Per-sale statements</h4><p class="small">Latest 100 posted sales. Each statement includes its own payment, refund, net received, outstanding and customer credit totals.</p><div id="saleStatementResults" class="preview" aria-live="polite">Sale statements load after sign-in.</div>
+  <hr><h3>Customer accounts</h3>
+  <p class="small">Create an explicit customer record and link it to a sale only after owner review. Existing sales stay unassigned until you choose a customer. No automatic name or phone matching.</p>
+  <div class="grid"><div class="field"><label for="customerName">Customer name</label><input id="customerName" maxlength="160" placeholder="Customer / business name"></div><div class="field"><label for="customerPhone">Phone (optional)</label><input id="customerPhone" maxlength="40" placeholder="+91…"></div><div class="field"><label for="customerEmail">Email (optional)</label><input id="customerEmail" type="email" maxlength="254" placeholder="name@example.com"></div></div>
+  <button class="btn alt" id="createCustomer" type="button">Create customer</button><p id="customerStatus" class="status" role="status" aria-live="polite">Customer records load after sign-in.</p>
+  <div class="grid"><div class="field"><label for="customerSale">Posted sale</label><select id="customerSale"><option value="">Choose sale</option></select></div><div class="field"><label for="saleCustomer">Customer</label><select id="saleCustomer"><option value="">Choose customer</option></select></div></div>
+  <label class="confirm"><input type="checkbox" id="customerAssignConfirm"><span>I verified this sale and customer identity. Link this sale to the selected customer.</span></label>
+  <button class="btn" id="assignSaleCustomer" type="button" disabled>Confirm customer link</button>
+  <h4>Consolidated customer statements</h4><div id="customerAccountResults" class="preview" aria-live="polite">Customer statements load after sign-in.</div>
  </section>
  <div id="intelligenceResults" class="preview" aria-live="polite"></div>
 </section>
@@ -729,6 +737,64 @@ $("listen").onclick=()=>{
  recognition.onerror=e=>status("workStatus","Microphone error: "+e.error+". You can type the command instead.");
  recognition.onresult=e=>{$("command").value=e.results[0][0].transcript;status("workStatus","Speech captured. Tap Understand command to review.");};
  recognition.onend=()=>{recognition=null;};recognition.start();
+};
+
+
+async function loadCustomerAccounts(){
+ if(!business)return;
+ const [customersResult,salesResult,accountsResult]=await Promise.all([
+  db.from("duk_customers").select("id,display_name,phone,email").eq("business_id",business.id).eq("is_active",true).order("display_name").limit(300),
+  db.from("duk_sales").select("id,invoice_number,document_date,subtotal,customer_id,stock_transaction_id").eq("business_id",business.id).not("stock_transaction_id","is",null).order("created_at",{ascending:false}).limit(200),
+  db.from("duk_customer_account_statement").select("customer_id,display_name,phone,email,sale_count,invoiced_total,payments_received,refunds_total,net_received,outstanding_balance,customer_credit,latest_sale_date").eq("business_id",business.id).order("display_name").limit(300)
+ ]);
+ const statusRoot=$("customerStatus");
+ const failed=[customersResult,salesResult,accountsResult].find(r=>r.error);
+ if(failed){statusRoot.textContent="Customer accounts unavailable: "+failed.error.message;return;}
+ const customers=customersResult.data||[],sales=salesResult.data||[];
+ const customerSelect=$("saleCustomer"),saleSelect=$("customerSale");
+ customerSelect.replaceChildren(new Option("Choose customer",""));
+ for(const customer of customers)customerSelect.add(new Option(customer.display_name+(customer.phone?" · "+customer.phone:""),customer.id));
+ saleSelect.replaceChildren(new Option("Choose posted sale",""));
+ for(const sale of sales){const label=(sale.invoice_number||("Sale "+sale.id.slice(0,8)))+" · "+sale.document_date+" · ₹"+Number(sale.subtotal||0).toFixed(2)+(sale.customer_id?" · linked":" · unassigned");saleSelect.add(new Option(label,sale.id));}
+ $("assignSaleCustomer").disabled=!saleSelect.value||!customerSelect.value||!$("customerAssignConfirm").checked;
+ const root=$("customerAccountResults");root.replaceChildren();
+ const accounts=accountsResult.data||[];
+ if(!accounts.length)root.textContent="No customer-linked sales yet. Create a customer and explicitly link a posted sale above.";
+ for(const account of accounts){
+  const card=document.createElement("section");card.className="field";
+  const heading=document.createElement("strong");heading.textContent=account.display_name+(account.phone?" · "+account.phone:"");card.append(heading);
+  const rows=[["Sales",account.sale_count],["Invoiced","₹"+Number(account.invoiced_total||0).toFixed(2)],["Payments","₹"+Number(account.payments_received||0).toFixed(2)],["Refunds","₹"+Number(account.refunds_total||0).toFixed(2)],["Net received","₹"+Number(account.net_received||0).toFixed(2)],["Outstanding","₹"+Number(account.outstanding_balance||0).toFixed(2)],["Customer credit","₹"+Number(account.customer_credit||0).toFixed(2)],["Latest sale",account.latest_sale_date||"—"]];
+  for(const [label,value] of rows){const line=document.createElement("p");line.textContent=label+": "+value;card.append(line);}
+  root.append(card);
+ }
+ statusRoot.textContent=customers.length+" active customers · "+sales.length+" posted sales available for explicit linking.";
+}
+$("createCustomer").onclick=async()=>{
+ if(!business||!user)return;
+ const name=$("customerName").value.trim();
+ if(!name){status("customerStatus","Enter a customer name.");return;}
+ $("createCustomer").disabled=true;
+ try{
+  const result=await db.from("duk_customers").insert({business_id:business.id,display_name:name,phone:$("customerPhone").value.trim(),email:$("customerEmail").value.trim(),created_by:user.id}).select("id").single();
+  if(result.error)throw result.error;
+  $("customerName").value="";$("customerPhone").value="";$("customerEmail").value="";
+  await loadCustomerAccounts();status("customerStatus","Customer created. Link a sale only after verifying identity.");
+ }catch(error){status("customerStatus","Customer was not created: "+(error?.message||"Request failed."));}
+ finally{$("createCustomer").disabled=false;}
+};
+$("customerSale").onchange=()=>{$("assignSaleCustomer").disabled=!$("customerSale").value||!$("saleCustomer").value||!$("customerAssignConfirm").checked;};
+$("saleCustomer").onchange=()=>{$("assignSaleCustomer").disabled=!$("customerSale").value||!$("saleCustomer").value||!$("customerAssignConfirm").checked;};
+$("customerAssignConfirm").onchange=()=>{$("assignSaleCustomer").disabled=!$("customerSale").value||!$("saleCustomer").value||!$("customerAssignConfirm").checked;};
+$("assignSaleCustomer").onclick=async()=>{
+ if(!$("customerAssignConfirm").checked||!$("customerSale").value||!$("saleCustomer").value||!business)return;
+ $("assignSaleCustomer").disabled=true;status("customerStatus","Verifying and linking customer to sale…");
+ try{
+  const result=await db.rpc("duk_assign_sale_customer",{p_business_id:business.id,p_sale_id:$("customerSale").value,p_customer_id:$("saleCustomer").value,p_idempotency_key:crypto.randomUUID(),p_owner_confirmed:true});
+  if(result.error)throw result.error;
+  if(!result.data?.success)throw new Error("Customer link was not confirmed.");
+  $("customerAssignConfirm").checked=false;$("customerSale").value="";$("saleCustomer").value="";
+  await loadCustomerAccounts();status("customerStatus","Customer link saved with an immutable audit event.");
+ }catch(error){status("customerStatus","Customer link failed: "+(error?.message||"Request failed."));$("assignSaleCustomer").disabled=false;}
 };
 
 function stopBarcodeCamera(){
