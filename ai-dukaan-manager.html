@@ -789,7 +789,7 @@ $("exportCustomerActivity").addEventListener("click",()=>{
   return (!customerId||event.customer_id===customerId)&&(!type||event.event_type===type)&&(from===null||time>=from)&&(to===null||time<=to);
  });
  if(!rows.length)return;
- const csvCell=value=>{let text=String(value??"");if(/^[=+@\\-\\t\\r]/.test(text))text="\'"+text;return '"' + text.replace(/"/g,'""') + '"';};
+ const csvCell=value=>{let text=String(value??"");if(["=","+","-","@","\\t","\\r"].includes(text[0]))text="'"+text;return '"' + text.replace(/"/g,'""') + '"';};
  const header=["Customer","Activity","Occurred at","Amount (INR)","Sale ID","Details"];
  const labels={sale_invoice:"Invoice",payment_received:"Payment received",payment_refund:"Payment refund",customer_linked:"Customer linked",customer_unlinked:"Customer unlinked"};
  const csv=[header,...rows.map(event=>[customerActivityNames.get(event.customer_id)||"Customer",labels[event.event_type]||event.event_type,event.occurred_at,Number(event.amount||0).toFixed(2),event.sale_id||"",event.details||""])].map(row=>row.map(csvCell).join(",")).join("\r\n");
