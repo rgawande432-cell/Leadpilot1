@@ -748,7 +748,8 @@ async function loadCustomerAccounts(){
  const [customersResult,salesResult,accountsResult,activityResult]=await Promise.all([
   db.from("duk_customers").select("id,display_name,phone,email").eq("business_id",business.id).eq("is_active",true).order("display_name").limit(300),
   db.from("duk_sales").select("id,invoice_number,document_date,subtotal,customer_id,stock_transaction_id").eq("business_id",business.id).not("stock_transaction_id","is",null).order("created_at",{ascending:false}).limit(200),
-  db.from("duk_customer_account_statement").select("customer_id,display_name,phone,email,sale_count,invoiced_total,payments_received,refunds_total,net_received,outstanding_balance,customer_credit,latest_sale_date").eq("business_id",business.id).order("display_name").limit(300)
+  db.from("duk_customer_account_statement").select("customer_id,display_name,phone,email,sale_count,invoiced_total,payments_received,refunds_total,net_received,outstanding_balance,customer_credit,latest_sale_date").eq("business_id",business.id).order("display_name").limit(300),
+  db.from("duk_customer_account_activity").select("customer_id,event_type,event_id,occurred_at,sale_id,amount,details").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(500)
  ]);
  const statusRoot=$("customerStatus");
  const failed=[customersResult,salesResult,accountsResult,activityResult].find(r=>r.error);
