@@ -336,8 +336,7 @@ test("invoice OCR on Android-sized screen requires owner review and never posts 
  const page=await signedInPage();
  await page.route("https://cdn.jsdelivr.net/npm/tesseract.js@6/dist/tesseract.esm.min.js",route=>route.fulfill({
   status:200,contentType:"application/javascript",
-  body:'export async function createWorker(){return {recognize:async()=>({data:{text:"Invoice No: INV-1\
-Rice 2 kg @ 50"}}),terminate:async()=>{}};}'
+  body:'export async function createWorker(){return {recognize:async()=>({data:{text:"Invoice No: INV-1\\nRice 2 kg @ 50"}}),terminate:async()=>{}};}'
  }));
  await page.locator("#invoiceImage").setInputFiles({name:"invoice.jpg",mimeType:"image/jpeg",buffer:Buffer.from("test-image")});
  await page.locator("#runOcr").click();
@@ -503,10 +502,7 @@ test("Android-sized shop onboarding creates a location only after owner approval
 
 test("Android-sized CSV import previews duplicates and requires owner approval before one tenant-scoped insert",async()=>{
  const page=await signedInPage();
- const csv="name,base_unit,sku,selling_price,cost_price,reorder_level
-Premium Rice,kg,PR-1,55,40,5
-Rice,kg,R-1,50,35,4
-Duplicate Premium,kg,pr-1,60,45,6";
+ const csv="name,base_unit,sku,selling_price,cost_price,reorder_level\nPremium Rice,kg,PR-1,55,40,5\nRice,kg,R-1,50,35,4\nDuplicate Premium,kg,pr-1,60,45,6";
  await page.locator("#catalogueCsv").setInputFiles({name:"catalogue.csv",mimeType:"text/csv",buffer:Buffer.from(csv)});
  await page.locator("#previewCatalogue").click();
  await page.waitForFunction(()=>document.querySelector("#cataloguePreview").textContent.includes("Valid new products"));
@@ -548,8 +544,7 @@ test("Android-sized multi-location transfer stays unposted until the final atomi
 test("concurrent duplicate-SKU import rejection is surfaced without overwriting existing catalogue rows",async()=>{
  const page=await signedInPage();
  await page.addInitScript(()=>{});
- await page.locator("#catalogueCsv").setInputFiles({name:"one.csv",mimeType:"text/csv",buffer:Buffer.from("name,base_unit,sku
-New Product,kg,NEW-1")});
+ await page.locator("#catalogueCsv").setInputFiles({name:"one.csv",mimeType:"text/csv",buffer:Buffer.from("name,base_unit,sku\nNew Product,kg,NEW-1")});
  await page.locator("#previewCatalogue").click();
  await page.locator("#catalogueOwnerConfirm").check();
  await page.evaluate(()=>window.__insertErrors={duk_products:"duplicate key value violates unique constraint"});
