@@ -62,6 +62,12 @@ Deno.serve(async (req: Request) => {
       const otpServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
       if (!otpUrl || !otpServiceKey) return respond(req, 500, { success: false, error: "Buyer request service is not configured." });
       const otpDb = createClient(otpUrl, otpServiceKey, { auth: { persistSession: false } });
+      if (selected.channel === "phone" && (selected.destination.length < 7 || selected.destination.length > 15)) {
+        return respond(req, 400, { success: false, error: "Enter a valid phone number before verification." });
+      }
+      if (selected.channel === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(selected.destination)) {
+        return respond(req, 400, { success: false, error: "Enter a valid email address before verification." });
+      }
       const channelHash = await hashBuyerOtpChannel(selected.channel, selected.destination);
 
       if (action === "otp_start") {
@@ -85,7 +91,7 @@ Deno.serve(async (req: Request) => {
       }
 
       const challengeId = clean(payload.otp_challenge_id, 64);
-      const code = clean(payload.otp_code, 6);
+      const code = String(payload.otp_code ?? "").trim();
       if (!challengeId || !/^\d{6}$/.test(code)) return respond(req, 400, { success: false, error: "Enter the six-digit verification code." });
       const signingKey = Deno.env.get("URBANLEADS_BUYER_OTP_SIGNING_KEY") || "";
       if (signingKey.length < 32) return respond(req, 503, { success: false, error: "Contact verification is not configured." });
@@ -148,7 +154,7 @@ Deno.serve(async (req: Request) => {
     }
     const channelHash = await hashBuyerOtpChannel(selectedOtpChannel.channel, selectedOtpChannel.destination);
     const submission = await submitBuyerRequestWithVerifiedOtp(
-      (rpcName, args) => db.rpc(rpcName, args),
+      async (rpcName, args) => await db.rpc(rpcName, args),
       {
         category, customer_location: location, requirement, customer_name: name,
         phone: phone || null, email: email || null, budget, timeline,
@@ -159,8 +165,8 @@ Deno.serve(async (req: Request) => {
       challengeId,
       channelHash,
     );
-    const data = submission.data;
-    const error = submission.error;
+    const data = submission.data as any;
+    const error = submission.error as { message?: string } | null;
     if (error) {
       console.error("buyer request RPC failed", error.message);
       return respond(req, 500, { success: false, error: "We could not process this request right now. Please try again later." });
