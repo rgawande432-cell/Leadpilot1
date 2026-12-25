@@ -128,6 +128,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224430000_ai_dukaan_customer_collection_promise_forecast.sql
       - name: Execute Batch 39 customer promise exposure migration on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224440000_ai_dukaan_customer_collection_promise_exposure.sql
+      - name: Execute Batch 40 customer collection priority migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224450000_ai_dukaan_customer_collection_priority.sql
       - name: Run Batch 3, 4, 7 and 8 PostgreSQL integration smoke tests
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
@@ -164,6 +166,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch37-customer-collection-promise-portfolio.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch38-customer-collection-promise-forecast.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch39-customer-collection-promise-exposure.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch40-customer-collection-priority.sql
       # Batch 9 security fixtures run only against this disposable CI PostgreSQL service.
       - name: Verify concurrent posting, returns and buyer draft duplicate serialization
         run: |
@@ -199,6 +202,7 @@ jobs:
           bash tests/postgres/duk-batch37-customer-collection-promise-portfolio-concurrency.sh
           bash tests/postgres/duk-batch38-customer-collection-promise-forecast-concurrency.sh
           bash tests/postgres/duk-batch39-customer-collection-promise-exposure-concurrency.sh
+          bash tests/postgres/duk-batch40-customer-collection-priority-concurrency.sh
       - name: Install free Playwright browser test dependency
         run: npm install --no-save playwright@1.56.1
       - name: Install isolated Chromium browser
