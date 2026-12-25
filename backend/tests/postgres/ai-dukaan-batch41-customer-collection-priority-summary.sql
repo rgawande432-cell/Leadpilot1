@@ -14,27 +14,20 @@ end $$;
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 do $$
+declare direct_customers integer; summary_customers integer; direct_outstanding numeric(14,2); summary_outstanding numeric(14,2);
 begin
- if not exists(select 1 from public.duk_customer_collection_priority_summary
-  where business_id='22222222-2222-4222-8222-222222222222') then
-  raise exception 'owner priority summary is missing';
+ select count(*)::integer,coalesce(sum(total_outstanding),0)::numeric(14,2)
+  into direct_customers,direct_outstanding
+  from public.duk_customer_collection_priority
+  where business_id='22222222-2222-4222-8222-222222222222';
+ select coalesce(sum(customer_count),0)::integer,coalesce(sum(total_outstanding),0)::numeric(14,2)
+  into summary_customers,summary_outstanding
+  from public.duk_customer_collection_priority_summary
+  where business_id='22222222-2222-4222-8222-222222222222';
+ if direct_customers=0 or direct_customers is distinct from summary_customers
+  or direct_outstanding is distinct from summary_outstanding then
+  raise exception 'priority summary does not reconcile with customer priority rows';
  end if;
- declare direct_customers integer; summary_customers integer; direct_outstanding numeric(14,2); summary_outstanding numeric(14,2);
- begin
-  select count(*)::integer,coalesce(sum(total_outstanding),0)::numeric(14,2)
-   into direct_customers,direct_outstanding
-   from public.duk_customer_collection_priority
-   where business_id='22222222-2222-4222-8222-222222222222';
-  select coalesce(sum(customer_count),0)::integer,coalesce(sum(total_outstanding),0)::numeric(14,2)
-   into summary_customers,summary_outstanding
-   from public.duk_customer_collection_priority_summary
-   where business_id='22222222-2222-4222-8222-222222222222';
-  if direct_customers is distinct from summary_customers
-    or direct_outstanding is distinct from summary_outstanding then
-   raise exception 'priority summary does not reconcile with customer priority rows';
-  end if;
- end;
-
  if exists(select 1 from public.duk_customer_collection_priority_summary where business_id<>'22222222-2222-4222-8222-222222222222') then raise exception 'owner sees foreign tenant priority summary'; end if;
 end $$;
 reset role;
