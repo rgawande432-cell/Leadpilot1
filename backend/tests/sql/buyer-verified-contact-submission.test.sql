@@ -4,8 +4,8 @@ DECLARE
   v_business uuid;
   v_request uuid;
   v_lead uuid;
-  v_channel_hash text := repeat('a',64);
-  v_code_hash text := repeat('b',64);
+  v_channel_hash text := encode(digest(gen_random_uuid()::text,'sha256'),'hex');
+  v_code_hash text := encode(digest(gen_random_uuid()::text,'sha256'),'hex');
   v_status text;
   v_result jsonb;
   v_dedupe text := repeat('c',64);
