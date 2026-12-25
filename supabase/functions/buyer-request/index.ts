@@ -140,12 +140,6 @@ Deno.serve(async (req: Request) => {
     if (!supabaseUrl || !serviceKey) return respond(req, 500, { success: false, error: "Buyer request service is not configured." });
     const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
 
-    const contact = phoneDigits || email;
-    const contactHash = await digest(contact);
-    const day = new Date().toISOString().slice(0, 10);
-    const dedupeKey = await createBuyerRequestDedupeKey(contactHash, category, location, requirement, day);
-    const scoring = scoreBuyerRequest(requirement, budget, timeline);
-
     const selectedOtpChannel = resolveBuyerOtpChannel(preferredContactMethod, phone, email);
     const challengeId = clean(payload.otp_challenge_id, 64);
     const submittedOtpChannel = clean(payload.otp_channel, 10);
@@ -153,11 +147,18 @@ Deno.serve(async (req: Request) => {
       return respond(req, 401, { success: false, error: "Verify the same contact method before submitting your request." });
     }
     const channelHash = await hashBuyerOtpChannel(selectedOtpChannel.channel, selectedOtpChannel.destination);
+    // Hash and share only the exact contact channel the buyer has verified.
+    const verifiedPhone = selectedOtpChannel.channel === "phone" ? phone : null;
+    const verifiedEmail = selectedOtpChannel.channel === "email" ? email : null;
+    const contactHash = await digest(selectedOtpChannel.destination);
+    const day = new Date().toISOString().slice(0, 10);
+    const dedupeKey = await createBuyerRequestDedupeKey(contactHash, category, location, requirement, day);
+    const scoring = scoreBuyerRequest(requirement, budget, timeline);
     const submission = await submitBuyerRequestWithVerifiedOtp(
       async (rpcName, args) => await db.rpc(rpcName, args),
       {
         category, customer_location: location, requirement, customer_name: name,
-        phone: phone || null, email: email || null, budget, timeline,
+        phone: verifiedPhone, email: verifiedEmail, budget, timeline,
         contact_hash: contactHash, dedupe_key: dedupeKey,
         intent_score: scoring.score, consent_at: new Date().toISOString(),
         preferred_contact_method: preferredContactMethod, otp_channel: selectedOtpChannel.channel,
