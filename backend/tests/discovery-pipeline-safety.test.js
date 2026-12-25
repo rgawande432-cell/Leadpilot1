@@ -32,14 +32,18 @@ test("direct enquiry intake validates a real contact channel and bounded message
   assert.match(intake, /leadpilot_check_intake_rate/);
 });
 
-test("universal buyer-request endpoint enforces consent before RPC and timestamps server-side", () => {
+test("universal buyer-request endpoint enforces consent and verified OTP before the atomic submit RPC", () => {
   const endpoint = readFileSync(new URL("../../supabase/functions/buyer-request/index.ts", import.meta.url), "utf8");
+  const flow = readFileSync(new URL("../../supabase/functions/buyer-request/otp-flow.ts", import.meta.url), "utf8");
   const consentGuard = endpoint.indexOf("if (!hasExplicitBuyerRequestConsent(payload.consent))");
-  const rpcCall = endpoint.indexOf('db.rpc("submit_urbanleads_buyer_request"');
-  assert.ok(consentGuard >= 0 && rpcCall > consentGuard);
+  const verifiedSubmit = endpoint.indexOf("submitBuyerRequestWithVerifiedOtp(");
+  assert.ok(consentGuard >= 0 && verifiedSubmit > consentGuard);
   assert.match(endpoint, /hasExplicitBuyerRequestConsent\(payload\.consent\)/);
   assert.match(endpoint, /consent_at: new Date\(\)\.toISOString\(\)/);
   assert.match(endpoint, /payload\.consent/);
+  assert.match(endpoint, /otp_challenge_id/);
+  assert.match(flow, /submit_urbanleads_buyer_request_verified/);
+  assert.match(flow, /Verified buyer contact proof is required/);
 });
 
 test("buyer-request consent helper accepts only explicit boolean true", () => {
