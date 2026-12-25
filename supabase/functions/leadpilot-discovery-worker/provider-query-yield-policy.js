@@ -1,4 +1,3 @@
-// @ts-check
 const safeCount = (value) => Number.isSafeInteger(value) && value >= 0 ? value : 0;
 
 function providerKeys(item) {
@@ -14,9 +13,9 @@ function providerKeys(item) {
  * @param {{items?: any[], rawResultCounts?: Record<string, number>, classifyCandidate?: (item: any) => any}} [input]
  * @returns {Record<string, {rawResultCount: number, publicPostCount: number, freshPublicPostCount: number, qualifiedBuyerPostCount: number, localityMatchedQualifiedPostCount: number}>}
  */
-export function summarizeProviderCandidateYield({ items = [], rawResultCounts = {}, classifyCandidate = () => ({}) } = {}) {
+export function summarizeProviderCandidateYield({ items = /** @type {any[]} */ ([]), rawResultCounts = /** @type {Record<string, number>} */ ({}), classifyCandidate = (item) => ({}) } = {}) {
   /** @type {Record<string, {rawResultCount: number, publicPostCount: number, freshPublicPostCount: number, qualifiedBuyerPostCount: number, localityMatchedQualifiedPostCount: number}>} */
-  const providers = {};
+  const providers = /** @type {Record<string, {rawResultCount: number, publicPostCount: number, freshPublicPostCount: number, qualifiedBuyerPostCount: number, localityMatchedQualifiedPostCount: number}>} */ ({});
   for (const item of Array.isArray(items) ? items : []) {
     let classification = {};
     try { classification = classifyCandidate(item) || {}; } catch {}
@@ -55,7 +54,7 @@ export function summarizeProviderCandidateYield({ items = [], rawResultCounts = 
  * @param {(item: any) => any} [classifyCandidate]
  * @param {(url: string) => boolean} [isApprovedPostUrl]
  */
-export function summarizeProviderQueryYield(results = [], classifyCandidate = () => ({}), isApprovedPostUrl = () => false) {
+export function summarizeProviderQueryYield(results = /** @type {any[]} */ ([]), classifyCandidate = (item) => ({}), isApprovedPostUrl = (url) => false) {
   const input = Array.isArray(results) ? results : [];
   let approvedPublicPosts = 0;
   let freshPublicPosts = 0;
