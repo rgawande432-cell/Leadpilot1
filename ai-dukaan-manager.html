@@ -671,6 +671,7 @@ async function loadWorkspace(){
  loadStockIntelligence();
  loadProcurement();
  loadShopTwin();
+ loadCustomerAccounts();
 }
 function escapeHtml(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function signIn(signup=false){
