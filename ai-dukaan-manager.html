@@ -102,7 +102,8 @@
   <div class="grid"><div class="field"><label for="customerSale">Posted sale</label><select id="customerSale"><option value="">Choose sale</option></select></div><div class="field"><label for="saleCustomer">Customer</label><select id="saleCustomer"><option value="">Choose customer</option></select></div></div>
   <label class="confirm"><input type="checkbox" id="customerAssignConfirm"><span>I verified this sale and customer identity. Link this sale to the selected customer.</span></label>
   <button class="btn" id="assignSaleCustomer" type="button" disabled>Confirm customer link</button>
-  <h4>Consolidated customer statements</h4><div id="customerAccountResults" class="preview" aria-live="polite">Customer statements load after sign-in.</div>\n  <h4>Customer activity timeline</h4>
+  <h4>Consolidated customer statements</h4><div id="customerAccountResults" class="preview" aria-live="polite">Customer statements load after sign-in.</div>
+  <h4>Customer activity timeline</h4>
   <p class="small">Filter and export this shop's read-only invoice, payment, refund and customer-link history. Results remain limited to the latest 500 events.</p>
   <div class="grid">
    <div class="field"><label for="activityCustomerFilter">Customer</label><select id="activityCustomerFilter"><option value="">All customers</option></select></div>
@@ -181,7 +182,8 @@ const $=id=>document.getElementById(id);
 let user=null,business=null,products=[],locations=[],suppliers=[],draft=null,recognition=null,posting=false,barcodeStream=null,barcodeLoop=false;
 let customerActivityRows=[],customerActivityNames=new Map();
 let customerCollectionRows=[];
-let customerCollectionFollowups=[];\nlet customerCollectionPromiseRows=[];
+let customerCollectionFollowups=[];
+let customerCollectionPromiseRows=[];
 const status=(id,msg)=>$(id).textContent=msg;
 const show=(id)=>$(id).classList.remove("hidden");
 const hide=(id)=>$(id).classList.add("hidden");
@@ -904,7 +906,8 @@ function renderCustomerCollectionWorklist(){
   controls.append(date,amount,note);card.append(controls,confirmLabel,save);root.append(card);
  }
 }
-$("collectionAgingFilter").onchange=renderCustomerCollectionWorklist;\nfunction renderCustomerCollectionPromiseTracker(){
+$("collectionAgingFilter").onchange=renderCustomerCollectionWorklist;
+function renderCustomerCollectionPromiseTracker(){
  const root=$("collectionPromiseTracker"),statusRoot=$("promiseTrackerStatus");
  if(!root||!statusRoot)return;
  root.replaceChildren();
