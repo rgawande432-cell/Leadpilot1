@@ -1,6 +1,9 @@
 DO $$
 DECLARE
   v_challenge uuid := gen_random_uuid();
+  v_business uuid;
+  v_request uuid;
+  v_lead uuid;
   v_channel_hash text := repeat('a',64);
   v_code_hash text := repeat('b',64);
   v_status text;
@@ -13,6 +16,10 @@ DECLARE
     'intent_score',80,'consent_at',now(),'preferred_contact_method','whatsapp','otp_channel','phone'
   );
 BEGIN
+  INSERT INTO public.businesses(name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
+  VALUES ('OTP Test Cement Supplier','Cement supplier','Cement','Cement bags supply','Baner, Pune',ARRAY['cement bags'],true,true)
+  RETURNING id INTO v_business;
+
   BEGIN
     PERFORM public.submit_urbanleads_buyer_request_verified(v_payload,NULL,v_channel_hash);
     RAISE EXCEPTION 'Expected missing proof to be rejected';
@@ -29,9 +36,14 @@ BEGIN
   IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
     RAISE EXCEPTION 'Verified buyer request was not accepted: %',v_result;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.urbanleads_buyer_requests
-    WHERE dedupe_key = v_dedupe AND preferred_contact_method = 'whatsapp') THEN
-    RAISE EXCEPTION 'Explicit preferred contact method was not persisted';
+  SELECT id INTO v_request FROM public.urbanleads_buyer_requests
+   WHERE dedupe_key = v_dedupe AND preferred_contact_method = 'whatsapp';
+  IF v_request IS NULL THEN RAISE EXCEPTION 'Explicit preferred contact method was not persisted'; END IF;
+  SELECT lead_id INTO v_lead FROM public.urbanleads_buyer_request_matches
+   WHERE request_id = v_request AND business_id = v_business;
+  IF v_lead IS NULL THEN RAISE EXCEPTION 'Verified request did not match the opted-in fixture supplier'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.leads WHERE id = v_lead AND preferred_contact_method = 'whatsapp') THEN
+    RAISE EXCEPTION 'Buyer contact preference did not propagate into the CRM lead';
   END IF;
 
   BEGIN
@@ -48,4 +60,13 @@ BEGIN
      OR has_function_privilege('authenticated','public.submit_urbanleads_buyer_request(jsonb)','EXECUTE') THEN
     RAISE EXCEPTION 'Browser roles must not execute the raw buyer request RPC';
   END IF;
+
+  DELETE FROM public.leadpilot_notifications WHERE lead_id = v_lead;
+  DELETE FROM public.leadpilot_followups WHERE lead_id = v_lead;
+  DELETE FROM public.leads WHERE id = v_lead;
+  DELETE FROM public.urbanleads_buyer_request_matches WHERE request_id = v_request;
+  DELETE FROM public.urbanleads_buyer_requests WHERE id = v_request;
+  DELETE FROM public.urbanleads_buyer_request_attempts WHERE dedupe_key = v_dedupe;
+  DELETE FROM public.urbanleads_buyer_otp_challenges WHERE id = v_challenge;
+  DELETE FROM public.businesses WHERE id = v_business;
 END $$;
