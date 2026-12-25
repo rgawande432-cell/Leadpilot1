@@ -861,7 +861,8 @@ test("Android-sized customer account flow requires explicit identity confirmatio
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
  await page.close();
 });
-\ntest("Android-sized collection promise tracker is tenant-scoped, status-filterable and read-only",async()=>{
+
+test("Android-sized collection promise tracker is tenant-scoped, status-filterable and read-only",async()=>{
  const page=await signedInPage();
  await page.waitForFunction(()=>document.querySelector("#collectionPromiseTracker").textContent.includes("Customer agreed to pay next week"));
  const text=await page.locator("#collectionPromiseTracker").innerText();
