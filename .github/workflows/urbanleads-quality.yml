@@ -70,13 +70,21 @@ jobs:
         with:
           deno-version: v2.x
       - name: Run buyer-intent scoring regression tests
-        run: deno test supabase/functions/submit-lead/buyer-intent-scoring.test.ts supabase/functions/buyer-request/scoring.test.ts supabase/functions/buyer-request/validation.test.ts supabase/functions/buyer-request/identity.test.ts supabase/functions/buyer-request/consent.test.ts supabase/functions/leadpilot-discovery-worker/classifier.test.ts supabase/functions/leadpilot-discovery-worker/qualification-diagnostics.test.js supabase/functions/leadpilot-discovery-worker/query-builder.test.ts supabase/functions/leadpilot-discovery-worker/lead-priority-score.test.ts
+        run: deno test supabase/functions/submit-lead/buyer-intent-scoring.test.ts supabase/functions/buyer-request/scoring.test.ts supabase/functions/buyer-request/validation.test.ts supabase/functions/buyer-request/identity.test.ts supabase/functions/buyer-request/consent.test.ts supabase/functions/buyer-request/construction.test.ts supabase/functions/buyer-request/otp.test.ts supabase/functions/buyer-request/otp-flow.test.ts supabase/functions/leadpilot-discovery-worker/classifier.test.ts supabase/functions/leadpilot-discovery-worker/qualification-diagnostics.test.js supabase/functions/leadpilot-discovery-worker/query-builder.test.ts supabase/functions/leadpilot-discovery-worker/lead-priority-score.test.ts
       - name: Run discovery worker operational policy tests
         run: node --test supabase/functions/leadpilot-discovery-worker/discovery-run-observability-policy.test.js
+      - name: Run source publication date diagnostics tests
+        run: deno test supabase/functions/leadpilot-discovery-worker/source-date-diagnostics.test.js
+      - name: Run public-post dedupe and provider-balanced selection tests
+        run: deno test supabase/functions/leadpilot-discovery-worker/candidate-dedupe-policy.test.js
+      - name: Run privacy-safe worker failure summary tests
+        run: node --test supabase/functions/leadpilot-discovery-worker/safe-failure-summary-policy.test.js
       - name: Run B2C discovery eligibility tests
         run: node --test supabase/functions/leadpilot-discovery-worker/discovery-b2c-eligibility-policy.test.js
       - name: Run provider diagnostics privacy tests
         run: node --test supabase/functions/leadpilot-discovery-worker/provider-diagnostics-policy.test.js
+      - name: Run provider and query buyer-post yield tests
+        run: node --test supabase/functions/leadpilot-discovery-worker/provider-query-yield-policy.test.js
       - name: Run provider health cooldown regression tests
         run: node --test supabase/functions/leadpilot-discovery-worker/source-health-policy.test.js
       - name: Run opportunity radar locality evidence tests
@@ -220,6 +228,30 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261218191000_buyer_request_residential_alias_precision.sql
+      - name: Apply construction supplier material and service-area matching migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261222110000_construction_supplier_service_area_matching.sql
+      - name: Apply buyer OTP challenge migration in isolated PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261222150000_buyer_otp_challenges.sql
+      - name: Test buyer OTP atomic attempts, channel binding and one-time consume
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/buyer-otp-challenges.test.sql
+      - name: Apply verified buyer submission and contact preference migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261225091500_buyer_verified_contact_submission.sql
+      - name: Test verified-only buyer submission and CRM contact preference
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/buyer-verified-contact-submission.test.sql
+      - name: Test construction supplier opt-in matching, retry cap and notifications
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -f backend/tests/sql/construction-buyer-matching.test.sql
       - name: Verify public table privileges and future defaults
         env:
           PGPASSWORD: postgres

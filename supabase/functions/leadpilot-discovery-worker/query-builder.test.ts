@@ -420,3 +420,50 @@ Deno.test("Bluesky construction recall uses household construction intent, not g
     throw new Error("Construction Bluesky query exceeded provider length cap");
   }
 });
+
+Deno.test("construction public discovery targets buyer material purchase needs, not supplier sourcing", () => {
+  const queries = buildPublicPostQueries("construction materials", "Baner, Pune, Maharashtra", ["cement", "TMT steel", "bricks", "sand", "aggregate"], []);
+  const joined = queries.join(" ").toLowerCase();
+  for (const material of ["cement", "tmt steel", "bricks", "sand", "aggregate"]) {
+    if (!joined.includes(material)) throw new Error("Construction discovery omitted " + material);
+  }
+  if (/need a supplier|looking for a manufacturer|wholesale supplier/.test(joined)) {
+    throw new Error("Construction buyer discovery leaked into supplier sourcing");
+  }
+});
+
+Deno.test("construction Bluesky queries include explicit buyer-owned material requirements", () => {
+  const queries = buildBlueskyPostQueries("construction materials", "Pune", ["cement", "TMT steel", "bricks", "sand", "aggregate"], []);
+  const joined = queries.join(" ").toLowerCase();
+  for (const material of ["cement", "tmt steel", "bricks", "sand", "aggregate"]) {
+    if (!joined.includes(material)) throw new Error("Bluesky query omitted " + material);
+  }
+  if (/need supplier|looking for manufacturer|wholesale supplier/.test(joined)) {
+    throw new Error("Construction discovery generated supplier procurement queries");
+  }
+});
+
+Deno.test("generic construction discovery automatically covers all five material buying lanes", () => {
+  const queries = buildBlueskyPostQueries("Construction services", "Pune", ["construction", "builder"], []);
+  const joined = queries.join(" ").toLowerCase();
+  for (const material of ["cement", "tmt steel", "bricks", "sand", "aggregate"]) {
+    if (!joined.includes(material)) throw new Error("Generic construction discovery omitted " + material);
+    if (joined.includes("looking for a supplier of " + material)) throw new Error("Construction discovery became supplier sourcing");
+  }
+});
+
+
+Deno.test("construction material categories generate buyer-side material discovery queries", () => {
+  for (const material of ["cement", "tmt steel", "bricks", "sand", "aggregate"]) {
+    const queries = buildBlueskyPostQueries(material, "Pune", [material], []);
+    if (!queries.some(query => /need .* for my own construction site/i.test(query))) {
+      throw new Error(material + " is missing own-site buying intent");
+    }
+    if (!queries.some(query => /looking to buy .* for house construction/i.test(query))) {
+      throw new Error(material + " is missing house-construction buying intent");
+    }
+    if (queries.some(query => /supplier|wholesale|distributor/i.test(query))) {
+      throw new Error(material + " leaked supplier-side intent into buyer discovery");
+    }
+  }
+});

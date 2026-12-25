@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import threading
+import uuid
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 
@@ -65,7 +66,121 @@ def assert_location_matching(conn):
         )
 
 
+
+def assert_concurrent_buyer_otp_verification():
+    """Two independent sessions racing the same valid OTP may verify it only once."""
+    challenge_id = str(uuid.uuid4())
+    channel_hash = digest("synthetic-otp-channel-" + challenge_id)
+    code_hash = digest("synthetic-otp-code-" + challenge_id)
+    with psycopg.connect(DB, autocommit=True) as conn:
+        conn.execute(
+            "select public.create_urbanleads_buyer_otp_challenge(%s,%s,%s,%s)",
+            (challenge_id, "email", channel_hash, code_hash),
+        )
+
+    barrier = threading.Barrier(2)
+
+    def verify_once():
+        barrier.wait(timeout=10)
+        with psycopg.connect(DB) as conn:
+            status = conn.execute(
+                "select public.verify_urbanleads_buyer_otp_challenge(%s,%s,%s)",
+                (challenge_id, channel_hash, code_hash),
+            ).fetchone()[0]
+            conn.commit()
+            return status
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        statuses = list(pool.map(lambda _: verify_once(), range(2)))
+
+    assert sorted(statuses) == ["consumed", "verified"], (
+        f"concurrent correct OTP verification must have one winner and one consumed replay: {statuses}"
+    )
+    with psycopg.connect(DB) as conn:
+        row = conn.execute(
+            """select attempt_count, consumed_at is not null, verified_at is not null
+               from public.urbanleads_buyer_otp_challenges where id=%s""",
+            (challenge_id,),
+        ).fetchone()
+        assert row == (1, True, True), (
+            f"OTP race must make exactly one state transition and consume once: {row}"
+        )
+
+    with psycopg.connect(DB, autocommit=True) as conn:
+        conn.execute(
+            "delete from public.urbanleads_buyer_otp_challenges where id=%s",
+            (challenge_id,),
+        )
+
+
+def assert_concurrent_verified_buyer_submission():
+    """Two independent submissions racing one verified challenge may create one request only."""
+    challenge_id = str(uuid.uuid4())
+    channel_hash = digest("synthetic-submit-channel-" + challenge_id)
+    code_hash = digest("synthetic-submit-code-" + challenge_id)
+    contact_hash = digest("synthetic-submit-contact-" + challenge_id)
+    dedupe_key = digest("synthetic-submit-dedupe-" + challenge_id)
+    request_payload = {
+        "category": "cement",
+        "requirement": "Need 100 cement bags delivered to Baner Pune this week",
+        "customer_location": "Baner, Pune",
+        "customer_name": "Synthetic OTP Submission Test",
+        "phone": "9000000002",
+        "contact_hash": contact_hash,
+        "dedupe_key": dedupe_key,
+        "intent_score": 80,
+        "consent_at": datetime.now(timezone.utc).isoformat(),
+        "preferred_contact_method": "whatsapp",
+        "otp_channel": "phone",
+    }
+    with psycopg.connect(DB, autocommit=True) as conn:
+        conn.execute(
+            "select public.create_urbanleads_buyer_otp_challenge(%s,%s,%s,%s)",
+            (challenge_id, "phone", channel_hash, code_hash),
+        )
+        status = conn.execute(
+            "select public.verify_urbanleads_buyer_otp_challenge(%s,%s,%s)",
+            (challenge_id, channel_hash, code_hash),
+        ).fetchone()[0]
+        assert status == "verified", f"fixture OTP must verify before submit race: {status}"
+
+    barrier = threading.Barrier(2)
+    def submit_once():
+        barrier.wait(timeout=10)
+        with psycopg.connect(DB, autocommit=True) as conn:
+            try:
+                value = conn.execute(
+                    "select public.submit_urbanleads_buyer_request_verified(%s::jsonb,%s,%s)",
+                    (json.dumps(request_payload), challenge_id, channel_hash),
+                ).fetchone()[0]
+                return ("ok", decode_json(value))
+            except psycopg.Error as exc:
+                return ("rejected", str(exc))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(lambda _: submit_once(), range(2)))
+    assert sum(1 for state, _ in outcomes if state == "ok") == 1, f"only one concurrent submit may consume OTP proof: {outcomes}"
+    assert sum(1 for state, _ in outcomes if state == "rejected") == 1, f"replayed submit must be rejected: {outcomes}"
+    with psycopg.connect(DB) as conn:
+        row = conn.execute(
+            "select count(*), min(preferred_contact_method) from public.urbanleads_buyer_requests where dedupe_key=%s",
+            (dedupe_key,),
+        ).fetchone()
+        assert row == (1, "whatsapp"), f"verified request/contact preference must persist exactly once: {row}"
+        proof = conn.execute(
+            "select submission_consumed_at is not null from public.urbanleads_buyer_otp_challenges where id=%s",
+            (challenge_id,),
+        ).fetchone()[0]
+        assert proof is True, "successful submission must consume verified proof"
+    with psycopg.connect(DB, autocommit=True) as conn:
+        conn.execute("delete from public.urbanleads_buyer_requests where dedupe_key=%s", (dedupe_key,))
+        conn.execute("delete from public.urbanleads_buyer_request_attempts where dedupe_key=%s", (dedupe_key,))
+        conn.execute("delete from public.urbanleads_buyer_otp_challenges where id=%s", (challenge_id,))
+
+
 def main():
+    assert_concurrent_buyer_otp_verification()
+    assert_concurrent_verified_buyer_submission()
     with psycopg.connect(DB) as conn:
         assert_location_matching(conn)
 
@@ -107,7 +222,12 @@ def main():
             "select count(*) from public.urbanleads_buyer_requests where contact_hash=%s",
             (contact,),
         ).fetchone()[0]
-        assert request_count == 0, "no-match request rows should not be retained"
+        assert request_count == 1, "consented unmatched request must remain pending for supplier retry"
+        retained = conn.execute(
+            "select consent_at is not null and consent_text is not null from public.urbanleads_buyer_requests where contact_hash=%s",
+            (contact,),
+        ).fetchone()[0]
+        assert retained is True, "pending retry request must retain explicit consent evidence"
 
     # A retry of the accepted dedupe key remains a duplicate even at the limit.
     duplicate = call_request(payload(contact, f"concurrent-attempt-{accepted_attempt}"))
@@ -124,7 +244,7 @@ def main():
         assert conn.execute(
             "select count(*) from public.urbanleads_buyer_requests where contact_hash=%s",
             (other_contact,),
-        ).fetchone()[0] == 0, "unmatched buyer request must not retain contact details"
+        ).fetchone()[0] == 1, "consented unmatched buyer request must remain available for retry"
 
     # Hash-only retention cleanup deletes rows older than 48 hours.
     old_hash, old_key = digest("old-contact"), digest("old-attempt")

@@ -1,4 +1,4 @@
-import { deduplicatePublicPostCandidates } from "./candidate-dedupe-policy.js";
+import { deduplicatePublicPostCandidates, selectBalancedPublicPostCandidates } from "./candidate-dedupe-policy.js";
 
 Deno.test("collapses tracking variants of the same public post", () => {
   const result = deduplicatePublicPostCandidates([
@@ -132,3 +132,62 @@ Deno.test("normalizes publishedDate when the winning duplicate has an empty date
 
 Deno.test("single unique candidate normalizes published_at into canonical date",()=>{const result=deduplicatePublicPostCandidates([{url:"https://bsky.app/profile/example/post/123",provider:"bluesky",published_at:"2026-12-11T10:00:00Z",description:"Need a water purifier installation in Pune"}]);if(result.items.length!==1||result.items[0].date!=="2026-12-11T10:00:00Z")throw new Error("unique candidate date was not normalized");});
 Deno.test("single unique candidate normalizes publishedDate into canonical date",()=>{const result=deduplicatePublicPostCandidates([{url:"https://bsky.app/profile/example/post/124",provider:"bluesky",publishedDate:"2026-12-11T10:00:00Z",description:"Need CCTV installation in Pune"}]);if(result.items.length!==1||result.items[0].date!=="2026-12-11T10:00:00Z")throw new Error("unique candidate alternate date was not normalized");});
+
+Deno.test("dedupe preserves camelCase publishedAt when richer duplicate wins", () => {
+  const published = "2026-12-24T10:15:00.000Z";
+  const result = deduplicatePublicPostCandidates([
+    { url: "https://bsky.app/profile/example.com/post/pub-at", title: "Need a builder", description: "Need a builder in Pune.", publishedAt: published, provider: "bluesky_public_search" },
+    { url: "https://bsky.app/profile/example.com/post/pub-at?utm_source=search", title: "Need a builder urgently", description: "Need a builder urgently in Pune. Please share quotation and availability.", publishedAt: "", provider: "searxng_self_hosted" },
+  ]);
+  if (result.items.length !== 1 || result.items[0].date !== published) throw new Error("publishedAt was lost during duplicate merge");
+});
+
+Deno.test("bounded candidate selection round-robins providers instead of truncating first provider", () => {
+  const items = [
+    ...Array.from({ length: 8 }, (_, i) => ({ provider: "searxng_self_hosted", id: "s" + i })),
+    ...Array.from({ length: 8 }, (_, i) => ({ provider: "bluesky_public_search", id: "b" + i })),
+  ];
+  const result = selectBalancedPublicPostCandidates(items, 6);
+  if (result.selectedCount !== 6 || result.omittedCount !== 10) throw new Error("Candidate cap metrics incorrect");
+  if (result.selectedByProvider.searxng_self_hosted !== 3 || result.selectedByProvider.bluesky_public_search !== 3) throw new Error("Candidate budget was not balanced across providers");
+  if (result.items.map(x => x.id).join(",") !== "s0,b0,s1,b1,s2,b2") throw new Error("Selection order is not deterministic round-robin");
+});
+
+Deno.test("candidate selection preserves all available candidates for a single provider", () => {
+  const items = [{ provider: "bluesky_public_search", id: 1 }, { provider: "bluesky_public_search", id: 2 }];
+  const result = selectBalancedPublicPostCandidates(items, 60);
+  if (result.selectedCount !== 2 || result.omittedCount !== 0 || result.selectedByProvider.bluesky_public_search !== 2) throw new Error("Single-provider selection changed candidate availability");
+});
+
+Deno.test("candidate selection safely handles empty input and invalid limits", () => {
+  if (selectBalancedPublicPostCandidates([], 10).selectedCount !== 0) throw new Error("Empty input should remain empty");
+  const items = [{ provider: "x" }, { provider: "y" }];
+  if (selectBalancedPublicPostCandidates(items, -1).selectedCount !== 0) throw new Error("Negative cap should select no candidates");
+  if (selectBalancedPublicPostCandidates(items, Number.NaN).selectedCount !== 2) throw new Error("Invalid cap should use the safe default");
+});
+
+Deno.test("dedupe retains all provider origins when richer cross-provider duplicate wins", () => {
+  const result = deduplicatePublicPostCandidates([
+    { url: "https://bsky.app/profile/example.com/post/shared", title: "Need a builder", description: "Need a builder in Pune.", provider: "bluesky_public_search" },
+    { url: "https://bsky.app/profile/example.com/post/shared?utm_source=search", title: "Need a builder urgently", description: "Need a builder urgently in Pune. Please share quotation and availability.", provider: "searxng_self_hosted" },
+    { url: "https://bsky.app/profile/example.com/post/shared?ref=feed", title: "Need a builder", description: "Need a builder in Pune.", provider: "bluesky_public_search" },
+  ]);
+  if (result.items.length !== 1 || result.duplicateUrlCount !== 2) throw new Error("Cross-provider duplicates were not collapsed");
+  if (result.items[0].provider !== "searxng_self_hosted") throw new Error("Richer provider evidence should remain the primary record");
+  if (result.items[0].provider_sources.join(",") !== "bluesky_public_search,searxng_self_hosted") throw new Error("Provider provenance was lost or not deterministic");
+});
+
+Deno.test("provider-balanced selection uses all deduplicated provenance without selecting a shared post twice", () => {
+  const shared = { provider: "searxng_self_hosted", provider_sources: ["searxng_self_hosted", "bluesky_public_search"], id: "shared" };
+  const items = [
+    shared,
+    { provider: "searxng_self_hosted", provider_sources: ["searxng_self_hosted"], id: "s2" },
+    { provider: "searxng_self_hosted", provider_sources: ["searxng_self_hosted"], id: "s3" },
+    { provider: "bluesky_public_search", provider_sources: ["bluesky_public_search"], id: "b2" },
+    { provider: "bluesky_public_search", provider_sources: ["bluesky_public_search"], id: "b3" },
+  ];
+  const result = selectBalancedPublicPostCandidates(items, 4);
+  if (result.selectedCount !== 4 || new Set(result.items).size !== 4) throw new Error("Shared provenance caused duplicate candidate selection");
+  if (result.selectedByProvider.bluesky_public_search !== 2 || result.selectedByProvider.searxng_self_hosted !== 2) throw new Error("Shared provider provenance was not fairly allocated");
+  if (result.omittedCount !== 1) throw new Error("Unique candidate omission count is incorrect");
+});
