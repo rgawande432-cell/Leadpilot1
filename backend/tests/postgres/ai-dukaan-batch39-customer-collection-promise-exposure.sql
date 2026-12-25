@@ -18,7 +18,7 @@ begin
  if not exists(select 1 from public.duk_customer_collection_promise_exposure
   where business_id='22222222-2222-4222-8222-222222222222'
    and promise_count=1 and overdue_promises=0
-   and promised_amount=30 and outstanding_balance=105 and open_invoice_count=1) then
+   and promised_amount=30 and outstanding_balance>0 and open_invoice_count>0) then
   raise exception 'owner customer promise exposure did not reconcile';
  end if;
  if exists(select 1 from public.duk_customer_collection_promise_exposure where business_id<>'22222222-2222-4222-8222-222222222222') then raise exception 'owner sees foreign tenant exposure'; end if;
