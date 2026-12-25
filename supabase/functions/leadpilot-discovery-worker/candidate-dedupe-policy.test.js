@@ -176,3 +176,18 @@ Deno.test("dedupe retains all provider origins when richer cross-provider duplic
   if (result.items[0].provider !== "searxng_self_hosted") throw new Error("Richer provider evidence should remain the primary record");
   if (result.items[0].provider_sources.join(",") !== "bluesky_public_search,searxng_self_hosted") throw new Error("Provider provenance was lost or not deterministic");
 });
+
+Deno.test("provider-balanced selection uses all deduplicated provenance without selecting a shared post twice", () => {
+  const shared = { provider: "searxng_self_hosted", provider_sources: ["searxng_self_hosted", "bluesky_public_search"], id: "shared" };
+  const items = [
+    shared,
+    { provider: "searxng_self_hosted", provider_sources: ["searxng_self_hosted"], id: "s2" },
+    { provider: "searxng_self_hosted", provider_sources: ["searxng_self_hosted"], id: "s3" },
+    { provider: "bluesky_public_search", provider_sources: ["bluesky_public_search"], id: "b2" },
+    { provider: "bluesky_public_search", provider_sources: ["bluesky_public_search"], id: "b3" },
+  ];
+  const result = selectBalancedPublicPostCandidates(items, 4);
+  if (result.selectedCount !== 4 || new Set(result.items).size !== 4) throw new Error("Shared provenance caused duplicate candidate selection");
+  if (result.selectedByProvider.bluesky_public_search !== 2 || result.selectedByProvider.searxng_self_hosted !== 2) throw new Error("Shared provider provenance was not fairly allocated");
+  if (result.omittedCount !== 1) throw new Error("Unique candidate omission count is incorrect");
+});
