@@ -178,8 +178,74 @@ def assert_concurrent_verified_buyer_submission():
         conn.execute("delete from public.urbanleads_buyer_otp_challenges where id=%s", (challenge_id,))
 
 
+def assert_concurrent_verified_buyer_submission():
+    """Two independent submissions racing one verified challenge may create one request only."""
+    challenge_id = str(uuid.uuid4())
+    channel_hash = digest("synthetic-submit-channel-" + challenge_id)
+    code_hash = digest("synthetic-submit-code-" + challenge_id)
+    contact_hash = digest("synthetic-submit-contact-" + challenge_id)
+    dedupe_key = digest("synthetic-submit-dedupe-" + challenge_id)
+    request_payload = {
+        "category": "cement",
+        "requirement": "Need 100 cement bags delivered to Baner Pune this week",
+        "customer_location": "Baner, Pune",
+        "customer_name": "Synthetic OTP Submission Test",
+        "phone": "9000000002",
+        "contact_hash": contact_hash,
+        "dedupe_key": dedupe_key,
+        "intent_score": 80,
+        "consent_at": datetime.now(timezone.utc).isoformat(),
+        "preferred_contact_method": "whatsapp",
+        "otp_channel": "phone",
+    }
+    with psycopg.connect(DB, autocommit=True) as conn:
+        conn.execute(
+            "select public.create_urbanleads_buyer_otp_challenge(%s,%s,%s,%s)",
+            (challenge_id, "phone", channel_hash, code_hash),
+        )
+        status = conn.execute(
+            "select public.verify_urbanleads_buyer_otp_challenge(%s,%s,%s)",
+            (challenge_id, channel_hash, code_hash),
+        ).fetchone()[0]
+        assert status == "verified", f"fixture OTP must verify before submit race: {status}"
+
+    barrier = threading.Barrier(2)
+    def submit_once():
+        barrier.wait(timeout=10)
+        with psycopg.connect(DB, autocommit=True) as conn:
+            try:
+                value = conn.execute(
+                    "select public.submit_urbanleads_buyer_request_verified(%s::jsonb,%s,%s)",
+                    (json.dumps(request_payload), challenge_id, channel_hash),
+                ).fetchone()[0]
+                return ("ok", decode_json(value))
+            except psycopg.Error as exc:
+                return ("rejected", str(exc))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(lambda _: submit_once(), range(2)))
+    assert sum(1 for state, _ in outcomes if state == "ok") == 1, f"only one concurrent submit may consume OTP proof: {outcomes}"
+    assert sum(1 for state, _ in outcomes if state == "rejected") == 1, f"replayed submit must be rejected: {outcomes}"
+    with psycopg.connect(DB) as conn:
+        row = conn.execute(
+            "select count(*), min(preferred_contact_method) from public.urbanleads_buyer_requests where dedupe_key=%s",
+            (dedupe_key,),
+        ).fetchone()
+        assert row == (1, "whatsapp"), f"verified request/contact preference must persist exactly once: {row}"
+        proof = conn.execute(
+            "select submission_consumed_at is not null from public.urbanleads_buyer_otp_challenges where id=%s",
+            (challenge_id,),
+        ).fetchone()[0]
+        assert proof is True, "successful submission must consume verified proof"
+    with psycopg.connect(DB, autocommit=True) as conn:
+        conn.execute("delete from public.urbanleads_buyer_requests where dedupe_key=%s", (dedupe_key,))
+        conn.execute("delete from public.urbanleads_buyer_request_attempts where dedupe_key=%s", (dedupe_key,))
+        conn.execute("delete from public.urbanleads_buyer_otp_challenges where id=%s", (challenge_id,))
+
+
 def main():
     assert_concurrent_buyer_otp_verification()
+    assert_concurrent_verified_buyer_submission()
     assert_concurrent_verified_buyer_submission()
     with psycopg.connect(DB) as conn:
         assert_location_matching(conn)
