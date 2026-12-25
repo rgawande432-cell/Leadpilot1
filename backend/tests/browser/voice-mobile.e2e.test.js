@@ -21,9 +21,9 @@ window.supabase={createClient:()=>({
  from:(table)=>{
   window.__tableReads.push(table);
   const filters=[];
-  const q={select(){return q;},insert(rows){q.insertRows=rows;window.__tableWrites.push({table,rows});return q;},eq(column,value){filters.push({column,value});return q;},order(){return q;},limit(){return q;},range(from,to){q.rangeBounds=[from,to];return q;},single:async()=>({data:{id:"loc-new",name:q.insertRows?.name||"New Location"},error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:null}),maybeSingle:async()=>{window.__tableQueries.push({table,filters:[...filters],range:q.rangeBounds||null});return {data:table==="businesses"?{id:"22222222-2222-4222-8222-222222222222",name:"CI Shop"}:table==="duk_stock_balances"?{quantity:3}:table==="duk_sale_reconciliation_summary"?{business_id:"22222222-2222-4222-8222-222222222222",sale_count:1,sale_amount:125,payment_count:1,payments_received:25,refund_count:1,refunds_total:5,net_received:20,outstanding_balance:105,customer_credit:0}:null,error:null};},
+  const q={select(){return q;},insert(rows){q.insertRows=rows;window.__tableWrites.push({table,rows});return q;},eq(column,value){filters.push({column,value});return q;},not(column,operator,value){filters.push({column,operator,value});return q;},order(){return q;},limit(){return q;},range(from,to){q.rangeBounds=[from,to];return q;},single:async()=>({data:{id:"loc-new",name:q.insertRows?.name||"New Location"},error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:null}),maybeSingle:async()=>{window.__tableQueries.push({table,filters:[...filters],range:q.rangeBounds||null});return {data:table==="businesses"?{id:"22222222-2222-4222-8222-222222222222",name:"CI Shop"}:table==="duk_stock_balances"?{quantity:3}:table==="duk_sale_reconciliation_summary"?{business_id:"22222222-2222-4222-8222-222222222222",sale_count:1,sale_amount:125,payment_count:1,payments_received:25,refund_count:1,refunds_total:5,net_received:20,outstanding_balance:105,customer_credit:0}:null,error:null};},
    then(resolve){window.__tableQueries.push({table,filters:[...filters],range:q.rangeBounds||null});let data=q.insertRows?(Array.isArray(q.insertRows)?q.insertRows:[q.insertRows]).map((row,i)=>({id:"inserted-"+i,...row})): {
-    duk_low_stock_alerts:[{business_id:"22222222-2222-4222-8222-222222222222",product_id:"p-en",product_name:"Rice",base_unit:"kg",location_id:"loc-1",location_name:"Main Shop",available_quantity:3,alert_threshold:5,suggested_reorder_quantity:2}],
+    duk_customers:window.__customers||[],duk_customer_account_statement:window.__customerAccounts||[],duk_low_stock_alerts:[{business_id:"22222222-2222-4222-8222-222222222222",product_id:"p-en",product_name:"Rice",base_unit:"kg",location_id:"loc-1",location_name:"Main Shop",available_quantity:3,alert_threshold:5,suggested_reorder_quantity:2}],
     duk_low_stock_acknowledgements:window.__acknowledged?[{id:"ack-22",product_id:"p-en",location_id:"loc-1",available_quantity:3,alert_threshold:5,acknowledged_at:"2026-12-25T10:00:00Z"}]:[],
     duk_products:[
      {id:"p-en",name:"Rice",sku:"R-1",base_unit:"kg",cost_price:100,selling_price:150,reorder_level:5},
@@ -59,7 +59,7 @@ window.supabase={createClient:()=>({
     duk_sale_events:[{id:"sale-event-23",sale_id:"sale-ci-23",stock_transaction_id:"tx-sale-23",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-25T10:08:00Z"}],
     duk_sale_event_items:[{id:"sale-line-event-24",sale_id:"sale-ci-23",line_no:1,product_id:"p-en",quantity:1,unit_price:125,line_total:125}],
     duk_sale_event_headers:[{id:"sale-header-event-25",sale_id:"sale-ci-23",location_id:"loc-1",invoice_number:"INV-CI-25",document_date:"2026-12-25",subtotal:125,captured_at:"2026-12-25T10:08:00Z"}],
-    duk_sales:[{id:"sale-ci-23",invoice_number:"INV-CI-25",document_date:"2026-12-25",subtotal:125,stock_transaction_id:"tx-sale-23"}],
+    duk_sales:[{id:"sale-ci-23",invoice_number:"INV-CI-25",document_date:"2026-12-25",subtotal:125,stock_transaction_id:"tx-sale-23",customer_id:null}],
     duk_sale_payment_events:[{id:"payment-ci-26",sale_id:"sale-ci-23",amount:25,payment_method:"upi",reference:"UPI-CI-26",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-25T10:09:00Z"}],
     duk_sale_payment_refund_events:[{id:"refund-ci-27",payment_id:"payment-ci-26",sale_id:"sale-ci-23",amount:5,reason:"Customer returned one item",reference:"REFUND-CI-27",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-25T10:10:00Z"}],
     duk_sale_reconciliation_summary:[{business_id:"22222222-2222-4222-8222-222222222222",sale_count:1,sale_amount:125,payment_count:1,payments_received:25,refund_count:1,refunds_total:5,net_received:20,outstanding_balance:105,customer_credit:0}],
@@ -67,7 +67,7 @@ window.supabase={createClient:()=>({
    }[table]||[];if(table==="duk_stock_balances"&&window.__largeBalanceCount)data=Array.from({length:window.__largeBalanceCount},(_,i)=>({product_id:"p-en",location_id:"loc-1",quantity:1,updated_at:"2026-12-24T10:00:00Z"}));const pageData=Array.isArray(data)&&q.rangeBounds?data.slice(q.rangeBounds[0],q.rangeBounds[1]+1):data;return Promise.resolve({data:pageData,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
   };return q;
  },
- rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};if(name==="duk_acknowledge_low_stock_alert"){window.__acknowledged=true;return {data:{success:true,duplicate:false,acknowledgement_id:"ack-22"},error:null};}if(name==="duk_record_sale_payment")return {data:{success:true,duplicate:false,payment_id:"payment-ci-26-new",paid_total:50,remaining:75},error:null};if(name==="duk_record_sale_payment_refund")return {data:{success:true,duplicate:false,refund_id:"refund-ci-27-new",refunded_total:10,remaining:15},error:null};return {data:name==="duk_receive_purchase_order"?{status:"partially_received",receipt_id:"receipt-ci-1"}:name==="duk_post_stock_transfer"?{success:true,duplicate:false,transfer_id:"transfer-ci-1"}:name==="duk_register_expiry_lot"?{success:true,duplicate:false,lot_id:"expiry-lot-ci-1"}:name==="duk_post_stock_count"?(window.__countConflict?{success:false,conflict:true,current_quantity:4,message:"Stock changed after this count was prepared."}:{success:true,duplicate:false,no_change:false,transaction_id:"count-stock-ci-1",current_quantity:5}):{stock_transaction_id:"stock-ci-1"},error:null};}
+ rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};if(name==="duk_acknowledge_low_stock_alert"){window.__acknowledged=true;return {data:{success:true,duplicate:false,acknowledgement_id:"ack-22"},error:null};}if(name==="duk_assign_sale_customer")return {data:{success:true,duplicate:false,event_id:"customer-event-ci-30"},error:null};if(name==="duk_record_sale_payment")return {data:{success:true,duplicate:false,payment_id:"payment-ci-26-new",paid_total:50,remaining:75},error:null};if(name==="duk_record_sale_payment_refund")return {data:{success:true,duplicate:false,refund_id:"refund-ci-27-new",refunded_total:10,remaining:15},error:null};return {data:name==="duk_receive_purchase_order"?{status:"partially_received",receipt_id:"receipt-ci-1"}:name==="duk_post_stock_transfer"?{success:true,duplicate:false,transfer_id:"transfer-ci-1"}:name==="duk_register_expiry_lot"?{success:true,duplicate:false,lot_id:"expiry-lot-ci-1"}:name==="duk_post_stock_count"?(window.__countConflict?{success:false,conflict:true,current_quantity:4,message:"Stock changed after this count was prepared."}:{success:true,duplicate:false,no_change:false,transaction_id:"count-stock-ci-1",current_quantity:5}):{stock_transaction_id:"stock-ci-1"},error:null};}
 })};
 `;
 
@@ -781,5 +781,35 @@ test("Android-sized per-sale statement displays payment and refund balances from
  assert.ok(reads.length>0);
  assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
  assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_sale_reconciliation_by_sale")),false);
+ await page.close();
+});
+
+test("Android-sized customer account flow requires explicit identity confirmation and keeps reads tenant-scoped",async()=>{
+ const page=await signedInPage();
+ await page.waitForFunction(()=>document.querySelector("#customerStatus").textContent.includes("active customers"));
+ assert.equal(await page.locator("#createCustomer").isVisible(),true);
+ await page.locator("#customerName").fill("Verified Customer");
+ await page.locator("#customerPhone").fill("+919999000001");
+ await page.locator("#createCustomer").click();
+ await page.waitForFunction(()=>window.__tableWrites.some(x=>x.table==="duk_customers"));
+ const created=await page.evaluate(()=>window.__tableWrites.find(x=>x.table==="duk_customers"));
+ assert.equal(created.rows.business_id,"22222222-2222-4222-8222-222222222222");
+ assert.equal(created.rows.created_by,"11111111-1111-4111-8111-111111111111");
+ await page.locator("#customerSale").selectOption("sale-ci-23");
+ await page.locator("#saleCustomer").selectOption("customer-ci-30");
+ assert.equal(await page.locator("#assignSaleCustomer").isEnabled(),false);
+ await page.locator("#customerAssignConfirm").check();
+ await page.locator("#assignSaleCustomer").click();
+ await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_assign_sale_customer"));
+ const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_assign_sale_customer"));
+ assert.equal(call.args.p_business_id,"22222222-2222-4222-8222-222222222222");
+ assert.equal(call.args.p_sale_id,"sale-ci-23");
+ assert.equal(call.args.p_customer_id,"customer-ci-30");
+ assert.equal(call.args.p_owner_confirmed,true);
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>["duk_customers","duk_sales","duk_customer_account_statement"].includes(x.table)));
+ assert.ok(reads.length>=3);
+ assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
  await page.close();
 });
