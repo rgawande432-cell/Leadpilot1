@@ -17,7 +17,7 @@ DECLARE
   );
 BEGIN
   INSERT INTO public.businesses(name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
-  VALUES ('OTP Test Cement Supplier','Cement supplier','Cement','Cement bags supply','Baner, Pune',ARRAY['cement bags'],true,true)
+  VALUES ('OTP Test Cement Supplier','Cement supplier','Cement','Cement bags supply','Baner, Pune',ARRAY['cement bags','construction_material:cement'],true,true)
   RETURNING id INTO v_business;
 
   BEGIN
@@ -63,8 +63,8 @@ BEGIN
 
   DELETE FROM public.leadpilot_notifications WHERE lead_id = v_lead;
   DELETE FROM public.leadpilot_followups WHERE lead_id = v_lead;
-  DELETE FROM public.leads WHERE id = v_lead;
   DELETE FROM public.urbanleads_buyer_request_matches WHERE request_id = v_request;
+  DELETE FROM public.leads WHERE id = v_lead;
   DELETE FROM public.urbanleads_buyer_requests WHERE id = v_request;
   DELETE FROM public.urbanleads_buyer_request_attempts WHERE dedupe_key = v_dedupe;
   DELETE FROM public.urbanleads_buyer_otp_challenges WHERE id = v_challenge;
