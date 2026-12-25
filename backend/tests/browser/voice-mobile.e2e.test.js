@@ -67,6 +67,7 @@ window.supabase={createClient:()=>({
     duk_customer_collection_worklist:[{business_id:"22222222-2222-4222-8222-222222222222",customer_id:"customer-ci-30",display_name:"CI Customer",sale_id:"sale-ci-23",invoice_number:"INV-CI-23",document_date:"2026-11-13",invoice_total:125,payment_count:1,payments_received:25,refund_count:1,refunds_total:5,net_received:20,outstanding_balance:105,age_days:42,aging_bucket:"31-60"}],duk_customer_collection_followups:[],
     duk_customer_collection_promise_forecast:[{business_id:"22222222-2222-4222-8222-222222222222",promised_date:"2026-12-26",promise_status:"upcoming",promise_count:1,expected_collection_amount:30}],
     duk_customer_collection_promise_exposure:[{business_id:"22222222-2222-4222-8222-222222222222",customer_id:"customer-ci-30",display_name:"CI Customer",promise_count:1,overdue_promises:0,promised_invoice_count:1,open_invoice_count:1,outstanding_balance:105,promised_amount:30,overdue_promised_amount:0,next_promise_date:"2026-12-26"}],
+    duk_customer_collection_priority:[{business_id:"22222222-2222-4222-8222-222222222222",customer_id:"customer-ci-30",display_name:"CI Customer",open_invoice_count:1,total_outstanding:105,oldest_open_invoice_age_days:42,overdue_promise_count:0,overdue_promise_amount:0,next_promise_date:"2026-12-26",priority_band:"medium"}],
     duk_customer_collection_promise_portfolio:[{business_id:"22222222-2222-4222-8222-222222222222",total_promises:1,overdue_promises:0,due_today_promises:0,upcoming_promises:1,settled_promises:0,overdue_promised_amount:0,due_today_promised_amount:0,upcoming_promised_amount:50,settled_promised_amount:0,next_promise_date:"2026-12-26"}],
     duk_customer_collection_followup_status:[{business_id:"22222222-2222-4222-8222-222222222222",followup_id:"followup-ci-35",sale_id:"sale-ci-23",customer_id:"customer-ci-30",display_name:"CI Customer",invoice_number:"INV-CI-23",promised_date:"2026-12-26",promised_amount:50,note:"Customer agreed to pay next week",occurred_at:"2026-12-25T10:00:00Z",outstanding_balance:105,promise_status:"upcoming",days_past_promise:0}]
    }[table]||[];if(table==="duk_stock_balances"&&window.__largeBalanceCount)data=Array.from({length:window.__largeBalanceCount},(_,i)=>({product_id:"p-en",location_id:"loc-1",quantity:1,updated_at:"2026-12-24T10:00:00Z"}));const pageData=Array.isArray(data)&&q.rangeBounds?data.slice(q.rangeBounds[0],q.rangeBounds[1]+1):data;return Promise.resolve({data:pageData,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
@@ -895,6 +896,26 @@ test("Android-sized collection promise tracker is tenant-scoped, status-filterab
  assert.equal(await page.locator("#collectionPromiseTracker").innerText(),"No collection promises match this status.");
  await page.locator("#promiseStatusFilter").selectOption("upcoming");
  assert.match(await page.locator("#collectionPromiseTracker").innerText(),/UPCOMING/);
+ assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+
+test("Android-sized customer collection priority is tenant-scoped, filterable and read-only",async()=>{
+ const page=await signedInPage();
+ await page.waitForFunction(()=>document.querySelector("#collectionPriorityResults").textContent.includes("CI Customer · MEDIUM"));
+ const text=await page.locator("#collectionPriorityResults").innerText();
+ assert.match(text,/1 open invoices · Outstanding ₹105\.00 · Oldest invoice 42 days/);
+ assert.match(text,/0 overdue promises · ₹0\.00 overdue promise exposure/);
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_customer_collection_priority"));
+ assert.ok(reads.length>0);
+ assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_customer_collection_priority")),false);
+ await page.locator("#collectionPriorityFilter").selectOption("critical");
+ assert.equal(await page.locator("#collectionPriorityResults").innerText(),"No customers match this priority band.");
+ await page.locator("#collectionPriorityFilter").selectOption("medium");
+ assert.match(await page.locator("#collectionPriorityResults").innerText(),/CI Customer · MEDIUM/);
  assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
  await page.close();
