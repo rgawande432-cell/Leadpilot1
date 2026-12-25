@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ff6a00"><title>Daily Collection Forecast | UrbanLeads</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#202b3c;background:#fff8f2;--brand:#ff6a00;--line:#f2d2b9}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:1000px;margin:auto;padding:20px}
+.top,.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 8px 25px #5b2a1010}
+h1{font-size:clamp(28px,6vw,42px);margin:12px 0}h2{margin:4px 0 10px}
+p{color:#65738b;line-height:1.5}.tag{font-size:12px;letter-spacing:1px;color:#a84b00;font-weight:bold;text-transform:uppercase}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.field{margin:10px 0}
+input{width:100%;padding:12px;border:1px solid #d7dfe8;border-radius:9px;font:inherit;background:white}
+.btn{border:0;border-radius:10px;background:var(--brand);color:white;font-weight:bold;padding:12px 16px;cursor:pointer}
+.btn.alt{background:#fff0e4;color:#a84b00;border:1px solid var(--line)}
+.status{padding:12px;border-radius:10px;background:#fff0e4;color:#914300;white-space:pre-wrap}
+.small{font-size:12px;color:#7b879a}.back{color:#a84b00;text-decoration:none;font-weight:bold}
+.stat{background:#fff3e8;border:1px solid var(--line);border-radius:12px;padding:14px}
+.stat strong{display:block;font-size:24px;margin-top:7px}.row{padding:12px 0;border-bottom:1px solid #f2d2b9}
+.hidden{display:none!important}@media(max-width:650px){.grid{grid-template-columns:1fr 1fr}.wrap{padding:13px}.card{padding:15px}}
+</style>
+</head>
+<body><main class="wrap">
+<div class="top"><a class="back" href="/ai-dukaan-manager.html">← AI Dukaan Manager</a><span class="tag">UrbanLeads · Finance</span></div>
+<h1>Daily Collection Forecast</h1>
+<p>See expected customer collections by promised date, based only on customer-agreed payment promises and current outstanding invoice balances. This is a read-only forecast; it does not send reminders or record payments.</p>
+<section class="card" id="authCard">
+<h2>Sign in to your shop</h2>
+<div class="grid"><div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="username"></div><div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password"></div></div>
+<div class="actions"><button class="btn" id="login" type="button">Login</button><button class="btn alt" id="signup" type="button">Create account</button></div>
+<p id="authStatus" class="status" role="status">Sign in with your UrbanLeads account.</p>
+</section>
+<section class="hidden" id="workspace">
+<div class="top"><div><span class="tag">Business workspace</span><h2 id="shopName">Your shop</h2></div><div class="actions"><button class="btn alt" id="refresh" type="button">Refresh forecast</button><button class="btn alt" id="logout" type="button">Sign out</button></div></div>
+<div class="grid" id="summary">
+<div class="stat">Expected total<strong id="totalAmount">₹0.00</strong></div>
+<div class="stat">Promise records<strong id="totalPromises">0</strong></div>
+<div class="stat">Forecast days<strong id="forecastDays">0</strong></div>
+</div>
+<section class="card"><h2>Daily expected collections</h2><p class="small">Amounts are capped at each invoice's current outstanding balance and grouped by promise date and status.</p><p id="forecastStatus" class="status" role="status">Loading forecast…</p><div id="forecastRows"></div></section>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const db=window.supabase.createClient("https://hbuttmjdlzqwxlqdkgca.supabase.co","sb_publishable_rHbGO86cBuo3tlGmtKl9DA_fRDlJl-N");
+const $=id=>document.getElementById(id);let user=null,business=null;
+const money=value=>"₹"+Number(value||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+function message(id,value){$(id).textContent=value;}
+async function loadWorkspace(){
+ const {data:{user:current},error:authError}=await db.auth.getUser();
+ if(authError)throw authError;user=current;
+ if(!user){$("authCard").classList.remove("hidden");$("workspace").classList.add("hidden");return;}
+ const {data:biz,error}=await db.from("businesses").select("id,name").eq("owner_user_id",user.id).limit(1).maybeSingle();
+ if(error)throw error;
+ if(!biz){message("authStatus","No business profile found. Create your business profile in UrbanLeads first.");$("authCard").classList.remove("hidden");$("workspace").classList.add("hidden");return;}
+ business=biz;$("shopName").textContent=biz.name||"Your shop";
+ $("authCard").classList.add("hidden");$("workspace").classList.remove("hidden");
+ await refreshForecast();
+}
+async function refreshForecast(){
+ if(!business)return;
+ $("refresh").disabled=true;message("forecastStatus","Loading your business forecast…");
+ try{
+  const {data,error}=await db.from("duk_customer_collection_promise_forecast").select("business_id,promised_date,promise_status,promise_count,expected_collection_amount").eq("business_id",business.id).order("promised_date",{ascending:true}).limit(90);
+  if(error)throw error;
+  const rows=data||[];const total=rows.reduce((sum,row)=>sum+Number(row.expected_collection_amount||0),0);
+  $("totalAmount").textContent=money(total);$("totalPromises").textContent=String(rows.reduce((sum,row)=>sum+Number(row.promise_count||0),0));$("forecastDays").textContent=String(new Set(rows.map(row=>row.promised_date)).size);
+  const root=$("forecastRows");root.replaceChildren();
+  if(!rows.length){message("forecastStatus","No customer-agreed collection promises are available yet.");return;}
+  const grouped=new Map();for(const row of rows){const key=row.promised_date; if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(row);}
+  for(const [date,items] of grouped){
+   const section=document.createElement("section");section.className="row";
+   const heading=document.createElement("h3");heading.textContent=new Date(date+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
+   const dayTotal=items.reduce((sum,item)=>sum+Number(item.expected_collection_amount||0),0);
+   const totalLine=document.createElement("p");totalLine.textContent="Expected total: "+money(dayTotal);section.append(heading,totalLine);
+   for(const item of items){const line=document.createElement("p");line.textContent=String(item.promise_status||"unknown").replaceAll("_"," ").toUpperCase()+" · "+Number(item.promise_count||0)+" promise(s) · "+money(item.expected_collection_amount);section.append(line);}
+   root.append(section);
+  }
+  message("forecastStatus",rows.length+" daily status group(s) loaded. Read-only; no reminders or payments were triggered.");
+ }catch(error){message("forecastStatus","Forecast unavailable: "+(error?.message||"Request failed."));}
+ finally{$("refresh").disabled=false;}
+}
+$("login").addEventListener("click",async()=>{message("authStatus","Signing in…");const {error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error){message("authStatus",error.message);return;}try{await loadWorkspace();}catch(e){message("authStatus",e.message||"Workspace could not be loaded.");}});
+$("signup").addEventListener("click",async()=>{message("authStatus","Creating account…");const {error}=await db.auth.signUp({email:$("email").value.trim(),password:$("password").value});message("authStatus",error?error.message:"Account request submitted. Check your email if confirmation is required.");});
+$("logout").addEventListener("click",async()=>{await db.auth.signOut();business=null;await loadWorkspace();});
+$("refresh").addEventListener("click",refreshForecast);
+db.auth.onAuthStateChange(()=>{loadWorkspace().catch(error=>message("authStatus",error.message||"Unable to load workspace."));});
+loadWorkspace().catch(error=>message("authStatus",error.message||"Unable to load workspace."));
+</script></body></html>
