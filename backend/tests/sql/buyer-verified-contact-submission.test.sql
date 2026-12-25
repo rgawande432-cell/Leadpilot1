@@ -28,6 +28,25 @@ BEGIN
     IF SQLERRM NOT LIKE '%Verified buyer contact proof%' THEN RAISE; END IF;
   END;
 
+  -- Missing proof must not create a buyer request, match, CRM lead or notification.
+  IF EXISTS (SELECT 1 FROM public.urbanleads_buyer_requests WHERE dedupe_key = v_dedupe)
+     OR EXISTS (SELECT 1 FROM public.leads WHERE message LIKE '%Need 100 cement bags delivered to Baner Pune this week%')
+     OR EXISTS (SELECT 1 FROM public.leadpilot_notifications WHERE title ILIKE '%buyer%') THEN
+    RAISE EXCEPTION 'Unverified submission promoted into request, CRM or notification';
+  END IF;
+
+  -- Invalid preference is rejected before proof consumption or request promotion.
+  BEGIN
+    PERFORM public.submit_urbanleads_buyer_request_verified(
+      v_payload || jsonb_build_object('preferred_contact_method','sms'),
+      gen_random_uuid(),v_channel_hash
+    );
+    RAISE EXCEPTION 'Expected invalid contact preference to be rejected';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM = 'Expected invalid contact preference to be rejected' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE '%Invalid buyer contact preference%' THEN RAISE; END IF;
+  END;
+
   PERFORM public.create_urbanleads_buyer_otp_challenge(v_challenge,'phone',v_channel_hash,v_code_hash);
   v_status := public.verify_urbanleads_buyer_otp_challenge(v_challenge,v_channel_hash,v_code_hash);
   IF v_status <> 'verified' THEN RAISE EXCEPTION 'Expected OTP verification, got %',v_status; END IF;
