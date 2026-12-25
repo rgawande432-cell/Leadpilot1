@@ -23,7 +23,7 @@ window.supabase={createClient:()=>({
   const filters=[];
   const q={select(){return q;},insert(rows){q.insertRows=rows;window.__tableWrites.push({table,rows});return q;},eq(column,value){filters.push({column,value});return q;},not(column,operator,value){filters.push({column,operator,value});return q;},order(){return q;},limit(){return q;},range(from,to){q.rangeBounds=[from,to];return q;},single:async()=>({data:{id:"loc-new",name:q.insertRows?.name||"New Location"},error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:null}),maybeSingle:async()=>{window.__tableQueries.push({table,filters:[...filters],range:q.rangeBounds||null});return {data:table==="businesses"?{id:"22222222-2222-4222-8222-222222222222",name:"CI Shop"}:table==="duk_stock_balances"?{quantity:3}:table==="duk_sale_reconciliation_summary"?{business_id:"22222222-2222-4222-8222-222222222222",sale_count:1,sale_amount:125,payment_count:1,payments_received:25,refund_count:1,refunds_total:5,net_received:20,outstanding_balance:105,customer_credit:0}:null,error:null};},
    then(resolve){window.__tableQueries.push({table,filters:[...filters],range:q.rangeBounds||null});let data=q.insertRows?(Array.isArray(q.insertRows)?q.insertRows:[q.insertRows]).map((row,i)=>({id:"inserted-"+i,...row})): {
-    duk_customers:window.__customers||[],duk_customer_account_statement:window.__customerAccounts||[],duk_low_stock_alerts:[{business_id:"22222222-2222-4222-8222-222222222222",product_id:"p-en",product_name:"Rice",base_unit:"kg",location_id:"loc-1",location_name:"Main Shop",available_quantity:3,alert_threshold:5,suggested_reorder_quantity:2}],
+    duk_customers:window.__customers||[],duk_customer_account_statement:window.__customerAccounts||[],duk_customer_account_activity:[{customer_id:"customer-ci-30",event_type:"sale_invoice",event_id:"activity-invoice-31",sale_id:"sale-ci-23",amount:125,occurred_at:"2026-12-25T10:00:00Z",details:"INV-CI-23"},{customer_id:"customer-ci-30",event_type:"payment_received",event_id:"activity-payment-31",sale_id:"sale-ci-23",amount:25,occurred_at:"2026-12-25T10:05:00Z",details:"UPI · PAY-CI-26"}],duk_low_stock_alerts:[{business_id:"22222222-2222-4222-8222-222222222222",product_id:"p-en",product_name:"Rice",base_unit:"kg",location_id:"loc-1",location_name:"Main Shop",available_quantity:3,alert_threshold:5,suggested_reorder_quantity:2}],
     duk_low_stock_acknowledgements:window.__acknowledged?[{id:"ack-22",product_id:"p-en",location_id:"loc-1",available_quantity:3,alert_threshold:5,acknowledged_at:"2026-12-25T10:00:00Z"}]:[],
     duk_products:[
      {id:"p-en",name:"Rice",sku:"R-1",base_unit:"kg",cost_price:100,selling_price:150,reorder_level:5},
@@ -797,7 +797,7 @@ test("Android-sized customer account flow requires explicit identity confirmatio
  assert.equal(created.rows.created_by,"11111111-1111-4111-8111-111111111111");
  await page.locator("#customerSale").selectOption("sale-ci-23");
  await page.locator("#saleCustomer").selectOption("customer-ci-30");
- assert.equal(await page.locator("#assignSaleCustomer").isEnabled(),false);
+ assert.equal(await page.locator("#assignSaleCustomer").isEnabled(),false);\n await page.waitForFunction(()=>document.querySelector("#customerActivityResults").textContent.includes("Payment received"));\n const activity=await page.locator("#customerActivityResults").innerText();\n assert.match(activity,/Invoice/);\n assert.match(activity,/Payment received/);
  await page.locator("#customerAssignConfirm").check();
  await page.locator("#assignSaleCustomer").click();
  await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_assign_sale_customer"));
@@ -806,8 +806,8 @@ test("Android-sized customer account flow requires explicit identity confirmatio
  assert.equal(call.args.p_sale_id,"sale-ci-23");
  assert.equal(call.args.p_customer_id,"customer-ci-30");
  assert.equal(call.args.p_owner_confirmed,true);
- const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>["duk_customers","duk_sales","duk_customer_account_statement"].includes(x.table)));
- assert.ok(reads.length>=3);
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>["duk_customers","duk_sales","duk_customer_account_statement","duk_customer_account_activity"].includes(x.table)));
+ assert.ok(reads.length>=4);
  assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
  assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
