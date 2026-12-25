@@ -5,7 +5,7 @@ export function summarizeSourceDates(items = [], now = Date.now(), freshnessWind
 
   for (const item of Array.isArray(items) ? items : []) {
     const provider = String(item?.provider || "unknown").slice(0, 80);
-    const dateValues = [item?.date, item?.published_at, item?.publishedDate];
+    const dateValues = [item?.date, item?.published_at, item?.publishedAt, item?.publishedDate];
     const suppliedDates = dateValues.filter((value) => value !== null && value !== undefined && value !== "");
     const validDate = dateValues.find((value) => typeof value === "string" && value.trim() && Number.isFinite(Date.parse(value.trim())));
     const dateValue = typeof validDate === "string" ? validDate.trim() : "";
