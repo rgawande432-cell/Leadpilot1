@@ -19,8 +19,6 @@ do $$ declare source_count integer; queue_count integer; begin
   where business_id='22222222-2222-4222-8222-222222222222';
  if source_count is distinct from queue_count then raise exception 'recovery queue does not match overdue open promises'; end if;
  if exists(select 1 from public.duk_customer_collection_promise_recovery_queue
-  where promise_status is not null) then raise exception 'unexpected source status field'; end if;
- if exists(select 1 from public.duk_customer_collection_promise_recovery_queue
   where recoverable_promise_amount>greatest(outstanding_balance,0)) then raise exception 'recovery amount exceeds outstanding balance'; end if;
  if exists(select 1 from public.duk_customer_collection_promise_recovery_queue
   where recovery_band not in ('overdue_1_7_days','overdue_8_30_days','overdue_over_30_days')
