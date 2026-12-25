@@ -1,3 +1,4 @@
+// @ts-check
 const safeCount = (value) => Number.isSafeInteger(value) && value >= 0 ? value : 0;
 
 function providerKeys(item) {
