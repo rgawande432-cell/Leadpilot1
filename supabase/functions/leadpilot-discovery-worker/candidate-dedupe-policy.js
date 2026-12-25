@@ -24,7 +24,8 @@ export function deduplicatePublicPostCandidates(items = []) {
       rejectedUrlCount++;
       continue;
     }
-    const normalized = { ...item, url: canonicalUrl };
+    const sourceProvider = String(item?.provider || "unknown").slice(0, 80) || "unknown";
+    const normalized = { ...item, url: canonicalUrl, provider_sources: [sourceProvider] };
     const normalizedDate = publicationDate(normalized);
     if (normalizedDate) normalized.date = normalizedDate;
     const previous = byUrl.get(canonicalUrl);
@@ -41,6 +42,8 @@ export function deduplicatePublicPostCandidates(items = []) {
         titleLength(normalized) > titleLength(previous));
     const winner = normalizedWins ? normalized : previous;
     const other = normalizedWins ? previous : normalized;
+    const providerSources = [...new Set([...(Array.isArray(winner.provider_sources) ? winner.provider_sources : [winner.provider || "unknown"]), ...(Array.isArray(other.provider_sources) ? other.provider_sources : [other.provider || "unknown"])].map((value) => String(value || "unknown").slice(0, 80)))].sort();
+    winner.provider_sources = providerSources;
     const winnerDate = publicationDate(winner);
     if (winnerDate) {
       // Normalize alternate provider date fields into the worker's canonical date field.
