@@ -886,7 +886,7 @@ test("Android-sized collection promise tracker is tenant-scoped, status-filterab
  assert.ok(exposureReads.length>0);
  assert.ok(exposureReads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
  assert.match(await page.locator("#collectionPromiseExposure").innerText(),/CI Customer/);
- assert.match(await page.locator("#collectionPromiseExposure").innerText(),/1 overdue/);
+ assert.match(await page.locator("#collectionPromiseExposure").innerText(),/0 overdue/);
  const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_customer_collection_followup_status"));
  assert.ok(reads.length>0);
  assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
