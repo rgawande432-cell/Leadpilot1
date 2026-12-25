@@ -63,7 +63,8 @@ window.supabase={createClient:()=>({
     duk_sale_payment_events:[{id:"payment-ci-26",sale_id:"sale-ci-23",amount:25,payment_method:"upi",reference:"UPI-CI-26",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-25T10:09:00Z"}],
     duk_sale_payment_refund_events:[{id:"refund-ci-27",payment_id:"payment-ci-26",sale_id:"sale-ci-23",amount:5,reason:"Customer returned one item",reference:"REFUND-CI-27",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-25T10:10:00Z"}],
     duk_sale_reconciliation_summary:[{business_id:"22222222-2222-4222-8222-222222222222",sale_count:1,sale_amount:125,payment_count:1,payments_received:25,refund_count:1,refunds_total:5,net_received:20,outstanding_balance:105,customer_credit:0}],
-    duk_sale_reconciliation_by_sale:[{business_id:"22222222-2222-4222-8222-222222222222",sale_id:"sale-ci-23",invoice_number:"INV-CI-23",document_date:"2026-12-25",subtotal:125,captured_at:"2026-12-25T10:00:00Z",payment_count:1,payments_received:25,refund_count:1,refunds_total:5,net_received:20,outstanding_balance:105,customer_credit:0}]
+    duk_sale_reconciliation_by_sale:[{business_id:"22222222-2222-4222-8222-222222222222",sale_id:"sale-ci-23",invoice_number:"INV-CI-23",document_date:"2026-12-25",subtotal:125,captured_at:"2026-12-25T10:00:00Z",payment_count:1,payments_received:25,refund_count:1,refunds_total:5,net_received:20,outstanding_balance:105,customer_credit:0}],
+    duk_customer_collection_worklist:[{business_id:"22222222-2222-4222-8222-222222222222",customer_id:"customer-ci-30",display_name:"CI Customer",sale_id:"sale-ci-23",invoice_number:"INV-CI-23",document_date:"2026-11-13",invoice_total:125,payment_count:1,payments_received:25,refund_count:1,refunds_total:5,net_received:20,outstanding_balance:105,age_days:42,aging_bucket:"31-60"}]
    }[table]||[];if(table==="duk_stock_balances"&&window.__largeBalanceCount)data=Array.from({length:window.__largeBalanceCount},(_,i)=>({product_id:"p-en",location_id:"loc-1",quantity:1,updated_at:"2026-12-24T10:00:00Z"}));const pageData=Array.isArray(data)&&q.rangeBounds?data.slice(q.rangeBounds[0],q.rangeBounds[1]+1):data;return Promise.resolve({data:pageData,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
   };return q;
  },
@@ -828,6 +829,17 @@ test("Android-sized customer account flow requires explicit identity confirmatio
  assert.ok(agingReads.length>0);
  assert.ok(agingReads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
  assert.equal(await page.locator("#customerReceivablesAging").isVisible(),true);
+ await page.waitForFunction(()=>window.__tableQueries.some(x=>x.table==="duk_customer_collection_worklist"));
+ const collectionReads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_customer_collection_worklist"));
+ assert.ok(collectionReads.length>0);
+ assert.ok(collectionReads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.match(await page.locator("#customerCollectionWorklist").innerText(),/CI Customer · INV-CI-23/);
+ assert.match(await page.locator("#customerCollectionWorklist").innerText(),/42 days \(31-60\)/);
+ await page.locator("#collectionAgingFilter").selectOption("31-60");
+ assert.match(await page.locator("#collectionWorklistStatus").innerText(),/1 open invoices shown/);
+ await page.locator("#collectionAgingFilter").selectOption("90+");
+ assert.equal(await page.locator("#customerCollectionWorklist").innerText(),"No open invoices match this aging bucket.");
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_customer_collection_worklist")),false);
  const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>["duk_customers","duk_sales","duk_customer_account_statement","duk_customer_account_activity"].includes(x.table)));
  assert.ok(reads.length>=4);
  assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
