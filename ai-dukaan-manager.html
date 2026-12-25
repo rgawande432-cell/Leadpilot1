@@ -860,7 +860,7 @@ async function loadCustomerCollectionWorklist(){
  if(!business)return;
  const root=$("customerCollectionWorklist"),statusRoot=$("collectionWorklistStatus");
  root.replaceChildren();statusRoot.textContent="Loading open invoices…";
- const [worklistResult,followupsResult,promiseResult,portfolioResult,forecastResult,exposureResult,priorityResult,prioritySummaryResult,latenessResult]=await Promise.all([
+ const [worklistResult,followupsResult,promiseResult,portfolioResult,forecastResult,exposureResult,priorityResult,prioritySummaryResult,latenessResult,recoveryResult]=await Promise.all([
   db.from("duk_customer_collection_worklist")
    .select("customer_id,display_name,sale_id,invoice_number,document_date,invoice_total,payment_count,payments_received,refund_count,refunds_total,net_received,outstanding_balance,age_days,aging_bucket")
    .eq("business_id",business.id).order("age_days",{ascending:false}).limit(500),
