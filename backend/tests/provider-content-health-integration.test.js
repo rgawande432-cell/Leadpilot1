@@ -15,7 +15,7 @@ test("provider content health uses raw SearXNG results, approved posts and fresh
   assert.match(worker, /const providerYieldStats=\(providerKey:string\)=>providerYieldBySource\[providerKey\]/);
   assert.match(worker, /freshPublicPostCount/);
   assert.match(worker, /qualifiedBuyerPostCount/);
-  assert.match(worker, /localityMatchedQualifiedBuyerPostCount/);
+  assert.match(worker, /localityMatchedQualifiedBuyerPosts/);
   assert.match(worker, /summarizeProviderQueryYield\(/);
   assert.match(worker, /approvedPublicPosts/);
 });
