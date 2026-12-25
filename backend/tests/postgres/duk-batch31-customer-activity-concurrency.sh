@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-customer_id="$(psql -v ON_ERROR_STOP=1 -At -c "insert into public.duk_customers(business_id,display_name,created_by) values ('22222222-2222-4222-8222-222222222222','Batch 31 Concurrent Timeline Customer','11111111-1111-4111-8111-111111111111') returning id")"
+customer_id="$(psql -q -v ON_ERROR_STOP=1 -At -c "insert into public.duk_customers(business_id,display_name,created_by) values ('22222222-2222-4222-8222-222222222222','Batch 31 Concurrent Timeline Customer','11111111-1111-4111-8111-111111111111') returning id")"
 test -n "$customer_id"
 for n in $(seq 1 8); do
  psql -v ON_ERROR_STOP=1 -At <<SQL &
