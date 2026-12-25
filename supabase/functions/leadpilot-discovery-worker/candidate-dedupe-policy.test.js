@@ -165,3 +165,14 @@ Deno.test("candidate selection safely handles empty input and invalid limits", (
   if (selectBalancedPublicPostCandidates(items, -1).selectedCount !== 0) throw new Error("Negative cap should select no candidates");
   if (selectBalancedPublicPostCandidates(items, Number.NaN).selectedCount !== 2) throw new Error("Invalid cap should use the safe default");
 });
+
+Deno.test("dedupe retains all provider origins when richer cross-provider duplicate wins", () => {
+  const result = deduplicatePublicPostCandidates([
+    { url: "https://bsky.app/profile/example.com/post/shared", title: "Need a builder", description: "Need a builder in Pune.", provider: "bluesky_public_search" },
+    { url: "https://bsky.app/profile/example.com/post/shared?utm_source=search", title: "Need a builder urgently", description: "Need a builder urgently in Pune. Please share quotation and availability.", provider: "searxng_self_hosted" },
+    { url: "https://bsky.app/profile/example.com/post/shared?ref=feed", title: "Need a builder", description: "Need a builder in Pune.", provider: "bluesky_public_search" },
+  ]);
+  if (result.items.length !== 1 || result.duplicateUrlCount !== 2) throw new Error("Cross-provider duplicates were not collapsed");
+  if (result.items[0].provider !== "searxng_self_hosted") throw new Error("Richer provider evidence should remain the primary record");
+  if (result.items[0].provider_sources.join(",") !== "bluesky_public_search,searxng_self_hosted") throw new Error("Provider provenance was lost or not deterministic");
+});
