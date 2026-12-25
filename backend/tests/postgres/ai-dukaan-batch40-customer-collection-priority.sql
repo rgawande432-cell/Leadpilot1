@@ -1,5 +1,5 @@
 -- Batch 40: collection priority view grants, aging band and tenant isolation.
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 do $$
 begin
  if not exists(select 1 from information_schema.views where table_schema='public' and table_name='duk_customer_collection_priority') then raise exception 'collection priority view missing'; end if;
