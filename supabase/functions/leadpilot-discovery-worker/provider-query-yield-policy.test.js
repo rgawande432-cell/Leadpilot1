@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { summarizeProviderCandidateYield, summarizeProviderQueryYield } from "./provider-query-yield-policy.js";
+import { evaluateProviderContentHealth } from "./provider-content-health-policy.js";
 
 const classify = (item) => ({
   fresh: item.fresh === true,
@@ -81,4 +82,19 @@ test("per-query metrics fail closed for malformed result lists and classifiers",
   assert.equal(result.approvedPublicPosts, 1);
   assert.equal(result.freshPublicPosts, 0);
   assert.equal(result.qualifiedBuyerPosts, 0);
+});
+
+test("source-health result exposes locality-matched qualified buyer yield", () => {
+  const measured = summarizeProviderCandidateYield({
+    items: [
+      { provider: "bluesky_public_search", fresh: true, qualified: true, areaMatch: true },
+      { provider: "bluesky_public_search", fresh: true, qualified: true, areaMatch: false },
+    ],
+    classifyCandidate: classify,
+  }).bluesky_public_search;
+  const health = evaluateProviderContentHealth({
+    enabled: true, successes: 2, failures: 0, ...measured,
+  });
+  assert.equal(health.qualifiedBuyerPosts, 2);
+  assert.equal(health.localityMatchedQualifiedBuyerPosts, 1);
 });
