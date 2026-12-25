@@ -289,7 +289,7 @@ Deno.serve(async(req)=>{
    await enrichBlueskyAuthorProfiles(candidates);
    // Separate provider transport success from useful, fresh customer-post yield.
    const providerYieldStats=(providerKey:string)=>{
-    const providerCandidates=candidates.filter((item:any)=>item.provider===providerKey);
+    const providerCandidates=candidates.filter((item:any)=>(Array.isArray(item.provider_sources)?item.provider_sources:[item.provider]).includes(providerKey));
     const classifications=providerCandidates.map((item:any)=>{
      const evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000);
      return classify(evidence,terms,area,item.date,false);
