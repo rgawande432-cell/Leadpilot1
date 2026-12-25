@@ -149,6 +149,7 @@
   <p id="promiseTrackerStatus" class="status" role="status" aria-live="polite">Promise tracker loads after sign-in.</p>
   <div id="collectionPromiseTracker" class="preview" aria-live="polite">Collection promises load after sign-in.</div>
   <h4>Promise lateness breakdown</h4><p class="small">Read-only counts and capped promise exposure grouped by current status and lateness band. No automatic contact or payment action.</p><p id="promiseLatenessStatus" class="status" role="status" aria-live="polite">Promise lateness breakdown loads after sign-in.</p><div id="promiseLatenessResults" class="preview" aria-live="polite">Promise lateness breakdown loads after sign-in.</div>
+  <h4>Overdue promise recovery queue</h4><p class="small">Manual review queue for overdue promises with current-balance-capped amounts and transparent next-step guidance. No messages or payments are sent.</p><p id="promiseRecoveryStatus" class="status" role="status" aria-live="polite">Promise recovery queue loads after sign-in.</p><div id="promiseRecoveryResults" class="preview" aria-live="polite">Promise recovery queue loads after sign-in.</div>
  </section>
  <div id="intelligenceResults" class="preview" aria-live="polite"></div>
 </section>
@@ -206,6 +207,7 @@ let customerActivityRows=[],customerActivityNames=new Map();
 let customerCollectionRows=[];
 let customerCollectionFollowups=[];
 let customerCollectionPromiseRows=[];let customerPromiseLatenessBands=[];
+let customerPromiseRecoveryRows=[];
 let customerCollectionPromisePortfolio=[];
 let customerCollectionPromiseForecast=[];let customerCollectionPromiseExposure=[];let customerCollectionPriority=[];let customerCollectionPrioritySummary=[];
 const status=(id,msg)=>$(id).textContent=msg;
@@ -885,7 +887,10 @@ async function loadCustomerCollectionWorklist(){
    .eq("business_id",business.id).order("total_outstanding",{ascending:false}),
   db.from("duk_customer_collection_promise_lateness")
    .select("business_id,promise_status,lateness_band,promise_count,customer_count,promised_exposure,outstanding_balance")
-   .eq("business_id",business.id).order("promise_status").order("lateness_band")
+   .eq("business_id",business.id).order("promise_status").order("lateness_band"),
+  db.from("duk_customer_collection_promise_recovery_queue")
+   .select("business_id,followup_id,sale_id,customer_id,display_name,invoice_number,promised_date,promised_amount,note,outstanding_balance,days_past_promise,recovery_band,recoverable_promise_amount,suggested_manual_step")
+   .eq("business_id",business.id).order("days_past_promise",{ascending:false}).limit(100)
  ]);
  if(worklistResult.error){statusRoot.textContent="Collection worklist unavailable: "+worklistResult.error.message;return;}
  if(followupsResult.error){statusRoot.textContent="Collection follow-up history unavailable: "+followupsResult.error.message;return;}
@@ -896,6 +901,7 @@ async function loadCustomerCollectionWorklist(){
  if(priorityResult.error){$("collectionPriorityStatus").textContent="Customer collection priority unavailable: "+priorityResult.error.message;return;}
  if(prioritySummaryResult.error){$("collectionPrioritySummaryStatus").textContent="Priority portfolio unavailable: "+prioritySummaryResult.error.message;return;}
  if(latenessResult.error){$("promiseLatenessStatus").textContent="Promise lateness breakdown unavailable: "+latenessResult.error.message;return;}
+ if(recoveryResult.error){$("promiseRecoveryStatus").textContent="Promise recovery queue unavailable: "+recoveryResult.error.message;return;}
  customerCollectionRows=worklistResult.data||[];
  customerCollectionFollowups=followupsResult.data||[];
  customerCollectionPromiseRows=promiseResult.data||[];
@@ -905,6 +911,7 @@ async function loadCustomerCollectionWorklist(){
  customerCollectionPriority=priorityResult.data||[];
  customerCollectionPrioritySummary=prioritySummaryResult.data||[];
  customerPromiseLatenessBands=latenessResult.data||[];
+ customerPromiseRecoveryRows=recoveryResult.data||[];
  renderCustomerCollectionWorklist();
  renderCustomerCollectionPromiseTracker();
  renderCustomerCollectionPromisePortfolio();
@@ -913,6 +920,7 @@ async function loadCustomerCollectionWorklist(){
  renderCustomerCollectionPriority();
  renderCustomerCollectionPrioritySummary();
  renderCustomerPromiseLateness();
+ renderCustomerPromiseRecoveryQueue();
 }
 function renderCustomerCollectionWorklist(){
  const root=$("customerCollectionWorklist"),statusRoot=$("collectionWorklistStatus");
@@ -1051,6 +1059,24 @@ function renderCustomerCollectionPriority(){
 }
 $("collectionPriorityFilter").onchange=renderCustomerCollectionPriority;
 
+function renderCustomerPromiseRecoveryQueue(){
+ const root=$("promiseRecoveryResults"),statusRoot=$("promiseRecoveryStatus");
+ if(!root||!statusRoot)return;
+ root.replaceChildren();
+ statusRoot.textContent=customerPromiseRecoveryRows.length+" overdue promises · manual review only";
+ if(!customerPromiseRecoveryRows.length){root.textContent="No overdue open promises need recovery review.";return;}
+ for(const item of customerPromiseRecoveryRows){
+  const card=document.createElement("article");card.className="field";
+  const heading=document.createElement("strong");
+  heading.textContent=(item.display_name||"Customer")+" · "+(item.invoice_number||"Invoice "+String(item.sale_id||"").slice(0,8));
+  const detail=document.createElement("p");
+  detail.textContent=String(item.recovery_band||"").replaceAll("_"," ").toUpperCase()+" · "+Number(item.days_past_promise||0)+" days overdue · Promise ₹"+Number(item.promised_amount||0).toFixed(2)+" · Recoverable exposure ₹"+Number(item.recoverable_promise_amount||0).toFixed(2)+" · Outstanding ₹"+Number(item.outstanding_balance||0).toFixed(2);
+  const step=document.createElement("p");step.className="small";
+  step.textContent="Suggested next step (manual): "+(item.suggested_manual_step||"Review the account manually");
+  const note=document.createElement("p");note.className="small";note.textContent=item.note||"No customer note recorded";
+  card.append(heading,detail,step,note);root.append(card);
+ }
+}
 function renderCustomerPromiseLateness(){
  const root=$("promiseLatenessResults"),statusRoot=$("promiseLatenessStatus");
  if(!root||!statusRoot)return;
