@@ -28,6 +28,7 @@ import { evaluateB2CDiscoveryEligibility } from "./discovery-b2c-eligibility-pol
 import { verifyDiscoveryJobQueueWrite } from "./discovery-job-queue-write-policy.js";
 import { verifyDiscoveryRunWrite } from "./discovery-run-write-policy.js";
 import { buildStaleRecoveryFailure } from "./stale-recovery-failure-policy.js";
+import { safeFailureSummary } from "./safe-failure-summary-policy.js";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-leadpilot-worker-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -378,7 +379,7 @@ Deno.serve(async(req)=>{
    const attemptedProviderQueries=queryDiagnostics.filter((item:any)=>item.status==="success"||item.status==="failed");
    const providerFailed=approved&&attemptedProviderQueries.length>0&&attemptedProviderQueries.every((item:any)=>item.status==="failed");
    const runStatus=providerFailed?"failed":"completed";
-   const failureNote=providerFailed?"Approved customer-post provider did not complete a search. No news or restricted-scraping fallback is used. "+providerErrors.join(" | "):provider==="none"?"No approved public customer-post search provider is connected. Direct enquiry forms and consent-based buyer requests remain available; no public-web prospects are fabricated.":note;
+   const failureNote=providerFailed?"Approved customer-post provider did not complete a search. No news or restricted-scraping fallback is used. "+safeFailureSummary(providerErrors.join(" | "), "provider_search"):provider==="none"?"No approved public customer-post search provider is connected. Direct enquiry forms and consent-based buyer requests remain available; no public-web prospects are fabricated.":note;
    const runUpdate=await admin.from("ai_discovery_runs").update({status:runStatus,completed_at:now,signals_found:newCount,leads_created:0,source_name:provider==="searxng_customer_posts"?(blueskyApproved?"SearXNG + Bluesky customer-authored posts only":searxngCooldown?"SearXNG source cooldown":"SearXNG customer-authored posts only"):provider==="tavily_customer_posts"?(quotaDeferred?"Tavily free-tier search deferred":tavilyCooldown?"Tavily source cooldown":"Tavily customer-authored posts only"):provider==="bluesky_customer_posts"?(blueskyCooldown?"Bluesky source cooldown":"Bluesky customer-authored posts only"):"Scheduled discovery — approved customer-post search not connected",error_summary:providerFailed?failureNote:null}).eq("id",runId).select("id,status").maybeSingle();
    const runWrite=verifyDiscoveryRunWrite(runUpdate,runStatus);
    if(!runWrite.ok){const failure=new Error("discovery_run_update_unverified:"+runWrite.reason);(failure as any).stage="run_update";throw failure;}
@@ -394,7 +395,7 @@ Deno.serve(async(req)=>{
    const message=e instanceof Error?e.message:String(e),now=new Date().toISOString();
    const errorCode=String((e as any)?.errorCode||"").slice(0,8);
    const stage=String((e as any)?.stage||"worker");
-   if(runId){const failedRunUpdate=await admin.from("ai_discovery_runs").update({status:"failed",completed_at:now,error_summary:(stage+": "+message).slice(0,700)}).eq("id",runId).select("id,status").maybeSingle();const failedRunWrite=verifyDiscoveryRunWrite(failedRunUpdate,"failed");if(!failedRunWrite.ok)console.error("Discovery run failure-state update unverified",runId,failedRunWrite.reason,failedRunUpdate.error?.message||"");}
+   if(runId){const failedRunUpdate=await admin.from("ai_discovery_runs").update({status:"failed",completed_at:now,error_summary:safeFailureSummary(message,stage)}).eq("id",runId).select("id,status").maybeSingle();const failedRunWrite=verifyDiscoveryRunWrite(failedRunUpdate,"failed");if(!failedRunWrite.ok)console.error("Discovery run failure-state update unverified",runId,failedRunWrite.reason,failedRunUpdate.error?.message||"");}
    const retryDecision=evaluateDiscoveryRetry({jobId:job.id,businessId:job.business_id,attempts:Number(job.attempts||1),error:message,errorCode,permanent:(e as any)?.permanent===true,now:Date.now()});
    const retryQueuePatch=buildDiscoveryRetryQueuePatch(retryDecision,now);
    const observability=buildDiscoveryRunObservability({startedAt:started,completedAt:now,attempt:Number(job.attempts||0),providerError:message,errorKind:"worker_exception",retryDecision,queueState:retryQueuePatch.queueState});
