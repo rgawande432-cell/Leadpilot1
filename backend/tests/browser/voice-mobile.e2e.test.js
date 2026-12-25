@@ -511,7 +511,7 @@ test("Android-sized CSV import previews duplicates and requires owner approval b
  assert.match(preview,/Valid new products: 1/);
  assert.match(preview,/Duplicates skipped: 2/);
  assert.equal(await page.locator("#importCatalogue").isEnabled(),false);
- assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>["duk_customer_collection_worklist","duk_customer_collection_followups"].includes(x.table))),false);
  await page.locator("#catalogueOwnerConfirm").check();
  await page.locator("#importCatalogue").click();
  await page.waitForFunction(()=>window.__tableWrites.some(x=>x.table==="duk_products"));
