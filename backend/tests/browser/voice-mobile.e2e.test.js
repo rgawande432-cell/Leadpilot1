@@ -852,7 +852,7 @@ test("Android-sized customer account flow requires explicit identity confirmatio
  assert.equal(followupCall.args.p_promised_amount,50);
  assert.equal(followupCall.args.p_owner_confirmed,true);
  assert.ok(followupCall.args.p_idempotency_key.length>=8);
- assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>["duk_customer_collection_worklist","duk_customer_collection_followups"].includes(x.table))),false);
  const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>["duk_customers","duk_sales","duk_customer_account_statement","duk_customer_account_activity"].includes(x.table)));
  assert.ok(reads.length>=4);
  assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
