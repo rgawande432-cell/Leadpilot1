@@ -10,8 +10,11 @@ function providerKeys(item) {
 /**
  * Measure the full deduplicated public-post pool, not the bounded AI/enrichment
  * sample. A URL returned by multiple providers contributes once to each source.
+ * @param {{items?: any[], rawResultCounts?: Record<string, number>, classifyCandidate?: (item: any) => any}} [input]
+ * @returns {Record<string, {rawResultCount: number, publicPostCount: number, freshPublicPostCount: number, qualifiedBuyerPostCount: number, localityMatchedQualifiedPostCount: number}>}
  */
 export function summarizeProviderCandidateYield({ items = [], rawResultCounts = {}, classifyCandidate = () => ({}) } = {}) {
+  /** @type {Record<string, {rawResultCount: number, publicPostCount: number, freshPublicPostCount: number, qualifiedBuyerPostCount: number, localityMatchedQualifiedPostCount: number}>} */
   const providers = {};
   for (const item of Array.isArray(items) ? items : []) {
     let classification = {};
@@ -45,7 +48,12 @@ export function summarizeProviderCandidateYield({ items = [], rawResultCounts = 
   return providers;
 }
 
-/** Per-query funnel counts; caller supplies the existing strict classifier and URL policy. */
+/**
+ * Per-query funnel counts; caller supplies the existing strict classifier and URL policy.
+ * @param {any[]} [results]
+ * @param {(item: any) => any} [classifyCandidate]
+ * @param {(url: string) => boolean} [isApprovedPostUrl]
+ */
 export function summarizeProviderQueryYield(results = [], classifyCandidate = () => ({}), isApprovedPostUrl = () => false) {
   const input = Array.isArray(results) ? results : [];
   let approvedPublicPosts = 0;
