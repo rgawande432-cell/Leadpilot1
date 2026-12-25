@@ -785,7 +785,7 @@ test("Android-sized per-sale statement displays payment and refund balances from
 });
 
 test("Android-sized customer account flow requires explicit identity confirmation and keeps reads tenant-scoped",async()=>{
- const page=await signedInPage();
+ const page=await signedInPage('window.__customers=[{id:"customer-ci-30",display_name:"Existing Customer",phone:"+919999000001",email:""}];');
  await page.waitForFunction(()=>document.querySelector("#customerStatus").textContent.includes("active customers"));
  assert.equal(await page.locator("#createCustomer").isVisible(),true);
  await page.locator("#customerName").fill("Verified Customer");
