@@ -37,7 +37,7 @@ select public.duk_record_customer_collection_followup(
  current_date+7,30,'Customer agreed to pay next week','batch35-followup-key-001',true
 ) ->> 'followup_id' as followup_id \gset
 select set_config('test.followup_id', :'followup_id', false);
-do $
+do $$
 begin
  if not exists(select 1 from public.duk_customer_collection_followups
   where id=current_setting('test.followup_id')::uuid and sale_id='b2500000-0000-4000-8000-000000000001'
@@ -45,7 +45,7 @@ begin
    and actor_user_id='11111111-1111-4111-8111-111111111111') then
   raise exception 'owner-confirmed collection follow-up was not recorded correctly';
  end if;
-end $;
+end $$;
 do $
 declare v jsonb;
 begin
@@ -55,7 +55,7 @@ begin
  if v->>'duplicate'<>'true' or v->>'followup_id'<>current_setting('test.followup_id') then
   raise exception 'same-key follow-up retry was not idempotent';
  end if;
-end $;
+end $$;
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
