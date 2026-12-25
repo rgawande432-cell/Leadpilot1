@@ -176,6 +176,7 @@ const $=id=>document.getElementById(id);
 let user=null,business=null,products=[],locations=[],suppliers=[],draft=null,recognition=null,posting=false,barcodeStream=null,barcodeLoop=false;
 let customerActivityRows=[],customerActivityNames=new Map();
 let customerCollectionRows=[];
+let customerCollectionFollowups=[];
 const status=(id,msg)=>$(id).textContent=msg;
 const show=(id)=>$(id).classList.remove("hidden");
 const hide=(id)=>$(id).classList.add("hidden");
@@ -826,11 +827,18 @@ async function loadCustomerCollectionWorklist(){
  if(!business)return;
  const root=$("customerCollectionWorklist"),statusRoot=$("collectionWorklistStatus");
  root.replaceChildren();statusRoot.textContent="Loading open invoices…";
- const result=await db.from("duk_customer_collection_worklist")
-  .select("customer_id,display_name,sale_id,invoice_number,document_date,invoice_total,payment_count,payments_received,refund_count,refunds_total,net_received,outstanding_balance,age_days,aging_bucket")
-  .eq("business_id",business.id).order("age_days",{ascending:false}).limit(500);
- if(result.error){statusRoot.textContent="Collection worklist unavailable: "+result.error.message;return;}
- customerCollectionRows=result.data||[];
+ const [worklistResult,followupsResult]=await Promise.all([
+  db.from("duk_customer_collection_worklist")
+   .select("customer_id,display_name,sale_id,invoice_number,document_date,invoice_total,payment_count,payments_received,refund_count,refunds_total,net_received,outstanding_balance,age_days,aging_bucket")
+   .eq("business_id",business.id).order("age_days",{ascending:false}).limit(500),
+  db.from("duk_customer_collection_followups")
+   .select("sale_id,promised_date,promised_amount,note,occurred_at")
+   .eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(1000)
+ ]);
+ if(worklistResult.error){statusRoot.textContent="Collection worklist unavailable: "+worklistResult.error.message;return;}
+ if(followupsResult.error){statusRoot.textContent="Collection follow-up history unavailable: "+followupsResult.error.message;return;}
+ customerCollectionRows=worklistResult.data||[];
+ customerCollectionFollowups=followupsResult.data||[];
  renderCustomerCollectionWorklist();
 }
 function renderCustomerCollectionWorklist(){
@@ -839,7 +847,7 @@ function renderCustomerCollectionWorklist(){
  root.replaceChildren();
  const bucket=$("collectionAgingFilter")?.value||"";
  const rows=customerCollectionRows.filter(row=>!bucket||row.aging_bucket===bucket);
- statusRoot.textContent=rows.length+" open invoices shown · read-only";
+ statusRoot.textContent=rows.length+" open invoices shown · follow-up log is owner-confirmed";
  if(!rows.length){root.textContent="No open invoices match this aging bucket.";return;}
  for(const item of rows){
   const card=document.createElement("section");card.className="field";
@@ -848,7 +856,41 @@ function renderCustomerCollectionWorklist(){
   card.append(heading);
   const detail=document.createElement("p");
   detail.textContent="Invoice date: "+(item.document_date||"—")+" · Age: "+Number(item.age_days||0)+" days ("+item.aging_bucket+") · Invoice: ₹"+Number(item.invoice_total||0).toFixed(2)+" · Net received: ₹"+Number(item.net_received||0).toFixed(2)+" · Outstanding: ₹"+Number(item.outstanding_balance||0).toFixed(2);
-  card.append(detail);root.append(card);
+  card.append(detail);
+  const history=customerCollectionFollowups.filter(entry=>entry.sale_id===item.sale_id);
+  if(history.length){
+   const log=document.createElement("p");log.className="small";
+   log.textContent="Latest promise: "+history[0].promised_date+" · ₹"+Number(history[0].promised_amount).toFixed(2)+(history[0].note?" · "+history[0].note:"");
+   card.append(log);
+  }
+  const controls=document.createElement("div");controls.className="grid";
+  const date=document.createElement("input");date.type="date";date.min=new Date().toISOString().slice(0,10);date.max=new Date(Date.now()+365*86400000).toISOString().slice(0,10);date.value=new Date(Date.now()+7*86400000).toISOString().slice(0,10);date.setAttribute("aria-label","Promised payment date");
+  const amount=document.createElement("input");amount.type="number";amount.min="0.01";amount.max=String(item.outstanding_balance);amount.step="0.01";amount.placeholder="Promised amount";amount.setAttribute("aria-label","Promised amount");
+  const note=document.createElement("input");note.type="text";note.maxLength=500;note.placeholder="Optional follow-up note";note.setAttribute("aria-label","Follow-up note");
+  const confirmLabel=document.createElement("label");confirmLabel.className="confirm";
+  const confirm=document.createElement("input");confirm.type="checkbox";
+  const confirmText=document.createElement("span");confirmText.textContent="I confirm this collection promise was agreed with the customer.";
+  confirmLabel.append(confirm,confirmText);
+  const save=document.createElement("button");save.type="button";save.className="btn alt";save.textContent="Record promise";
+  save.onclick=async()=>{
+   const promisedAmount=Number(amount.value);
+   if(!confirm.checked||!date.value||!Number.isFinite(promisedAmount)||promisedAmount<=0||promisedAmount>Number(item.outstanding_balance)){
+    statusRoot.textContent="Confirm the customer-agreed promise and enter a valid amount/date.";return;
+   }
+   save.disabled=true;save.textContent="Saving…";
+   try{
+    const response=await db.rpc("duk_record_customer_collection_followup",{
+     p_business_id:business.id,p_sale_id:item.sale_id,p_promised_date:date.value,
+     p_promised_amount:promisedAmount,p_note:note.value,p_idempotency_key:crypto.randomUUID(),
+     p_owner_confirmed:true
+    });
+    if(response.error)throw response.error;
+    statusRoot.textContent="Collection promise recorded. No message was sent and no payment was posted.";
+    await loadCustomerCollectionWorklist();
+   }catch(error){statusRoot.textContent="Could not record promise: "+(error.message||"Unknown error");}
+   finally{save.disabled=false;save.textContent="Record promise";}
+  };
+  controls.append(date,amount,note);card.append(controls,confirmLabel,save);root.append(card);
  }
 }
 $("collectionAgingFilter").onchange=renderCustomerCollectionWorklist;
