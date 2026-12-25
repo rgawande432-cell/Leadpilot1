@@ -116,6 +116,11 @@
   <h4>Customer receivables aging</h4>
   <p class="small">Read-only outstanding invoice aging: 0–30, 31–60, 61–90 and over 90 days. Figures are calculated from posted invoices, payments and refunds.</p>
   <div id="customerReceivablesAging" class="preview" aria-live="polite">Receivables aging loads after sign-in.</div>
+  <h4>Invoice collection worklist</h4>
+  <p class="small">Review each open customer invoice, outstanding balance and age. This list is read-only; contact customers and record payments only through your normal owner-approved process.</p>
+  <div class="field"><label for="collectionAgingFilter">Aging bucket</label><select id="collectionAgingFilter"><option value="">All open invoices</option><option value="0-30">0–30 days</option><option value="31-60">31–60 days</option><option value="61-90">61–90 days</option><option value="90+">90+ days</option></select></div>
+  <p id="collectionWorklistStatus" class="status" role="status" aria-live="polite">Invoice worklist loads after sign-in.</p>
+  <div id="customerCollectionWorklist" class="preview" aria-live="polite">Invoice collection worklist loads after sign-in.</div>
  </section>
  <div id="intelligenceResults" class="preview" aria-live="polite"></div>
 </section>
@@ -170,6 +175,7 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
 let user=null,business=null,products=[],locations=[],suppliers=[],draft=null,recognition=null,posting=false,barcodeStream=null,barcodeLoop=false;
 let customerActivityRows=[],customerActivityNames=new Map();
+let customerCollectionRows=[];
 const status=(id,msg)=>$(id).textContent=msg;
 const show=(id)=>$(id).classList.remove("hidden");
 const hide=(id)=>$(id).classList.add("hidden");
@@ -816,6 +822,36 @@ async function loadCustomerReceivablesAging(){
   const detail=document.createElement("p");detail.textContent=Number(item.open_invoice_count||0)+" open invoices · 0–30 days ₹"+Number(item.current_0_30||0).toFixed(2)+" · 31–60 days ₹"+Number(item.overdue_31_60||0).toFixed(2)+" · 61–90 days ₹"+Number(item.overdue_61_90||0).toFixed(2)+" · 90+ days ₹"+Number(item.overdue_over_90||0).toFixed(2)+" · Oldest: "+(item.oldest_open_invoice_date||"—");card.append(detail);root.append(card);
  }
 }
+async function loadCustomerCollectionWorklist(){
+ if(!business)return;
+ const root=$("customerCollectionWorklist"),statusRoot=$("collectionWorklistStatus");
+ root.replaceChildren();statusRoot.textContent="Loading open invoices…";
+ const result=await db.from("duk_customer_collection_worklist")
+  .select("customer_id,display_name,sale_id,invoice_number,document_date,invoice_total,payment_count,payments_received,refund_count,refunds_total,net_received,outstanding_balance,age_days,aging_bucket")
+  .eq("business_id",business.id).order("age_days",{ascending:false}).limit(500);
+ if(result.error){statusRoot.textContent="Collection worklist unavailable: "+result.error.message;return;}
+ customerCollectionRows=result.data||[];
+ renderCustomerCollectionWorklist();
+}
+function renderCustomerCollectionWorklist(){
+ const root=$("customerCollectionWorklist"),statusRoot=$("collectionWorklistStatus");
+ if(!root||!statusRoot)return;
+ root.replaceChildren();
+ const bucket=$("collectionAgingFilter")?.value||"";
+ const rows=customerCollectionRows.filter(row=>!bucket||row.aging_bucket===bucket);
+ statusRoot.textContent=rows.length+" open invoices shown · read-only";
+ if(!rows.length){root.textContent="No open invoices match this aging bucket.";return;}
+ for(const item of rows){
+  const card=document.createElement("section");card.className="field";
+  const heading=document.createElement("strong");
+  heading.textContent=(item.display_name||"Customer")+" · "+(item.invoice_number||"Invoice "+String(item.sale_id||"").slice(0,8));
+  card.append(heading);
+  const detail=document.createElement("p");
+  detail.textContent="Invoice date: "+(item.document_date||"—")+" · Age: "+Number(item.age_days||0)+" days ("+item.aging_bucket+") · Invoice: ₹"+Number(item.invoice_total||0).toFixed(2)+" · Net received: ₹"+Number(item.net_received||0).toFixed(2)+" · Outstanding: ₹"+Number(item.outstanding_balance||0).toFixed(2);
+  card.append(detail);root.append(card);
+ }
+}
+$("collectionAgingFilter").onchange=renderCustomerCollectionWorklist;
 async function loadCustomerAccounts(){
  if(!business)return;
  const [customersResult,salesResult,accountsResult,activityResult]=await Promise.all([
@@ -847,6 +883,7 @@ async function loadCustomerAccounts(){
  customerActivityNames=new Map(customers.map(customer=>[customer.id,customer.display_name]));
  customerActivityRows=activityResult.data||[];
  await loadCustomerReceivablesAging();
+ await loadCustomerCollectionWorklist();
  const activityCustomerFilter=$("activityCustomerFilter");
  const selectedActivityCustomer=activityCustomerFilter.value;
  activityCustomerFilter.replaceChildren(new Option("All customers",""));
