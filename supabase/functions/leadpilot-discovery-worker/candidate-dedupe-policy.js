@@ -1,7 +1,7 @@
 import { canonicalizePublicPostUrl } from "./public-customer-post-policy.js";
 
 const publicationDate = (value) => {
-  for (const candidate of [value?.date, value?.published_at, value?.publishedDate]) {
+  for (const candidate of [value?.date, value?.published_at, value?.publishedAt, value?.publishedDate]) {
     if (typeof candidate !== "string") continue;
     const raw = candidate.trim();
     if (raw && Number.isFinite(Date.parse(raw))) return raw;
@@ -55,5 +55,48 @@ export function deduplicatePublicPostCandidates(items = []) {
     inputCount: Array.isArray(items) ? items.length : 0,
     duplicateUrlCount,
     rejectedUrlCount,
+  };
+}
+
+/**
+ * Select a deterministic, provider-balanced prefix for downstream AI and qualification.
+ * Round-robin selection prevents earlier provider result batches from consuming
+ * the entire bounded candidate budget. It does not change any qualification gate.
+ */
+export function selectBalancedPublicPostCandidates(items = [], limit = 60) {
+  const input = Array.isArray(items) ? items : [];
+  const cap = Number.isSafeInteger(limit) ? Math.max(0, Math.min(500, limit)) : 60;
+  const queues = new Map();
+  for (const item of input) {
+    const provider = String(item?.provider || "unknown").slice(0, 80) || "unknown";
+    if (!queues.has(provider)) queues.set(provider, []);
+    queues.get(provider).push(item);
+  }
+  const providers = [...queues.keys()];
+  const selected = [];
+  const selectedByProvider = {};
+  let cursor = 0;
+  while (selected.length < cap) {
+    let added = false;
+    for (let offset = 0; offset < providers.length && selected.length < cap; offset++) {
+      const provider = providers[(cursor + offset) % providers.length];
+      const queue = queues.get(provider);
+      if (!queue.length) continue;
+      selected.push(queue.shift());
+      selectedByProvider[provider] = (selectedByProvider[provider] || 0) + 1;
+      added = true;
+    }
+    if (!added) break;
+    cursor = (cursor + 1) % Math.max(1, providers.length);
+  }
+  const availableByProvider = {};
+  for (const [provider, queue] of queues) availableByProvider[provider] = (selectedByProvider[provider] || 0) + queue.length;
+  return {
+    items: selected,
+    inputCount: input.length,
+    selectedCount: selected.length,
+    omittedCount: Math.max(0, input.length - selected.length),
+    availableByProvider,
+    selectedByProvider,
   };
 }
