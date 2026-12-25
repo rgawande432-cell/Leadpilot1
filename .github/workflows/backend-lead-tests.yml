@@ -133,7 +133,7 @@ jobs:
       - name: Execute Batch 41 collection next-step guidance migration on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224460000_ai_dukaan_collection_next_step_guidance.sql
       - name: Execute Batch 41 customer collection priority summary migration on disposable PostgreSQL
-        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224460000_ai_dukaan_customer_collection_priority_summary.sql
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224470000_ai_dukaan_customer_collection_priority_summary.sql
       - name: Run Batch 3, 4, 7 and 8 PostgreSQL integration smoke tests
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
