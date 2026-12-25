@@ -122,6 +122,10 @@
   <div class="field"><label for="collectionAgingFilter">Aging bucket</label><select id="collectionAgingFilter"><option value="">All open invoices</option><option value="0-30">0–30 days</option><option value="31-60">31–60 days</option><option value="61-90">61–90 days</option><option value="90+">90+ days</option></select></div>
   <p id="collectionWorklistStatus" class="status" role="status" aria-live="polite">Invoice worklist loads after sign-in.</p>
   <div id="customerCollectionWorklist" class="preview" aria-live="polite">Invoice collection worklist loads after sign-in.</div>
+  <h4>Collection promise portfolio</h4>
+  <p class="small">Business-scoped summary of customer-agreed promises by current status and committed amount. Read-only; this does not send reminders or post payments.</p>
+  <p id="promisePortfolioStatus" class="status" role="status" aria-live="polite">Promise portfolio loads after sign-in.</p>
+  <div id="collectionPromisePortfolio" class="preview" aria-live="polite">Promise portfolio loads after sign-in.</div>
   <h4>Collection promise tracker</h4>
   <p class="small">See which customer-agreed promises are upcoming, due today, overdue or settled against the latest invoice balance. Read-only; no reminders or payments are sent or posted.</p>
   <div class="field"><label for="promiseStatusFilter">Promise status</label><select id="promiseStatusFilter"><option value="">All promises</option><option value="overdue">Overdue</option><option value="due_today">Due today</option><option value="upcoming">Upcoming</option><option value="settled">Settled</option></select></div>
@@ -184,6 +188,7 @@ let customerActivityRows=[],customerActivityNames=new Map();
 let customerCollectionRows=[];
 let customerCollectionFollowups=[];
 let customerCollectionPromiseRows=[];
+let customerCollectionPromisePortfolio=[];
 const status=(id,msg)=>$(id).textContent=msg;
 const show=(id)=>$(id).classList.remove("hidden");
 const hide=(id)=>$(id).classList.add("hidden");
@@ -834,7 +839,7 @@ async function loadCustomerCollectionWorklist(){
  if(!business)return;
  const root=$("customerCollectionWorklist"),statusRoot=$("collectionWorklistStatus");
  root.replaceChildren();statusRoot.textContent="Loading open invoices…";
- const [worklistResult,followupsResult,promiseResult]=await Promise.all([
+ const [worklistResult,followupsResult,promiseResult,portfolioResult]=await Promise.all([
   db.from("duk_customer_collection_worklist")
    .select("customer_id,display_name,sale_id,invoice_number,document_date,invoice_total,payment_count,payments_received,refund_count,refunds_total,net_received,outstanding_balance,age_days,aging_bucket")
    .eq("business_id",business.id).order("age_days",{ascending:false}).limit(500),
@@ -843,16 +848,22 @@ async function loadCustomerCollectionWorklist(){
    .eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(1000),
   db.from("duk_customer_collection_followup_status")
    .select("followup_id,sale_id,customer_id,display_name,invoice_number,promised_date,promised_amount,note,occurred_at,outstanding_balance,promise_status,days_past_promise")
-   .eq("business_id",business.id).order("promised_date",{ascending:true}).limit(1000)
+   .eq("business_id",business.id).order("promised_date",{ascending:true}).limit(1000),
+  db.from("duk_customer_collection_promise_portfolio")
+   .select("business_id,total_promises,overdue_promises,due_today_promises,upcoming_promises,settled_promises,overdue_promised_amount,due_today_promised_amount,upcoming_promised_amount,settled_promised_amount,next_promise_date")
+   .eq("business_id",business.id).limit(1)
  ]);
  if(worklistResult.error){statusRoot.textContent="Collection worklist unavailable: "+worklistResult.error.message;return;}
  if(followupsResult.error){statusRoot.textContent="Collection follow-up history unavailable: "+followupsResult.error.message;return;}
  if(promiseResult.error){$("promiseTrackerStatus").textContent="Promise tracker unavailable: "+promiseResult.error.message;return;}
+ if(portfolioResult.error){$("promisePortfolioStatus").textContent="Promise portfolio unavailable: "+portfolioResult.error.message;return;}
  customerCollectionRows=worklistResult.data||[];
  customerCollectionFollowups=followupsResult.data||[];
  customerCollectionPromiseRows=promiseResult.data||[];
+ customerCollectionPromisePortfolio=portfolioResult.data||[];
  renderCustomerCollectionWorklist();
  renderCustomerCollectionPromiseTracker();
+ renderCustomerCollectionPromisePortfolio();
 }
 function renderCustomerCollectionWorklist(){
  const root=$("customerCollectionWorklist"),statusRoot=$("collectionWorklistStatus");
@@ -907,6 +918,23 @@ function renderCustomerCollectionWorklist(){
  }
 }
 $("collectionAgingFilter").onchange=renderCustomerCollectionWorklist;
+function renderCustomerCollectionPromisePortfolio(){
+ const root=$("collectionPromisePortfolio"),statusRoot=$("promisePortfolioStatus");
+ if(!root||!statusRoot)return;
+ root.replaceChildren();
+ const item=customerCollectionPromisePortfolio[0];
+ if(!item){statusRoot.textContent="No collection promises recorded for this shop.";root.textContent="No collection promises yet.";return;}
+ statusRoot.textContent="Live promise summary · read-only";
+ const rows=[
+  ["Total promises",item.total_promises],
+  ["Overdue",item.overdue_promises+" · ₹"+Number(item.overdue_promised_amount||0).toFixed(2)],
+  ["Due today",item.due_today_promises+" · ₹"+Number(item.due_today_promised_amount||0).toFixed(2)],
+  ["Upcoming",item.upcoming_promises+" · ₹"+Number(item.upcoming_promised_amount||0).toFixed(2)],
+  ["Settled",item.settled_promises+" · ₹"+Number(item.settled_promised_amount||0).toFixed(2)]
+ ];
+ for(const [label,value] of rows){const line=document.createElement("p");line.textContent=label+": "+value;root.append(line);}
+ const next=document.createElement("p");next.className="small";next.textContent="Next promise date: "+(item.next_promise_date||"—");root.append(next);
+}
 function renderCustomerCollectionPromiseTracker(){
  const root=$("collectionPromiseTracker"),statusRoot=$("promiseTrackerStatus");
  if(!root||!statusRoot)return;
