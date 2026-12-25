@@ -149,6 +149,7 @@
   <p id="promiseTrackerStatus" class="status" role="status" aria-live="polite">Promise tracker loads after sign-in.</p>
   <div id="collectionPromiseTracker" class="preview" aria-live="polite">Collection promises load after sign-in.</div>
   <h4>Promise lateness breakdown</h4><p class="small">Read-only counts and capped promise exposure grouped by current status and lateness band. No automatic contact or payment action.</p><p id="promiseLatenessStatus" class="status" role="status" aria-live="polite">Promise lateness breakdown loads after sign-in.</p><div id="promiseLatenessResults" class="preview" aria-live="polite">Promise lateness breakdown loads after sign-in.</div>
+  <h4>Recovery portfolio summary</h4><p class="small">Overdue promise counts, affected customers and capped exposure by lateness band.</p><p id="promiseRecoverySummaryStatus" class="status" role="status" aria-live="polite">Recovery summary loads after sign-in.</p><div id="promiseRecoverySummaryResults" class="preview" aria-live="polite">Recovery summary loads after sign-in.</div>
   <h4>Overdue promise recovery queue</h4><p class="small">Manual review queue for overdue promises with current-balance-capped amounts and transparent next-step guidance. No messages or payments are sent.</p><p id="promiseRecoveryStatus" class="status" role="status" aria-live="polite">Promise recovery queue loads after sign-in.</p><div id="promiseRecoveryResults" class="preview" aria-live="polite">Promise recovery queue loads after sign-in.</div>
  </section>
  <div id="intelligenceResults" class="preview" aria-live="polite"></div>
@@ -208,6 +209,7 @@ let customerCollectionRows=[];
 let customerCollectionFollowups=[];
 let customerCollectionPromiseRows=[];let customerPromiseLatenessBands=[];
 let customerPromiseRecoveryRows=[];
+let customerPromiseRecoverySummary=[];
 let customerCollectionPromisePortfolio=[];
 let customerCollectionPromiseForecast=[];let customerCollectionPromiseExposure=[];let customerCollectionPriority=[];let customerCollectionPrioritySummary=[];
 const status=(id,msg)=>$(id).textContent=msg;
@@ -860,7 +862,7 @@ async function loadCustomerCollectionWorklist(){
  if(!business)return;
  const root=$("customerCollectionWorklist"),statusRoot=$("collectionWorklistStatus");
  root.replaceChildren();statusRoot.textContent="Loading open invoices…";
- const [worklistResult,followupsResult,promiseResult,portfolioResult,forecastResult,exposureResult,priorityResult,prioritySummaryResult,latenessResult,recoveryResult]=await Promise.all([
+ const [worklistResult,followupsResult,promiseResult,portfolioResult,forecastResult,exposureResult,priorityResult,prioritySummaryResult,latenessResult,recoveryResult,recoverySummaryResult]=await Promise.all([
   db.from("duk_customer_collection_worklist")
    .select("customer_id,display_name,sale_id,invoice_number,document_date,invoice_total,payment_count,payments_received,refund_count,refunds_total,net_received,outstanding_balance,age_days,aging_bucket")
    .eq("business_id",business.id).order("age_days",{ascending:false}).limit(500),
@@ -890,7 +892,10 @@ async function loadCustomerCollectionWorklist(){
    .eq("business_id",business.id).order("promise_status").order("lateness_band"),
   db.from("duk_customer_collection_promise_recovery_queue")
    .select("business_id,followup_id,sale_id,customer_id,display_name,invoice_number,promised_date,promised_amount,note,outstanding_balance,days_past_promise,recovery_band,recoverable_promise_amount,suggested_manual_step")
-   .eq("business_id",business.id).order("days_past_promise",{ascending:false}).limit(100)
+   .eq("business_id",business.id).order("days_past_promise",{ascending:false}).limit(100),
+  db.from("duk_customer_collection_promise_recovery_summary")
+   .select("business_id,recovery_band,overdue_promise_count,affected_customer_count,recoverable_exposure,max_days_past_promise,oldest_promised_date")
+   .eq("business_id",business.id).order("recovery_band")
  ]);
  if(worklistResult.error){statusRoot.textContent="Collection worklist unavailable: "+worklistResult.error.message;return;}
  if(followupsResult.error){statusRoot.textContent="Collection follow-up history unavailable: "+followupsResult.error.message;return;}
@@ -902,6 +907,7 @@ async function loadCustomerCollectionWorklist(){
  if(prioritySummaryResult.error){$("collectionPrioritySummaryStatus").textContent="Priority portfolio unavailable: "+prioritySummaryResult.error.message;return;}
  if(latenessResult.error){$("promiseLatenessStatus").textContent="Promise lateness breakdown unavailable: "+latenessResult.error.message;return;}
  if(recoveryResult.error){$("promiseRecoveryStatus").textContent="Promise recovery queue unavailable: "+recoveryResult.error.message;return;}
+ if(recoverySummaryResult.error){$("promiseRecoverySummaryStatus").textContent="Recovery summary unavailable: "+recoverySummaryResult.error.message;return;}
  customerCollectionRows=worklistResult.data||[];
  customerCollectionFollowups=followupsResult.data||[];
  customerCollectionPromiseRows=promiseResult.data||[];
@@ -912,6 +918,7 @@ async function loadCustomerCollectionWorklist(){
  customerCollectionPrioritySummary=prioritySummaryResult.data||[];
  customerPromiseLatenessBands=latenessResult.data||[];
  customerPromiseRecoveryRows=recoveryResult.data||[];
+ customerPromiseRecoverySummary=recoverySummaryResult.data||[];
  renderCustomerCollectionWorklist();
  renderCustomerCollectionPromiseTracker();
  renderCustomerCollectionPromisePortfolio();
@@ -921,6 +928,7 @@ async function loadCustomerCollectionWorklist(){
  renderCustomerCollectionPrioritySummary();
  renderCustomerPromiseLateness();
  renderCustomerPromiseRecoveryQueue();
+ renderCustomerPromiseRecoverySummary();
 }
 function renderCustomerCollectionWorklist(){
  const root=$("customerCollectionWorklist"),statusRoot=$("collectionWorklistStatus");
@@ -1059,6 +1067,20 @@ function renderCustomerCollectionPriority(){
 }
 $("collectionPriorityFilter").onchange=renderCustomerCollectionPriority;
 
+function renderCustomerPromiseRecoverySummary(){
+ const root=$("promiseRecoverySummaryResults"),statusRoot=$("promiseRecoverySummaryStatus");
+ if(!root||!statusRoot)return;
+ root.replaceChildren();
+ statusRoot.textContent=customerPromiseRecoverySummary.length+" overdue recovery bands · read-only";
+ if(!customerPromiseRecoverySummary.length){root.textContent="No overdue recovery exposure.";return;}
+ for(const item of customerPromiseRecoverySummary){
+  const card=document.createElement("article");card.className="field";
+  const heading=document.createElement("strong");heading.textContent=String(item.recovery_band||"").replaceAll("_"," ").toUpperCase();
+  const detail=document.createElement("p");detail.textContent=Number(item.overdue_promise_count||0)+" overdue promises · "+Number(item.affected_customer_count||0)+" customers · Recoverable exposure ₹"+Number(item.recoverable_exposure||0).toFixed(2);
+  const age=document.createElement("p");age.className="small";age.textContent="Maximum lateness "+Number(item.max_days_past_promise||0)+" days · Oldest promised date "+(item.oldest_promised_date||"—");
+  card.append(heading,detail,age);root.append(card);
+ }
+}
 function renderCustomerPromiseRecoveryQueue(){
  const root=$("promiseRecoveryResults"),statusRoot=$("promiseRecoveryStatus");
  if(!root||!statusRoot)return;
