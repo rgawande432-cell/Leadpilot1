@@ -83,6 +83,8 @@ jobs:
         run: node --test supabase/functions/leadpilot-discovery-worker/discovery-b2c-eligibility-policy.test.js
       - name: Run provider diagnostics privacy tests
         run: node --test supabase/functions/leadpilot-discovery-worker/provider-diagnostics-policy.test.js
+      - name: Run provider and query buyer-post yield tests
+        run: node --test supabase/functions/leadpilot-discovery-worker/provider-query-yield-policy.test.js
       - name: Run provider health cooldown regression tests
         run: node --test supabase/functions/leadpilot-discovery-worker/source-health-policy.test.js
       - name: Run opportunity radar locality evidence tests
