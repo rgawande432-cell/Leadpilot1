@@ -110,7 +110,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224340000_ai_dukaan_sale_statement_view.sql
       - name: Execute Batch 30 customer accounts migration on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224350000_ai_dukaan_customer_accounts.sql
-      - name: Run Batch 3, 4, 7 and 8 PostgreSQL integration smoke tests
+      - name: Execute Batch 31 customer activity migration on disposable PostgreSQL\n        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224360000_ai_dukaan_customer_activity.sql\n      - name: Run Batch 3, 4, 7 and 8 PostgreSQL integration smoke tests
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch7.sql
