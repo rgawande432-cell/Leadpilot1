@@ -5,6 +5,7 @@ insert into public.duk_customers(business_id,display_name,phone,created_by)
 values('22222222-2222-4222-8222-222222222222','Batch 30 Customer','+919999000001','11111111-1111-4111-8111-111111111111')
 returning id as batch30_customer_id \gset
 
+select set_config('test.customer_id', :'batch30_customer_id', false);
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 select public.duk_assign_sale_customer(
@@ -16,7 +17,7 @@ declare v record;
 begin
  select * into v from public.duk_customer_account_statement
  where business_id='22222222-2222-4222-8222-222222222222'
- and customer_id=:'batch30_customer_id'::uuid;
+ and customer_id=current_setting('test.customer_id')::uuid;
  if not found then raise exception 'owner cannot read consolidated customer statement'; end if;
  if v.sale_count<>1 or v.invoiced_total<>150 or v.payments_received<>50 or v.refunds_total<>20
   or v.net_received<>30 or v.outstanding_balance<>120 then
