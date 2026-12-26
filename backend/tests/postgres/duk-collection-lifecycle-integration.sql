@@ -77,6 +77,13 @@ begin
  v_sale:=(v_result->>'document_id')::uuid;
  if v_sale is null then raise exception 'Sale document was not posted: %',v_result; end if;
 
+ v_result:=public.duk_assign_sale_customer(
+  v_business,v_sale,v_customer,'lifecycle-customer-assignment-001',true
+ );
+ if coalesce((v_result->>'success')::boolean,false) is not true then
+  raise exception 'Lifecycle sale customer assignment failed: %',v_result;
+ end if;
+
  select coalesce(sum(quantity),0) into v_lot_a
  from public.duk_expiry_lot_allocations where business_id=v_business and sale_id=v_sale and lot_code='LIFECYCLE-LOT-A';
  select coalesce(sum(quantity),0) into v_lot_b
