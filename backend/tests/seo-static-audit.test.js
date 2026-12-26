@@ -112,3 +112,10 @@ test("every indexable public page has complete Open Graph and Twitter summary me
     assert.ok(metaTag(html, "twitter:description"), file + " must declare twitter:description");
   }
 });
+
+test("transaction and directory pages use intent-appropriate structured data", () => {
+  const buyer = readFileSync(join(root, "buyer-request.html"), "utf8");
+  assert.match(buyer, /"@type"\s*:\s*"WebPage"/, "buyer request form must declare WebPage schema");
+  const directory = readFileSync(join(root, "business-directory.html"), "utf8");
+  assert.match(directory, /"@type"\s*:\s*"CollectionPage"/, "business directory must declare CollectionPage schema");
+});
