@@ -7,7 +7,7 @@ select
  promised_date,
  promise_status,
  count(*)::integer as promise_count,
- coalesce(sum(least(greatest(promised_amount,0),greatest(outstanding_balance,0))),0)::numeric(14,2) as expected_collection_amount
+ coalesce(sum(allocated_promise_amount),0)::numeric(14,2) as expected_collection_amount
 from public.duk_customer_collection_followup_status
 group by business_id,promised_date,promise_status;
 revoke all on public.duk_customer_collection_promise_forecast from public,anon,authenticated;
