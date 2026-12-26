@@ -87,9 +87,17 @@ export function configuredProvider(env: (key: string) => string | undefined, fet
     },
   };
 }
-export function generateOtp(random: () => number = Math.random): string {
-  const value = new Uint32Array(1);
-  if (random === Math.random) crypto.getRandomValues(value);
-  else value[0] = Math.floor(random() * 0xffffffff);
-  return String(value[0] % 1_000_000).padStart(6, "0");
+export function generateOtp(randomUint32: () => number = () => crypto.getRandomValues(new Uint32Array(1))[0]): string {
+  const range = 0x1_0000_0000;
+  const unbiasedLimit = Math.floor(range / 1_000_000) * 1_000_000;
+  const sample = () => {
+    const value = randomUint32();
+    if (!Number.isInteger(value) || value < 0 || value >= range) {
+      throw new Error("OTP random source returned an invalid 32-bit integer");
+    }
+    return value;
+  };
+  let value = sample();
+  while (value >= unbiasedLimit) value = sample();
+  return String(value % 1_000_000).padStart(6, "0");
 }
