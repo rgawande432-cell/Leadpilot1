@@ -1,5 +1,5 @@
 import { assertEquals, assertRejects } from "jsr:@std/assert@1";
-import { configuredProvider, isOtpProviderConfigured, issueProof, ProviderDeliveryError, ProviderNotConfiguredError, sha256, verifyProof } from "./otp.ts";
+import { configuredProvider, generateOtp, isOtpProviderConfigured, issueProof, ProviderDeliveryError, ProviderNotConfiguredError, sha256, verifyProof } from "./otp.ts";
 
 Deno.test("HMAC proof rejects tampering", async () => {
   const token = await issueProof("x".repeat(40), "draft-a", "challenge-a", await sha256("phone"), 1_000_000);
@@ -38,4 +38,11 @@ Deno.test("provider configuration is checked before challenge creation", () => {
   assertEquals(isOtpProviderConfigured(() => undefined), false);
   assertEquals(isOtpProviderConfigured((key) => key === "BUYER_OTP_PROVIDER_URL" ? "http://otp.invalid" : "key"), false);
   assertEquals(isOtpProviderConfigured((key) => key === "BUYER_OTP_PROVIDER_URL" ? "https://otp.invalid" : "key"), true);
+});
+
+Deno.test("OTP generation uses unbiased 32-bit sampling and always returns six digits", () => {
+  const samples = [4_294_000_000, 1_234_567];
+  const code = generateOtp(() => samples.shift()!);
+  assertEquals(code, "234567");
+  assertEquals(generateOtp(() => 7), "000007");
 });
