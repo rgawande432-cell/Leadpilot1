@@ -37,7 +37,7 @@ BEGIN
  EXCEPTION WHEN OTHERS THEN
   IF SQLERRM='Challenge accepted a substituted contact hash' THEN RAISE; END IF;
  END;
- -- An expired signed proof must not be accepted for operator approval.
+ -- An expired verified challenge must not be accepted for a new operator approval.
  PERFORM public.create_urbanleads_buyer_withdrawal_challenge(
   '20000000-0000-0000-0000-000000000002',v_expired_challenge,'phone',repeat('b',64),repeat('e',64));
  v_status:=public.verify_urbanleads_buyer_withdrawal_challenge(
@@ -47,7 +47,7 @@ BEGIN
   v_expired_challenge,'20000000-0000-0000-0000-000000000002',repeat('b',64),repeat('f',64),now()+interval '1 minute') THEN
   RAISE EXCEPTION 'Could not bind expired-proof fixture'; END IF;
  UPDATE public.urbanleads_buyer_request_withdrawal_challenges
- SET proof_expires_at=now()-interval '1 second' WHERE id=v_expired_challenge;
+ SET expires_at=now()-interval '1 second' WHERE id=v_expired_challenge;
  v_result:=public.approve_urbanleads_buyer_withdrawal(v_expired_challenge,'trusted-operator-1',
   'Expired proof must not be approved');
  IF coalesce((v_result->>'success')::boolean,false) THEN
