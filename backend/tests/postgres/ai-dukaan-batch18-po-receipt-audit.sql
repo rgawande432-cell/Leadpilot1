@@ -19,7 +19,7 @@ select public.duk_receive_purchase_order(
  '22222222-2222-4222-8222-222222222222',:'po_id','b18-receipt-audit-0001','SUP-B18-INV-001',
  jsonb_build_array(jsonb_build_object('purchase_order_item_id',(
   select id from public.duk_purchase_order_items where business_id='22222222-2222-4222-8222-222222222222' and purchase_order_id=:'po_id'
- ),'quantity_received',1)),current_date,'Batch 18 receipt audit',true
+ ),'quantity_received',1,'lot_code','B18-AUDIT-LOT','expires_on',(current_date+90)::text)),current_date,'Batch 18 receipt audit',true
 ) as receipt_result \gset
 select (:'receipt_result'::jsonb->>'receipt_id') as receipt_id \gset
 select count(*)=1 as one_posted_event from public.duk_purchase_order_receipt_events
