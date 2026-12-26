@@ -35,7 +35,7 @@ set search_path=pg_catalog,public,auth
 as $fn$
 declare
  v_user uuid:=auth.uid(); v_customer uuid; v_outstanding numeric(14,2);
- v_hash text; v_old_hash text; v_followup uuid;
+ v_hash text; v_old_hash text; v_followup uuid; v_promised_total numeric(14,2);
 begin
  if v_user is null then raise exception 'Authentication required' using errcode='42501'; end if;
  if p_owner_confirmed is distinct from true then raise exception 'Explicit owner confirmation is required' using errcode='42501'; end if;
@@ -55,6 +55,14 @@ begin
  v_hash:=md5(jsonb_build_object('business',p_business_id,'sale',p_sale_id,'date',p_promised_date,
   'amount',p_promised_amount,'note',coalesce(p_note,''))::text);
  perform pg_advisory_xact_lock(hashtextextended(p_business_id::text||':collection-followup:'||p_idempotency_key,0));
+ -- Resolve retries before reading the mutable balance so a replay remains idempotent
+ -- even after a later payment settles the invoice.
+ select id,request_hash into v_followup,v_old_hash from public.duk_customer_collection_followups
+  where business_id=p_business_id and idempotency_key=p_idempotency_key;
+ if v_followup is not null then
+  if v_old_hash<>v_hash then raise exception 'Idempotency key reused with different follow-up' using errcode='22023'; end if;
+  return jsonb_build_object('success',true,'duplicate',true,'followup_id',v_followup);
+ end if;
  select s.customer_id,st.outstanding_balance into v_customer,v_outstanding
  from public.duk_sales s join public.duk_sale_reconciliation_by_sale st
   on st.business_id=s.business_id and st.sale_id=s.id
@@ -62,14 +70,14 @@ begin
  if not found or v_customer is null or v_outstanding<=0 then
   raise exception 'Open customer invoice not found in this business' using errcode='22023';
  end if;
- select id,request_hash into v_followup,v_old_hash from public.duk_customer_collection_followups
-  where business_id=p_business_id and idempotency_key=p_idempotency_key;
- if v_followup is not null then
-  if v_old_hash<>v_hash then raise exception 'Idempotency key reused with different follow-up' using errcode='22023'; end if;
-  return jsonb_build_object('success',true,'duplicate',true,'followup_id',v_followup);
- end if;
  if p_promised_amount>v_outstanding then
   raise exception 'Promised amount exceeds current outstanding balance' using errcode='22023';
+ end if;
+ select coalesce(sum(promised_amount),0)::numeric(14,2) into v_promised_total
+ from public.duk_customer_collection_followups
+ where business_id=p_business_id and sale_id=p_sale_id;
+ if v_promised_total+p_promised_amount>v_outstanding then
+  raise exception 'Cumulative promises exceed current invoice outstanding balance' using errcode='23514';
  end if;
  insert into public.duk_customer_collection_followups(
   business_id,sale_id,customer_id,promised_date,promised_amount,note,idempotency_key,request_hash,actor_user_id
