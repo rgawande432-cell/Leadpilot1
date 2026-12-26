@@ -13,6 +13,7 @@ const lateness = migration("20261224480000_ai_dukaan_customer_collection_promise
 const recovery = migration("20261224490000_ai_dukaan_customer_collection_promise_recovery_queue.sql");
 const receiving = migration("20261224170000_ai_dukaan_purchase_order_receiving.sql");
 const expirySecurity = migration("20261224190000_ai_dukaan_expiry_lot_security.sql");
+const stockIntelligence = migration("20261224150000_ai_dukaan_stock_intelligence.sql");
 const fefoAudit = migration("20261224200000_ai_dukaan_fefo_allocation_audit.sql");
 const payment = migration("20261224310000_ai_dukaan_sale_payment_ledger.sql");
 const statement = migration("20261224340000_ai_dukaan_sale_statement_view.sql");
