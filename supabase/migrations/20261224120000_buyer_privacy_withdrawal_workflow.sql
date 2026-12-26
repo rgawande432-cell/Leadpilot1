@@ -197,7 +197,7 @@ BEGIN
  SELECT request_id INTO v_request_id
  FROM public.urbanleads_buyer_request_withdrawal_challenges
  WHERE id=p_challenge_id AND verified_at IS NOT NULL AND proof_hash IS NOT NULL
-   AND proof_expires_at>now() AND expires_at>now() AND consumed_at IS NULL FOR UPDATE;
+   AND expires_at>now() AND consumed_at IS NULL FOR UPDATE;
  IF NOT FOUND THEN RETURN jsonb_build_object('success',false,'error','verified_withdrawal_unavailable'); END IF;
  INSERT INTO public.urbanleads_buyer_request_withdrawal_approvals
  (challenge_id,request_id,operator_id,source,reason)
