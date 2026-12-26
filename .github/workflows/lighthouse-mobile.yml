@@ -1,0 +1,74 @@
+name: UrbanLeads Mobile Lighthouse Audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/ai-dukaan-manager-batch4]
+    paths:
+      - "*.html"
+      - "**/*.html"
+      - ".github/workflows/lighthouse-mobile.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse-mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Lighthouse
+        run: npm install --global lighthouse
+      - name: Run mobile Lighthouse on key public pages
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p lighthouse-results
+          for page in "https://urbanbuying.com/" "https://urbanbuying.com/ai-dukaan-manager-for-shops.html" "https://urbanbuying.com/buyer-request.html"; do
+            slug=$(printf '%s' "$page" | sed 's#https://urbanbuying.com/##; s#[^a-zA-Z0-9]#-#g; s#-\+#-#g; s#^-##; s#-$##')
+            [ -n "$slug" ] || slug="homepage"
+            lighthouse "$page" \
+              --only-categories=performance,accessibility,best-practices,seo \
+              --form-factor=mobile \
+              --output=json \
+              --output-path="lighthouse-results/$slug.json" \
+              --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" \
+              --quiet
+          done
+      - name: Publish measured mobile scores and lab metrics
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const files = fs.readdirSync('lighthouse-results').filter(x => x.endsWith('.json')).sort();
+          const lines = [
+            '# Mobile Lighthouse results',
+            '',
+            'Fresh lab measurements from this GitHub Actions run. These are not CrUX field data; INP is not measured by a single Lighthouse navigation.',
+            '',
+            '| Page | Perf | A11y | Best practices | SEO | FCP | LCP | TBT | CLS | Speed Index |',
+            '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|'
+          ];
+          const fmt = (v, unit='ms') => v == null ? 'n/a' : unit === 'score' ? String(Math.round(v * 100)) : unit === 'cls' ? Number(v).toFixed(3) : unit === 'ms' ? (v/1000).toFixed(2)+' s' : String(v);
+          for (const file of files) {
+            const r = JSON.parse(fs.readFileSync(path.join('lighthouse-results', file), 'utf8'));
+            const a = r.audits || {}, c = r.categories || {};
+            const m = r.configSettings || {};
+            const label = r.finalDisplayedUrl || r.finalUrl || file;
+            lines.push(`| ${label} | ${fmt(c.performance?.score,'score')} | ${fmt(c.accessibility?.score,'score')} | ${fmt(c['best-practices']?.score,'score')} | ${fmt(c.seo?.score,'score')} | ${fmt(a['first-contentful-paint']?.numericValue)} | ${fmt(a['largest-contentful-paint']?.numericValue)} | ${fmt(a['total-blocking-time']?.numericValue)} | ${fmt(a['cumulative-layout-shift']?.numericValue,'cls')} | ${fmt(a['speed-index']?.numericValue)} |`);
+            console.log(JSON.stringify({file,requestedUrl:r.requestedUrl,finalUrl:r.finalUrl,lighthouseVersion:r.lighthouseVersion,fetchTime:r.fetchTime,formFactor:m.formFactor,performance:c.performance?.score,accessibility:c.accessibility?.score,bestPractices:c['best-practices']?.score,seo:c.seo?.score,metrics:{fcp:a['first-contentful-paint']?.numericValue,lcp:a['largest-contentful-paint']?.numericValue,tbt:a['total-blocking-time']?.numericValue,cls:a['cumulative-layout-shift']?.numericValue,speedIndex:a['speed-index']?.numericValue}}));
+          }
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n')+'\n');
+          NODE
+      - name: Preserve full Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: urbanleads-mobile-lighthouse-reports
+          path: lighthouse-results/
+          if-no-files-found: ignore
+          retention-days: 14
