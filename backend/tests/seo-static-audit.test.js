@@ -100,8 +100,8 @@ test("every indexable public page has complete Open Graph and Twitter summary me
     const html = readFileSync(join(root, file), "utf8");
     const noindex = /noindex/i.test(contentOf(metaTag(html, "robots")));
     if (noindex) continue;
-    const property = (name) => (html.match(/<meta\\b[^>]*>/gi) || []).find((tag) => {
-      const attr = tag.match(/\\bproperty\\s*=\\s*(?:"([^"]+)"|'([^']+)')/i);
+    const property = (name) => (html.match(/<meta\b[^>]*>/gi) || []).find((tag) => {
+      const attr = tag.match(/\bproperty\s*=\s*(?:"([^"]+)"|'([^']+)')/i);
       return (attr?.[1] || attr?.[2] || "").toLowerCase() === name;
     }) || "";
     assert.ok(property("og:title"), file + " must declare og:title");
