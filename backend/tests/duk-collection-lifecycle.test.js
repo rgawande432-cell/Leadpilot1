@@ -52,7 +52,7 @@ test("PO receiving records supplied expiry lots and blocks incomplete lot metada
 });
 
 test("FEFO allocation and payment reconciliation are connected to posted sales", () => {
-  assert.match(expirySecurity, /create trigger duk_sale_items_consume_expiry_lots_fefo[\s\S]*after insert on public\.duk_sale_items/i);
+  assert.match(stockIntelligence, /create trigger duk_sale_items_consume_expiry_lots_fefo[\s\S]*after insert on public\.duk_sale_items/i);
   assert.match(fefoAudit, /order by x\.expires_on asc,x\.created_at asc,x\.id asc[\s\S]*for update/i);
   assert.match(fefoAudit, /insert into public\.duk_expiry_lot_allocations/i);
   assert.match(payment, /for update/i);
