@@ -40,7 +40,7 @@ test("revocation and approval RPCs are service-role-only and matcher excludes re
  assert.match(migration,/GRANT EXECUTE ON FUNCTION public\.apply_urbanleads_buyer_withdrawal_approval[\s\S]*?TO service_role/);
  assert.match(migration,/r\.consent_text IS NOT NULL AND r\.consent_revoked_at IS NULL/);
  assert.match(migration,/FROM public\.urbanleads_buyer_requests WHERE id=p_request_id FOR UPDATE/);
- assert.match(migration,/proof_expires_at>now\(\) AND expires_at>now\(\)/);
+ assert.match(migration,/verified_at IS NOT NULL AND proof_hash IS NOT NULL[\s\S]*?expires_at>now\(\) AND consumed_at IS NULL/);\n assert.doesNotMatch(migration,/proof_expires_at>now\(\) AND expires_at>now\(\)/);
  assert.match(migration,/code_hash=p_candidate_hash AND consumed_at IS NULL/);
  assert.match(migration,/prevent_urbanleads_revocation_audit_mutation/);
 });
@@ -79,4 +79,11 @@ test("withdrawal challenge and approval responses do not log contact or verifica
 
 test("undelivered withdrawal challenge is deleted so provider outages do not consume retry quota",()=>{
  assert.match(intake,/catch\{\s*await db\.from\("urbanleads_buyer_request_withdrawal_challenges"\)\.delete\(\)\.eq\("id",id\)/);
+});
+
+test("verified withdrawal remains reviewable after short-lived browser proof expires",()=>{
+ const approval=migration.slice(migration.indexOf("CREATE OR REPLACE FUNCTION public.approve_urbanleads_buyer_withdrawal"),migration.indexOf("CREATE OR REPLACE FUNCTION public.revoke_urbanleads_buyer_request_consent"));
+ assert.match(approval,/verified_at IS NOT NULL AND proof_hash IS NOT NULL/);
+ assert.match(approval,/expires_at>now\(\) AND consumed_at IS NULL/);
+ assert.doesNotMatch(approval,/proof_expires_at>now\(\)/);
 });
