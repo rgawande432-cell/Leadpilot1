@@ -207,7 +207,7 @@ begin
     raise exception 'Invalid expiry lot details' using errcode='22023';
    end if;
    v_expires_on:=(v_line->>'expires_on')::date;
-   if to_char(v_expires_on,'YYYY-MM-DD')<>v_line->>'expires_on' then
+   if to_char(v_expires_on,'YYYY-MM-DD')<>(v_line->>'expires_on') then
     raise exception 'Expiry date must use YYYY-MM-DD format' using errcode='22023';
    end if;
    if v_expires_on<current_date then raise exception 'Cannot receive an already expired lot' using errcode='22023'; end if;
