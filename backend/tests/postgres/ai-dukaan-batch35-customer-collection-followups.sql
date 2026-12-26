@@ -82,14 +82,14 @@ do $$ begin
  end if;
 end $$;
 select public.duk_record_customer_collection_followup(
- '22222222-2222-4222-8222-222222222222',(select id from public.duk_sales where business_id='22222222-2222-4222-8222-222222222222' and invoice_number='B35-ISOLATED-001'),
+ '22222222-2222-4222-8222-222222222222','b2500000-0000-4000-8000-000000000001',
  current_date+7,30,'Customer agreed to pay next week','batch35-followup-key-001',true
 ) ->> 'followup_id' as followup_id \gset
 select set_config('test.followup_id', :'followup_id', false);
 do $$
 begin
  if not exists(select 1 from public.duk_customer_collection_followups
-  where id=current_setting('test.followup_id')::uuid and sale_id=(select id from public.duk_sales where business_id='22222222-2222-4222-8222-222222222222' and invoice_number='B35-ISOLATED-001')
+  where id=current_setting('test.followup_id')::uuid and sale_id='b2500000-0000-4000-8000-000000000001'
    and promised_amount=30 and note='Customer agreed to pay next week'
    and actor_user_id='11111111-1111-4111-8111-111111111111') then
   raise exception 'owner-confirmed collection follow-up was not recorded correctly';
@@ -99,7 +99,7 @@ do $$
 declare v jsonb;
 begin
  v:=public.duk_record_customer_collection_followup(
-  '22222222-2222-4222-8222-222222222222',(select id from public.duk_sales where business_id='22222222-2222-4222-8222-222222222222' and invoice_number='B35-ISOLATED-001'),
+  '22222222-2222-4222-8222-222222222222','b2500000-0000-4000-8000-000000000001',
   current_date+7,30,'Customer agreed to pay next week','batch35-followup-key-001',true);
  if v->>'duplicate'<>'true' or v->>'followup_id'<>current_setting('test.followup_id') then
   raise exception 'same-key follow-up retry was not idempotent';
