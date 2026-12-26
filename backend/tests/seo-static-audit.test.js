@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-const root = process.cwd();
+const cwd = process.cwd();
+const root = existsSync(join(cwd, "index.html")) ? cwd : join(cwd, "..");
 const htmlFiles = readdirSync(root).filter((name) => name.endsWith(".html")).sort();
 const sitemap = readFileSync(join(root, "sitemap.xml"), "utf8");
 const robots = readFileSync(join(root, "robots.txt"), "utf8");
