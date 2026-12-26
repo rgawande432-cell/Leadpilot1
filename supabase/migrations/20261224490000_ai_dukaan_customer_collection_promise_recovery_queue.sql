@@ -9,7 +9,7 @@ select business_id,followup_id,sale_id,customer_id,display_name,invoice_number,
   when days_past_promise between 8 and 30 then 'overdue_8_30_days'
   else 'overdue_over_30_days'
  end as recovery_band,
- least(greatest(promised_amount,0),greatest(outstanding_balance,0))::numeric(14,2) as recoverable_promise_amount,
+ allocated_promise_amount::numeric(14,2) as recoverable_promise_amount,
  case
   when days_past_promise>30 then 'Review the long-overdue account and agree a documented recovery plan manually'
   when days_past_promise>=8 then 'Confirm the missed commitment and agree a revised payment date manually'
