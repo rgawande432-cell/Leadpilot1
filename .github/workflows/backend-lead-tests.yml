@@ -223,6 +223,8 @@ jobs:
           bash tests/postgres/duk-batch42-customer-collection-promise-lateness-concurrency.sh
           bash tests/postgres/duk-batch43-customer-collection-promise-recovery-queue-concurrency.sh
           bash tests/postgres/duk-batch44-customer-collection-promise-recovery-summary-concurrency.sh
+      - name: Run complete inventory to FEFO sale, payment and collection allocation integration
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/duk-collection-lifecycle-integration.sql
       - name: Install free Playwright browser test dependency
         run: npm install --no-save playwright@1.56.1
       - name: Install isolated Chromium browser
