@@ -536,6 +536,8 @@ async function loadProcurement(){
    row.append(detail);
    if(["sent","partially_received"].includes(po.status)&&remaining>0){
     const qty=document.createElement("input");qty.type="number";qty.inputMode="decimal";qty.min="0";qty.max=String(remaining);qty.step="0.001";qty.placeholder="Receive quantity (max "+remaining+")";qty.setAttribute("aria-label","Receive quantity for "+(product?.name||"product"));qty.dataset.poItemId=line.id;qty.dataset.remaining=String(remaining);row.append(qty);
+    const lotCode=document.createElement("input");lotCode.type="text";lotCode.maxLength=120;lotCode.placeholder="Supplier lot code (if expiry-tracked)";lotCode.setAttribute("aria-label","Supplier lot code for "+(product?.name||"product"));lotCode.dataset.poLotCodeFor=line.id;row.append(lotCode);
+    const expiresOn=document.createElement("input");expiresOn.type="date";expiresOn.setAttribute("aria-label","Expiry date for "+(product?.name||"product"));expiresOn.dataset.poExpiresFor=line.id;row.append(expiresOn);
    }
   }
   if(["sent","partially_received"].includes(po.status)&&lines.some(x=>Number(x.ordered_quantity)>Number(x.received_quantity))){
@@ -543,7 +545,11 @@ async function loadProcurement(){
    const receive=document.createElement("button");receive.className="btn";receive.type="button";receive.textContent="Receive selected quantities";
    receive.dataset.receiptKey=crypto.randomUUID();
    receive.onclick=async()=>{
-    const receiptLines=[...row.querySelectorAll("input[data-po-item-id]")].map(el=>({purchase_order_item_id:el.dataset.poItemId,quantity_received:Number(el.value)})).filter(x=>Number.isFinite(x.quantity_received)&&x.quantity_received>0);
+    const receiptLines=[...row.querySelectorAll("input[data-po-item-id]")].map(el=>{
+     const lotCode=row.querySelector('input[data-po-lot-code-for="'+el.dataset.poItemId+'"]')?.value.trim()||"";
+     const expiresOn=row.querySelector('input[data-po-expires-for="'+el.dataset.poItemId+'"]')?.value||"";
+     return {purchase_order_item_id:el.dataset.poItemId,quantity_received:Number(el.value),lot_code:lotCode,expires_on:expiresOn};
+    }).filter(x=>Number.isFinite(x.quantity_received)&&x.quantity_received>0);
     if(!receiptLines.length){status("procurementStatus","Enter at least one positive received quantity.");return;}
     if(!invoice.value.trim()){status("procurementStatus","Enter the supplier invoice reference before receiving.");invoice.focus();return;}
     const invalid=[...row.querySelectorAll("input[data-po-item-id]")].some(el=>Number(el.value||0)>Number(el.dataset.remaining));
@@ -553,7 +559,7 @@ async function loadProcurement(){
     const {data,error}=await db.rpc("duk_receive_purchase_order",{p_business_id:business.id,p_purchase_order_id:po.id,p_idempotency_key:receive.dataset.receiptKey,p_supplier_invoice_reference:invoice.value.trim(),p_lines:receiptLines,p_document_date:new Date().toISOString().slice(0,10),p_notes:"PO receipt",p_owner_confirmed:true});
     if(error){status("procurementStatus","Receipt was not posted: "+error.message+" The retry key is retained.");receive.disabled=false;return;}
     receive.dataset.receiptKey=crypto.randomUUID();
-    status("procurementStatus","Receipt posted. PO status: "+data.status+". Stock ledger and balances updated.");
+    status("procurementStatus","Receipt posted. PO status: "+data.status+". Stock ledger, balances and supplied expiry lots updated.");
     await loadProcurement();await loadStockIntelligence();
    };
    row.append(receive);
