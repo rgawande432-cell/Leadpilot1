@@ -123,7 +123,7 @@ test("transaction and directory pages use intent-appropriate structured data", (
 test("homepage and AI Dukaan landing page retain page-purpose schema entities", () => {
   function schemaTypes(file) {
     const html = readFileSync(join(root, file), "utf8");
-    const blocks = [...html.matchAll(/<script\\b[^>]*type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)];
+    const blocks = [...html.matchAll(/<script[^>]*>([\s\S]*?)<[/]script>/gi)].filter((match) => match[0].includes("application/ld+json"));
     return blocks.flatMap((match) => {
       const parsed = JSON.parse(match[1]);
       const graph = Array.isArray(parsed["@graph"]) ? parsed["@graph"] : [parsed];
