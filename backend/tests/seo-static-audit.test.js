@@ -83,13 +83,13 @@ test("public SEO hubs link contextually to the AI Dukaan product landing page", 
 test("JSON-LD blocks parse and every image declares alternative text", () => {
   for (const file of htmlFiles) {
     const html = readFileSync(join(root, file), "utf8");
-    const blocks = [...html.matchAll(/<script\\b[^>]*type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)];
+    const blocks = [...html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
     for (const [index, match] of blocks.entries()) {
       assert.doesNotThrow(() => JSON.parse(match[1]), file + " JSON-LD block " + (index + 1) + " must be valid JSON");
     }
-    const images = html.match(/<img\\b[^>]*>/gi) || [];
+    const images = html.match(/<img\b[^>]*>/gi) || [];
     for (const [index, image] of images.entries()) {
-      assert.match(image, /\\balt\\s*=\\s*(?:"[^"]*"|'[^']*')/i, file + " image " + (index + 1) + " must declare alt text (empty is allowed for decorative images)");
+      assert.match(image, /\balt\s*=\s*(?:"[^"]*"|'[^']*')/i, file + " image " + (index + 1) + " must declare alt text (empty is allowed for decorative images)");
     }
   }
 });
