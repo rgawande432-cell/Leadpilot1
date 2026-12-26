@@ -3,6 +3,8 @@ name: LeadPilot Backend Lead Processing Tests
 on:
   push:
     paths:
+      - "*.html"
+      - "**/*.html"
       - "backend/src/**"
       - "backend/tests/**"
       - "backend/package.json"
