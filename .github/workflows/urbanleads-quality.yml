@@ -4,6 +4,11 @@ on:
   push:
     branches: [main, urbanleads/consolidated-development, urbanleads/release-remediation-dec24, feat/ai-dukaan-manager-batch4]
     paths:
+      - "*.html"
+      - "**/*.html"
+      - "sitemap.xml"
+      - "robots.txt"
+      - "vercel.json"
       - "index.html"
       - "buyer-request.html"
       - "ai-dukaan/**"
@@ -47,6 +52,16 @@ jobs:
       - name: Run health check
         working-directory: backend
         run: npm run health
+
+  seo-static-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Audit canonical metadata, sitemap and robots directives
+        run: node --test backend/tests/seo-static-audit.test.js
 
   inline-js:
     runs-on: ubuntu-latest
