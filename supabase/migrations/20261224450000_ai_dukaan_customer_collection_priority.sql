@@ -12,7 +12,7 @@ with invoice_totals as (
 ), promise_totals as (
  select business_id,customer_id,
   count(*) filter(where promise_status='overdue')::integer as overdue_promise_count,
-  coalesce(sum(least(greatest(promised_amount,0),greatest(outstanding_balance,0)))
+  coalesce(sum(allocated_promise_amount)
    filter(where promise_status='overdue'),0)::numeric(14,2) as overdue_promise_amount,
   min(promised_date) filter(where promise_status in ('overdue','due_today','upcoming')) as next_promise_date
  from public.duk_customer_collection_followup_status
