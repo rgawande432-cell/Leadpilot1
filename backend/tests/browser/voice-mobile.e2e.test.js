@@ -218,6 +218,8 @@ test("Android-sized procurement UI posts an owner-confirmed partial PO receipt",
  await receive.scrollIntoViewIfNeeded();
  const qty=page.getByLabel("Receive quantity for Rice");
  await qty.fill("3");
+ await page.getByLabel("Supplier lot code for Rice").fill("MOBILE-LOT-PO-001");
+ await page.getByLabel("Expiry date for Rice").fill("2027-12-31");
  await page.getByLabel("Supplier invoice reference").fill("MOBILE-INV-001");
  await receive.click();
  await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_receive_purchase_order"));
@@ -227,6 +229,8 @@ test("Android-sized procurement UI posts an owner-confirmed partial PO receipt",
  assert.equal(call.args.p_supplier_invoice_reference,"MOBILE-INV-001");
  assert.equal(call.args.p_lines[0].quantity_received,3);
  assert.equal(call.args.p_lines[0].purchase_order_item_id,"poi-1");
+ assert.equal(call.args.p_lines[0].lot_code,"MOBILE-LOT-PO-001");
+ assert.equal(call.args.p_lines[0].expires_on,"2027-12-31");
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
  await page.close();
 });
@@ -400,6 +404,8 @@ test("Android-sized PO receiving submits partial quantity, invoice reference and
  await page.getByRole("button",{name:"Receive selected quantities"}).waitFor();
  const qty=page.getByLabel("Receive quantity for Rice");
  await qty.fill("3");
+ await page.getByLabel("Supplier lot code for Rice").fill("MOBILE-LOT-PO-002");
+ await page.getByLabel("Expiry date for Rice").fill("2027-11-30");
  await page.getByLabel("Supplier invoice reference").fill("SUP-INV-MOBILE-1");
  await page.getByRole("button",{name:"Receive selected quantities"}).click();
  await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_receive_purchase_order"));
@@ -408,6 +414,8 @@ test("Android-sized PO receiving submits partial quantity, invoice reference and
  assert.equal(call.args.p_supplier_invoice_reference,"SUP-INV-MOBILE-1");
  assert.equal(call.args.p_lines[0].purchase_order_item_id,"poi-1");
  assert.equal(call.args.p_lines[0].quantity_received,3);
+ assert.equal(call.args.p_lines[0].lot_code,"MOBILE-LOT-PO-002");
+ assert.equal(call.args.p_lines[0].expires_on,"2027-11-30");
  assert.ok(call.args.p_idempotency_key.length>=8);
  const dimensions=await page.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
  assert.equal(dimensions.width,393);assert.equal(dimensions.scrollWidth,393);
