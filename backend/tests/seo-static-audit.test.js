@@ -76,6 +76,6 @@ test("public SEO hubs link contextually to the AI Dukaan product landing page", 
     assert.match(html, /href=["']\/ai-dukaan-manager-for-shops\.html["']/i, file + " must link to the public AI Dukaan landing page");
   }
   const workspace = readFileSync(join(root, "ai-dukaan-manager.html"), "utf8");
-  assert.match(metaContent(workspace, "robots"), /noindex/i);
+  assert.match(contentOf(metaTag(workspace, "robots")), /noindex/i);
   assert.ok(!sitemapSet.has(canonicalUrl(workspace)), "private workspace must stay out of sitemap");
 });
