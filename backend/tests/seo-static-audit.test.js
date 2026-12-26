@@ -80,6 +80,7 @@ test("public SEO hubs link contextually to the AI Dukaan product landing page", 
   assert.ok(!sitemapSet.has(canonicalUrl(workspace)), "private workspace must stay out of sitemap");
 });
 
+// Keep structured-data syntax and image accessibility inside the repository-wide SEO gate.
 test("JSON-LD blocks parse and every image declares alternative text", () => {
   for (const file of htmlFiles) {
     const html = readFileSync(join(root, file), "utf8");
