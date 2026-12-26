@@ -100,7 +100,7 @@ select public.duk_receive_purchase_order(
  '22222222-2222-4222-8222-222222222222',:'po_id','ci-b8-rec-0001','SUP-INV-001',
  jsonb_build_array(jsonb_build_object('purchase_order_item_id',(
   select id from public.duk_purchase_order_items where business_id='22222222-2222-4222-8222-222222222222' and purchase_order_id=:'po_id'
- ),'quantity_received',5)),current_date,'First partial receipt',true
+ ),'quantity_received',5,'lot_code','B8-LOT-A','expires_on',(current_date+90)::text)),current_date,'First partial receipt',true
 ) as receipt_one \gset
 select (:'receipt_one'::jsonb->>'status')='partially_received' as partial_state \gset
 \if :partial_state
@@ -196,7 +196,7 @@ select public.duk_receive_purchase_order(
  '22222222-2222-4222-8222-222222222222',:'po_id','ci-b8-rec-0002','SUP-INV-002',
  jsonb_build_array(jsonb_build_object('purchase_order_item_id',(
   select id from public.duk_purchase_order_items where business_id='22222222-2222-4222-8222-222222222222' and purchase_order_id=:'po_id'
- ),'quantity_received',7)),current_date,'Final receipt',true
+ ),'quantity_received',7,'lot_code','B8-LOT-B','expires_on',(current_date+120)::text)),current_date,'Final receipt',true
 ) as receipt_two \gset
 select (:'receipt_two'::jsonb->>'status')='received' as final_state \gset
 \if :final_state
