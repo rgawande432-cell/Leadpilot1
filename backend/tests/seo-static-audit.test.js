@@ -69,3 +69,13 @@ test("sitemap includes every indexable root page and excludes noindex pages", ()
 test("robots.txt advertises the canonical sitemap", () => {
   assert.match(robots, /^Sitemap:\s*https:\/\/urbanbuying\.com\/sitemap\.xml\s*$/mi);
 });
+
+test("public SEO hubs link contextually to the AI Dukaan product landing page", () => {
+  for (const file of ["index.html", "local-business-marketing.html", "organic-lead-generation-for-retailers.html", "marketing-for-clothing-stores.html", "marketing-for-electronics-stores.html", "marketing-for-furniture-stores.html", "marketing-for-jewellery-stores.html"]) {
+    const html = readFileSync(join(root, file), "utf8");
+    assert.match(html, /href=["']\/ai-dukaan-manager-for-shops\.html["']/i, file + " must link to the public AI Dukaan landing page");
+  }
+  const workspace = readFileSync(join(root, "ai-dukaan-manager.html"), "utf8");
+  assert.match(metaContent(workspace, "robots"), /noindex/i);
+  assert.ok(!sitemapSet.has(canonicalUrl(workspace)), "private workspace must stay out of sitemap");
+});
