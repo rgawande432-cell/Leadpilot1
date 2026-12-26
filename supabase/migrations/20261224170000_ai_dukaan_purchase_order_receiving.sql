@@ -131,6 +131,10 @@ declare
  v_received_total integer:=0;
  v_remaining numeric(14,3);
  v_status text;
+ v_lot_code text;
+ v_expires_on date;
+ v_purchase_item_id uuid;
+ v_expiry_tracked boolean;
 begin
  if v_user is null then raise exception 'Authentication required' using errcode='42501'; end if;
  if p_owner_confirmed is distinct from true then
@@ -187,6 +191,104 @@ begin
   if (v_line->>'quantity_received')::numeric<=0 then raise exception 'Receipt quantity must be positive' using errcode='22023'; end if;
   if (v_line->>'quantity_received')::numeric>v_remaining then
    raise exception 'Over-receipt rejected: quantity exceeds remaining ordered quantity' using errcode='23514';
+  end if;
+  v_lot_code:=nullif(trim(coalesce(v_line->>'lot_code','')),'');
+  if (v_lot_code is null) <> (nullif(trim(coalesce(v_line->>'expires_on','')),'') is null) then
+   raise exception 'Expiry-tracked receipt lines require both lot_code and expires_on' using errcode='22023';
+  end if;
+  select exists(select 1 from public.duk_expiry_lots x
+   where x.business_id=p_business_id and x.product_id=v_item.product_id and x.location_id=v_po.location_id)
+   into v_expiry_tracked;
+  if v_expiry_tracked and v_lot_code is null then
+   raise exception 'This product is expiry-tracked at this location; lot code and expiry date are required' using errcode='22023';
+  end if;
+  if v_lot_code is not null then
+   if length(v_lot_code)>120 or coalesce(v_line->>'expires_on','') !~ '^\\d{4}-\\d{2}-\\d{2}
+ end loop;
+
+ insert into public.duk_purchase_order_receipts(
+  business_id,purchase_order_id,purchase_id,idempotency_key,request_hash,
+  supplier_invoice_reference,received_by
+ ) values(p_business_id,p_purchase_order_id,null,p_idempotency_key,v_hash,
+  trim(p_supplier_invoice_reference),v_user)
+ returning id into v_receipt;
+
+ -- The existing commercial posting RPC is the only path to the stock ledger/balance.
+ v_purchase:=public.duk_post_inventory_document(
+  p_business_id,'purchase',v_po.location_id,'po-rec-'||md5(p_idempotency_key),v_lines,
+  v_po.supplier_id,null,null,trim(p_supplier_invoice_reference),p_document_date,
+  coalesce(p_notes,'')||' [PO '||p_purchase_order_id::text||']',true
+ );
+ v_purchase_id:=(v_purchase->>'document_id')::uuid;
+ if v_purchase_id is null then raise exception 'Purchase inventory posting did not return a document id' using errcode='P0001'; end if;
+ update public.duk_purchase_order_receipts set purchase_id=v_purchase_id
+  where business_id=p_business_id and id=v_receipt;
+
+ for v_line in select value from jsonb_array_elements(p_lines) loop
+  select * into v_item from public.duk_purchase_order_items
+   where business_id=p_business_id and purchase_order_id=p_purchase_order_id
+    and id=(v_line->>'purchase_order_item_id')::uuid for update;
+  update public.duk_purchase_order_items
+   set received_quantity=received_quantity+(v_line->>'quantity_received')::numeric
+   where business_id=p_business_id and purchase_order_id=p_purchase_order_id and id=v_item.id;
+  insert into public.duk_purchase_order_receipt_items(
+   business_id,receipt_id,purchase_order_id,purchase_order_item_id,product_id,purchase_item_id,quantity_received,unit_cost
+  )
+  select p_business_id,v_receipt,p_purchase_order_id,v_item.id,v_item.product_id,pi.id,
+   (v_line->>'quantity_received')::numeric,v_item.unit_cost
+  from public.duk_purchase_items pi
+  where pi.business_id=p_business_id and pi.purchase_id=v_purchase_id and pi.product_id=v_item.product_id
+  returning purchase_item_id into v_purchase_item_id;
+  v_lot_code:=nullif(trim(coalesce(v_line->>'lot_code','')),'');
+  if v_lot_code is not null then
+   v_expires_on:=(v_line->>'expires_on')::date;
+   insert into public.duk_expiry_lots(
+    business_id,product_id,location_id,purchase_id,purchase_item_id,lot_code,
+    received_quantity,remaining_quantity,expires_on,notes,created_by
+   ) values (
+    p_business_id,v_item.product_id,v_po.location_id,v_purchase_id,v_purchase_item_id,v_lot_code,
+    (v_line->>'quantity_received')::numeric,(v_line->>'quantity_received')::numeric,
+    v_expires_on,coalesce(p_notes,'')||' [PO receipt '||v_receipt::text||']',v_user
+   );
+  end if;
+ end loop;
+
+ if exists(select 1 from public.duk_purchase_order_items
+  where business_id=p_business_id and purchase_order_id=p_purchase_order_id
+   and received_quantity<ordered_quantity) then
+  if exists(select 1 from public.duk_purchase_order_items
+   where business_id=p_business_id and purchase_order_id=p_purchase_order_id and received_quantity>0) then
+   v_status:='partially_received';
+  else
+   v_status:=v_po.status;
+  end if;
+ else
+  v_status:='received';
+ end if;
+ update public.duk_purchase_orders set status=v_status,
+  received_at=case when v_status='received' then now() else received_at end,updated_at=now()
+ where business_id=p_business_id and id=p_purchase_order_id;
+
+ return jsonb_build_object('success',true,'duplicate',false,'receipt_id',v_receipt,
+  'purchase_id',v_purchase_id,'status',v_status,'lines_received',v_received_total,
+  'stock_transaction_id',v_purchase->>'stock_transaction_id');
+end;
+$fn$;
+
+revoke all on function public.duk_receive_purchase_order(uuid,uuid,text,text,jsonb,date,text,boolean) from public,anon;
+grant execute on function public.duk_receive_purchase_order(uuid,uuid,text,text,jsonb,date,text,boolean) to authenticated,service_role;
+
+commit;
+ then
+    raise exception 'Invalid expiry lot details' using errcode='22023';
+   end if;
+   v_expires_on:=(v_line->>'expires_on')::date;
+   if v_expires_on<current_date then raise exception 'Cannot receive an already expired lot' using errcode='22023'; end if;
+   if exists(select 1 from public.duk_expiry_lots x
+    where x.business_id=p_business_id and x.product_id=v_item.product_id
+     and x.location_id=v_po.location_id and x.lot_code=v_lot_code) then
+    raise exception 'Lot code already exists for this product and location; use a unique supplier lot code' using errcode='23505';
+   end if;
   end if;
   v_lines:=v_lines||jsonb_build_array(jsonb_build_object(
    'product_id',v_item.product_id,'quantity',(v_line->>'quantity_received')::numeric,'unit_cost',v_item.unit_cost
