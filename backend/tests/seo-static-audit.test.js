@@ -94,3 +94,21 @@ test("JSON-LD blocks parse and every image declares alternative text", () => {
     }
   }
 });
+
+test("every indexable public page has complete Open Graph and Twitter summary metadata", () => {
+  for (const file of htmlFiles) {
+    const html = readFileSync(join(root, file), "utf8");
+    const noindex = /noindex/i.test(contentOf(metaTag(html, "robots")));
+    if (noindex) continue;
+    const property = (name) => (html.match(/<meta\\b[^>]*>/gi) || []).find((tag) => {
+      const attr = tag.match(/\\bproperty\\s*=\\s*(?:"([^"]+)"|'([^']+)')/i);
+      return (attr?.[1] || attr?.[2] || "").toLowerCase() === name;
+    }) || "";
+    assert.ok(property("og:title"), file + " must declare og:title");
+    assert.ok(property("og:description"), file + " must declare og:description");
+    assert.ok(property("og:url"), file + " must declare og:url");
+    assert.ok(metaTag(html, "twitter:card"), file + " must declare twitter:card");
+    assert.ok(metaTag(html, "twitter:title"), file + " must declare twitter:title");
+    assert.ok(metaTag(html, "twitter:description"), file + " must declare twitter:description");
+  }
+});
