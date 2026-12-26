@@ -67,10 +67,10 @@ select public.duk_post_inventory_document(
  null,null,null,'CI-B7-MARGIN-SALE',current_date,'Batch 7 profit fixture',true
 ) as margin_sale \gset
 update public.duk_products set cost_price=99.00
-where business_id='22222222-2222-4222-2222-222222222222' and id=:'margin_product_id';
+where business_id='22222222-2222-4222-8222-222222222222' and id=:'margin_product_id';
 select count(*)=1 as cost_snapshot_stable
 from public.duk_profit_summary
-where business_id='22222222-2222-4222-2222-222222222222'
+where business_id='22222222-2222-4222-8222-222222222222'
   and product_id=:'margin_product_id'
   and cost_of_goods=25.00 and gross_profit=25.00 \gset
 \if :cost_snapshot_stable
@@ -102,7 +102,7 @@ select public.duk_post_inventory_document(
 ) as fefo_sale \gset
 select count(*)=1 as fefo_early_depleted
 from public.duk_expiry_lots
-where business_id='22222222-2222-4222-2222-222222222222'
+where business_id='22222222-2222-4222-8222-222222222222'
  and product_id=:'margin_product_id' and lot_code='FEFO-EARLY' and remaining_quantity=0 \gset
 \if :fefo_early_depleted
 \else
@@ -111,7 +111,7 @@ where business_id='22222222-2222-4222-2222-222222222222'
 \endif
 select count(*)=1 as fefo_late_remaining
 from public.duk_expiry_lots
-where business_id='22222222-2222-4222-2222-222222222222'
+where business_id='22222222-2222-4222-8222-222222222222'
  and product_id=:'margin_product_id' and lot_code='FEFO-LATE' and remaining_quantity=1 \gset
 \if :fefo_late_remaining
 \else
