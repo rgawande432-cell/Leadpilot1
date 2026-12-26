@@ -90,10 +90,10 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224250000_ai_dukaan_stock_transfer_audit.sql
       - name: Execute Batch 21 stock adjustment audit migration on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224260000_ai_dukaan_stock_adjustment_audit.sql
-      - name: Execute Batch 22 purchase return audit migration on disposable PostgreSQL
-        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224275000_ai_dukaan_purchase_return_audit.sql
       - name: Execute Batch 22 low-stock acknowledgement migration on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224270000_ai_dukaan_low_stock_acknowledgements.sql
+      - name: Execute Batch 22 purchase return audit migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224275000_ai_dukaan_purchase_return_audit.sql
       - name: Execute Batch 23 customer sale audit migration on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224280000_ai_dukaan_sale_audit.sql
       - name: Execute Batch 24 immutable sale item audit migration on disposable PostgreSQL
