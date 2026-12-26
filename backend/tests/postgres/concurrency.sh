@@ -340,7 +340,7 @@ set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 select public.duk_receive_purchase_order(
  '22222222-2222-4222-8222-222222222222','$receipt_po'::uuid,'ci-concurrent-rec-$n','CI-REC-$n',
- jsonb_build_array(jsonb_build_object('purchase_order_item_id','$receipt_item'::uuid,'quantity_received',6)),
+ jsonb_build_array(jsonb_build_object('purchase_order_item_id','$receipt_item'::uuid,'quantity_received',6,'lot_code','CI-CONCURRENT-REC-'||'$n','expires_on',(current_date+90)::text)),
  current_date,'concurrent receipt race',true
 );
 SQL
