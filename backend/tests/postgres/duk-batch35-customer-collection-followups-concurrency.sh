@@ -5,7 +5,7 @@ sale_id="$(psql -X -q -v ON_ERROR_STOP=1 -At -c "select id from public.duk_sales
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 # Eight concurrent retries share one idempotency key and must persist one event.
 for n in $(seq 1 8); do
- (psql -q -v ON_ERROR_STOP=1 -At <<'SQL' >"$tmp/write-$n"
+ (psql -q -v ON_ERROR_STOP=1 -At <<SQL >"$tmp/write-$n"
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 select public.duk_record_customer_collection_followup(
