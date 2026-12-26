@@ -15,8 +15,8 @@ with invoice_balances as (
   count(*)::integer as promise_count,
   count(*) filter(where promise_status='overdue')::integer as overdue_promises,
   count(distinct sale_id)::integer as promised_invoice_count,
-  coalesce(sum(least(greatest(promised_amount,0),greatest(outstanding_balance,0))),0)::numeric(14,2) as promised_amount,
-  coalesce(sum(least(greatest(promised_amount,0),greatest(outstanding_balance,0))) filter(where promise_status='overdue'),0)::numeric(14,2) as overdue_promised_amount,
+  coalesce(sum(allocated_promise_amount),0)::numeric(14,2) as promised_amount,
+  coalesce(sum(allocated_promise_amount) filter(where promise_status='overdue'),0)::numeric(14,2) as overdue_promised_amount,
   min(promised_date) filter(where promise_status in ('overdue','due_today','upcoming')) as next_promise_date
  from public.duk_customer_collection_followup_status
  group by business_id,customer_id
