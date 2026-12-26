@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+sale_id="$(psql -X -q -v ON_ERROR_STOP=1 -At -c "select id from public.duk_sales where business_id='22222222-2222-4222-8222-222222222222' and invoice_number='B35-ISOLATED-001'")"
+[[ -n "$sale_id" ]] || { echo "dedicated Batch35 disposable invoice fixture missing" >&2; exit 1; }
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 # Eight concurrent retries share one idempotency key and must persist one event.
 for n in $(seq 1 8); do
@@ -7,7 +9,7 @@ for n in $(seq 1 8); do
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 select public.duk_record_customer_collection_followup(
- '22222222-2222-4222-8222-222222222222','b2500000-0000-4000-8000-000000000001',
+ '22222222-2222-4222-8222-222222222222','$sale_id'::uuid,
  current_date+14,25,'Concurrent retry test','batch35-concurrent-key-002',true
 ) ->> 'followup_id';
 SQL
