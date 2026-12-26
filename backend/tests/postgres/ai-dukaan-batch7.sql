@@ -20,7 +20,7 @@ select count(*) > 0 as low_stock_visible \gset
 \if :low_stock_visible
 \else
 \echo 'low stock alert view did not return expected product'
-\quit 1
+\q 1
 \endif
 
 -- Lot data is tenant-scoped and produces a deterministic expiry warning.
@@ -34,7 +34,7 @@ where business_id='22222222-2222-4222-8222-222222222222' and lot_code='CI-EXPIRY
 \if :expiry_visible
 \else
 \echo 'expiry alert view did not return expected lot'
-\quit 1
+\q 1
 \endif
 
 -- Verify reporting views are queryable under authenticated owner RLS.
@@ -76,7 +76,7 @@ where business_id='22222222-2222-4222-8222-222222222222'
 \if :cost_snapshot_stable
 \else
 \echo 'profit report did not preserve sale-time cost snapshot'
-\quit 1
+\q 1
 \endif
 
 -- FEFO: a tracked sale consumes the soonest-expiring non-expired lot first.
@@ -107,7 +107,7 @@ where business_id='22222222-2222-4222-8222-222222222222'
 \if :fefo_early_depleted
 \else
 \echo 'FEFO did not consume earliest-expiring lot first'
-\quit 1
+\q 1
 \endif
 select count(*)=1 as fefo_late_remaining
 from public.duk_expiry_lots
@@ -116,7 +116,7 @@ where business_id='22222222-2222-4222-8222-222222222222'
 \if :fefo_late_remaining
 \else
 \echo 'FEFO remaining lot quantity incorrect'
-\quit 1
+\q 1
 \endif
 select count(*)=1 as fefo_reconciled
 where (select coalesce(sum(received_quantity-remaining_quantity),0) from public.duk_expiry_lots
@@ -129,7 +129,7 @@ where (select coalesce(sum(received_quantity-remaining_quantity),0) from public.
 \if :fefo_reconciled
 \else
 \echo 'FEFO lot totals do not reconcile to tracked sales'
-\quit 1
+\q 1
 \endif
 
 -- Even privileged maintenance code cannot rewrite the captured unit cost.
@@ -158,13 +158,13 @@ from public.duk_alert_settings where business_id='22222222-2222-4222-8222-222222
 \if :cross_tenant_settings_hidden
 \else
 \echo 'cross-tenant alert settings leak'
-\quit 1
+\q 1
 \endif
 select count(*)=0 as cross_tenant_lots_hidden
 from public.duk_expiry_lots where business_id='22222222-2222-4222-8222-222222222222' \gset
 \if :cross_tenant_lots_hidden
 \else
 \echo 'cross-tenant expiry lot leak'
-\quit 1
+\q 1
 \endif
 reset role;
