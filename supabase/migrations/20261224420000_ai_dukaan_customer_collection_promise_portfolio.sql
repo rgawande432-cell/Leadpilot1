@@ -9,10 +9,10 @@ select
  count(*) filter(where promise_status='due_today')::integer as due_today_promises,
  count(*) filter(where promise_status='upcoming')::integer as upcoming_promises,
  count(*) filter(where promise_status='settled')::integer as settled_promises,
- coalesce(sum(least(promised_amount,outstanding_balance)) filter(where promise_status='overdue'),0)::numeric(14,2) as overdue_promised_amount,
- coalesce(sum(least(promised_amount,outstanding_balance)) filter(where promise_status='due_today'),0)::numeric(14,2) as due_today_promised_amount,
- coalesce(sum(least(promised_amount,outstanding_balance)) filter(where promise_status='upcoming'),0)::numeric(14,2) as upcoming_promised_amount,
- coalesce(sum(least(promised_amount,outstanding_balance)) filter(where promise_status='settled'),0)::numeric(14,2) as settled_promised_amount,
+ coalesce(sum(allocated_promise_amount) filter(where promise_status='overdue'),0)::numeric(14,2) as overdue_promised_amount,
+ coalesce(sum(allocated_promise_amount) filter(where promise_status='due_today'),0)::numeric(14,2) as due_today_promised_amount,
+ coalesce(sum(allocated_promise_amount) filter(where promise_status='upcoming'),0)::numeric(14,2) as upcoming_promised_amount,
+ coalesce(sum(allocated_promise_amount) filter(where promise_status='settled'),0)::numeric(14,2) as settled_promised_amount,
  min(promised_date) filter(where promise_status in ('overdue','due_today','upcoming')) as next_promise_date
 from public.duk_customer_collection_followup_status
 group by business_id;
