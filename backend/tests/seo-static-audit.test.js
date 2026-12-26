@@ -119,3 +119,25 @@ test("transaction and directory pages use intent-appropriate structured data", (
   const directory = readFileSync(join(root, "business-directory.html"), "utf8");
   assert.match(directory, /"@type"\s*:\s*"CollectionPage"/, "business directory must declare CollectionPage schema");
 });
+
+test("homepage and AI Dukaan landing page retain page-purpose schema entities", () => {
+  function schemaTypes(file) {
+    const html = readFileSync(join(root, file), "utf8");
+    const blocks = [...html.matchAll(/<script\\b[^>]*type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)];
+    return blocks.flatMap((match) => {
+      const parsed = JSON.parse(match[1]);
+      const graph = Array.isArray(parsed["@graph"]) ? parsed["@graph"] : [parsed];
+      return graph.map((item) => item["@type"]).flatMap((type) => Array.isArray(type) ? type : [type]).filter(Boolean);
+    });
+  }
+
+  const homepageTypes = schemaTypes("index.html");
+  assert.ok(homepageTypes.includes("Organization"), "homepage must identify the publishing organization");
+  assert.ok(homepageTypes.includes("WebSite"), "homepage must describe the site entity");
+  assert.ok(homepageTypes.includes("SoftwareApplication"), "homepage must identify the product entity");
+
+  const dukaanTypes = schemaTypes("ai-dukaan-manager-for-shops.html");
+  assert.ok(dukaanTypes.includes("BreadcrumbList"), "AI Dukaan landing page must expose its navigation hierarchy");
+  assert.ok(dukaanTypes.includes("WebPage"), "AI Dukaan landing page must describe the page itself");
+  assert.ok(dukaanTypes.includes("SoftwareApplication"), "AI Dukaan landing page must describe the shop-management product");
+});
