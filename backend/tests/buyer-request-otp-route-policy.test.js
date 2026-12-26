@@ -62,3 +62,10 @@ test("failed OTP challenge creation and delivery delete the orphan draft", () =>
   assert.match(endpoint, /catch \{\s*await db\.from\("urbanleads_buyer_request_drafts"\)\.delete\(\)\.eq\("id", draftId\)/);
   assert.match(migration, /ON DELETE CASCADE/);
 });
+
+test("OTP values use cryptographic unbiased randomness rather than Math.random",()=>{
+ assert.match(otp,/crypto\.getRandomValues/);
+ assert.match(otp,/unbiasedLimit/);
+ assert.match(otp,/randomUint32/);
+ assert.doesNotMatch(otp,/Math\.random/);
+});
