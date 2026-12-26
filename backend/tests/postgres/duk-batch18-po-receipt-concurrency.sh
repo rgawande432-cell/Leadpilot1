@@ -32,7 +32,7 @@ set role authenticated;
 select set_config('request.jwt.claim.sub','$owner',false);
 select public.duk_receive_purchase_order(
  '$shop','$po_id','B18-CONCURRENT-RECEIPT','SUP-B18-CONCURRENT',
- jsonb_build_array(jsonb_build_object('purchase_order_item_id','$line_id','quantity_received',1)),
+ jsonb_build_array(jsonb_build_object('purchase_order_item_id','$line_id','quantity_received',1,'lot_code','B18-CONCURRENT-LOT','expires_on',(current_date+90)::text)),
  current_date,'concurrent idempotent receipt',true
 );
 SQL
