@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
-const migration = readFileSync(new URL("../../supabase/migrations/20261206120000_urbanleads_buyer_request_rate_limit_lock.sql", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../../supabase/migrations/20261206120100_urbanleads_buyer_request_rate_limit_lock.sql", import.meta.url), "utf8");
 
 test("buyer-request CRM conversion creates a future owner follow-up", () => {
   assert.match(migration, /insert into public\.leadpilot_followups/i);
