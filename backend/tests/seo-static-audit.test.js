@@ -7,33 +7,37 @@ const root = process.cwd();
 const htmlFiles = readdirSync(root).filter((name) => name.endsWith(".html")).sort();
 const sitemap = readFileSync(join(root, "sitemap.xml"), "utf8");
 const robots = readFileSync(join(root, "robots.txt"), "utf8");
-const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\\/loc>/g)].map((match) => match[1]);
+const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
 const sitemapSet = new Set(sitemapUrls);
 
-function metaContent(html, name) {
-  const tags = html.match(/<meta\\b[^>]*>/gi) || [];
-  const tag = tags.find((item) => new RegExp('\\\\bname=["\\\\']' + name + '["\\\\']', "i").test(item));
-  return tag?.match(/\\bcontent=["']([^"']*)["']/i)?.[1] || "";
+function metaTag(html, name) {
+  return (html.match(/<meta\b[^>]*>/gi) || []).find((tag) =>
+    new RegExp("\\bname=[\\"']" + name + "[\\"']", "i").test(tag)
+  ) || "";
+}
+function contentOf(tag) {
+  return tag.match(/\bcontent=["']([^"']*)["']/i)?.[1] || "";
 }
 function canonicalUrl(html) {
-  const tags = html.match(/<link\\b[^>]*>/gi) || [];
-  const tag = tags.find((item) => /\\brel=["']canonical["']/i.test(item));
-  return tag?.match(/\\bhref=["']([^"']+)["']/i)?.[1] || "";
+  const tag = (html.match(/<link\b[^>]*>/gi) || []).find((item) =>
+    /\brel=["']canonical["']/i.test(item)
+  ) || "";
+  return tag.match(/\bhref=["']([^"']+)["']/i)?.[1] || "";
 }
 function titleText(html) {
-  return (html.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] || "").replace(/\\s+/g, " ").trim();
+  return (html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "").replace(/\s+/g, " ").trim();
 }
 function hasH1(html) {
-  return /<h1\\b[^>]*>\\s*[^<\\s][\\s\\S]*?<\\/h1>/i.test(html);
+  return /<h1\b[^>]*>\s*[^<\s][\s\S]*?<\/h1>/i.test(html);
 }
 
 test("every root HTML page has a title, description, H1 and unique canonical", () => {
   const canonicals = [];
   for (const file of htmlFiles) {
     const html = readFileSync(join(root, file), "utf8");
-    assert.match(html, /<html\\b[^>]*\\blang=["'][a-z-]+["']/i, file + " must declare language");
+    assert.match(html, /<html\b[^>]*\blang=["'][a-z-]+["']/i, file + " must declare language");
     assert.ok(titleText(html), file + " must have a title");
-    assert.ok(metaContent(html, "description").length >= 50, file + " must have a useful description");
+    assert.ok(contentOf(metaTag(html, "description")).length >= 50, file + " must have a useful description");
     assert.ok(canonicalUrl(html), file + " must declare a canonical URL");
     assert.ok(hasH1(html), file + " must have a visible H1");
     const canonical = new URL(canonicalUrl(html));
@@ -49,8 +53,7 @@ test("sitemap includes every indexable root page and excludes noindex pages", ()
   for (const file of htmlFiles) {
     const html = readFileSync(join(root, file), "utf8");
     const canonical = canonicalUrl(html);
-    const robotsTag = (html.match(/<meta\\b[^>]*>/gi) || []).find((tag) => /\\bname=["']robots["']/i.test(tag));
-    const noindex = /noindex/i.test(robotsTag || "");
+    const noindex = /noindex/i.test(contentOf(metaTag(html, "robots")));
     if (noindex) assert.ok(!sitemapSet.has(canonical), file + " is noindex and must not appear in sitemap");
     else assert.ok(sitemapSet.has(canonical), file + " is indexable and must appear in sitemap");
   }
@@ -58,5 +61,5 @@ test("sitemap includes every indexable root page and excludes noindex pages", ()
 });
 
 test("robots.txt advertises the canonical sitemap", () => {
-  assert.match(robots, /^Sitemap:\\s*https:\\/\\/urbanbuying\\.com\\/sitemap\\.xml\\s*$/mi);
+  assert.match(robots, /^Sitemap:\s*https:\/\/urbanbuying\.com\/sitemap\.xml\s*$/mi);
 });
