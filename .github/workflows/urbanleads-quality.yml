@@ -9,6 +9,11 @@ on:
       - "sitemap.xml"
       - "robots.txt"
       - "vercel.json"
+      - "*.html"
+      - "**/*.html"
+      - "sitemap.xml"
+      - "robots.txt"
+      - "vercel.json"
       - "index.html"
       - "buyer-request.html"
       - "ai-dukaan/**"
@@ -22,6 +27,11 @@ on:
   pull_request:
     branches: [main, urbanleads/consolidated-development, urbanleads-batch1-location-qualification]
     paths:
+      - "*.html"
+      - "**/*.html"
+      - "sitemap.xml"
+      - "robots.txt"
+      - "vercel.json"
       - "index.html"
       - "buyer-request.html"
       - "ai-dukaan/**"
