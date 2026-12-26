@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const dashboard = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
-const migration = readFileSync(new URL("../../supabase/migrations/20261206120000_urbanleads_configurable_discovery_cadence.sql", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../../supabase/migrations/20261206120200_urbanleads_configurable_discovery_cadence.sql", import.meta.url), "utf8");
 
 test("dashboard exposes a bounded per-business scan cadence in minutes", () => {
   assert.match(dashboard, /id="aiScanInterval" type="number" min="5" max="1440" step="5"/);
