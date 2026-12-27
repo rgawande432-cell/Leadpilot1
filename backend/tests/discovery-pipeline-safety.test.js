@@ -32,14 +32,14 @@ test("direct enquiry intake validates a real contact channel and bounded message
   assert.match(intake, /leadpilot_check_intake_rate/);
 });
 
-test("universal buyer-request endpoint requires explicit consent before OTP proof binding; database timestamps consent", () => {
+test("universal buyer-request endpoint enforces consent before RPC and timestamps server-side", () => {
   const endpoint = readFileSync(new URL("../../supabase/functions/buyer-request/index.ts", import.meta.url), "utf8");
-  const consentMigration = readFileSync(new URL("../../supabase/migrations/20261218120000_unicode_buyer_request_matching.sql", import.meta.url), "utf8");
-  const consentGuard = endpoint.indexOf("if (!hasExplicitBuyerRequestConsent(raw.consent))");
-  const proofBinding = endpoint.indexOf('db.rpc("bind_urbanleads_buyer_request_otp_proof"');
-  assert.ok(consentGuard >= 0 && proofBinding > consentGuard);
-  assert.match(endpoint, /hasExplicitBuyerRequestConsent\(raw\.consent\)/);
-  assert.match(consentMigration, /v_consent_at\s+timestamptz\s*:=\s*coalesce\([\s\S]*?now\(\)/i);
+  const consentGuard = endpoint.indexOf("if (!hasExplicitBuyerRequestConsent(payload.consent))");
+  const rpcCall = endpoint.indexOf('db.rpc("submit_urbanleads_buyer_request"');
+  assert.ok(consentGuard >= 0 && rpcCall > consentGuard);
+  assert.match(endpoint, /hasExplicitBuyerRequestConsent\(payload\.consent\)/);
+  assert.match(endpoint, /consent_at: new Date\(\)\.toISOString\(\)/);
+  assert.match(endpoint, /payload\.consent/);
 });
 
 test("buyer-request consent helper accepts only explicit boolean true", () => {
