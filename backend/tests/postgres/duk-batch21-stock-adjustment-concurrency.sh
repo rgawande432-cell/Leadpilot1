@@ -4,10 +4,11 @@ business='22222222-2222-4222-8222-222222222222'
 owner='11111111-1111-4111-8111-111111111111'
 product="$(psql -X -Atq -c "insert into public.duk_products(business_id,name,base_unit) values ('$business','CI B21 concurrent adjustment','piece') returning id")"
 location="$(psql -X -Atq -c "insert into public.duk_inventory_locations(business_id,name) values ('$business','CI B21 adjustment shop') returning id")"
+supplier="$(psql -X -Atq -c "insert into public.duk_suppliers(business_id,name) values ('$business','CI B21 adjustment supplier') returning id")"
 psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
 set role authenticated;
 select set_config('request.jwt.claim.sub','$owner',false);
-select public.duk_post_stock_transaction('$business','$location','ci-b21-concurrent-seed-0001','purchase',jsonb_build_array(jsonb_build_object('product_id','$product','quantity_delta',8)));
+select public.duk_post_inventory_document('$business','purchase','$location','ci-b21-concurrent-seed-0001',jsonb_build_array(jsonb_build_object('product_id','$product','quantity',8,'unit_cost',1)),'$supplier',null,null,null,current_date,'',true);
 SQL
 tmp="$(mktemp -d)";trap 'rm -rf "$tmp"' EXIT
 run_one(){ psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
