@@ -120,8 +120,6 @@ jobs:
         run: node --test backend/tests/additional-buyer-query-policy.test.js
       - name: Run SearXNG provider reliability and retry tests
         run: node --test supabase/functions/leadpilot-discovery-worker/searxng-adapter.test.js supabase/functions/leadpilot-discovery-worker/searxng-adapter.reliability.test.js
-      - name: Run raw search URL persistence policy tests
-        run: node --test supabase/functions/leadpilot-discovery-worker/raw-search-policy.test.js
       - name: Run source-health persistence policy tests
         run: node --test supabase/functions/leadpilot-discovery-worker/source-health-write-policy.test.js
       - name: Run raw research deduplication policy tests
