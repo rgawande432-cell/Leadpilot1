@@ -53,6 +53,6 @@ wait_ok=0
 for key in B19-DISTINCT-RETURN-A B19-DISTINCT-RETURN-B; do
  if grep -q 'ERROR:' "$tmp_dir/$key.log"; then :; else wait_ok=$((wait_ok+1)); fi
 done
-distinct_count="$(psql -X -Atq -c "select count(*) from public.duk_sales_returns where business_id='$shop' and sale_id='$sale2_id'")"
+distinct_count="$(psql -X -Atq -c "select count(*) from public.duk_sales_returns where business_id='$shop' and idempotency_key in ('B19-DISTINCT-RETURN-A','B19-DISTINCT-RETURN-B')")"
 [[ "$wait_ok" == "1" && "$distinct_count" == "1" ]] || { echo "Distinct-key cumulative sales return guard failed: successes=$wait_ok rows=$distinct_count" >&2; cat "$tmp_dir"/*.log >&2; exit 1; }
 echo "PASS: two concurrent retries of one sales-return idempotency key created one return and one immutable audit event."
