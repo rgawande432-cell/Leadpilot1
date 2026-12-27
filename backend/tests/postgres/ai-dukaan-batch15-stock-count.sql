@@ -25,6 +25,7 @@ begin
  duplicate_result := public.duk_post_stock_count(shop,v_location_id,v_product_id,20,17,'B15-COUNT-0001');
  if not coalesce((duplicate_result->>'duplicate')::boolean,false) then raise exception 'Retry was not idempotent'; end if;
  begin
+  perform set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
   perform public.duk_post_stock_count('22222222-2222-4222-8222-222222222222',v_location_id,v_product_id,17,18,'B15-FOREIGN-01');
   raise exception 'Foreign owner unexpectedly posted a count adjustment';
  exception when insufficient_privilege then null;
