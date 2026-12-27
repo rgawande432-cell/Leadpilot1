@@ -8,12 +8,14 @@ product_id="$(psql -X -Atq -c "insert into public.duk_products(business_id,name,
 source_id="$(psql -X -Atq -c "insert into public.duk_inventory_locations(business_id,name) values ('$business_id','CI batch12 transfer source') returning id")"
 destination_id="$(psql -X -Atq -c "insert into public.duk_inventory_locations(business_id,name) values ('$business_id','CI batch12 transfer destination') returning id")"
 
+supplier_id="$(psql -X -Atq -c "insert into public.duk_suppliers(business_id,name) values ('$business_id','CI batch12 transfer supplier') returning id")"
 seed="$(psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
-select public.duk_post_stock_transaction(
- '$business_id'::uuid,'$source_id'::uuid,'ci-b12-transfer-seed-0001','purchase',
- jsonb_build_array(jsonb_build_object('product_id','$product_id'::uuid,'quantity_delta',10))
+select public.duk_post_inventory_document(
+ '$business_id'::uuid,'purchase','$source_id'::uuid,'ci-b12-transfer-seed-0001',
+ jsonb_build_array(jsonb_build_object('product_id','$product_id'::uuid,'quantity',10,'unit_cost',1)),
+ '$supplier_id'::uuid,null,null,null,current_date,'',true
 );
 SQL
 )"
