@@ -25,15 +25,15 @@ DO $tests$
 DECLARE
  v_challenge uuid:='40000000-0000-0000-0000-000000000002';
  v_expired_challenge uuid:='40000000-0000-0000-0000-000000000003';
- v_approval uuid; v_result jsonb; v_status text;
+ v_approval uuid; v_result jsonb; v_status text; v_direct integer; v_match jsonb;
 BEGIN
- RAISE NOTICE 'Direct eligible pending request count: %',
-  (SELECT count(*) FROM public.urbanleads_buyer_requests r
-   WHERE r.consent_at IS NOT NULL AND r.consent_text IS NOT NULL
-     AND r.consent_revoked_at IS NULL AND r.matched_business_count<5);
- RAISE NOTICE 'Pending matcher result: %', public.match_pending_urbanleads_buyer_requests(50);
- IF (public.match_pending_urbanleads_buyer_requests(50)->>'eligible_requests')::integer<>2 THEN
-  RAISE EXCEPTION 'Expected two pending requests before revocation';
+ SELECT count(*) INTO v_direct FROM public.urbanleads_buyer_requests r
+  WHERE r.consent_at IS NOT NULL AND r.consent_text IS NOT NULL
+    AND r.consent_revoked_at IS NULL AND r.matched_business_count<5;
+ IF v_direct<>2 THEN RAISE EXCEPTION 'Direct eligible request count was %, expected 2',v_direct; END IF;
+ v_match:=public.match_pending_urbanleads_buyer_requests(50);
+ IF coalesce((v_match->>'eligible_requests')::integer,0)<>2 THEN
+  RAISE EXCEPTION 'Pending matcher returned %, direct eligible count %',v_match,v_direct;
  END IF;
  BEGIN
   PERFORM public.create_urbanleads_buyer_withdrawal_challenge(
