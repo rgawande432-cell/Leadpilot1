@@ -153,6 +153,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224540000_ai_dukaan_po_null_lines_guard.sql
       - name: Execute sale payment NULL method guard migration on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224550000_ai_dukaan_payment_null_method_guard.sql
+      - name: Execute inventory document NULL line guard migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224560000_ai_dukaan_inventory_document_null_lines_guard.sql
       - name: Run Batch 3, 4, 7 and 8 PostgreSQL integration smoke tests
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
