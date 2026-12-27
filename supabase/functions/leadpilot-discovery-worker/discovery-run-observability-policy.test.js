@@ -87,3 +87,23 @@ test("B2C discovery excludes digital marketing agencies but keeps consumer busin
   assert.equal(evaluateB2CDiscoveryEligibility({ category: "Construction services" }).eligible, true);
   assert.equal(evaluateB2CDiscoveryEligibility({ category: "Footwear shop" }).eligible, true);
 });
+
+test("reports provider-attributed discovery funnel with bounded counts", () => {
+  const out = buildDiscoveryRunObservability({...base, providerFunnel:{
+    searxng_self_hosted:{rawResultCount:30,publicPostCount:8,freshPublicPostCount:5,qualifiedBuyerPostCount:2,strictQualifiedCount:1,qualificationRejections:{source_location_not_found:4,score_below_70:3}},
+    bluesky_public_search:{rawResultCount:12,publicPostCount:4,freshPublicPostCount:3,qualifiedBuyerPostCount:1,strictQualifiedCount:0,qualificationRejections:{no_explicit_buyer_intent:2}}
+  }});
+  assert.deepEqual(out.provider_funnel.searxng_self_hosted,{raw_results:30,public_posts:8,fresh_public_posts:5,heuristic_buyer_posts:2,strict_qualified_candidates:1,qualification_rejections:{source_location_not_found:4,score_below_70:3}});
+  assert.equal(out.provider_funnel.bluesky_public_search.strict_qualified_candidates,0);
+});
+test("provider funnel drops unsafe keys and caps values without copying source content", () => {
+  const out = JSON.stringify(buildDiscoveryRunObservability({...base,providerFunnel:{
+    "https://evil.example":{rawResultCount:1},
+    safe_provider:{rawResultCount:999999999,publicPostCount:-2,qualificationRejections:{"bad-key!":4,valid_reason:999999999},query:"private buyer",url:"https://private.example",phone:"+919876543210"}
+  }}));
+  assert.doesNotMatch(out,/evil.example|private buyer|private\\.example|9876543210/);
+  const parsed=JSON.parse(out);
+  assert.equal(parsed.provider_funnel.safe_provider.raw_results,10000);
+  assert.equal(parsed.provider_funnel.safe_provider.public_posts,0);
+  assert.deepEqual(parsed.provider_funnel.safe_provider.qualification_rejections,{valid_reason:10000});
+});

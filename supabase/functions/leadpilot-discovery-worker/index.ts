@@ -335,6 +335,8 @@ Deno.serve(async(req)=>{
    // Prepare eligible records, then duplicate-check and write in batches instead of serial DB round-trips.
    const eligible:any[]=[];
    const qualificationRejectionCounts:Record<string,number>={};
+   const providerQualificationRejections:Record<string,Record<string,number>>={};
+   const providerStrictQualified:Record<string,number>={};
    for(let i=0;i<candidates.length;i++){
     const item=candidates[i],evidence=(item.title+" — "+(item.description||"")+" — "+item.domain+" — "+item.date).slice(0,2000),heur=classify(evidence,terms,area,item.date,false),aiItem=ai?.find((x:any)=>Number(x.id)===i);
     const intent=heur.intent,heuristicScore=Math.round(Math.max(0,Math.min(100,heur.score))),matched=heur.matched;
@@ -343,8 +345,14 @@ Deno.serve(async(req)=>{
     const aiRelevance=Number(aiItem?.relevance_score);
     const qualificationScore=Number.isFinite(aiRelevance)?Math.min(heuristicScore,Math.max(0,Math.min(100,Math.round(aiRelevance)))):heuristicScore;
     const rejectionReasons=qualificationRejectionReasons({item,heuristic:heur,score:qualificationScore,aiItem,locationEvidence:{required:configuredServiceAreas.length>0,matched:locationEvidence.matched}});
-    for(const reasonCode of rejectionReasons)qualificationRejectionCounts[reasonCode]=(qualificationRejectionCounts[reasonCode]||0)+1;
+    const providerKey=String(item.provider||"unknown").toLowerCase();
+    if(!providerQualificationRejections[providerKey])providerQualificationRejections[providerKey]={};
+    for(const reasonCode of rejectionReasons){
+     qualificationRejectionCounts[reasonCode]=(qualificationRejectionCounts[reasonCode]||0)+1;
+     providerQualificationRejections[providerKey][reasonCode]=(providerQualificationRejections[providerKey][reasonCode]||0)+1;
+    }
     if(rejectionReasons.length)continue;
+    providerStrictQualified[providerKey]=(providerStrictQualified[providerKey]||0)+1;
     // Priority scoring runs only after the strict qualification gate has passed.
     const priority=calculateLeadPriorityScore({text:evidence,baseScore:qualificationScore});
     const score=priority.priorityScore;
@@ -384,7 +392,12 @@ Deno.serve(async(req)=>{
    if(!runWrite.ok){const failure=new Error("discovery_run_update_unverified:"+runWrite.reason);(failure as any).stage="run_update";throw failure;}
    const retryDecision=providerFailed?evaluateDiscoveryRetry({jobId:job.id,businessId:biz.id,attempts:Number(job.attempts||1),error:providerErrors.join(" | ")||failureNote,now:Date.now()}):null;
    const retryQueuePatch=providerFailed?buildDiscoveryRetryQueuePatch(retryDecision,now):buildCompletedDiscoveryQueuePatch(now);
-   const observability=buildDiscoveryRunObservability({startedAt:started,completedAt:now,attempt:Number(job.attempts||0),queryDiagnostics,providerResults:all.length,publicPosts:candidates.length,qualifiedCandidates:eligible.length,prospectsCreated,providerError:providerErrors.join(" | "),retryDecision,queueState:retryQueuePatch.queueState,searchDiagnostics:searxngStats,sourceDateDiagnostics,qualificationRejectionCounts,duplicatePublicPosts:candidateDedupe.duplicateUrlCount,rejectedPublicPostUrls:candidateDedupe.rejectedUrlCount,locationRejected:qualificationRejectionCounts.source_location_not_found||0});
+   const providerFunnel={
+    searxng_self_hosted:{...searxngYieldStats,strictQualifiedCount:providerStrictQualified.searxng_self_hosted||0,qualificationRejections:providerQualificationRejections.searxng_self_hosted||{}},
+    bluesky_public_search:{...blueskyYieldStats,strictQualifiedCount:providerStrictQualified.bluesky_public_search||0,qualificationRejections:providerQualificationRejections.bluesky_public_search||{}},
+    tavily_search:{...tavilyYieldStats,strictQualifiedCount:providerStrictQualified.tavily_search||0,qualificationRejections:providerQualificationRejections.tavily_search||{}}
+   };
+   const observability=buildDiscoveryRunObservability({startedAt:started,completedAt:now,attempt:Number(job.attempts||0),queryDiagnostics,providerResults:all.length,publicPosts:candidates.length,qualifiedCandidates:eligible.length,prospectsCreated,providerError:providerErrors.join(" | "),retryDecision,queueState:retryQueuePatch.queueState,searchDiagnostics:searxngStats,sourceDateDiagnostics,qualificationRejectionCounts,providerFunnel,duplicatePublicPosts:candidateDedupe.duplicateUrlCount,rejectedPublicPostUrls:candidateDedupe.rejectedUrlCount,locationRejected:qualificationRejectionCounts.source_location_not_found||0});
    report.observability=observability;
    const jobUpdate=await admin.from("ai_discovery_jobs").update({...retryQueuePatch.update,metadata:{...(job.metadata||{}),report,observability,retry_decision:retryDecision,retry_queue_state:retryQueuePatch.queueState}}).eq("id",job.id).select("id,status").maybeSingle();
    const queueWrite=verifyDiscoveryJobQueueWrite(jobUpdate,retryQueuePatch.update.status);
