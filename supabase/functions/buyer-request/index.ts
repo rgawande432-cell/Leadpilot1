@@ -91,6 +91,13 @@ Deno.serve(async (req: Request) => {
       return respond(req, 500, { success: false, error: "We could not process this request right now. Please try again later." });
     }
     if (data?.rate_limited) return respond(req, 429, { success: false, error: "Daily request limit reached. Please try again tomorrow." });
+    if (data?.consent_revoked) {
+      return respond(req, 409, {
+        success: false,
+        consent_revoked: true,
+        error: "This request's sharing consent has been revoked. Submit a new request only if you want to give fresh consent.",
+      });
+    }
     if (data?.duplicate) {
       const matchedCount = Number(data?.matched_business_count || 0);
       const pendingMatch = data?.pending_match === true;

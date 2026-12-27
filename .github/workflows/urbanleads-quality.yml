@@ -105,6 +105,26 @@ jobs:
           --health-retries 20
     steps:
       - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v3
+      - name: Verify Supabase CLI v3 and generate an isolated migration scaffold
+        shell: bash
+        run: |
+          supabase --version
+          supabase --version | grep -Eq '^3\.'
+          supabase migration new urbanleads_buyer_request_consent_revocation_notifications
+          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_urbanleads_buyer_request_consent_revocation_notifications.sql' -print -quit)"
+          test -n "$migration_file"
+          test -f "$migration_file"
+          printf 'Generated migration scaffold: %s\n' "$migration_file"
+      - name: Verify disposable PostgreSQL 16 service
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_test -v ON_ERROR_STOP=1 -c "select version();"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: supabase-cli-v3-migration-scaffold
+          path: supabase/migrations/*_urbanleads_buyer_request_consent_revocation_notifications.sql
+          if-no-files-found: error
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -296,3 +316,23 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/urbanleads_test
         run: python backend/tests/sql/buyer-request-rate-limit-concurrency.py
+      - name: Create isolated buyer-request consent revocation database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h localhost -U postgres urbanleads_consent_revocation_test
+      - name: Create consent revocation and notification fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_consent_revocation_test -v ON_ERROR_STOP=1 -f backend/tests/sql/buyer-request-consent-revocation-setup.sql
+      - name: Apply CLI-generated buyer-request consent revocation migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_consent_revocation_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261222074041_urbanleads_buyer_request_consent_revocation_notifications.sql
+      - name: Verify consent revocation, notifications, owner scope, review and handoff
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_consent_revocation_test -v ON_ERROR_STOP=1 -f backend/tests/sql/buyer-request-consent-revocation.test.sql
+      - name: Test concurrent buyer-request notification retries
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/urbanleads_consent_revocation_test
+        run: python backend/tests/sql/buyer-request-consent-revocation-concurrency.py
