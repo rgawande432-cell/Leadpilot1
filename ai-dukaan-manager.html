@@ -471,7 +471,7 @@ async function loadProcurement(){
  status("procurementStatus","Loading reorder recommendations and supplier tracking…");
  const [reorders,orders,suppliers,poItems,poEvents,receiptEvents,salesReturnEvents,purchaseReturnEvents]=await Promise.all([
   db.from("duk_reorder_recommendations").select("*").eq("business_id",business.id).limit(100),
-  db.from("duk_purchase_orders").select("id,supplier_id,status,subtotal,expected_delivery_date,created_at").eq("business_id",business.id).order("created_at",{ascending:false}).limit(50),
+  db.from("duk_purchase_orders").select("id,supplier_id,location_id,status,subtotal,expected_delivery_date,created_at").eq("business_id",business.id).order("created_at",{ascending:false}).limit(50),
   db.from("duk_supplier_tracking").select("*").eq("business_id",business.id).order("supplier_name"),
   db.from("duk_purchase_order_items").select("id,purchase_order_id,product_id,ordered_quantity,received_quantity,unit_cost").eq("business_id",business.id).limit(500),
   db.from("duk_purchase_order_status_events").select("id,purchase_order_id,from_status,to_status,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:true}).limit(500),
