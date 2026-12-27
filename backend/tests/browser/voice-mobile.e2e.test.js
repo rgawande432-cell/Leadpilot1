@@ -808,8 +808,14 @@ test("Android-sized customer account flow requires explicit identity confirmatio
  assert.equal(await page.locator("#createCustomer").isVisible(),true);
  await page.locator("#customerName").fill("Verified Customer");
  await page.locator("#customerPhone").fill("+919999000001");
+ assert.equal(await page.locator("#createCustomer").isDisabled(),true);
+ await page.locator("#createCustomer").click();
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_customers")),false);
+ await page.locator("#customerCreateConfirm").check();
+ assert.equal(await page.locator("#createCustomer").isDisabled(),false);
  await page.locator("#createCustomer").click();
  await page.waitForFunction(()=>window.__tableWrites.some(x=>x.table==="duk_customers"));
+ assert.equal(await page.locator("#customerCreateConfirm").isChecked(),false);
  const created=await page.evaluate(()=>window.__tableWrites.find(x=>x.table==="duk_customers"));
  assert.equal(created.rows.business_id,"22222222-2222-4222-8222-222222222222");
  assert.equal(created.rows.created_by,"11111111-1111-4111-8111-111111111111");
