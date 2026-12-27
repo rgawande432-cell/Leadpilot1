@@ -114,6 +114,8 @@ AS $function$
 DECLARE
   v_request_id uuid;
   v_dedupe_key text := p_payload->>'dedupe_key';
+  v_contact_hash text := p_payload->>'contact_hash';
+  v_recent_requests integer := 0;
 BEGIN
   IF EXISTS (
     SELECT 1 FROM public.urbanleads_buyer_requests
@@ -121,6 +123,19 @@ BEGIN
   ) THEN
     RETURN jsonb_build_object('success',false,'duplicate',true,'consent_revoked',true,
       'matched_business_count',0,'pending_match',false);
+  END IF;
+  SELECT count(*) INTO v_recent_requests
+  FROM public.urbanleads_buyer_request_attempts
+  WHERE contact_hash=v_contact_hash AND created_at>now()-interval '24 hours';
+  IF v_recent_requests>=5 THEN
+    RETURN jsonb_build_object('success',false,'rate_limited',true,'matched_business_count',0);
+  END IF;
+  INSERT INTO public.urbanleads_buyer_request_attempts(contact_hash,dedupe_key)
+  VALUES(v_contact_hash,v_dedupe_key) ON CONFLICT(dedupe_key) DO NOTHING;
+  IF NOT FOUND THEN
+    SELECT id INTO v_request_id FROM public.urbanleads_buyer_requests WHERE dedupe_key=v_dedupe_key LIMIT 1;
+    RETURN jsonb_build_object('success',true,'duplicate',true,'request_id',v_request_id,
+      'matched_business_count',0,'pending_match',v_request_id IS NOT NULL);
   END IF;
   INSERT INTO public.urbanleads_buyer_requests(
     id,category,requirement,customer_location,customer_name,phone,email,dedupe_key,
