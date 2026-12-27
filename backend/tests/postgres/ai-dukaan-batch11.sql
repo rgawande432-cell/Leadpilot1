@@ -6,6 +6,7 @@ do $$
 declare
   shop uuid := '22222222-2222-4222-8222-222222222222';
   v_product_id uuid;
+  v_supplier_id uuid;
   shop_loc uuid;
   warehouse_loc uuid;
   first_balance numeric;
@@ -16,13 +17,16 @@ begin
   values(shop,'Batch 11 catalogue item','B11-UNIQUE-SKU','bag') returning id into v_product_id;
   insert into public.duk_inventory_locations(business_id,name,location_type)
   values(shop,'Batch 11 main location','shop') returning id into shop_loc;
+  insert into public.duk_suppliers(business_id,name) values(shop,'Batch 11 supplier') returning id into v_supplier_id;
   insert into public.duk_inventory_locations(business_id,name,location_type)
   values(shop,'Batch 11 warehouse location','warehouse') returning id into warehouse_loc;
 
-  perform public.duk_post_stock_transaction(shop,shop_loc,'batch11-location-a','purchase',
-    jsonb_build_array(jsonb_build_object('product_id',v_product_id,'quantity_delta',10)));
-  perform public.duk_post_stock_transaction(shop,warehouse_loc,'batch11-location-b','purchase',
-    jsonb_build_array(jsonb_build_object('product_id',v_product_id,'quantity_delta',3)));
+  perform public.duk_post_inventory_document(shop,'purchase',shop_loc,'batch11-location-a',
+    jsonb_build_array(jsonb_build_object('product_id',v_product_id,'quantity',10,'unit_cost',1)),
+    v_supplier_id,null,null,null,current_date,'',true);
+  perform public.duk_post_inventory_document(shop,'purchase',warehouse_loc,'batch11-location-b',
+    jsonb_build_array(jsonb_build_object('product_id',v_product_id,'quantity',3,'unit_cost',1)),
+    v_supplier_id,null,null,null,current_date,'',true);
 
   select quantity into first_balance from public.duk_stock_balances
     where business_id=shop and product_id=v_product_id and location_id=shop_loc;
