@@ -228,6 +228,8 @@ jobs:
           bash tests/postgres/duk-batch44-customer-collection-promise-recovery-summary-concurrency.sh
       - name: Run complete inventory to FEFO sale, payment and collection allocation integration
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/duk-collection-lifecycle-integration.sql
+      - name: Verify two-owner AI Dukaan RPC tenant isolation
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-two-owner-rpc-security.sql
       - name: Install free Playwright browser test dependency
         run: npm install --no-save playwright@1.56.1
       - name: Install isolated Chromium browser
