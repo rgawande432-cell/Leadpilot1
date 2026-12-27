@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {filterRecoveryQueue,buildRecoveryQueueCsv} from "../../ai-dukaan/collection-recovery.js";
+import {filterRecoveryQueue,sortRecoveryQueue,buildRecoveryQueueCsv} from "../../ai-dukaan/collection-recovery.js";
 import {readFileSync} from "node:fs";
 const ui=readFileSync(new URL("../../ai-dukaan-manager.html",import.meta.url),"utf8");
 const rows=[
@@ -40,4 +40,22 @@ test("workspace exposes filtered read-only recovery export and never sends messa
  assert.match(ui,/id="recoverySort"/);
  assert.match(ui,/buildRecoveryQueueCsv\(rows\)/);
  assert.match(ui,/No messages or payments are sent/);
+});
+
+test("recovery queue sorting is deterministic for equal values and does not mutate source rows",()=>{
+ const tied=[
+  {...rows[0],display_name:"Zeta Stores",recoverable_promise_amount:500,days_past_promise:10,promised_date:"2026-11-01",sale_id:"sale-z"},
+  {...rows[1],display_name:"Alpha Stores",recoverable_promise_amount:500,days_past_promise:10,promised_date:"2026-11-01",sale_id:"sale-a"},
+  {...rows[2],display_name:"Beta Stores",recoverable_promise_amount:500,days_past_promise:10,promised_date:"2026-11-01",sale_id:"sale-b"}
+ ];
+ const original=tied.slice();
+ assert.deepEqual(sortRecoveryQueue(tied,"exposure_desc").map(x=>x.sale_id),["sale-a","sale-b","sale-z"]);
+ assert.deepEqual(sortRecoveryQueue(tied,"days_desc").map(x=>x.sale_id),["sale-a","sale-b","sale-z"]);
+ assert.deepEqual(sortRecoveryQueue(tied,"promise_date_asc").map(x=>x.sale_id),["sale-a","sale-b","sale-z"]);
+ assert.deepEqual(sortRecoveryQueue(tied,"source").map(x=>x.sale_id),["sale-z","sale-a","sale-b"]);
+ assert.deepEqual(tied,original);
+});
+test("unknown recovery sort safely falls back to original source order",()=>{
+ assert.deepEqual(sortRecoveryQueue(rows,"unexpected").map(x=>x.sale_id),rows.map(x=>x.sale_id));
+ assert.deepEqual(sortRecoveryQueue(null,"days_desc"),[]);
 });
