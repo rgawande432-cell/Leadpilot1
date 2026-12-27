@@ -15,6 +15,18 @@ select public.duk_create_purchase_order(
 select (:'created'::jsonb->>'purchase_order_id') as po_id \gset
 select public.duk_transition_purchase_order('22222222-2222-4222-8222-222222222222',:'po_id','approve',true);
 select public.duk_transition_purchase_order('22222222-2222-4222-8222-222222222222',:'po_id','send',true);
+do $
+begin
+ begin
+  perform public.duk_receive_purchase_order(
+   '22222222-2222-4222-8222-222222222222',
+   (select id from public.duk_purchase_orders where business_id='22222222-2222-4222-8222-222222222222' and idempotency_key='b18-po-receipt-audit-0001'),
+   'B18-NULL-LINES-0001','SUP-B18-NULL',null,current_date,'',true
+  );
+  raise exception 'NULL PO receipt lines unexpectedly succeeded';
+ exception when sqlstate '22023' then null;
+ end;
+end $;
 select public.duk_receive_purchase_order(
  '22222222-2222-4222-8222-222222222222',:'po_id','b18-receipt-audit-0001','SUP-B18-INV-001',
  jsonb_build_array(jsonb_build_object('purchase_order_item_id',(
