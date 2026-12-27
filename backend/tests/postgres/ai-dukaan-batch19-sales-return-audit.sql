@@ -11,7 +11,7 @@ do $
 begin
  begin
   perform public.duk_post_inventory_document(
-   '22222222-2222-4222-8222-222222222222','sale',:'location_id','B19-NULL-DOC-LINES',
+   '22222222-2222-4222-8222-222222222222','sale',(select id from public.duk_inventory_locations where business_id='22222222-2222-4222-8222-222222222222' and name='CI shop'),'B19-NULL-DOC-LINES',
    null,null,null,null,'B19-NULL-LINES',current_date,'NULL payload regression',true
   );
   raise exception 'NULL inventory document lines unexpectedly succeeded';
