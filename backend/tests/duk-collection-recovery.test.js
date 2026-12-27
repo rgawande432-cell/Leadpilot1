@@ -13,16 +13,18 @@ test("recovery queue filters by band, promised-date range, overdue days and capp
  assert.deepEqual(filterRecoveryQueue(rows,{fromDate:"2026-11-01",toDate:"2026-12-01"}).map(x=>x.sale_id),["sale-1","sale-2"]);
  assert.deepEqual(filterRecoveryQueue(rows,{minDays:"20",minExposure:"1000"}).map(x=>x.sale_id),["sale-3"]);
 });
-test("invalid ranges and negative thresholds fail closed",()=>{
+test("invalid ranges and negative or malformed thresholds fail closed",()=>{
  assert.deepEqual(filterRecoveryQueue(rows,{fromDate:"2026-12-02",toDate:"2026-12-01"}),[]);
  assert.deepEqual(filterRecoveryQueue(rows,{minDays:"-1"}),[]);
  assert.deepEqual(filterRecoveryQueue(rows,{minExposure:"-0.01"}),[]);
+ assert.deepEqual(filterRecoveryQueue(rows,{minDays:"not-a-number"}),[]);
 });
 test("CSV exports only selected recovery fields and neutralizes spreadsheet formulas",()=>{
  const csv=buildRecoveryQueueCsv([{...rows[0],display_name:"=HYPERLINK(\"https://bad.example\")",note:"@SUM(1,2)"}]);
  assert.match(csv,/Customer,Invoice,Promise date/);
  assert.match(csv,/'=HYPERLINK/);
  assert.match(csv,/'@SUM/);
+ assert.match(csv,/\r\n/);
  assert.doesNotMatch(csv,/phone|email/i);
 });
 test("workspace exposes filtered read-only recovery export and never sends messages",()=>{

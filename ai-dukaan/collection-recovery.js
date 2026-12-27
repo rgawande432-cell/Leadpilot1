@@ -1,12 +1,12 @@
 const csvCell=value=>{
  let text=String(value??"");
- if(/^[\\s\\u0000-\\u001f]*[=+@-]/.test(text))text="'"+text;
+ if(/^[\s\u0000-\u001f]*[=+@-]/.test(text))text="'"+text;
  return '"'+text.replace(/"/g,'""')+'"';
 };
 const numberOrNull=value=>{
  if(value===""||value===null||value===undefined)return null;
  const number=Number(value);
- return Number.isFinite(number)?number:null;
+ return Number.isFinite(number)?number:Number.NaN;
 };
 export function filterRecoveryQueue(rows,filters={}){
  if(!Array.isArray(rows))return [];
@@ -16,7 +16,7 @@ export function filterRecoveryQueue(rows,filters={}){
  if(fromDate&&toDate&&fromDate>toDate)return [];
  const minDays=numberOrNull(filters.minDays);
  const minExposure=numberOrNull(filters.minExposure);
- if((minDays!==null&&minDays<0)||(minExposure!==null&&minExposure<0))return [];
+ if((minDays!==null&&(!Number.isFinite(minDays)||minDays<0))||(minExposure!==null&&(!Number.isFinite(minExposure)||minExposure<0)))return [];
  return rows.filter(item=>{
   if(band&&item.recovery_band!==band)return false;
   const promiseDate=String(item.promised_date||"");
@@ -38,5 +38,5 @@ export function buildRecoveryQueueCsv(rows){
   Number(item.outstanding_balance||0).toFixed(2),item.suggested_manual_step||"",item.note||"",
   item.sale_id||"",item.followup_id||""
  ]);
- return [header,...records].map(row=>row.map(csvCell).join(",")).join("\\r\\n");
+ return [header,...records].map(row=>row.map(csvCell).join(",")).join("\r\n");
 }
