@@ -25,6 +25,13 @@ test("rejects Reddit and deferred Facebook/Instagram sources", () => {
 test("rejects non-post pages, unsafe schemes, and malformed URLs", () => {
   const blocked = [
     "https://www.linkedin.com/company/example/",
+    "https://www.linkedin.com/in/example-buyer/",
+    "https://www.linkedin.com/search/results/people/?keywords=property%20buyer",
+    "https://www.magicbricks.com/property-for-sale/residential-real-estate",
+    "https://www.99acres.com/search/property/buy/pune",
+    "https://www.nobroker.in/property/sale/pune",
+    "https://www.squareyards.com/sale/property-for-sale-in-pune",
+    "https://www.goelgangadevelopments.com/projects/pune",
     "https://x.com/example",
     "https://bsky.app/profile/example.bsky.social",
     "http://x.com/example/status/123",
