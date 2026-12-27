@@ -304,5 +304,5 @@ test("Buyer Request endpoint rejects malformed and non-object JSON before field 
   assert.ok(buyerRequest.includes("const body: unknown = await req.json()"));
   assert.ok(buyerRequest.includes('typeof body !== "object" || Array.isArray(body)'));
   assert.ok(buyerRequest.includes('error: "JSON object required"'));
-  assert.ok(buyerRequest.includes("const payload = body as Record<string, unknown>"));
+  assert.ok(buyerRequest.includes("const input = body as Record<string, unknown>"));
 });

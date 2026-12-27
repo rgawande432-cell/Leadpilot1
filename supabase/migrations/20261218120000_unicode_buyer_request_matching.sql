@@ -192,8 +192,16 @@ begin
   end loop;
 
   if v_count = 0 then
-    delete from public.urbanleads_buyer_requests where id = v_request_id;
-    return jsonb_build_object('success', true, 'duplicate', false, 'request_id', null, 'matched_business_count', 0);
+    update public.urbanleads_buyer_requests
+      set matched_business_count = 0
+      where id = v_request_id;
+    return jsonb_build_object(
+      'success', true,
+      'duplicate', false,
+      'request_id', v_request_id,
+      'matched_business_count', 0,
+      'pending_match', true
+    );
   end if;
 
   update public.urbanleads_buyer_requests

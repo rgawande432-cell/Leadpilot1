@@ -1,0 +1,103 @@
+name: UrbanLeads Mobile Lighthouse Audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/ai-dukaan-manager-batch4]
+    paths:
+      - "*.html"
+      - "**/*.html"
+      - ".github/workflows/lighthouse-mobile.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse-mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Lighthouse
+        run: npm install --global lighthouse
+      - name: Run mobile Lighthouse on key public pages
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p lighthouse-results
+          failed=0
+          for page in "https://urbanbuying.com/" "https://urbanbuying.com/ai-dukaan-manager-for-shops.html" "https://urbanbuying.com/buyer-request.html"; do
+            slug=$(printf '%s' "$page" | sed 's#https://urbanbuying.com/##; s#[^a-zA-Z0-9]#-#g; s#-\+#-#g; s#^-##; s#-$##')
+            [ -n "$slug" ] || slug="homepage"
+            log="lighthouse-results/$slug.log"
+            if lighthouse "$page" \
+              --only-categories=performance,accessibility,best-practices,seo \
+              --form-factor=mobile \
+              --output=json \
+              --output-path="lighthouse-results/$slug.json" \
+              --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" \
+              --quiet >"$log" 2>&1; then
+              printf '{"requestedUrl":"%s","status":"measured"}\n' "$page" > "lighthouse-results/$slug-status.json"
+            else
+              code=$?
+              failed=1
+              message=$(tail -n 8 "$log" | tr '\n' ' ' | sed 's/"/\\\"/g')
+              printf '{"requestedUrl":"%s","status":"failed","exitCode":%s,"error":"%s"}\n' "$page" "$code" "$message" > "lighthouse-results/$slug-status.json"
+              rm -f "lighthouse-results/$slug.json"
+            fi
+          done
+          echo "$failed" > lighthouse-results/audit-failed.txt
+      - name: Publish measured mobile scores and page failures
+        if: always()
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const dir = 'lighthouse-results';
+          const files = fs.readdirSync(dir).filter(x => x.endsWith('.json') && !x.endsWith('-status.json')).sort();
+          const statuses = fs.readdirSync(dir).filter(x => x.endsWith('-status.json')).sort();
+          const lines = [
+            '# Mobile Lighthouse results',
+            '',
+            'Fresh lab measurements from this GitHub Actions run. These are not CrUX field data; INP is not measured by a single Lighthouse navigation.',
+            '',
+            '| Page | Status | Perf | A11y | Best practices | SEO | FCP | LCP | TBT | CLS | Speed Index |',
+            '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|'
+          ];
+          const fmt = (v, unit='ms') => v == null ? 'n/a' : unit === 'score' ? String(Math.round(v * 100)) : unit === 'cls' ? Number(v).toFixed(3) : (v/1000).toFixed(2)+' s';
+          const measured = new Map();
+          for (const file of files) {
+            const r = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+            const a = r.audits || {}, c = r.categories || {};
+            const label = r.finalDisplayedUrl || r.finalUrl || file;
+            measured.set(file.replace('.json',''), true);
+            lines.push(`| ${label} | measured | ${fmt(c.performance?.score,'score')} | ${fmt(c.accessibility?.score,'score')} | ${fmt(c['best-practices']?.score,'score')} | ${fmt(c.seo?.score,'score')} | ${fmt(a['first-contentful-paint']?.numericValue)} | ${fmt(a['largest-contentful-paint']?.numericValue)} | ${fmt(a['total-blocking-time']?.numericValue)} | ${fmt(a['cumulative-layout-shift']?.numericValue,'cls')} | ${fmt(a['speed-index']?.numericValue)} |`);
+            console.log(JSON.stringify({file,requestedUrl:r.requestedUrl,finalUrl:r.finalUrl,lighthouseVersion:r.lighthouseVersion,fetchTime:r.fetchTime,performance:c.performance?.score,accessibility:c.accessibility?.score,bestPractices:c['best-practices']?.score,seo:c.seo?.score,metrics:{fcp:a['first-contentful-paint']?.numericValue,lcp:a['largest-contentful-paint']?.numericValue,tbt:a['total-blocking-time']?.numericValue,cls:a['cumulative-layout-shift']?.numericValue,speedIndex:a['speed-index']?.numericValue}}));
+          }
+          for (const file of statuses) {
+            const s = JSON.parse(fs.readFileSync(path.join(dir,file),'utf8'));
+            if (s.status !== 'measured') {
+              lines.push(`| ${s.requestedUrl} | FAILED (exit ${s.exitCode}) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |`);
+              console.error(JSON.stringify(s));
+            }
+          }
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n')+'\n');
+          NODE
+      - name: Fail audit when any public page cannot be measured
+        if: always()
+        run: |
+          if [ -f lighthouse-results/audit-failed.txt ] && [ "$(cat lighthouse-results/audit-failed.txt)" = "1" ]; then
+            echo "One or more public pages failed Lighthouse navigation; see the summary and artifact."
+            exit 1
+          fi
+      - name: Preserve full Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: urbanleads-mobile-lighthouse-reports
+          path: lighthouse-results/
+          if-no-files-found: ignore
+          retention-days: 14
