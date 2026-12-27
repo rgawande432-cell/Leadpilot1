@@ -5,16 +5,20 @@ select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111'
 do $$
 declare
  shop uuid := '22222222-2222-4222-8222-222222222222';
- v_product_id uuid; v_location_id uuid; seeded jsonb; counted jsonb; retried jsonb; stale jsonb;
+ v_product_id uuid; v_location_id uuid; v_supplier_id uuid;
+ seeded jsonb; counted jsonb; retried jsonb; stale jsonb;
  balance numeric; operation_count integer;
 begin
  insert into public.duk_products(business_id,name,sku,base_unit)
  values(shop,'Batch 16 atomic count product','B16-COUNT-SKU','piece') returning id into v_product_id;
  insert into public.duk_inventory_locations(business_id,name,location_type)
  values(shop,'Batch 16 atomic count location','shop') returning id into v_location_id;
- seeded:=public.duk_post_stock_transaction(shop,v_location_id,'B16-COUNT-SEED','purchase',
-   jsonb_build_array(jsonb_build_object('product_id',v_product_id,'quantity_delta',20)));
- if not coalesce((seeded->>'success')::boolean,false) then raise exception 'Could not seed count fixture'; end if;
+ insert into public.duk_suppliers(business_id,name)
+ values(shop,'Batch 16 atomic count supplier') returning id into v_supplier_id;
+ seeded:=public.duk_post_inventory_document(shop,'purchase',v_location_id,'B16-COUNT-SEED',
+   jsonb_build_array(jsonb_build_object('product_id',v_product_id,'quantity',20,'unit_cost',1)),
+   v_supplier_id,null,null,null,current_date,'',true);
+ if not coalesce((seeded->>'success')::boolean,false) then raise exception 'Could not seed count fixture: %',seeded; end if;
 
  counted:=public.duk_post_stock_count(shop,v_location_id,v_product_id,20,17,'B16-COUNT-0001');
  if not coalesce((counted->>'success')::boolean,false) or coalesce((counted->>'duplicate')::boolean,false)
