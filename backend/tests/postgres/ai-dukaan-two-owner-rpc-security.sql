@@ -138,3 +138,38 @@ end;
 $owner$;
 
 reset role;
+
+
+-- Catalog-wide guard: every exposed AI Dukaan SECURITY DEFINER function must
+-- pin search_path and must never be executable by anon/PUBLIC.
+-- Run as authenticated in disposable CI so this verifies effective grants.
+set role authenticated;
+do $definer_audit$
+declare
+  v_function record;
+begin
+  for v_function in
+    select p.oid, p.oid::regprocedure::text as signature, p.proconfig
+    from pg_catalog.pg_proc p
+    join pg_catalog.pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public'
+      and p.proname like 'duk\_%' escape '\'
+      and p.prosecdef
+  loop
+    if v_function.proconfig is null
+       or not exists (
+         select 1 from unnest(v_function.proconfig) cfg
+         where cfg like 'search_path=%'
+       ) then
+      raise exception 'SECURITY DEFINER function has no pinned search_path: %',
+        v_function.signature;
+    end if;
+
+    if has_function_privilege('anon',v_function.oid,'EXECUTE') then
+      raise exception 'anon/PUBLIC can execute SECURITY DEFINER function: %',
+        v_function.signature;
+    end if;
+  end loop;
+end;
+$definer_audit$;
+reset role;
