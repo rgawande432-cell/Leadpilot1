@@ -28,7 +28,14 @@ test("saved discovery plan states news sources are never buyer leads", () => {
   assert.match(activation, /News\/RSS results are never buyer leads/);
 });
 
-test("activation UI names actual customer-post providers rather than configured legacy sources", () => {
-  assert.match(activation, /connected SearXNG gateway and Bluesky when available/);
+test("activation UI separates saved configuration from provider reachability", () => {
+  assert.match(activation, /configuration saved and active\. Provider reachability, fresh buyer-post yield and qualification are checked separately below/);
+  assert.match(activation, /leadpilot_engine_health/);
   assert.doesNotMatch(activation, /Google News RSS fallback is enabled/);
+});
+
+test("live CRM metric excludes unconsented and demo records", () => {
+  assert.match(activation, /not\('consent_at','is',null\)/);
+  assert.match(activation, /neq\('qualification_status','Not genuine'\)/);
+  assert.match(activation, /not\('source','ilike','%DEMO%'\)/);
 });
