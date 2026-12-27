@@ -5,10 +5,11 @@ owner='11111111-1111-4111-8111-111111111111'
 product="$(psql -X -Atq -c "insert into public.duk_products(business_id,name,base_unit) values ('$business','CI B20 concurrent transfer','bag') returning id")"
 source="$(psql -X -Atq -c "insert into public.duk_inventory_locations(business_id,name) values ('$business','CI B20 concurrent source') returning id")"
 destination="$(psql -X -Atq -c "insert into public.duk_inventory_locations(business_id,name) values ('$business','CI B20 concurrent destination') returning id")"
+supplier="$(psql -X -Atq -c "insert into public.duk_suppliers(business_id,name) values ('$business','CI B20 transfer supplier') returning id")"
 psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
 set role authenticated;
 select set_config('request.jwt.claim.sub','$owner',false);
-select public.duk_post_stock_transaction('$business','$source','ci-b20-concurrent-seed-01','purchase',jsonb_build_array(jsonb_build_object('product_id','$product','quantity_delta',5)));
+select public.duk_post_inventory_document('$business','purchase','$source','ci-b20-concurrent-seed-01',jsonb_build_array(jsonb_build_object('product_id','$product','quantity',5,'unit_cost',1)),'$supplier',null,null,null,current_date,'',true);
 SQL
 tmp="$(mktemp -d)";trap 'rm -rf "$tmp"' EXIT
 run_one(){ psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
