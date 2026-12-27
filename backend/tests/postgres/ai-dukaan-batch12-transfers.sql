@@ -8,6 +8,8 @@ select set_config('ci.transfer_destination',gen_random_uuid()::text,true);
 
 insert into public.duk_products(id,business_id,name,base_unit)
 values (current_setting('ci.transfer_product')::uuid,current_setting('ci.transfer_business')::uuid,'CI transfer product','bag');
+insert into public.duk_suppliers(business_id,name)
+values(current_setting('ci.transfer_business')::uuid,'CI transfer supplier');
 insert into public.duk_inventory_locations(id,business_id,name)
 values
  (current_setting('ci.transfer_source')::uuid,current_setting('ci.transfer_business')::uuid,'CI transfer source'),
@@ -34,11 +36,12 @@ begin
 end
 $test$;
 
-select public.duk_post_stock_transaction(
- current_setting('ci.transfer_business')::uuid,
- current_setting('ci.transfer_source')::uuid,
- 'ci-transfer-seed-0001','purchase',
- jsonb_build_array(jsonb_build_object('product_id',current_setting('ci.transfer_product'),'quantity_delta',10))
+select public.duk_post_inventory_document(
+ current_setting('ci.transfer_business')::uuid,'purchase',
+ current_setting('ci.transfer_source')::uuid,'ci-transfer-seed-0001',
+ jsonb_build_array(jsonb_build_object('product_id',current_setting('ci.transfer_product'),'quantity',10,'unit_cost',1)),
+ (select id from public.duk_suppliers where business_id=current_setting('ci.transfer_business')::uuid and name='CI transfer supplier'),
+ null,null,null,current_date,'',true
 );
 
 select public.duk_post_stock_transfer(
