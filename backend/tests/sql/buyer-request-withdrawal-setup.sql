@@ -112,27 +112,30 @@ CREATE OR REPLACE FUNCTION public.submit_urbanleads_buyer_request(p_payload json
 RETURNS jsonb LANGUAGE plpgsql SET search_path TO 'public'
 AS $function$
 DECLARE
-  v_dedupe_key text := p_payload ->> 'dedupe_key';
   v_request_id uuid;
-  v_count integer := 0;
+  v_dedupe_key text := p_payload->>'dedupe_key';
 BEGIN
-  SELECT r.id, coalesce((
-    SELECT count(*) FROM public.urbanleads_buyer_request_matches m WHERE m.request_id = r.id
-  ),0)::integer
-  INTO v_request_id,v_count
-    from public.urbanleads_buyer_requests r
-    where r.dedupe_key = v_dedupe_key
-    limit 1;
-  IF v_request_id IS NOT NULL THEN
-    return jsonb_build_object(
-      'success', true,
-      'duplicate', true,
-      'request_id', v_request_id,
-      'matched_business_count', coalesce(v_count, 0),
-      'pending_match', v_request_id is not null and coalesce(v_count, 0) < 5
-    );
+  IF EXISTS (
+    SELECT 1 FROM public.urbanleads_buyer_requests
+    WHERE dedupe_key=v_dedupe_key AND consent_revoked_at IS NOT NULL
+  ) THEN
+    RETURN jsonb_build_object('success',false,'duplicate',true,'consent_revoked',true,
+      'matched_business_count',0,'pending_match',false);
   END IF;
-  RETURN jsonb_build_object('success', true, 'duplicate', false);
+  INSERT INTO public.urbanleads_buyer_requests(
+    id,category,requirement,customer_location,customer_name,phone,email,dedupe_key,
+    consent_at,consent_text,matched_business_count
+  ) VALUES (
+    gen_random_uuid(),p_payload->>'category',p_payload->>'requirement',
+    p_payload->>'customer_location',p_payload->>'customer_name',
+    nullif(p_payload->>'phone',''),nullif(p_payload->>'email',''),
+    v_dedupe_key,coalesce((p_payload->>'consent_at')::timestamptz,now()),
+    'Explicit buyer consent',0
+  )
+  ON CONFLICT(dedupe_key) DO UPDATE SET dedupe_key=EXCLUDED.dedupe_key
+  RETURNING id INTO v_request_id;
+  RETURN jsonb_build_object('success',true,'duplicate',false,'request_id',v_request_id,
+    'matched_business_count',0,'pending_match',true);
 END
 $function$;
 
