@@ -147,6 +147,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224510000_ai_dukaan_restrict_direct_stock_posting.sql
       - name: Execute stock-transfer NULL owner-confirmation guard migration on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224520000_ai_dukaan_transfer_null_confirmation_guard.sql
+      - name: Execute stock-transfer NULL line payload guard migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224530000_ai_dukaan_transfer_null_lines_guard.sql
       - name: Run Batch 3, 4, 7 and 8 PostgreSQL integration smoke tests
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
