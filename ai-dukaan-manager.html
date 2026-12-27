@@ -420,7 +420,7 @@ $("postCount").onclick=async()=>{
  try{
   const {data:{user:current}}=await db.auth.getUser();
   if(!current||current.id!==user.id)throw new Error("Session changed. Sign in again.");
-  const {data,error}=await db.rpc("duk_post_stock_count",{p_business_id:business.id,p_location_id:draft.locationId,p_product_id:draft.productId,p_expected_quantity:draft.current,p_counted_quantity:draft.counted,p_idempotency_key:draft.idempotencyKey});
+  const {data,error}=await db.rpc("duk_post_stock_count",{p_business_id:business.id,p_location_id:draft.locationId,p_product_id:draft.productId,p_expected_quantity:draft.current,p_counted_quantity:draft.counted,p_idempotency_key:draft.idempotencyKey,p_owner_confirmed:true});
   if(error)throw error;
   if(data?.conflict){
    window.__pendingStockCount=null;hide("countConfirmRow");hide("postCount");hide("countPreview");$("countOwnerConfirm").checked=false;
