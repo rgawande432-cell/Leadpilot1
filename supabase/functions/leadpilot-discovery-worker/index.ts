@@ -108,7 +108,11 @@ async function createDailyDraft(admin:any,biz:any,area:string,category:string,ca
    if(response.ok){const body=await response.json();content=(Array.isArray(body.output)?body.output:[]).flatMap((o:any)=>Array.isArray(o.content)?o.content:[]).filter((c:any)=>c.type==="output_text").map((c:any)=>c.text||"").join("").trim();if(content)mode="ai";}
   }catch{}finally{clearTimeout(timer);}
  }
- if(!content){const rawService=(biz.services||[]).find((x:any)=>String(x||"").trim())||biz.niche||biz.business_type||"our services";const service=/^[\x00-\x7F]*$/.test(String(rawService))?String(rawService):"our services";content="Local tip\n\nIf you are considering "+service+" in "+area+", clarify your needs, preferences and budget before choosing an option.\n\nContact "+(biz.name||"our business")+" to submit a genuine enquiry. Confirm all details and availability directly."; }
+ if(!content){const rawService=(biz.services||[]).find((x:any)=>String(x||"").trim())||biz.niche||biz.business_type||"our services";const service=/^[\x00-\x7F]*$/.test(String(rawService))?String(rawService):"our services";content="Local tip
+
+If you are considering "+service+" in "+area+", clarify your needs, preferences and budget before choosing an option.
+
+Contact "+(biz.name||"our business")+" to submit a genuine enquiry. Confirm all details and availability directly."; }
  const saved=await admin.from("leadpilot_content_drafts").insert({business_id:biz.id,title,content,channel:"Organic social",status:"draft"}).select("id").single();
  if(saved.error)return "draft-save-error: "+saved.error.message;
  return mode==="ai"?"ai-draft-created":"template-draft-created";
@@ -224,7 +228,8 @@ Deno.serve(async(req)=>{
    // Rotate a small query subset per job attempt: fewer external requests, broader coverage over successive scans.
    const rotationSeed=(Number(job.attempts||0)+Number(String(job.id||"").slice(-2).replace(/\D/g,"")||0)+new Date().getUTCDate())%allQueries.length;
    const queries=rotateDiscoveryQueries(allQueries,rotationSeed,6);
-   let all:any[]=[],blueskyResults:any[]=[],providerErrors:string[]=[],searxngQueries:string[]=[],blueskyQueries:string[]=[],queryDiagnostics:any[]=[],searxngStats:any={rawResultCount:0,allowedPostUrlCount:0,rejectedNonPostUrlCount:0,missingTitleCount:0},searxngSuccess=0,searxngFailure=0,tavilySuccess=0,tavilyFailure=0,blueskySuccess=0,blueskyFailure=0;\n   let persistenceFailed=false;
+   let all:any[]=[],blueskyResults:any[]=[],providerErrors:string[]=[],searxngQueries:string[]=[],blueskyQueries:string[]=[],queryDiagnostics:any[]=[],searxngStats:any={rawResultCount:0,allowedPostUrlCount:0,rejectedNonPostUrlCount:0,missingTitleCount:0},searxngSuccess=0,searxngFailure=0,tavilySuccess=0,tavilyFailure=0,blueskySuccess=0,blueskyFailure=0;
+   let persistenceFailed=false;
     let searxngCooldown=false,tavilyCooldown=false,blueskyCooldown=false,quotaDeferred=false,quotaDeferredReason="";
     if(searxngApproved){
      const healthRes=await admin.from("ai_discovery_source_health").select("source_key,status,consecutive_failures,last_checked_at").eq("business_id",biz.id).eq("source_key","searxng_self_hosted").maybeSingle();
@@ -322,7 +327,9 @@ Deno.serve(async(req)=>{
    const searxngSourceStatus=searxngContentHealth.status;
    const blueskySourceStatus=blueskyContentHealth.status;
    const tavilySourceStatus=tavilyContentHealth.status;
-   const providerErrorClass=buildDiscoveryRunObservability({providerError:providerErrors.join(" | ")}).provider_error_class;\n   const providerErrorNote="Provider error class: "+providerErrorClass+".";\n   await saveSourceHealth(admin,biz.id,"google_news_rss","disabled","Disabled by customer-only discovery policy. News articles are never searched, stored, scored, or added to CRM.");
+   const providerErrorClass=buildDiscoveryRunObservability({providerError:providerErrors.join(" | ")}).provider_error_class;
+   const providerErrorNote="Provider error class: "+providerErrorClass+".";
+   await saveSourceHealth(admin,biz.id,"google_news_rss","disabled","Disabled by customer-only discovery policy. News articles are never searched, stored, scored, or added to CRM.");
    await saveSourceHealth(admin,biz.id,"bing_news_rss","disabled","Disabled by customer-only discovery policy. News articles are never searched, stored, scored, or added to CRM.");
    await saveSourceHealth(admin,biz.id,"gdelt_free_news_search","disabled","Disabled by customer-only discovery policy. News articles are never searched, stored, scored, or added to CRM.");
    await saveSourceHealth(admin,biz.id,"duckduckgo_public_search","disabled","Disabled: automated HTML search is not used; source permissions are not approved.");
@@ -377,7 +384,8 @@ Deno.serve(async(req)=>{
    const now=new Date().toISOString();
    const attemptedProviderQueries=queryDiagnostics.filter((item:any)=>item.status==="success"||item.status==="failed");
    const providerFailed=approved&&attemptedProviderQueries.length>0&&attemptedProviderQueries.every((item:any)=>item.status==="failed");
-   const runFailed=providerFailed||persistenceFailed;\n   const runStatus=runFailed?"failed":"completed";
+   const runFailed=providerFailed||persistenceFailed;
+   const runStatus=runFailed?"failed":"completed";
    const failureNote=runFailed?(providerFailed?"Approved customer-post provider did not complete a search. Provider error class: "+providerErrorClass+".":"Research persistence failed; retry required. Provider error class: "+providerErrorClass+"."):provider==="none"?"No approved public customer-post search provider is connected. Direct enquiry forms and consent-based buyer requests remain available; no public-web prospects are fabricated.":note;
    const runUpdate=await admin.from("ai_discovery_runs").update({status:runStatus,completed_at:now,signals_found:newCount,leads_created:0,source_name:provider==="searxng_customer_posts"?(blueskyApproved?"SearXNG + Bluesky customer-authored posts only":searxngCooldown?"SearXNG source cooldown":"SearXNG customer-authored posts only"):provider==="tavily_customer_posts"?(quotaDeferred?"Tavily free-tier search deferred":tavilyCooldown?"Tavily source cooldown":"Tavily customer-authored posts only"):provider==="bluesky_customer_posts"?(blueskyCooldown?"Bluesky source cooldown":"Bluesky customer-authored posts only"):"Scheduled discovery — approved customer-post search not connected",error_summary:runFailed?failureNote:null}).eq("id",runId).select("id,status").maybeSingle();
    const runWrite=verifyDiscoveryRunWrite(runUpdate,runStatus);
@@ -394,7 +402,9 @@ Deno.serve(async(req)=>{
    const message=e instanceof Error?e.message:String(e),now=new Date().toISOString();
    const errorCode=String((e as any)?.errorCode||"").slice(0,8);
    const stage=String((e as any)?.stage||"worker");
-   const catchErrorClass=buildDiscoveryRunObservability({providerError:message}).provider_error_class;\n   const safeFailureSummary="Worker exception at "+stage+". Error class: "+catchErrorClass+".";\n   if(runId){const failedRunUpdate=await admin.from("ai_discovery_runs").update({status:"failed",completed_at:now,error_summary:safeFailureSummary}).eq("id",runId).select("id,status").maybeSingle();const failedRunWrite=verifyDiscoveryRunWrite(failedRunUpdate,"failed");if(!failedRunWrite.ok)console.error("Discovery run failure-state update unverified",runId,failedRunWrite.reason,failedRunUpdate.error?.message||"");}
+   const catchErrorClass=buildDiscoveryRunObservability({providerError:message}).provider_error_class;
+   const safeFailureSummary="Worker exception at "+stage+". Error class: "+catchErrorClass+".";
+   if(runId){const failedRunUpdate=await admin.from("ai_discovery_runs").update({status:"failed",completed_at:now,error_summary:safeFailureSummary}).eq("id",runId).select("id,status").maybeSingle();const failedRunWrite=verifyDiscoveryRunWrite(failedRunUpdate,"failed");if(!failedRunWrite.ok)console.error("Discovery run failure-state update unverified",runId,failedRunWrite.reason,failedRunUpdate.error?.message||"");}
    const retryDecision=evaluateDiscoveryRetry({jobId:job.id,businessId:job.business_id,attempts:Number(job.attempts||1),error:message,errorCode,permanent:(e as any)?.permanent===true,now:Date.now()});
    const retryQueuePatch=buildDiscoveryRetryQueuePatch(retryDecision,now);
    const observability=buildDiscoveryRunObservability({startedAt:started,completedAt:now,attempt:Number(job.attempts||0),providerError:message,errorKind:"worker_exception",retryDecision,queueState:retryQueuePatch.queueState});
