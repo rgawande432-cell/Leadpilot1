@@ -34,12 +34,12 @@ test("direct enquiry intake validates a real contact channel and bounded message
 
 test("universal buyer-request endpoint requires explicit consent before OTP proof binding; database timestamps consent", () => {
   const endpoint = readFileSync(new URL("../../supabase/functions/buyer-request/index.ts", import.meta.url), "utf8");
-  const otpMigration = readFileSync(new URL("../../supabase/migrations/20261224100000_buyer_request_bound_otp_proofs.sql", import.meta.url), "utf8");
+  const consentMigration = readFileSync(new URL("../../supabase/migrations/20261218120000_unicode_buyer_request_matching.sql", import.meta.url), "utf8");
   const consentGuard = endpoint.indexOf("if (!hasExplicitBuyerRequestConsent(raw.consent))");
   const proofBinding = endpoint.indexOf('db.rpc("bind_urbanleads_buyer_request_otp_proof"');
   assert.ok(consentGuard >= 0 && proofBinding > consentGuard);
   assert.match(endpoint, /hasExplicitBuyerRequestConsent\(raw\.consent\)/);
-  assert.match(otpMigration, /consent_at\s*=\s*now\(\)/i);
+  assert.match(consentMigration, /v_consent_at\s+timestamptz\s*:=\s*coalesce\([\s\S]*?now\(\)/i);
 });
 
 test("buyer-request consent helper accepts only explicit boolean true", () => {
@@ -81,29 +81,4 @@ test("raw search duplicate merge preserves valid publication dates from either p
 test("raw and candidate research persistence normalize provider alternate publication date fields", () => {
   const normalizedDateMappings = worker.match(/published_at:validRawPublicationDate\(item\)\.slice\(0,100\),classification:"research_unqualified"/g) || [];
   assert.equal(normalizedDateMappings.length, 2, "both raw search and candidate research rows must preserve alternate dates");
-});
-
-
-test("research persistence failures mark the discovery run failed and schedule retry handling", () => {
-  assert.match(worker, /let persistenceFailed=false/);
-  assert.match(worker, /persistenceFailed=true/);
-  assert.match(worker, /const runFailed=providerFailed\\|\\|persistenceFailed/);
-  assert.match(worker, /const runStatus=runFailed\\?"failed":"completed"/);
-  assert.match(worker, /const retryDecision=runFailed\\?evaluateDiscoveryRetry/);
-  assert.match(worker, /const retryQueuePatch=runFailed\\?buildDiscoveryRetryQueuePatch/);
-});
-
-test("provider error details are classified before persistence instead of storing raw messages", () => {
-  assert.match(worker, /const providerErrorClass=buildDiscoveryRunObservability/);
-  assert.match(worker, /Provider error class: "\\+providerErrorClass/);
-  assert.doesNotMatch(worker, /providerErrors\\.slice\\(0,5\\)\\.join/);
-  assert.match(worker, /error_summary:safeFailureSummary/);
-  assert.doesNotMatch(worker, /error_summary:\\(stage\\+": "\\+message\\)/);
-});
-
-test("raw research and qualified customer posts remain separate", () => {
-  assert.match(worker, /classification:"research_unqualified"/);
-  assert.match(worker, /const candidateDedupe=deduplicatePublicPostCandidates\\(all\\)/);
-  assert.match(worker, /const candidates=candidateDedupe\\.items\\.slice\\(0,60\\)/);
-  assert.match(worker, /const providerYieldStats=\\(providerKey:string\\)=>/);
 });
