@@ -154,7 +154,17 @@
   <div id="collectionPromiseTracker" class="preview" aria-live="polite">Collection promises load after sign-in.</div>
   <h4>Promise lateness breakdown</h4><p class="small">Read-only counts and capped promise exposure grouped by current status and lateness band. No automatic contact or payment action.</p><p id="promiseLatenessStatus" class="status" role="status" aria-live="polite">Promise lateness breakdown loads after sign-in.</p><div id="promiseLatenessResults" class="preview" aria-live="polite">Promise lateness breakdown loads after sign-in.</div>
   <h4>Recovery portfolio summary</h4><p class="small">Overdue promise counts, affected customers and capped exposure by lateness band.</p><p id="promiseRecoverySummaryStatus" class="status" role="status" aria-live="polite">Recovery summary loads after sign-in.</p><div id="promiseRecoverySummaryResults" class="preview" aria-live="polite">Recovery summary loads after sign-in.</div>
-  <h4>Overdue promise recovery queue</h4><p class="small">Manual review queue for overdue promises with current-balance-capped amounts and transparent next-step guidance. No messages or payments are sent.</p><p id="promiseRecoveryStatus" class="status" role="status" aria-live="polite">Promise recovery queue loads after sign-in.</p><div id="promiseRecoveryResults" class="preview" aria-live="polite">Promise recovery queue loads after sign-in.</div>
+  <h4>Overdue promise recovery queue</h4><p class="small">Manual review queue for overdue promises with current-balance-capped amounts and transparent next-step guidance. No messages or payments are sent.</p>
+  <div class="grid">
+   <div class="field"><label for="recoveryBandFilter">Recovery age band</label><select id="recoveryBandFilter"><option value="">All overdue bands</option><option value="overdue_1_7_days">1–7 days overdue</option><option value="overdue_8_30_days">8–30 days overdue</option><option value="overdue_over_30_days">Over 30 days overdue</option></select></div>
+   <div class="field"><label for="recoveryFromDate">Promise date from</label><input id="recoveryFromDate" type="date"></div>
+   <div class="field"><label for="recoveryToDate">Promise date to</label><input id="recoveryToDate" type="date"></div>
+   <div class="field"><label for="recoveryMinDays">Minimum days overdue</label><input id="recoveryMinDays" type="number" min="0" max="36500" step="1" placeholder="Any"></div>
+   <div class="field"><label for="recoveryMinExposure">Minimum recoverable amount (₹)</label><input id="recoveryMinExposure" type="number" min="0" step="0.01" placeholder="Any"></div>
+  </div>
+  <div class="grid"><button class="btn alt" id="clearRecoveryFilters" type="button">Clear recovery filters</button><button class="btn" id="exportRecoveryQueue" type="button" disabled>Export filtered recovery CSV</button></div>
+  <p id="recoveryQueueFilterStatus" class="status" role="status" aria-live="polite">No recovery filters applied.</p>
+  <div id="recoveryQueueMetrics" class="preview" aria-live="polite">Recovery metrics load after sign-in.</div><p id="promiseRecoveryStatus" class="status" role="status" aria-live="polite">Promise recovery queue loads after sign-in.</p><div id="promiseRecoveryResults" class="preview" aria-live="polite">Promise recovery queue loads after sign-in.</div>
  </section>
  <div id="intelligenceResults" class="preview" aria-live="polite"></div>
 </section>
@@ -203,6 +213,7 @@ import {parseDukaanVoiceCommand,makeDukaanStockDraft} from "/ai-dukaan/voice-com
 import {recognizeInvoiceImage,scanBarcode} from "/ai-dukaan/invoice-capture.js";
 import {buildShopTwinSnapshot,renderShopTwinSnapshot} from "/ai-dukaan/shop-twin.js";
 import {prepareCatalogueImport,buildShopOnboardingLocation,buildLocationTransferDraft} from "/ai-dukaan/onboarding-catalogue.js";
+import {filterRecoveryQueue,buildRecoveryQueueCsv} from "/ai-dukaan/collection-recovery.js";
 const SUPABASE_URL="https://hbuttmjdlzqwxlqdkgca.supabase.co";
 const SUPABASE_KEY="sb_publishable_rHbGO86cBuo3tlGmtKl9DA_fRDlJl-N";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -1091,13 +1102,35 @@ function renderCustomerPromiseRecoverySummary(){
   card.append(heading,detail,age);root.append(card);
  }
 }
+function getFilteredCustomerPromiseRecoveryRows(){
+ return filterRecoveryQueue(customerPromiseRecoveryRows,{
+  recoveryBand:$("recoveryBandFilter")?.value||"",
+  fromDate:$("recoveryFromDate")?.value||"",
+  toDate:$("recoveryToDate")?.value||"",
+  minDays:$("recoveryMinDays")?.value??"",
+  minExposure:$("recoveryMinExposure")?.value??""
+ });
+}
 function renderCustomerPromiseRecoveryQueue(){
  const root=$("promiseRecoveryResults"),statusRoot=$("promiseRecoveryStatus");
  if(!root||!statusRoot)return;
  root.replaceChildren();
- statusRoot.textContent=customerPromiseRecoveryRows.length+" overdue promises · manual review only";
- if(!customerPromiseRecoveryRows.length){root.textContent="No overdue open promises need recovery review.";return;}
- for(const item of customerPromiseRecoveryRows){
+ const rows=getFilteredCustomerPromiseRecoveryRows();
+ const fromDate=$("recoveryFromDate")?.value||"",toDate=$("recoveryToDate")?.value||"";
+ if(fromDate&&toDate&&fromDate>toDate){
+  statusRoot.textContent="Promise date range is invalid. Choose a from-date on or before the to-date.";
+  $("recoveryQueueFilterStatus").textContent="Date range is invalid; no rows are shown or exported.";
+  $("recoveryQueueMetrics").textContent="Correct the date range to calculate recovery metrics.";
+  $("exportRecoveryQueue").disabled=true;root.textContent="Correct the date range to view recovery records.";return;
+ }
+ const totalExposure=rows.reduce((sum,item)=>sum+Math.max(0,Number(item.recoverable_promise_amount)||0),0);
+ const affectedCustomers=new Set(rows.map(item=>item.customer_id).filter(Boolean)).size;
+ statusRoot.textContent=rows.length+" of "+customerPromiseRecoveryRows.length+" loaded overdue promises · manual review only · source capped at 100 rows";
+ $("recoveryQueueFilterStatus").textContent=rows.length+" recovery record(s) match the selected filters. Export contains only these filtered records.";
+ $("recoveryQueueMetrics").textContent="Filtered promises: "+rows.length+" · Affected customers: "+affectedCustomers+" · Capped recoverable exposure: ₹"+totalExposure.toFixed(2);
+ $("exportRecoveryQueue").disabled=rows.length===0;
+ if(!rows.length){root.textContent=customerPromiseRecoveryRows.length?"No overdue promises match these filters.":"No overdue open promises need recovery review.";return;}
+ for(const item of rows){
   const card=document.createElement("article");card.className="field";
   const heading=document.createElement("strong");
   heading.textContent=(item.display_name||"Customer")+" · "+(item.invoice_number||"Invoice "+String(item.sale_id||"").slice(0,8));
@@ -1109,6 +1142,21 @@ function renderCustomerPromiseRecoveryQueue(){
   card.append(heading,detail,step,note);root.append(card);
  }
 }
+["recoveryBandFilter","recoveryFromDate","recoveryToDate","recoveryMinDays","recoveryMinExposure"].forEach(id=>$(id).addEventListener("input",renderCustomerPromiseRecoveryQueue));
+$("clearRecoveryFilters").addEventListener("click",()=>{
+ $("recoveryBandFilter").value="";$("recoveryFromDate").value="";$("recoveryToDate").value="";$("recoveryMinDays").value="";$("recoveryMinExposure").value="";
+ renderCustomerPromiseRecoveryQueue();
+});
+$("exportRecoveryQueue").addEventListener("click",()=>{
+ if(!business)return;
+ const rows=getFilteredCustomerPromiseRecoveryRows();
+ if(!rows.length)return;
+ const csv=buildRecoveryQueueCsv(rows);
+ const blob=new Blob(["\\ufeff",csv],{type:"text/csv;charset=utf-8"});
+ const url=URL.createObjectURL(blob),link=document.createElement("a");
+ link.href=url;link.download="customer-promise-recovery-"+new Date().toISOString().slice(0,10)+".csv";
+ document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+});
 function renderCustomerPromiseLateness(){
  const root=$("promiseLatenessResults"),statusRoot=$("promiseLatenessStatus");
  if(!root||!statusRoot)return;
