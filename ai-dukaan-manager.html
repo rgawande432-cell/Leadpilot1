@@ -216,6 +216,7 @@ import {recognizeInvoiceImage,scanBarcode} from "/ai-dukaan/invoice-capture.js";
 import {buildShopTwinSnapshot,renderShopTwinSnapshot} from "/ai-dukaan/shop-twin.js";
 import {prepareCatalogueImport,buildShopOnboardingLocation,buildLocationTransferDraft} from "/ai-dukaan/onboarding-catalogue.js";
 import {filterRecoveryQueue,sortRecoveryQueue,buildRecoveryQueueCsv} from "/ai-dukaan/collection-recovery.js";
+import {applyOpenPurchaseOrderCoverage} from "/ai-dukaan/procurement-planner.js";
 const SUPABASE_URL="https://hbuttmjdlzqwxlqdkgca.supabase.co";
 const SUPABASE_KEY="sb_publishable_rHbGO86cBuo3tlGmtKl9DA_fRDlJl-N";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -481,15 +482,19 @@ async function loadProcurement(){
  const failed=[reorders,orders,suppliers,poItems,poEvents,receiptEvents,salesReturnEvents,purchaseReturnEvents].find(x=>x.error);
  if(failed){status("procurementStatus","Procurement unavailable: "+failed.error.message+" (Batch 8 migrations must be applied to this test environment).");return;}
  const rr=$("reorderResults");rr.replaceChildren();
- for(const item of reorders.data||[]){
+ const plannedRecommendations=applyOpenPurchaseOrderCoverage(reorders.data||[],orders.data||[],poItems.data||[]);
+ for(const item of plannedRecommendations){
   const row=document.createElement("div");row.className="field";
   const label=document.createElement("p");
-  label.textContent=item.product_name+" · "+item.location_name+" · stock "+item.available_quantity+" "+item.base_unit+" · suggested "+item.suggested_quantity+" · supplier "+(item.supplier_name||"not mapped");
+  label.textContent=item.product_name+" · "+item.location_name+" · stock "+item.available_quantity+" "+item.base_unit
+   +" · base suggestion "+item.suggested_quantity+" · open PO balance "+item.open_po_quantity
+   +" · net to order "+item.net_suggested_quantity+" · supplier "+(item.supplier_name||"not mapped");
   row.append(label);
-  const btn=document.createElement("button");btn.className="btn";btn.type="button";btn.textContent="Create draft purchase order";
-  btn.disabled=!item.supplier_id||Number(item.suggested_quantity)<=0;
+  const btn=document.createElement("button");btn.className="btn";btn.type="button";
+  btn.textContent=item.reorder_covered?"Covered by open purchase orders":"Create draft purchase order";
+  btn.disabled=item.reorder_covered||!item.supplier_id||Number(item.net_suggested_quantity)<=0;
   btn.onclick=async()=>{
-   const qty=Number(item.suggested_quantity),cost=Number(item.last_cost??0);
+   const qty=Number(item.net_suggested_quantity),cost=Number(item.last_cost??0);
    if(!Number.isFinite(qty)||qty<=0||!Number.isFinite(cost)||cost<0){status("procurementStatus","A valid reorder quantity and supplier cost are required.");return;}
    if(!window.confirm("Create a draft PO for "+qty+" "+item.base_unit+" of "+item.product_name+" from "+item.supplier_name+"? This will not change stock."))return;
    btn.disabled=true;
@@ -500,7 +505,7 @@ async function loadProcurement(){
   };
   row.append(btn);rr.append(row);
  }
- if(!(reorders.data||[]).length)rr.textContent="No reorder recommendations right now.";
+ if(!plannedRecommendations.length)rr.textContent="No reorder recommendations right now. Open purchase-order quantities are included in coverage calculations.";
  const pr=$("purchaseOrderResults");pr.replaceChildren();
  for(const po of orders.data||[]){
   const row=document.createElement("div");row.className="field";
