@@ -9,6 +9,7 @@ on:
       - "sitemap.xml"
       - "robots.txt"
       - "vercel.json"
+      - "dist/_headers"
       - "index.html"
       - "buyer-request.html"
       - "ai-dukaan/**"
@@ -54,6 +55,8 @@ jobs:
       - name: Run backend regression tests
         working-directory: backend
         run: npm test
+      - name: Audit camera and microphone response permissions
+        run: node --test backend/tests/permissions-policy-static-audit.test.js
       - name: Verify SearXNG gateway rejects forged forwarding headers
         run: node --test backend/tests/searxng-flask-ip-forwarding.test.js
       - name: Run health check
