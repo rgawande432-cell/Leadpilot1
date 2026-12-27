@@ -17,16 +17,16 @@ begin
    jsonb_build_array(jsonb_build_object('product_id',v_product_id,'quantity',20,'unit_cost',1)),
    v_supplier_id,null,null,null,current_date,'',true);
  if not coalesce((seeded->>'success')::boolean,false) then raise exception 'Could not seed count fixture'; end if;
- adjusted := public.duk_post_stock_count(shop,v_location_id,v_product_id,20,17,'B15-COUNT-0001');
+ adjusted := public.duk_post_stock_count(shop,v_location_id,v_product_id,20,17,'B15-COUNT-0001',true);
  if not coalesce((adjusted->>'success')::boolean,false) then raise exception 'Count variance was not posted'; end if;
  select sb.quantity into balance from public.duk_stock_balances sb
   where sb.business_id=shop and sb.product_id=v_product_id and sb.location_id=v_location_id;
  if balance <> 17 then raise exception 'Expected counted balance 17, got %',balance; end if;
- duplicate_result := public.duk_post_stock_count(shop,v_location_id,v_product_id,20,17,'B15-COUNT-0001');
+ duplicate_result := public.duk_post_stock_count(shop,v_location_id,v_product_id,20,17,'B15-COUNT-0001',true);
  if not coalesce((duplicate_result->>'duplicate')::boolean,false) then raise exception 'Retry was not idempotent'; end if;
  begin
   perform set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
-  perform public.duk_post_stock_count('22222222-2222-4222-8222-222222222222',v_location_id,v_product_id,17,18,'B15-FOREIGN-01');
+  perform public.duk_post_stock_count('22222222-2222-4222-8222-222222222222',v_location_id,v_product_id,17,18,'B15-FOREIGN-01',true);
   raise exception 'Foreign owner unexpectedly posted a count adjustment';
  exception when insufficient_privilege then null;
  end;
