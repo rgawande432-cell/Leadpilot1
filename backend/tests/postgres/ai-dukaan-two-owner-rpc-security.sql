@@ -120,6 +120,27 @@ begin
 end;
 $test$;
 
+-- A NULL document type must be rejected explicitly (SQL NULL semantics must not
+-- let it fall through to the manual-adjustment branch). The validation occurs
+-- before location/product checks or any document/ledger writes.
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+do $null_document_type$
+begin
+  begin
+    perform public.duk_post_inventory_document(
+      '22222222-2222-4222-8222-222222222222',
+      null,
+      null,
+      'a-null-document-type-001',
+      '[]'::jsonb,
+      null,null,'invalid null type',null,current_date,'null document type regression',true
+    );
+    raise exception 'NULL document type was accepted';
+  exception when sqlstate '22023' then null;
+  end;
+end;
+$null_document_type$;
+
 -- The rightful owner is also denied the raw ledger primitive.
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 do $owner$
