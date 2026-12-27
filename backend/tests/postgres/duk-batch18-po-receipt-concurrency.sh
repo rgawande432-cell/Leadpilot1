@@ -51,4 +51,37 @@ delta="$(psql -X -Atq -c "select ($after::numeric-coalesce(nullif('$before',''):
  cat "$tmp_dir"/*.log >&2
  exit 1
 }
-echo "PASS: two concurrent retries of one receipt key created one receipt, one purchase posting, one immutable audit event and exactly one stock unit."
+# Distinct idempotency keys must still serialize on the parent PO row. Two
+# concurrent attempts to consume the same remaining quantity may not over-receive.
+pids=()
+for spec in "B18-DISTINCT-RECEIPT-A B18-DISTINCT-LOT-A" "B18-DISTINCT-RECEIPT-B B18-DISTINCT-LOT-B"; do
+ read -r key lot <<<"$spec"
+ (
+  psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
+set role authenticated;
+select set_config('request.jwt.claim.sub','$owner',false);
+select public.duk_receive_purchase_order(
+ '$shop','$po_id','$key','SUP-$key',
+ jsonb_build_array(jsonb_build_object('purchase_order_item_id','$line_id','quantity_received',2,'lot_code','$lot','expires_on',(current_date+90)::text)),
+ current_date,'distinct-key concurrent over-receipt guard',true
+);
+SQL
+ ) >"$tmp_dir/$key.log" 2>&1 &
+ pids+=("$!")
+done
+distinct_ok=0
+for pid in "${pids[@]}"; do
+ if wait "$pid"; then distinct_ok=$((distinct_ok+1)); fi
+done
+receipt_count="$(psql -X -Atq -c "select count(*) from public.duk_purchase_order_receipts where business_id='$shop' and purchase_order_id='$po_id'")"
+event_count="$(psql -X -Atq -c "select count(*) from public.duk_purchase_order_receipt_events where business_id='$shop' and purchase_order_id='$po_id' and event_type='receipt_posted'")"
+purchase_count="$(psql -X -Atq -c "select count(*) from public.duk_purchases p join public.duk_purchase_order_receipts r on r.business_id=p.business_id and r.purchase_id=p.id where r.business_id='$shop' and r.purchase_order_id='$po_id'")"
+received="$(psql -X -Atq -c "select received_quantity from public.duk_purchase_order_items where business_id='$shop' and purchase_order_id='$po_id' and id='$line_id'")"
+after="$(psql -X -Atq -c "select coalesce(quantity,0) from public.duk_stock_balances where business_id='$shop' and product_id='$product_id' and location_id='$location_id'")"
+delta="$(psql -X -Atq -c "select ($after::numeric-coalesce(nullif('$before','')::numeric,0))::numeric(14,3)")"
+[[ "$distinct_ok" == "1" && "$receipt_count" == "2" && "$event_count" == "2" && "$purchase_count" == "2" && "$received" == "3.000" && "$delta" == "3.000" ]] || {
+ echo "Distinct-key PO receipt mismatch successes=$distinct_ok receipts=$receipt_count events=$event_count purchases=$purchase_count received=$received stock_delta=$delta" >&2
+ cat "$tmp_dir"/*.log >&2
+ exit 1
+}
+echo "PASS: same-key retries posted once; distinct-key concurrent over-receipts serialized with exactly one accepted, preserving PO quantity, purchase ledger, audit events and stock."
