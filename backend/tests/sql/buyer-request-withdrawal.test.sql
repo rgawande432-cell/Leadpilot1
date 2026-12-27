@@ -27,6 +27,11 @@ DECLARE
  v_expired_challenge uuid:='40000000-0000-0000-0000-000000000003';
  v_approval uuid; v_result jsonb; v_status text;
 BEGIN
+ RAISE NOTICE 'Direct eligible pending request count: %',
+  (SELECT count(*) FROM public.urbanleads_buyer_requests r
+   WHERE r.consent_at IS NOT NULL AND r.consent_text IS NOT NULL
+     AND r.consent_revoked_at IS NULL AND r.matched_business_count<5);
+ RAISE NOTICE 'Pending matcher result: %', public.match_pending_urbanleads_buyer_requests(50);
  IF (public.match_pending_urbanleads_buyer_requests(50)->>'eligible_requests')::integer<>2 THEN
   RAISE EXCEPTION 'Expected two pending requests before revocation';
  END IF;
