@@ -28,6 +28,7 @@ import { evaluateB2CDiscoveryEligibility } from "./discovery-b2c-eligibility-pol
 import { verifyDiscoveryJobQueueWrite } from "./discovery-job-queue-write-policy.js";
 import { verifyDiscoveryRunWrite } from "./discovery-run-write-policy.js";
 import { buildStaleRecoveryFailure } from "./stale-recovery-failure-policy.js";
+import { buildPersistenceFailureDiagnostics } from "./persistence-diagnostics-policy.js";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-leadpilot-worker-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -176,7 +177,7 @@ Deno.serve(async(req)=>{
  }));
  if(rejectedReleaseErrors.length)return json({error:"claimed_job_release_failed",count:rejectedReleaseErrors.length},500);
  await Promise.all(jobs.map(async(job:any)=>{
-  const started=new Date().toISOString();let runId:string|null=null;
+  const started=new Date().toISOString();let runId:string|null=null;const persistenceWriteErrors:any[]=[];
   try{
    const [businessResult,configResult]=await Promise.all([
     admin.from("businesses").select("id,name,business_type,niche,description,location,services,audience").eq("id",job.business_id).single(),
@@ -381,20 +382,20 @@ Deno.serve(async(req)=>{
    const failureNote=providerFailed?"Approved customer-post provider did not complete a search. No news or restricted-scraping fallback is used. "+providerErrors.join(" | "):provider==="none"?"No approved public customer-post search provider is connected. Direct enquiry forms and consent-based buyer requests remain available; no public-web prospects are fabricated.":note;
    const runUpdate=await admin.from("ai_discovery_runs").update({status:runStatus,completed_at:now,signals_found:newCount,leads_created:0,source_name:provider==="searxng_customer_posts"?(blueskyApproved?"SearXNG + Bluesky customer-authored posts only":searxngCooldown?"SearXNG source cooldown":"SearXNG customer-authored posts only"):provider==="tavily_customer_posts"?(quotaDeferred?"Tavily free-tier search deferred":tavilyCooldown?"Tavily source cooldown":"Tavily customer-authored posts only"):provider==="bluesky_customer_posts"?(blueskyCooldown?"Bluesky source cooldown":"Bluesky customer-authored posts only"):"Scheduled discovery — approved customer-post search not connected",error_summary:providerFailed?failureNote:null}).eq("id",runId).select("id,status").maybeSingle();
    const runWrite=verifyDiscoveryRunWrite(runUpdate,runStatus);
-   if(!runWrite.ok){const failure=new Error("discovery_run_update_unverified:"+runWrite.reason);(failure as any).stage="run_update";throw failure;}
+   if(!runWrite.ok){persistenceWriteErrors.push({stage:"run_completion",error:runUpdate?.error||{code:"WRITE_NOT_VERIFIED"}});const failure=new Error("discovery_run_update_unverified:"+runWrite.reason);(failure as any).stage="run_update";throw failure;}
    const retryDecision=providerFailed?evaluateDiscoveryRetry({jobId:job.id,businessId:biz.id,attempts:Number(job.attempts||1),error:providerErrors.join(" | ")||failureNote,now:Date.now()}):null;
    const retryQueuePatch=providerFailed?buildDiscoveryRetryQueuePatch(retryDecision,now):buildCompletedDiscoveryQueuePatch(now);
    const observability=buildDiscoveryRunObservability({startedAt:started,completedAt:now,attempt:Number(job.attempts||0),queryDiagnostics,providerResults:all.length,publicPosts:candidates.length,qualifiedCandidates:eligible.length,prospectsCreated,providerError:providerErrors.join(" | "),retryDecision,queueState:retryQueuePatch.queueState,searchDiagnostics:searxngStats,sourceDateDiagnostics,qualificationRejectionCounts,duplicatePublicPosts:candidateDedupe.duplicateUrlCount,rejectedPublicPostUrls:candidateDedupe.rejectedUrlCount,locationRejected:qualificationRejectionCounts.source_location_not_found||0});
    report.observability=observability;
    const jobUpdate=await admin.from("ai_discovery_jobs").update({...retryQueuePatch.update,metadata:{...(job.metadata||{}),report,observability,retry_decision:retryDecision,retry_queue_state:retryQueuePatch.queueState}}).eq("id",job.id).select("id,status").maybeSingle();
    const queueWrite=verifyDiscoveryJobQueueWrite(jobUpdate,retryQueuePatch.update.status);
-   if(!queueWrite.ok){const failure=new Error("discovery_job_queue_update_unverified:"+queueWrite.reason);(failure as any).stage="job_queue_update";throw failure;}
-   reports.push({job_id:job.id,run_id:runId,report,status:runStatus});
+   if(!queueWrite.ok){persistenceWriteErrors.push({stage:"job_completion",error:jobUpdate?.error||{code:"WRITE_NOT_VERIFIED"}});const failure=new Error("discovery_job_queue_update_unverified:"+queueWrite.reason);(failure as any).stage="job_queue_update";throw failure;}
+   reports.push({job_id:job.id,run_id:runId,report,status:runStatus,persistence_failures:buildPersistenceFailureDiagnostics(persistenceWriteErrors)});
   }catch(e){
    const message=e instanceof Error?e.message:String(e),now=new Date().toISOString();
    const errorCode=String((e as any)?.errorCode||"").slice(0,8);
    const stage=String((e as any)?.stage||"worker");
-   if(runId){const failedRunUpdate=await admin.from("ai_discovery_runs").update({status:"failed",completed_at:now,error_summary:(stage+": "+message).slice(0,700)}).eq("id",runId).select("id,status").maybeSingle();const failedRunWrite=verifyDiscoveryRunWrite(failedRunUpdate,"failed");if(!failedRunWrite.ok)console.error("Discovery run failure-state update unverified",runId,failedRunWrite.reason,failedRunUpdate.error?.message||"");}
+   if(runId){const failedRunUpdate=await admin.from("ai_discovery_runs").update({status:"failed",completed_at:now,error_summary:(stage+": "+message).slice(0,700)}).eq("id",runId).select("id,status").maybeSingle();const failedRunWrite=verifyDiscoveryRunWrite(failedRunUpdate,"failed");if(!failedRunWrite.ok){persistenceWriteErrors.push({stage:"run_failure_mark",error:failedRunUpdate?.error||{code:"WRITE_NOT_VERIFIED"}});console.error("Discovery run failure-state update unverified",runId,failedRunWrite.reason); }}
    const retryDecision=evaluateDiscoveryRetry({jobId:job.id,businessId:job.business_id,attempts:Number(job.attempts||1),error:message,errorCode,permanent:(e as any)?.permanent===true,now:Date.now()});
    const retryQueuePatch=buildDiscoveryRetryQueuePatch(retryDecision,now);
    const observability=buildDiscoveryRunObservability({startedAt:started,completedAt:now,attempt:Number(job.attempts||0),providerError:message,errorKind:"worker_exception",retryDecision,queueState:retryQueuePatch.queueState});
@@ -402,9 +403,10 @@ Deno.serve(async(req)=>{
    (observability as any).error_code=errorCode||null;
    const failureUpdate=await admin.from("ai_discovery_jobs").update({...retryQueuePatch.update,metadata:{...(job.metadata||{}),observability,retry_decision:retryDecision,retry_queue_state:retryQueuePatch.queueState}}).eq("id",job.id).select("id,status").maybeSingle();
    const failureWrite=verifyDiscoveryJobQueueWrite(failureUpdate,retryQueuePatch.update.status);
-   if(!failureWrite.ok)console.error("Discovery job failure-state update unverified",job.id,failureWrite.reason,failureUpdate.error?.message||"");
-   reports.push({job_id:job.id,error:message,observability});
+   if(!failureWrite.ok){persistenceWriteErrors.push({stage:"job_retry_schedule",error:failureUpdate?.error||{code:"WRITE_NOT_VERIFIED"}});console.error("Discovery job failure-state update unverified",job.id,failureWrite.reason); }
+   reports.push({job_id:job.id,error:message,observability,persistence_failures:buildPersistenceFailureDiagnostics(persistenceWriteErrors)});
   }
  }));
- return json({success:true,stale_recovery:staleRecovery,claimed:jobs.length,claim_rejected:batchSelection.rejectedCount,claim_released:rejectedClaimedJobs.length,claim_diagnostics:batchSelection.rejected,processed:reports,worker_version:"buyer-intent-engine-v31-safe-multi-business-batches"});
+ const persistenceFailureCount=reports.reduce((total,report)=>total+(Array.isArray(report.persistence_failures)?report.persistence_failures.length:0),0);
+ return json({success:true,stale_recovery:staleRecovery,claimed:jobs.length,claim_rejected:batchSelection.rejectedCount,claim_released:rejectedClaimedJobs.length,claim_diagnostics:batchSelection.rejected,processed:reports,persistence_failure_count:persistenceFailureCount,worker_version:"buyer-intent-engine-v32-persistence-diagnostics"});
 });
