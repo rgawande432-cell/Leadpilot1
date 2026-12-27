@@ -173,7 +173,7 @@ begin
  if v_user is null then raise exception 'Authentication required' using errcode='42501'; end if;
  if p_owner_confirmed is distinct from true then raise exception 'Explicit owner confirmation is required' using errcode='42501'; end if;
  if not exists(select 1 from public.businesses b where b.id=p_business_id and b.owner_user_id=v_user) then raise exception 'Business access denied' using errcode='42501'; end if;
- if p_document_type not in('purchase','sale','purchase_return','sale_return','adjustment') then raise exception 'Unsupported document type' using errcode='22023'; end if;
+ if p_document_type is null or p_document_type not in('purchase','sale','purchase_return','sale_return','adjustment') then raise exception 'Unsupported document type' using errcode='22023'; end if;
  if p_idempotency_key is null or length(p_idempotency_key) not between 8 and 128 then raise exception 'Invalid idempotency key' using errcode='22023'; end if;
  if jsonb_typeof(p_lines)<>'array' or jsonb_array_length(p_lines) not between 1 and 100 then raise exception 'Document requires 1 to 100 lines' using errcode='22023'; end if;
  if not exists(select 1 from public.duk_inventory_locations l where l.business_id=p_business_id and l.id=p_location_id and l.is_active) then raise exception 'Invalid inventory location' using errcode='22023'; end if;
