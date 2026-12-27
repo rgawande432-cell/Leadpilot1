@@ -18,6 +18,24 @@ values
 set local role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
 
+-- Owner approval is a mandatory server-side gate, including SQL NULL.
+do $null_confirmation$
+begin
+  begin
+    perform public.duk_post_stock_transfer(
+      current_setting('ci.transfer_business')::uuid,
+      current_setting('ci.transfer_source')::uuid,
+      current_setting('ci.transfer_destination')::uuid,
+      'ci-transfer-null-approval',
+      jsonb_build_array(jsonb_build_object('product_id',current_setting('ci.transfer_product'),'quantity',2)),
+      null
+    );
+    raise exception 'NULL owner confirmation unexpectedly succeeded';
+  exception when insufficient_privilege then null;
+  end;
+end
+$null_confirmation$;
+
 -- Owner approval is a mandatory server-side gate.
 do $test$
 begin
