@@ -36,6 +36,29 @@ begin
 end
 $null_confirmation$;
 
+-- SQL NULL lines must fail validation and create no transfer header.
+do $null_lines$
+begin
+  begin
+    perform public.duk_post_stock_transfer(
+      current_setting('ci.transfer_business')::uuid,
+      current_setting('ci.transfer_source')::uuid,
+      current_setting('ci.transfer_destination')::uuid,
+      'ci-transfer-null-lines',
+      null,
+      true
+    );
+    raise exception 'NULL transfer lines unexpectedly succeeded';
+  exception when invalid_parameter_value then null;
+  end;
+  if exists(select 1 from public.duk_stock_transfers
+    where business_id=current_setting('ci.transfer_business')::uuid
+      and idempotency_key='ci-transfer-null-lines') then
+    raise exception 'NULL transfer lines created a transfer header';
+  end if;
+end
+$null_lines$;
+
 -- Owner approval is a mandatory server-side gate.
 do $test$
 begin
