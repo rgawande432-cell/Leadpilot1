@@ -277,6 +277,8 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_buyer_privacy_test -v ON_ERROR_STOP=1 -f tests/sql/buyer-request-withdrawal.test.sql
+      - name: Install psycopg for buyer privacy concurrency tests
+        run: python -m pip install "psycopg[binary]"
       - name: Verify concurrent one-time OTP proof consumption
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/urbanleads_buyer_privacy_test
