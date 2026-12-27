@@ -7,6 +7,20 @@ select id as product_id from public.duk_products
  where business_id='22222222-2222-4222-8222-222222222222' and name='CI cement bag' \gset
 select id as location_id from public.duk_inventory_locations
  where business_id='22222222-2222-4222-8222-222222222222' and name='CI shop' \gset
+do $
+begin
+ begin
+  perform public.duk_post_inventory_document(
+   '22222222-2222-4222-8222-222222222222','sale',:'location_id','B19-NULL-DOC-LINES',
+   null,null,null,null,'B19-NULL-LINES',current_date,'NULL payload regression',true
+  );
+  raise exception 'NULL inventory document lines unexpectedly succeeded';
+ exception when sqlstate '22023' then null;
+ end;
+ if exists(select 1 from public.duk_sales where business_id='22222222-2222-4222-8222-222222222222' and idempotency_key='B19-NULL-DOC-LINES') then
+  raise exception 'NULL inventory document lines created a sale header';
+ end if;
+end $;
 select public.duk_post_inventory_document(
  '22222222-2222-4222-8222-222222222222','sale',:'location_id','B19-SALE-0001',
  jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',1,'unit_price',100)),
