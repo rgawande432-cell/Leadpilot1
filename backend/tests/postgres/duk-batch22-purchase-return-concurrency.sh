@@ -43,6 +43,7 @@ SQL
 )"
 purchase2_id="$(psql -X -Atq -c "select id from public.duk_purchases where business_id='$shop' and idempotency_key='B22-CONCURRENT-PURCHASE-2'")"
 [[ -n "$purchase2_id" ]] || { echo "Could not create second purchase fixture: $purchase2" >&2; exit 1; }
+pids=()
 for key in B22-DISTINCT-RETURN-A B22-DISTINCT-RETURN-B; do
  (psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
 set role authenticated;
@@ -50,7 +51,9 @@ select set_config('request.jwt.claim.sub','$owner',false);
 select public.duk_post_inventory_document('$shop','purchase_return','$location_id','$key',jsonb_build_array(jsonb_build_object('product_id','$product_id','quantity',1,'unit_cost',100)),null,'$purchase2_id','Concurrent distinct-key supplier return',null,current_date,'different idempotency keys',true);
 SQL
  ) >"$tmp_dir/$key.log" 2>&1 &
+ pids+=("$!")
 done
+for pid in "${pids[@]}"; do wait "$pid" || true; done
 wait_ok=0
 for key in B22-DISTINCT-RETURN-A B22-DISTINCT-RETURN-B; do
  if grep -q 'ERROR:' "$tmp_dir/$key.log"; then :; else wait_ok=$((wait_ok+1)); fi
