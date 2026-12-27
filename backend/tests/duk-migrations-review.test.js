@@ -38,5 +38,5 @@ test("AI Dukaan migrations introduce no new duplicate versions; legacy collision
   migrationFiles.filter(name=>name.startsWith("20261206120000_")).sort(),
   ["20261206120000_urbanleads_buyer_request_rate_limit_lock.sql","20261206120000_urbanleads_configurable_discovery_cadence.sql"]
  );
- assert.ok(migrationFiles.filter(name=>/^20261224\\d+_ai_dukaan_/.test(name)).length>=39);
+ assert.ok(migrationFiles.filter(name=>name.startsWith("20261224") && name.includes("_ai_dukaan_")).length>=39);
 });
