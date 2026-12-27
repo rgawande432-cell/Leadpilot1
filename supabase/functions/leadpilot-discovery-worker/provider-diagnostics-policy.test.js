@@ -13,3 +13,18 @@ test("bounds counters, provider names, query list and invalid statuses", () => {
  const out=sanitizeProviderDiagnostics({searxngStats:{requestCount:999999999},queryDiagnostics:[{provider:"https://evil",status:"failed;bad",returned:-3},...Array.from({length:105},()=>({provider:"ok_provider",status:"success",returned:1}))]});
  assert.equal(out.searxng.requestCount,10000); assert.equal(out.queries.length,100); assert.equal(out.queries[0].provider,"unknown"); assert.equal(out.queries[0].status,"unknown"); assert.equal(out.queries[0].returned,0);
 });
+
+test("retains per-query funnel counters without query text or raw provider metadata", () => {
+ const out=sanitizeProviderDiagnostics({queryDiagnostics:[{
+  provider:"bluesky_public_search",query_index:4,returned:18,
+  approvedPublicPosts:7,freshPublicPosts:5,qualifiedBuyerPosts:3,
+  localityMatchedQualifiedBuyerPosts:2,status:"success",
+  query:"private search phrase",error:"access token",url:"https://private.example"
+ }]});
+ assert.deepEqual(out.queries[0],{
+  provider:"bluesky_public_search",query_index:4,returned:18,
+  approved_public_posts:7,fresh_public_posts:5,qualified_buyer_posts:3,
+  locality_matched_qualified_buyer_posts:2,status:"success"
+ });
+ assert.doesNotMatch(JSON.stringify(out),/private search phrase|access token|private\.example/);
+});

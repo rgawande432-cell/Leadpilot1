@@ -102,3 +102,5 @@ Deno.test("qualification diagnostics accept only the documented AI intent vocabu
   if(reasons.includes("ai_intent_type_invalid"))throw new Error("Valid AI intent was rejected: "+intent_type);
  }
 });
+
+Deno.test("qualification diagnostics recognize camelCase publishedAt provider timestamp",()=>{const now=Date.parse("2026-12-12T12:00:00Z");const fresh=qualificationRejectionReasons({...base,item:{publishedAt:"2026-12-11T10:00:00Z"},now});const future=qualificationRejectionReasons({...base,item:{publishedAt:"2026-12-13T10:00:00Z"},now});if(fresh.includes("missing_publication_date")||fresh.includes("invalid_publication_date")||!fresh.includes("stale_publication_date")||!future.includes("future_publication_date"))throw Error("publishedAt not diagnosed consistently");});

@@ -22,7 +22,12 @@ export function sanitizeProviderDiagnostics({ searxngStats = {}, queryDiagnostic
   searxng.unresponsiveEngines = unresponsiveEngines;
   const queries = Array.isArray(queryDiagnostics) ? queryDiagnostics.slice(0, 100).map((item) => ({
     provider: /^[a-z0-9_]{2,64}$/.test(String(item?.provider || "")) ? String(item.provider) : "unknown",
+    query_index: safeCount(item?.query_index),
     returned: safeCount(item?.returned),
+    approved_public_posts: safeCount(item?.approvedPublicPosts),
+    fresh_public_posts: safeCount(item?.freshPublicPosts),
+    qualified_buyer_posts: safeCount(item?.qualifiedBuyerPosts),
+    locality_matched_qualified_buyer_posts: safeCount(item?.localityMatchedQualifiedBuyerPosts),
     status: ["success","failed","skipped","cooldown"].includes(item?.status) ? item.status : "unknown"
   })) : [];
   return { searxng, queries };

@@ -16,6 +16,7 @@ export function evaluateProviderContentHealth(input = {}) {
   const publicPosts = count(input.publicPostCount);
   const freshPosts = Math.min(publicPosts, count(input.freshPublicPostCount));
   const qualifiedBuyerPosts = Math.min(freshPosts, count(input.qualifiedBuyerPostCount));
+  const localityMatchedQualifiedBuyerPosts = Math.min(qualifiedBuyerPosts, count(input.localityMatchedQualifiedPostCount));
   const coolingDown = input.coolingDown === true;
 
   /** @type {"healthy" | "degraded" | "failed" | "not_connected" | "disabled"} */
@@ -61,6 +62,7 @@ export function evaluateProviderContentHealth(input = {}) {
     approvedPublicPosts: publicPosts,
     freshPublicPosts: freshPosts,
     qualifiedBuyerPosts,
+    localityMatchedQualifiedBuyerPosts,
     staleOrUndatedPublicPosts: Math.max(0, publicPosts - freshPosts),
     hasUsableBuyerPostYield: qualifiedBuyerPosts > 0,
   };
