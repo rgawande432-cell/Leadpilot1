@@ -19,6 +19,11 @@ export function filterRecoveryQueue(rows,filters={}){
  if((minDays!==null&&(!Number.isFinite(minDays)||minDays<0))||(minExposure!==null&&(!Number.isFinite(minExposure)||minExposure<0)))return [];
  return rows.filter(item=>{
   if(band&&item.recovery_band!==band)return false;
+  const query=String(filters.search||"").trim().toLocaleLowerCase();
+  if(query){
+   const haystack=[item.display_name,item.invoice_number,item.sale_id].map(value=>String(value||"").toLocaleLowerCase()).join(" ");
+   if(!haystack.includes(query))return false;
+  }
   const promiseDate=String(item.promised_date||"");
   if(fromDate&&(!promiseDate||promiseDate<fromDate))return false;
   if(toDate&&(!promiseDate||promiseDate>toDate))return false;

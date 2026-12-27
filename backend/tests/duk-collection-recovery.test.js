@@ -13,6 +13,12 @@ test("recovery queue filters by band, promised-date range, overdue days and capp
  assert.deepEqual(filterRecoveryQueue(rows,{fromDate:"2026-11-01",toDate:"2026-12-01"}).map(x=>x.sale_id),["sale-1","sale-2"]);
  assert.deepEqual(filterRecoveryQueue(rows,{minDays:"20",minExposure:"1000"}).map(x=>x.sale_id),["sale-3"]);
 });
+test("recovery queue searches customer, invoice and sale identifiers case-insensitively",()=>{
+ assert.deepEqual(filterRecoveryQueue(rows,{search:"BUILD"}).map(x=>x.sale_id),["sale-2"]);
+ assert.deepEqual(filterRecoveryQueue(rows,{search:"inv-3"}).map(x=>x.sale_id),["sale-3"]);
+ assert.deepEqual(filterRecoveryQueue(rows,{search:"sale-1"}).map(x=>x.sale_id),["sale-1"]);
+ assert.deepEqual(filterRecoveryQueue(rows,{search:"not found"}),[]);
+});
 test("invalid ranges and negative or malformed thresholds fail closed",()=>{
  assert.deepEqual(filterRecoveryQueue(rows,{fromDate:"2026-12-02",toDate:"2026-12-01"}),[]);
  assert.deepEqual(filterRecoveryQueue(rows,{minDays:"-1"}),[]);
@@ -30,6 +36,8 @@ test("CSV exports only selected recovery fields and neutralizes spreadsheet form
 test("workspace exposes filtered read-only recovery export and never sends messages",()=>{
  assert.match(ui,/id="recoveryBandFilter"/);
  assert.match(ui,/id="exportRecoveryQueue"/);
+ assert.match(ui,/id="recoverySearch"/);
+ assert.match(ui,/id="recoverySort"/);
  assert.match(ui,/buildRecoveryQueueCsv\(rows\)/);
  assert.match(ui,/No messages or payments are sent/);
 });

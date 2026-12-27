@@ -161,6 +161,8 @@
    <div class="field"><label for="recoveryToDate">Promise date to</label><input id="recoveryToDate" type="date"></div>
    <div class="field"><label for="recoveryMinDays">Minimum days overdue</label><input id="recoveryMinDays" type="number" min="0" max="36500" step="1" placeholder="Any"></div>
    <div class="field"><label for="recoveryMinExposure">Minimum recoverable amount (₹)</label><input id="recoveryMinExposure" type="number" min="0" step="0.01" placeholder="Any"></div>
+   <div class="field"><label for="recoverySearch">Find customer or invoice</label><input id="recoverySearch" type="search" maxlength="120" placeholder="Customer, invoice or sale ID"></div>
+   <div class="field"><label for="recoverySort">Sort recovery queue</label><select id="recoverySort"><option value="source">As received</option><option value="exposure_desc">Highest recoverable amount</option><option value="days_desc">Most overdue</option><option value="promise_date_asc">Oldest promise date</option></select></div>
   </div>
   <div class="grid"><button class="btn alt" id="clearRecoveryFilters" type="button">Clear recovery filters</button><button class="btn" id="exportRecoveryQueue" type="button" disabled>Export filtered recovery CSV</button></div>
   <p id="recoveryQueueFilterStatus" class="status" role="status" aria-live="polite">No recovery filters applied.</p>
@@ -1108,7 +1110,14 @@ function getFilteredCustomerPromiseRecoveryRows(){
   fromDate:$("recoveryFromDate")?.value||"",
   toDate:$("recoveryToDate")?.value||"",
   minDays:$("recoveryMinDays")?.value??"",
-  minExposure:$("recoveryMinExposure")?.value??""
+  minExposure:$("recoveryMinExposure")?.value??"",
+  search:$("recoverySearch")?.value||""
+ }).sort((a,b)=>{
+  const sort=$("recoverySort")?.value||"source";
+  if(sort==="exposure_desc")return (Number(b.recoverable_promise_amount)||0)-(Number(a.recoverable_promise_amount)||0);
+  if(sort==="days_desc")return (Number(b.days_past_promise)||0)-(Number(a.days_past_promise)||0);
+  if(sort==="promise_date_asc")return String(a.promised_date||"").localeCompare(String(b.promised_date||""));
+  return 0;
  });
 }
 function renderCustomerPromiseRecoveryQueue(){
@@ -1142,9 +1151,9 @@ function renderCustomerPromiseRecoveryQueue(){
   card.append(heading,detail,step,note);root.append(card);
  }
 }
-["recoveryBandFilter","recoveryFromDate","recoveryToDate","recoveryMinDays","recoveryMinExposure"].forEach(id=>$(id).addEventListener("input",renderCustomerPromiseRecoveryQueue));
+["recoveryBandFilter","recoveryFromDate","recoveryToDate","recoveryMinDays","recoveryMinExposure","recoverySearch","recoverySort"].forEach(id=>$(id).addEventListener("input",renderCustomerPromiseRecoveryQueue));
 $("clearRecoveryFilters").addEventListener("click",()=>{
- $("recoveryBandFilter").value="";$("recoveryFromDate").value="";$("recoveryToDate").value="";$("recoveryMinDays").value="";$("recoveryMinExposure").value="";
+ $("recoveryBandFilter").value="";$("recoveryFromDate").value="";$("recoveryToDate").value="";$("recoveryMinDays").value="";$("recoveryMinExposure").value="";$("recoverySearch").value="";$("recoverySort").value="source";
  renderCustomerPromiseRecoveryQueue();
 });
 $("exportRecoveryQueue").addEventListener("click",()=>{
