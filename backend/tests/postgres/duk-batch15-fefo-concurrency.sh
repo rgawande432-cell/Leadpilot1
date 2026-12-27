@@ -4,12 +4,14 @@ shop='22222222-2222-4222-8222-222222222222'
 owner='11111111-1111-4111-8111-111111111111'
 product_id="$(psql -X -Atq -c "insert into public.duk_products(business_id,name,sku,base_unit) values ('$shop','Batch 15 concurrent FEFO','B15-FEFO-CONC','piece') returning id")"
 location_id="$(psql -X -Atq -c "insert into public.duk_inventory_locations(business_id,name,location_type) values ('$shop','Batch 15 FEFO concurrent location','shop') returning id")"
+supplier_id="$(psql -X -Atq -c "insert into public.duk_suppliers(business_id,name) values ('$shop','Batch 15 FEFO concurrency supplier') returning id")"
 seed="$(psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
 set role authenticated;
 select set_config('request.jwt.claim.sub','$owner',false);
-select public.duk_post_stock_transaction(
- '$shop'::uuid,'$location_id'::uuid,'B15-FEFO-STOCK-SEED','purchase',
- jsonb_build_array(jsonb_build_object('product_id','$product_id'::uuid,'quantity_delta',12))
+select public.duk_post_inventory_document(
+ '$shop'::uuid,'purchase','$location_id'::uuid,'B15-FEFO-STOCK-SEED',
+ jsonb_build_array(jsonb_build_object('product_id','$product_id'::uuid,'quantity',12,'unit_cost',1)),
+ '$supplier_id'::uuid,null,null,null,current_date,'FEFO concurrency opening stock',true
 );
 select public.duk_register_expiry_lot(
  '$shop'::uuid,'$product_id'::uuid,'$location_id'::uuid,'B15-CONCURRENT-LOT',12,current_date+30,'concurrency'
