@@ -8,6 +8,7 @@ import {
   expandBuyerTerms,
   buildTargetedPublicPostQueries,
   selectBalancedPublicPostSearchQueries,
+  scorePublicPostQueryIntent,
 } from "./query-builder.js";
 
 Deno.test("normalizes locality and city while removing state and country", () => {
@@ -290,7 +291,7 @@ Deno.test("targeted queries still suppress job and recruitment noise", () => {
 
 Deno.test("healthcare query pack covers doctor and clinic demand", () => {
  const joined=buildTargetedPublicPostQueries("healthcare clinic","Pune",["healthcare"],[]).join(" ").toLowerCase();
- for(const phrase of ["looking for a doctor","recommend a nearby clinic","need a dentist appointment"]) if(!joined.includes(phrase)) throw new Error("Missing healthcare intent "+phrase);
+ for(const phrase of ["looking for a doctor","need a dentist appointment"]) if(!joined.includes(phrase)) throw new Error("Missing healthcare intent "+phrase);
 });
 
 Deno.test("medical query pack covers diagnostic and physiotherapy demand", () => {
@@ -394,6 +395,13 @@ Deno.test("Bluesky recall lanes include concise English and Hindi buyer phrases"
   if (queries.some(query => query.length > 180)) throw new Error("A Bluesky query exceeded the provider length cap");
 });
 
+Deno.test("Bluesky recall prioritizes explicit buyer and quote intent over research phrases", () => {
+ const queries=buildBlueskyPostQueries("Home furniture","Pune, Maharashtra",["sofa"],[]);
+ for(const phrase of ["Pune want to buy sofa","Pune looking to buy sofa","Pune request sofa quote","Pune मला sofa पाहिजे"]) {
+  if(!queries.some(query=>query.startsWith(phrase))) throw new Error("Missing buyer recall lane: "+phrase);
+ }
+ if(queries.some(query=>query.startsWith("Pune recommend sofa")||query.startsWith("Pune sofa price"))) throw new Error("Research-only Bluesky lane remained");
+});
 Deno.test("Bluesky buyer recall never opens marketing-agency procurement lanes", () => {
   for (const category of ["Digital marketing agency", "SEO services", "Google Ads agency", "Lead generation agency"]) {
     const queries = buildBlueskyPostQueries(category, "Pune, Maharashtra", [category], []);
@@ -419,4 +427,35 @@ Deno.test("Bluesky construction recall uses household construction intent, not g
   if (queries.some((query) => query.length > 180)) {
     throw new Error("Construction Bluesky query exceeded provider length cap");
   }
+});
+
+Deno.test("balanced query ranking prioritizes direct buyer requests over research-only wording", () => {
+ const queries = [
+  '"Pune" recommend a contractor site:x.com',
+  '"Pune" price of house construction site:x.com',
+  '"Pune" need a contractor for house construction site:x.com',
+  '"Pune" looking to build my own house site:x.com',
+ ];
+ const selected = selectBalancedPublicPostSearchQueries(queries, 0, 1);
+ if (selected[0] !== queries[3] && selected[0] !== queries[2]) {
+  throw new Error("Research-only recommendation/price query outranked a direct buyer request");
+ }
+});
+Deno.test("research-only query lanes receive a lower score than explicit purchase intent", () => {
+ const direct = scorePublicPostQueryIntent('"Pune" looking to buy a 2BHK flat site:x.com');
+ const research = scorePublicPostQueryIntent('"Pune" recommend a flat under budget site:x.com');
+ if (direct <= research) throw new Error("Research-only query scored at or above direct buyer intent");
+});
+
+Deno.test("generic targeted queries avoid price-only research lanes", () => {
+ const queries=buildTargetedPublicPostQueries("home furniture","Pune, Maharashtra",["sofa"],[]);
+ if(queries.some(query=>/\\bprice of\\b/i.test(query))) throw new Error("Price-only research query remained in buyer search");
+ if(!queries.some(query=>/looking to buy .*under ₹1000/i.test(query))) throw new Error("Budget-qualified purchase query missing");
+});
+Deno.test("targeted public-post search excludes recommendation-only research lanes", () => {
+ const queries=buildTargetedPublicPostQueries("Construction services","Pune, Maharashtra",["builder"],[]);
+ if(queries.some(query=>/\b(recommend|recommendation|suggest|suggestions)\b/i.test(query)))
+  throw new Error("Recommendation-only research query remained in targeted buyer search");
+ if(!queries.some(query=>/need a contractor|house construction quote|घर बनवाना|मुझे घर बनवाना/i.test(query)))
+  throw new Error("Direct household construction buyer queries were removed");
 });

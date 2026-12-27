@@ -273,14 +273,17 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  const recallLanes=[
   "need "+subject,
   "looking for "+subject,
-  "recommend "+subject,
-  subject+" price",
-  subject+" under 5000",
+  "want to buy "+subject,
+  "looking to buy "+subject,
+  "request "+subject+" quote",
   "need "+subject+" under 1000",
   "looking for "+subject+" in my area",
   "mujhe "+subject+" chahiye",
   "need "+subject+" chahiye",
-  subject+" kharidna hai"
+  subject+" kharidna hai",
+  subject+" pahije",
+  "मुझे "+subject+" चाहिए",
+  "मला "+subject+" पाहिजे"
  ];
  if(/construct|builder|contractor|civil|house|home building|renovat/.test(context)){
   recallLanes.push("need contractor","contractor chahiye","ghar banwana","घर बनवाना है","बिल्डर चाहिए");
@@ -298,14 +301,13 @@ export function buildBlueskyPostQueries(category, area, terms = [], services = [
  return [...new Set(queries)];
 }
 /**
- * Broad recall fallback for the official Bluesky public search API.
- * Locality is intentionally omitted from the query (not from qualification):
- * public posts often omit city names, and location evidence is checked later.
+ * Recall fallback for Bluesky remains scoped to the business's configured service area.
+ * An unscoped query cannot supply locality evidence and only adds unrelated public posts.
  */
-export function buildBroadBlueskyPostQueries(category, terms = [], services = [], seed = 0, limit = 3) {
- const generated = buildBlueskyPostQueries(category, "India", terms, services);
+export function buildBroadBlueskyPostQueries(category, terms = [], services = [], seed = 0, limit = 3, area = "India") {
+ const generated = buildBlueskyPostQueries(category, area, terms, services);
  const queries = [...new Set(generated
-  .map(query => String(query || "").replace(/^India\s+/i, "").trim())
+  .map(query => String(query || "").trim())
   .filter(query => query.length > 0 && query.length <= 180))];
  if (!queries.length) return [];
  const start = Math.abs(Math.floor(Number(seed) || 0)) % queries.length;
@@ -509,7 +511,7 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
  // Construction already has explicit English, Hindi and Marathi household-buyer phrases.
  // Generic "mujhe <category> ka price chahiye" variants were producing irrelevant social posts.
  if(!constructionIntent&&!propertySalesIntent){
-  intents=[...intents,"looking for "+categoryTerm+" under ₹1000","need "+categoryTerm+" within my budget","price of "+categoryTerm];
+  intents=[...intents,"looking to buy "+categoryTerm+" under ₹1000","need "+categoryTerm+" within my budget"];
  }
  if(!constructionIntent)intents=[...intents,...regionalBuyerIntents(categoryTerm)];
  const exclusions="-jobs -careers -vacancies -recruitment -testimonial -completed -portfolio -project-update -inauguration";
@@ -525,7 +527,9 @@ export function buildTargetedPublicPostQueries(category, area, terms = [], servi
    }
   }
  }
- return [...new Set(queries)];
+ // Recommendation-only queries disproportionately retrieve seller promotions and research guides.
+ // Keep the direct buyer, price, quote, and personal-need lanes; those remain gated by qualification.
+ return [...new Set(queries)].filter(query=>! /\b(recommend|recommendation|suggest|suggestions)\b/i.test(query));
 }
 export function rotateDiscoveryQueries(queries,seed=0,limit=6){const list=[...queries];if(!list.length)return[];const start=Math.abs(Number(seed)||0)%list.length;const rotated=[...list.slice(start),...list.slice(0,start)];return rotated.slice(0,Math.max(1,Math.min(Number(limit)||6,list.length)));}
 /**
@@ -551,10 +555,19 @@ const WEAK_OR_NOISY_QUERY_SIGNALS = [
  ["portfolio",-5],["project update",-5],["inauguration",-5],["we offer",-7],["our services",-7],["our company",-6],["contact us",-5],["dm to order",-7],["available now",-4],["limited offer",-6],["special discount",-6],["promotional offer",-7],["call now",-5],["book now",-3],["we are a supplier",-7],["our latest project",-6],["now selling",-6],["promote our",-7]
 ];
 export function scorePublicPostQueryIntent(query){
- const value=String(query||"").toLowerCase();
+ if(typeof query!=="string")return 0;
+ const value=query.toLowerCase();
+ if(!value.trim())return 0;
  let score=0;
+ let hasDirectBuyerSignal=false;
+ const explicitBuyerSignals=["looking to buy","want to buy","looking to purchase","want to purchase","looking to hire","want to hire","looking to build","looking for a contractor","looking for a builder","looking for a home builder","request a quote","request a property viewing","quotation required","service required","need a","need an","need someone","need a contractor","need a builder","need a dentist appointment","need home cleaning","ghar banwana hai","मुझे","मला","चाहिए","पाहिजे","खरीदना है"];
+ for(const signal of explicitBuyerSignals)if(value.includes(signal))hasDirectBuyerSignal=true;
+ for(const [signal,weight] of DIRECT_BUYER_QUERY_SIGNALS)if(weight>0&&value.includes(signal))hasDirectBuyerSignal=true;
  for(const [signal,weight] of DIRECT_BUYER_QUERY_SIGNALS)if(value.includes(signal))score+=weight;
  for(const [signal,weight] of WEAK_OR_NOISY_QUERY_SIGNALS)if(value.includes(signal))score+=weight;
+ // Recommendation, price-comparison and generic research lanes are useful for
+ // Raw Searches, but should not outrank direct purchase/service requests.
+ if(!hasDirectBuyerSignal)score-=10;
  return score;
 }
 export function selectBalancedPublicPostSearchQueries(queries,seed=0,hostsLimit=4){

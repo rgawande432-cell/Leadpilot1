@@ -513,18 +513,27 @@ test("universal targeted discovery adds budget and price intent lanes for produc
  }
 });
 
-test("broad Bluesky fallback removes locality from search text but keeps buyer-intent phrases", () => {
+test("broad Bluesky fallback preserves configured locality and buyer-intent phrases", () => {
  const cases = [
   ["Footwear", ["need footwear", "looking for footwear"]],
   ["Electronics", ["need electronics", "looking for electronics"]],
   ["Construction services", ["need house construction", "looking for house construction"]]
  ];
  for (const [category, expected] of cases) {
-  const queries = buildBroadBlueskyPostQueries(category, [category], [], 0, 3);
-  assert.ok(queries.length > 0, category + " should have broad fallback queries");
-  assert.ok(queries.every(query => !/\b(?:Pune|Mumbai|Nashik|India)\b/i.test(query)), category + " retained a locality token");
+  const queries = buildBroadBlueskyPostQueries(category, [category], [], 0, 3, "Pune, Maharashtra, India");
+  assert.ok(queries.length > 0, category + " should have fallback queries");
+  assert.ok(queries.every(query => query.startsWith("Pune ")), category + " lost configured locality");
   assert.ok(queries.every(query => query.length <= 180), category + " exceeded the provider query limit");
   assert.ok(expected.some(phrase => queries.some(query => query.includes(phrase))), category + " lost buyer-intent wording");
  }
  assert.deepEqual(buildBroadBlueskyPostQueries("Digital Marketing", ["digital marketing"], []), []);
+});
+
+
+test("Bluesky broad-recall fallback preserves every configured service-area prefix",()=>{
+ const queries=buildBroadBlueskyPostQueries("Real estate",["flat"],[],0,3,"Pune, Maharashtra, India");
+ assert.ok(queries.length>0);
+ assert.ok(queries.every(query=>query.startsWith("Pune ")));
+ assert.ok(queries.every(query=>!query.startsWith("India ")));
+ assert.ok(queries.every(query=>!query.includes("in my area")));
 });
