@@ -169,7 +169,50 @@ begin
       raise exception 'anon/PUBLIC can execute SECURITY DEFINER function: %',
         v_function.signature;
     end if;
+
+    -- Authenticated EXECUTE is limited to the explicit owner-facing RPC allowlist.
+    if has_function_privilege('authenticated',v_function.oid,'EXECUTE')
+       and not (v_function.oid = any (array[
+         to_regprocedure('public.duk_post_inventory_document(uuid,text,uuid,text,jsonb,uuid,uuid,text,text,date,text,boolean)'),
+         to_regprocedure('public.duk_create_purchase_order(uuid,uuid,uuid,text,jsonb,date,text,boolean)'),
+         to_regprocedure('public.duk_transition_purchase_order(uuid,uuid,text,boolean)'),
+         to_regprocedure('public.duk_receive_purchase_order(uuid,uuid,text,text,jsonb,date,text,boolean)'),
+         to_regprocedure('public.duk_post_stock_transfer(uuid,uuid,uuid,text,jsonb,boolean)'),
+         to_regprocedure('public.duk_register_expiry_lot(uuid,uuid,uuid,text,numeric,date,text)'),
+         to_regprocedure('public.duk_post_stock_count(uuid,uuid,uuid,numeric,numeric,text)'),
+         to_regprocedure('public.duk_acknowledge_low_stock_alert(uuid,uuid,uuid,text)'),
+         to_regprocedure('public.duk_record_sale_payment(uuid,uuid,numeric,text,text,text,boolean)'),
+         to_regprocedure('public.duk_record_sale_payment_refund(uuid,uuid,numeric,text,text,text,boolean)'),
+         to_regprocedure('public.duk_assign_sale_customer(uuid,uuid,uuid,text,boolean)'),
+         to_regprocedure('public.duk_record_customer_collection_followup(uuid,uuid,date,numeric,text,text,boolean)')
+       ]::regprocedure[])) then
+      raise exception 'authenticated has unapproved SECURITY DEFINER EXECUTE privilege: %',
+        v_function.signature;
+    end if;
   end loop;
+
+  -- Every approved owner-facing RPC must exist and remain callable by authenticated.
+  if exists (
+    select 1
+    from unnest(array[
+      to_regprocedure('public.duk_post_inventory_document(uuid,text,uuid,text,jsonb,uuid,uuid,text,text,date,text,boolean)'),
+      to_regprocedure('public.duk_create_purchase_order(uuid,uuid,uuid,text,jsonb,date,text,boolean)'),
+      to_regprocedure('public.duk_transition_purchase_order(uuid,uuid,text,boolean)'),
+      to_regprocedure('public.duk_receive_purchase_order(uuid,uuid,text,text,jsonb,date,text,boolean)'),
+      to_regprocedure('public.duk_post_stock_transfer(uuid,uuid,uuid,text,jsonb,boolean)'),
+      to_regprocedure('public.duk_register_expiry_lot(uuid,uuid,uuid,text,numeric,date,text)'),
+      to_regprocedure('public.duk_post_stock_count(uuid,uuid,uuid,numeric,numeric,text)'),
+      to_regprocedure('public.duk_acknowledge_low_stock_alert(uuid,uuid,uuid,text)'),
+      to_regprocedure('public.duk_record_sale_payment(uuid,uuid,numeric,text,text,text,boolean)'),
+      to_regprocedure('public.duk_record_sale_payment_refund(uuid,uuid,numeric,text,text,text,boolean)'),
+      to_regprocedure('public.duk_assign_sale_customer(uuid,uuid,uuid,text,boolean)'),
+      to_regprocedure('public.duk_record_customer_collection_followup(uuid,uuid,date,numeric,text,text,boolean)')
+    ]::regprocedure[]) as approved(oid)
+    where approved.oid is null
+       or not has_function_privilege('authenticated',approved.oid,'EXECUTE')
+  ) then
+    raise exception 'Approved owner-facing SECURITY DEFINER RPC is missing or not executable by authenticated';
+  end if;
 end;
 $definer_audit$;
 reset role;
