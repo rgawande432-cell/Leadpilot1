@@ -21,7 +21,7 @@ test("invalid ranges and negative or malformed thresholds fail closed",()=>{
 });
 test("CSV exports only selected recovery fields and neutralizes spreadsheet formulas",()=>{
  const csv=buildRecoveryQueueCsv([{...rows[0],display_name:"=HYPERLINK(\"https://bad.example\")",note:"@SUM(1,2)"}]);
- assert.match(csv,/Customer,Invoice,Promise date/);
+ assert.ok(csv.startsWith('"Customer","Invoice","Promise date"'));
  assert.match(csv,/'=HYPERLINK/);
  assert.match(csv,/'@SUM/);
  assert.match(csv,/\r\n/);
