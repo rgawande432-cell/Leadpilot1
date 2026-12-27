@@ -19,7 +19,7 @@ grep -q '"success": true' <<<"$seed" || { echo "Batch 15 stock-count seed docume
 tmp_dir="$(mktemp -d)"; trap 'rm -rf "$tmp_dir"' EXIT
 pids=()
 for i in $(seq 1 12); do
- psql -v ON_ERROR_STOP=1 -Atqc "set role authenticated; select set_config('request.jwt.claim.sub','$owner',false); select public.duk_post_stock_count('$shop','$location_id','$product_id',50,45,'B15-CONCURRENT-COUNT-01');" >"$tmp_dir/$i.log" &
+ psql -v ON_ERROR_STOP=1 -Atqc "set role authenticated; select set_config('request.jwt.claim.sub','$owner',false); select public.duk_post_stock_count('$shop','$location_id','$product_id',50,45 ,'B15-CONCURRENT-COUNT-01',true);" >"$tmp_dir/$i.log" &
  pids+=("$!")
 done
 for pid in "${pids[@]}"; do wait "$pid"; done
