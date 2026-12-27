@@ -1,22 +1,25 @@
 #!/usr/bin/env bash
 set -euo pipefail
 shop='22222222-2222-4222-8222-222222222222'
+owner='11111111-1111-4111-8111-111111111111'
 product_id="$(psql -v ON_ERROR_STOP=1 -Atqc "insert into public.duk_products(business_id,name,sku,base_unit) values ('$shop','Batch 16 concurrent count','B16-CONC-SKU','piece') returning id")"
 location_id="$(psql -v ON_ERROR_STOP=1 -Atqc "insert into public.duk_inventory_locations(business_id,name,location_type) values ('$shop','Batch 16 concurrent count location','shop') returning id")"
+supplier_id="$(psql -v ON_ERROR_STOP=1 -Atqc "insert into public.duk_suppliers(business_id,name) values ('$shop','Batch 16 stock-count concurrency supplier') returning id")"
 seed="$(psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
 set role authenticated;
-select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
-select public.duk_post_stock_transaction(
- '$shop'::uuid,'$location_id'::uuid,'B16-CONC-SEED','purchase',
- jsonb_build_array(jsonb_build_object('product_id','$product_id'::uuid,'quantity_delta',20))
+select set_config('request.jwt.claim.sub','$owner',false);
+select public.duk_post_inventory_document(
+ '$shop'::uuid,'purchase','$location_id'::uuid,'B16-CONC-SEED-0001',
+ jsonb_build_array(jsonb_build_object('product_id','$product_id'::uuid,'quantity',20,'unit_cost',1)),
+ '$supplier_id'::uuid,null,null,null,current_date,'Stock-count concurrency opening stock',true
 );
 SQL
 )"
-grep -q '"success": true' <<<"$seed" || { echo "Batch 16 stock-count seed was not authenticated" >&2; exit 1; }
+grep -q '"success": true' <<<"$seed" || { echo "Batch 16 stock-count seed document was not authenticated" >&2; exit 1; }
 tmp_dir="$(mktemp -d)"; trap 'rm -rf "$tmp_dir"' EXIT
 pids=()
 for i in $(seq 1 12); do
- psql -X -v ON_ERROR_STOP=1 -Atqc "set role authenticated; select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false); select public.duk_post_stock_count('$shop','$location_id','$product_id',20,15,'B16-CONCURRENT-COUNT');" >"$tmp_dir/$i.log" &
+ psql -X -v ON_ERROR_STOP=1 -Atqc "set role authenticated; select set_config('request.jwt.claim.sub','$owner',false); select public.duk_post_stock_count('$shop','$location_id','$product_id',20,15,'B16-CONCURRENT-COUNT');" >"$tmp_dir/$i.log" &
  pids+=("$!")
 done
 failed=0
