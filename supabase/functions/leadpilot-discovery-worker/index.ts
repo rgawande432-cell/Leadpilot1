@@ -108,9 +108,7 @@ async function createDailyDraft(admin:any,biz:any,area:string,category:string,ca
    if(response.ok){const body=await response.json();content=(Array.isArray(body.output)?body.output:[]).flatMap((o:any)=>Array.isArray(o.content)?o.content:[]).filter((c:any)=>c.type==="output_text").map((c:any)=>c.text||"").join("").trim();if(content)mode="ai";}
   }catch{}finally{clearTimeout(timer);}
  }
- if(!content){const rawService=(biz.services||[]).find((x:any)=>String(x||"").trim())||biz.niche||biz.business_type||"our services";const service=/^[\x00-\x7F]*$/.test(String(rawService))?String(rawService):"our services";content="Local tip
-
-If you are considering "+service+" in "+area+", clarify your needs, preferences and budget before choosing an option.
+ if(!content){const rawService=(biz.services||[]).find((x:any)=>String(x||"").trim())||biz.niche||biz.business_type||"our services";const service=/^[\x00-\x7F]*$/.test(String(rawService))?String(rawService):"our services";content="Local tip\n\nIf you are considering "+service+" in "+area+", clarify your needs, preferences and budget before choosing an option.
 
 Contact "+(biz.name||"our business")+" to submit a genuine enquiry. Confirm all details and availability directly."; }
  const saved=await admin.from("leadpilot_content_drafts").insert({business_id:biz.id,title,content,channel:"Organic social",status:"draft"}).select("id").single();
