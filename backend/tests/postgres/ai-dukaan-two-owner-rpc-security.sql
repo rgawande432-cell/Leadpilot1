@@ -1,6 +1,6 @@
 -- Adversarial owner-isolation checks using the two real tenants seeded by bootstrap.sql.
 -- Disposable PostgreSQL only. Each call intentionally targets Owner A's business as Owner B.
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
