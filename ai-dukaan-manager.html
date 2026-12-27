@@ -215,7 +215,7 @@ import {parseDukaanVoiceCommand,makeDukaanStockDraft} from "/ai-dukaan/voice-com
 import {recognizeInvoiceImage,scanBarcode} from "/ai-dukaan/invoice-capture.js";
 import {buildShopTwinSnapshot,renderShopTwinSnapshot} from "/ai-dukaan/shop-twin.js";
 import {prepareCatalogueImport,buildShopOnboardingLocation,buildLocationTransferDraft} from "/ai-dukaan/onboarding-catalogue.js";
-import {filterRecoveryQueue,buildRecoveryQueueCsv} from "/ai-dukaan/collection-recovery.js";
+import {filterRecoveryQueue,sortRecoveryQueue,buildRecoveryQueueCsv} from "/ai-dukaan/collection-recovery.js";
 const SUPABASE_URL="https://hbuttmjdlzqwxlqdkgca.supabase.co";
 const SUPABASE_KEY="sb_publishable_rHbGO86cBuo3tlGmtKl9DA_fRDlJl-N";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -1105,20 +1105,15 @@ function renderCustomerPromiseRecoverySummary(){
  }
 }
 function getFilteredCustomerPromiseRecoveryRows(){
- return filterRecoveryQueue(customerPromiseRecoveryRows,{
+ const rows=filterRecoveryQueue(customerPromiseRecoveryRows,{
   recoveryBand:$("recoveryBandFilter")?.value||"",
   fromDate:$("recoveryFromDate")?.value||"",
   toDate:$("recoveryToDate")?.value||"",
   minDays:$("recoveryMinDays")?.value??"",
   minExposure:$("recoveryMinExposure")?.value??"",
   search:$("recoverySearch")?.value||""
- }).sort((a,b)=>{
-  const sort=$("recoverySort")?.value||"source";
-  if(sort==="exposure_desc")return (Number(b.recoverable_promise_amount)||0)-(Number(a.recoverable_promise_amount)||0);
-  if(sort==="days_desc")return (Number(b.days_past_promise)||0)-(Number(a.days_past_promise)||0);
-  if(sort==="promise_date_asc")return String(a.promised_date||"").localeCompare(String(b.promised_date||""));
-  return 0;
  });
+ return sortRecoveryQueue(rows,$("recoverySort")?.value||"source");
 }
 function renderCustomerPromiseRecoveryQueue(){
  const root=$("promiseRecoveryResults"),statusRoot=$("promiseRecoveryStatus");
