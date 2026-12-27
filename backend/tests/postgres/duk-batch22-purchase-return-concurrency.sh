@@ -34,4 +34,27 @@ event_count="$(psql -X -Atq -c "select count(*) from public.duk_purchase_return_
 qty="$(psql -X -Atq -c "select quantity from public.duk_stock_balances where business_id='$shop' and product_id='$product_id' and location_id='$location_id'")"
 net_once="$(psql -X -Atq -c "select coalesce((select quantity from public.duk_stock_balances where business_id='$shop' and product_id='$product_id' and location_id='$location_id'),0) = $before_qty::numeric + 1")"
 [[ "$return_count" == "1" && "$event_count" == "1" && "$net_once" == "t" ]] || { echo "Concurrent purchase return mismatch returns=$return_count events=$event_count net_once=$net_once before=$before_qty" >&2; cat "$tmp_dir"/*.log >&2; exit 1; }
+# Different idempotency keys must not collectively return more than the purchase quantity.
+purchase2="$(psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
+set role authenticated;
+select set_config('request.jwt.claim.sub','$owner',false);
+select public.duk_post_inventory_document('$shop','purchase','$location_id','B22-CONCURRENT-PURCHASE-2',jsonb_build_array(jsonb_build_object('product_id','$product_id','quantity',1,'unit_cost',100)),'$supplier_id',null,null,'B22-PURCHASE-2',current_date,'distinct-key return guard',true);
+SQL
+)"
+purchase2_id="$(psql -X -Atq -c "select id from public.duk_purchases where business_id='$shop' and idempotency_key='B22-CONCURRENT-PURCHASE-2'")"
+[[ -n "$purchase2_id" ]] || { echo "Could not create second purchase fixture: $purchase2" >&2; exit 1; }
+for key in B22-DISTINCT-RETURN-A B22-DISTINCT-RETURN-B; do
+ (psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
+set role authenticated;
+select set_config('request.jwt.claim.sub','$owner',false);
+select public.duk_post_inventory_document('$shop','purchase_return','$location_id','$key',jsonb_build_array(jsonb_build_object('product_id','$product_id','quantity',1,'unit_cost',100)),null,'$purchase2_id','Concurrent distinct-key supplier return',null,current_date,'different idempotency keys',true);
+SQL
+ ) >"$tmp_dir/$key.log" 2>&1 &
+done
+wait_ok=0
+for key in B22-DISTINCT-RETURN-A B22-DISTINCT-RETURN-B; do
+ if grep -q 'ERROR:' "$tmp_dir/$key.log"; then :; else wait_ok=$((wait_ok+1)); fi
+done
+distinct_count="$(psql -X -Atq -c "select count(*) from public.duk_purchase_returns where business_id='$shop' and purchase_id='$purchase2_id'")"
+[[ "$wait_ok" == "1" && "$distinct_count" == "1" ]] || { echo "Distinct-key cumulative purchase return guard failed: successes=$wait_ok rows=$distinct_count" >&2; cat "$tmp_dir"/*.log >&2; exit 1; }
 echo "PASS: two concurrent retries of one purchase-return idempotency key created one return and one immutable audit event (stock quantity $qty)."
