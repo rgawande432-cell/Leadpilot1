@@ -218,7 +218,7 @@ begin
   ) then
     raise exception 'Unsupported stock transaction type' using errcode = '22023';
   end if;
-  if jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) not between 1 and 100 then
+  if p_lines is null or jsonb_typeof(p_lines) is distinct from 'array' or jsonb_array_length(p_lines) not between 1 and 100 then
     raise exception 'Stock transaction must contain 1 to 100 lines' using errcode = '22023';
   end if;
   if not exists (
