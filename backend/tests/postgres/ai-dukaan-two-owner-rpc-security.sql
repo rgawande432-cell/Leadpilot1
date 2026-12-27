@@ -215,6 +215,43 @@ $owner$;
 
 reset role;
 
+-- The internal stock-ledger primitive is service-role-only. It must still reject
+-- SQL NULL and non-array payloads rather than accepting an empty transaction.
+set role service_role;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+do $stock_lines_guard$
+begin
+  begin
+    perform public.duk_post_stock_transaction(
+      '22222222-2222-4222-8222-222222222222',
+      null,
+      'a-null-stock-lines-001',
+      'purchase',
+      null
+    );
+    raise exception 'NULL stock transaction lines were accepted';
+  exception when sqlstate '22023' then null;
+  end;
+  begin
+    perform public.duk_post_stock_transaction(
+      '22222222-2222-4222-8222-222222222222',
+      null,
+      'a-object-stock-lines-001',
+      'purchase',
+      '{}'::jsonb
+    );
+    raise exception 'Non-array stock transaction lines were accepted';
+  exception when sqlstate '22023' then null;
+  end;
+  if exists(select 1 from public.duk_stock_transactions
+      where business_id='22222222-2222-4222-8222-222222222222'
+        and idempotency_key in ('a-null-stock-lines-001','a-object-stock-lines-001')) then
+    raise exception 'Invalid stock transaction payload created a ledger header';
+  end if;
+end;
+$stock_lines_guard$;
+reset role;
+
 
 -- Catalog-wide guard: every exposed AI Dukaan SECURITY DEFINER function must
 -- pin search_path and must never be executable by anon/PUBLIC.
