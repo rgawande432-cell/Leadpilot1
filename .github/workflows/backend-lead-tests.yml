@@ -10,6 +10,8 @@ on:
       - "backend/package.json"
       - "ai-dukaan/**"
       - "ai-dukaan-manager.html"
+      - "vercel.json"
+      - "dist/_headers"
       - "supabase/functions/**"
       - "supabase/migrations/**"
       - ".github/workflows/backend-lead-tests.yml"
