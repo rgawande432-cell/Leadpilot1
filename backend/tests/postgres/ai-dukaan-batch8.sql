@@ -11,6 +11,32 @@ select id as location_id from public.duk_inventory_locations
 select id as supplier_id from public.duk_suppliers
  where business_id='22222222-2222-4222-8222-222222222222' and name='CI supplier' \gset
 
+-- SQL NULL line arrays must be rejected; no empty PO header may be persisted.
+do $
+declare
+ v_supplier uuid;
+ v_location uuid;
+begin
+ select id into v_supplier from public.duk_suppliers
+  where business_id='22222222-2222-4222-8222-222222222222' and name='CI supplier';
+ select id into v_location from public.duk_inventory_locations
+  where business_id='22222222-2222-4222-8222-222222222222' and name='CI shop';
+ begin
+  perform public.duk_create_purchase_order(
+   '22222222-2222-4222-8222-222222222222',v_supplier,v_location,
+   'ci-b8-po-null-lines',null::jsonb,current_date+7,'NULL line guard regression',true
+  );
+  raise exception 'SQL NULL purchase-order lines unexpectedly succeeded';
+ exception when invalid_parameter_value then
+  null;
+ end;
+ if exists(select 1 from public.duk_purchase_orders
+  where business_id='22222222-2222-4222-8222-222222222222'
+   and idempotency_key='ci-b8-po-null-lines') then
+  raise exception 'SQL NULL purchase-order lines persisted an empty PO';
+ end if;
+end $;
+
 -- Recommendations must be tenant-scoped, grounded in stock and posted demand, and advisory only.
 select count(*)>0 as recommendation_visible
 from public.duk_reorder_recommendations
