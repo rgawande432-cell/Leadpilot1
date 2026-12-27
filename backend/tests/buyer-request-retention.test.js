@@ -34,7 +34,7 @@ test("pending matcher retries only consented requests and opted-in public busine
   assert.ok(normalized.includes("r.matched_business_count < 5"));
   assert.ok(normalized.includes("where b.public_listing_enabled = true and b.buyer_requests_enabled = true"));
   assert.ok(normalized.includes("m.request_id = v_request.id and m.business_id = b.id"));
-  assert.ok(matcher.includes("exit when v_added >= 5"));
+  assert.ok(normalized.includes("exit when v_added >= 5"));
 });
 
 test("pending matcher is scheduled and service-role-only", () => {
