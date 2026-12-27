@@ -9,6 +9,17 @@ const safeCountMap = (value) => {
   }
   return output;
 };
+const safeHostCountMap = (value) => {
+  const output = {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) return output;
+  for (const [rawKey, count] of Object.entries(value).slice(0, 30)) {
+    const key = String(rawKey || "").toLowerCase().replace(/^www\./, "");
+    if (key.length <= 253 && /^[a-z0-9.-]+$/.test(key) && key.includes(".") && !key.startsWith(".") && !key.endsWith(".") && !key.includes("..")) {
+      output[key] = safeCount(count);
+    }
+  }
+  return output;
+};
 const validTime = (value) => {
   const parsed = Date.parse(value || "");
   return Number.isFinite(parsed) ? parsed : null;
@@ -74,6 +85,8 @@ export function buildDiscoveryRunObservability(input = {}) {
     rejected_unsafe_domains: safeCount(search.rejectedUnsafeDomainCount),
     missing_titles: safeCount(search.missingTitleCount),
     irrelevant_results: safeCount(search.rejectedIrrelevantCount),
+    irrelevant_by_domain: safeHostCountMap(search.rejectedIrrelevantByDomain),
+    irrelevant_by_engine: safeCountMap(search.rejectedIrrelevantByEngine),
     allowed_post_urls: safeCount(search.allowedPostUrlCount),
     duplicate_public_posts: safeCount(input.duplicatePublicPosts),
     rejected_public_post_urls: safeCount(input.rejectedPublicPostUrls),
