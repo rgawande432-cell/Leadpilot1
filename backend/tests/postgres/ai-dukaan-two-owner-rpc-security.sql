@@ -61,6 +61,58 @@ begin
     raise exception 'Owner B recorded collection follow-up for Owner A business';
   exception when sqlstate '42501' then null;
   end;
+
+  -- Sale document RPC is the authorized path that can reach the FEFO sale-item trigger.
+  -- A foreign owner must be rejected before any sale row or FEFO allocation is created.
+  begin
+    perform public.duk_post_inventory_document(
+      '22222222-2222-4222-8222-222222222222',
+      'sale',
+      '00000000-0000-4000-8000-000000000007',
+      'b-owner-fefo-sale-001',
+      jsonb_build_array(jsonb_build_object(
+        'product_id','00000000-0000-4000-8000-000000000008',
+        'quantity',1,'unit_price',1
+      )),
+      null,null,null,null,current_date,'foreign FEFO sale attempt',true
+    );
+    raise exception 'Owner B posted a sale that could invoke Owner A FEFO trigger';
+  exception when sqlstate '42501' then null;
+  end;
+
+  -- Defense in depth: authenticated clients cannot directly insert sale items,
+  -- invoke the trigger function, or forge FEFO allocation audit rows.
+  if has_table_privilege('authenticated','public.duk_sale_items','INSERT') then
+    raise exception 'authenticated unexpectedly has direct sale-item INSERT privilege';
+  end if;
+  if has_function_privilege('authenticated','public.duk_consume_expiry_lots_fefo()','EXECUTE') then
+    raise exception 'authenticated unexpectedly has FEFO trigger-function EXECUTE privilege';
+  end if;
+  if has_table_privilege('authenticated','public.duk_expiry_lot_allocations','INSERT') then
+    raise exception 'authenticated unexpectedly has FEFO allocation INSERT privilege';
+  end if;
+
+  -- Reporting views must not reveal Owner A collection data to Owner B.
+  if (select count(*) from public.duk_customer_account_activity
+      where business_id='22222222-2222-4222-8222-222222222222') <> 0 then
+    raise exception 'Foreign owner can read customer account activity';
+  end if;
+  if (select count(*) from public.duk_customer_receivables_aging
+      where business_id='22222222-2222-4222-8222-222222222222') <> 0 then
+    raise exception 'Foreign owner can read receivables aging';
+  end if;
+  if (select count(*) from public.duk_customer_collection_worklist
+      where business_id='22222222-2222-4222-8222-222222222222') <> 0 then
+    raise exception 'Foreign owner can read collection worklist';
+  end if;
+  if (select count(*) from public.duk_customer_collection_promise_portfolio
+      where business_id='22222222-2222-4222-8222-222222222222') <> 0 then
+    raise exception 'Foreign owner can read collection promise portfolio';
+  end if;
+  if (select count(*) from public.duk_customer_collection_promise_recovery_summary
+      where business_id='22222222-2222-4222-8222-222222222222') <> 0 then
+    raise exception 'Foreign owner can read collection recovery summary';
+  end if;
 end;
 $test$;
 
