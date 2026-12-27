@@ -12,7 +12,7 @@ select id as supplier_id from public.duk_suppliers
  where business_id='22222222-2222-4222-8222-222222222222' and name='CI supplier' \gset
 
 -- SQL NULL line arrays must be rejected; no empty PO header may be persisted.
-do $
+do $null_po_guard$
 declare
  v_supplier uuid;
  v_location uuid;
@@ -35,7 +35,7 @@ begin
    and idempotency_key='ci-b8-po-null-lines') then
   raise exception 'SQL NULL purchase-order lines persisted an empty PO';
  end if;
-end $;
+end $null_po_guard$;
 
 -- Recommendations must be tenant-scoped, grounded in stock and posted demand, and advisory only.
 select count(*)>0 as recommendation_visible
