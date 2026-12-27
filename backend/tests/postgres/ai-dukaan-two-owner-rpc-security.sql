@@ -7,6 +7,10 @@ select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333'
 
 do $test$
 begin
+  if has_function_privilege('authenticated','public.duk_post_stock_transaction(uuid,uuid,text,text,jsonb)','EXECUTE') then
+    raise exception 'authenticated unexpectedly retains direct stock-posting EXECUTE privilege';
+  end if;
+
   -- Core stock posting must reject a foreign business before validating location or products.
   begin
     perform public.duk_post_stock_transaction(
@@ -115,5 +119,22 @@ begin
   end if;
 end;
 $test$;
+
+-- The rightful owner is also denied the raw ledger primitive.
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+do $owner$
+begin
+  begin
+    perform public.duk_post_stock_transaction('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000001','a-owner-direct-purchase','purchase','[]'::jsonb);
+    raise exception 'Owner A called raw purchase posting directly';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.duk_post_stock_transaction('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000001','a-owner-direct-sale','sale','[]'::jsonb);
+    raise exception 'Owner A called raw sale posting directly';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$owner$;
 
 reset role;
