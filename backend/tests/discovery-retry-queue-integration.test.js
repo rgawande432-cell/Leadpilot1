@@ -18,3 +18,20 @@ test("both terminal and retry queue patches preserve non-null scheduled_at and n
   assert.match(patch, /createsCrmLead: false/);
   assert.match(patch, /sendsOutreach: false/);
 });
+
+
+test("research persistence failures fail the run and route the job through retry handling", () => {
+  assert.match(worker, /let persistenceFailed=false/);
+  assert.match(worker, /persistenceFailed=true/);
+  assert.match(worker, /const runFailed=providerFailed\\|\\|persistenceFailed/);
+  assert.match(worker, /const runStatus=runFailed\\?"failed":"completed"/);
+  assert.match(worker, /error_summary:runFailed\\?failureNote:null/);
+  assert.match(worker, /const retryQueuePatch=runFailed\\?buildDiscoveryRetryQueuePatch/);
+});
+
+test("provider and worker exception messages are sanitized before run/source-health persistence", () => {
+  assert.match(worker, /const providerErrorClass=buildDiscoveryRunObservability/);
+  assert.match(worker, /Provider error class/);
+  assert.match(worker, /error_summary:safeFailureSummary/);
+  assert.doesNotMatch(worker, /providerErrors\\.slice\\(0,5\\)\\.join/);
+});
