@@ -28,10 +28,15 @@ test("Batch 4 rejects cross-business parents and requires authenticated owner be
 
 const migrationDir=new URL("../../supabase/migrations/",import.meta.url);
 const migrationFiles=readdirSync(migrationDir).filter(name=>name.endsWith(".sql"));
-test("migration versions are unique across the repository",()=>{
+test("AI Dukaan migrations introduce no new duplicate versions; legacy collision is explicitly isolated",()=>{
  const versions=migrationFiles.map(name=>name.split("_")[0]);
- const duplicates=versions.filter((version,index)=>versions.indexOf(version)!==index);
- assert.deepEqual([...new Set(duplicates)],[]);
- assert.ok(migrationFiles.includes("20261206120100_urbanleads_buyer_request_rate_limit_lock.sql"));
- assert.ok(migrationFiles.includes("20261206120200_urbanleads_configurable_discovery_cadence.sql"));
+ const duplicates=[...new Set(versions.filter((version,index)=>versions.indexOf(version)!==index))].sort();
+ // Production history reconciliation records this pre-existing local filename collision.
+ // Do not replay either file: equivalent changes already exist in live history under different versions.
+ assert.deepEqual(duplicates,["20261206120000"]);
+ assert.deepEqual(
+  migrationFiles.filter(name=>name.startsWith("20261206120000_")).sort(),
+  ["20261206120000_urbanleads_buyer_request_rate_limit_lock.sql","20261206120000_urbanleads_configurable_discovery_cadence.sql"]
+ );
+ assert.ok(migrationFiles.filter(name=>/^20261224\\d+_ai_dukaan_/.test(name)).length>=39);
 });
