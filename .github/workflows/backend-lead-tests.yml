@@ -269,6 +269,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d urbanleads_buyer_privacy_test -v ON_ERROR_STOP=1 -f tests/sql/buyer-request-bound-otp-proof.test.sql
+      - name: Reset isolated buyer request rows between OTP and withdrawal integration suites
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d urbanleads_buyer_privacy_test -v ON_ERROR_STOP=1 -c "TRUNCATE TABLE public.urbanleads_buyer_request_matches, public.urbanleads_buyer_request_attempts, public.urbanleads_buyer_requests CASCADE"
       - name: Verify verified withdrawal, operator approval and revocation
         env:
           PGPASSWORD: postgres
