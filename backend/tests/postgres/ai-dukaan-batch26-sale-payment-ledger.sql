@@ -5,7 +5,7 @@ select id as sale_id from public.duk_sales
  where business_id='22222222-2222-4222-8222-222222222222' and idempotency_key='B25-SALE-0001' \gset
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
-do $
+do $null_payment$
 begin
  begin
   perform public.duk_record_sale_payment(
@@ -16,7 +16,7 @@ begin
   raise exception 'NULL payment method unexpectedly succeeded';
  exception when sqlstate '22023' then null;
  end;
-end $;
+end $null_payment$;
 select public.duk_record_sale_payment(
  '22222222-2222-4222-8222-222222222222', :'sale_id',50,'upi','B26-PAYMENT-0001','UPI-CI-26',true
 ) as first_payment \gset
