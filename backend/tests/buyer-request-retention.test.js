@@ -28,18 +28,20 @@ test("request insert precedes no-match branch and preserves the same request ID"
 });
 
 test("pending matcher retries only consented requests and opted-in public businesses", () => {
-  assert.ok(matcher.includes("where r.consent_at is not null"));
-  assert.ok(matcher.includes("r.consent_text is not null"));
-  assert.ok(matcher.includes("r.matched_business_count < 5"));
-  assert.ok(matcher.includes("b.public_listing_enabled = true and b.buyer_requests_enabled = true"));
-  assert.ok(matcher.includes("m.request_id = v_request.id and m.business_id = b.id"));
+  const normalized = matcher.toLowerCase();
+  assert.ok(normalized.includes("where r.consent_at is not null"));
+  assert.ok(normalized.includes("r.consent_text is not null"));
+  assert.ok(normalized.includes("r.matched_business_count < 5"));
+  assert.ok(normalized.includes("where b.public_listing_enabled = true and b.buyer_requests_enabled = true"));
+  assert.ok(normalized.includes("m.request_id = v_request.id and m.business_id = b.id"));
   assert.ok(matcher.includes("exit when v_added >= 5"));
 });
 
 test("pending matcher is scheduled and service-role-only", () => {
-  assert.ok(matcher.includes("revoke execute on function public.match_pending_urbanleads_buyer_requests(integer) from public, anon, authenticated"));
-  assert.ok(matcher.includes("grant execute on function public.match_pending_urbanleads_buyer_requests(integer) to service_role"));
-  assert.ok(matcher.includes("urbanleads-match-pending-buyer-requests"));
+  const normalized = matcher.toLowerCase();
+  assert.ok(normalized.includes("revoke execute on function public.match_pending_urbanleads_buyer_requests(integer) from public, anon, authenticated"));
+  assert.ok(normalized.includes("grant execute on function public.match_pending_urbanleads_buyer_requests(integer) to service_role"));
+  assert.ok(matcher.toLowerCase().includes("urbanleads-match-pending-buyer-requests"));
 });
 
 test("existing direct buyer intake validates consent before submission RPC", () => {
