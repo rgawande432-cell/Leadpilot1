@@ -36,8 +36,9 @@ select set_config('request.jwt.claim.sub','$owner',false);
 select public.duk_post_inventory_document('$shop','sale','$location_id','B19-CONCURRENT-SALE-2',jsonb_build_array(jsonb_build_object('product_id','$product_id','quantity',1,'unit_price',100)),null,null,null,'B19-SALE-2',current_date,'distinct-key return guard',true);
 SQL
 )"
-sale2_id="$(sed -n 's/.*"document_id": "\\([^"]*\\)".*/\\1/p' <<<"$sale2" | tail -n1)"
+sale2_id="$(psql -X -Atq -c "select id from public.duk_sales where business_id='$shop' and idempotency_key='B19-CONCURRENT-SALE-2'")"
 [[ -n "$sale2_id" ]] || { echo "Could not create second sale fixture: $sale2" >&2; exit 1; }
+pids=()
 for key in B19-DISTINCT-RETURN-A B19-DISTINCT-RETURN-B; do
  (psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
 set role authenticated;
@@ -45,7 +46,9 @@ select set_config('request.jwt.claim.sub','$owner',false);
 select public.duk_post_inventory_document('$shop','sale_return','$location_id','$key',jsonb_build_array(jsonb_build_object('product_id','$product_id','quantity',1,'unit_price',100)),null,'$sale2_id','Concurrent distinct-key return',null,current_date,'different idempotency keys',true);
 SQL
  ) >"$tmp_dir/$key.log" 2>&1 &
+ pids+=("$!")
 done
+for pid in "${pids[@]}"; do wait "$pid" || true; done
 wait_ok=0
 for key in B19-DISTINCT-RETURN-A B19-DISTINCT-RETURN-B; do
  if grep -q 'ERROR:' "$tmp_dir/$key.log"; then :; else wait_ok=$((wait_ok+1)); fi
