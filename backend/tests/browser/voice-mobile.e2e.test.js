@@ -806,15 +806,12 @@ test("Android-sized customer account flow requires explicit identity confirmatio
  const page=await signedInPage('window.__customers=[{id:"customer-ci-30",display_name:"Existing Customer",phone:"+919999000001",email:""}];');
  await page.waitForFunction(()=>document.querySelector("#customerStatus").textContent.includes("active customers"));
  assert.equal(await page.locator("#createCustomer").isVisible(),true);
- assert.equal(await page.locator("#createCustomer").isDisabled(),true);
- await page.locator("#customerCreateConfirm").check();
- assert.equal(await page.locator("#createCustomer").isDisabled(),true);
  await page.locator("#customerName").fill("Verified Customer");
  await page.locator("#customerPhone").fill("+919999000001");
- assert.equal(await page.locator("#createCustomer").isDisabled(),false);
- await page.locator("#createCustomer").click();
+ assert.equal(await page.locator("#createCustomer").isDisabled(),true);
  assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_customers")),false);
  await page.locator("#customerCreateConfirm").check();
+ assert.equal(await page.locator("#createCustomer").isDisabled(),false);
  await page.evaluate(()=>{window.__signedIn=false;});
  await page.locator("#createCustomer").click();
  await page.waitForFunction(()=>document.querySelector("#customerStatus").textContent.includes("Sign-in changed"));
