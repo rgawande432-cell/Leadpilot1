@@ -117,6 +117,7 @@ DECLARE
   v_contact_hash text := p_payload->>'contact_hash';
   v_recent_requests integer := 0;
 BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext(v_contact_hash));
   IF EXISTS (
     SELECT 1 FROM public.urbanleads_buyer_requests
     WHERE dedupe_key=v_dedupe_key AND consent_revoked_at IS NOT NULL
