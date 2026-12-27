@@ -8,7 +8,7 @@ const patch = readFileSync(new URL("../../supabase/functions/leadpilot-discovery
 test("worker routes successful and failed jobs through the queue timestamp invariant helper", () => {
   assert.match(worker, /buildCompletedDiscoveryQueuePatch/);
   assert.match(worker, /buildDiscoveryRetryQueuePatch/);
-  assert.match(worker, /providerFailed\?buildDiscoveryRetryQueuePatch\(retryDecision,now\):buildCompletedDiscoveryQueuePatch\(now\)/);
+  assert.match(worker, /runFailed\?buildDiscoveryRetryQueuePatch\(retryDecision,now\):buildCompletedDiscoveryQueuePatch\(now\)/);
   assert.match(worker, /verifyDiscoveryJobQueueWrite/);
 });
 
