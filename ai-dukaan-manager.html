@@ -102,7 +102,8 @@
   <hr><h3>Customer accounts</h3>
   <p class="small">Create an explicit customer record and link it to a sale only after owner review. Existing sales stay unassigned until you choose a customer. No automatic name or phone matching.</p>
   <div class="grid"><div class="field"><label for="customerName">Customer name</label><input id="customerName" maxlength="160" placeholder="Customer / business name"></div><div class="field"><label for="customerPhone">Phone (optional)</label><input id="customerPhone" maxlength="40" placeholder="+91…"></div><div class="field"><label for="customerEmail">Email (optional)</label><input id="customerEmail" type="email" maxlength="254" placeholder="name@example.com"></div></div>
-  <button class="btn alt" id="createCustomer" type="button">Create customer</button><p id="customerStatus" class="status" role="status" aria-live="polite">Customer records load after sign-in.</p>
+  <label class="confirm"><input type="checkbox" id="customerCreateConfirm"><span>I am the shop owner and approve creating this customer record for this business.</span></label>
+  <button class="btn alt" id="createCustomer" type="button" disabled>Create customer</button><p id="customerStatus" class="status" role="status" aria-live="polite">Customer records load after sign-in.</p>
   <div class="grid"><div class="field"><label for="customerSale">Posted sale</label><select id="customerSale"><option value="">Choose sale</option></select></div><div class="field"><label for="saleCustomer">Customer</label><select id="saleCustomer"><option value="">Choose customer</option></select></div></div>
   <label class="confirm"><input type="checkbox" id="customerAssignConfirm"><span>I verified this sale and customer identity. Link this sale to the selected customer.</span></label>
   <button class="btn" id="assignSaleCustomer" type="button" disabled>Confirm customer link</button>
@@ -1240,18 +1241,22 @@ async function loadCustomerAccounts(){
  renderCustomerActivity();
  statusRoot.textContent=customers.length+" active customers · "+sales.length+" posted sales available for explicit linking · "+customerActivityRows.length+" activity events.";
 }
+$("customerCreateConfirm").onchange=()=>{$("createCustomer").disabled=!$("customerCreateConfirm").checked;};
 $("createCustomer").onclick=async()=>{
- if(!business||!user)return;
+ if(!$("customerCreateConfirm").checked||!business||!user)return;
  const name=$("customerName").value.trim();
  if(!name){status("customerStatus","Enter a customer name.");return;}
  $("createCustomer").disabled=true;
  try{
+  const {data:{user:current},error:authError}=await db.auth.getUser();
+  if(authError||!current||current.id!==user.id)throw new Error("Sign-in changed. Sign in again before creating a customer.");
   const result=await db.from("duk_customers").insert({business_id:business.id,display_name:name,phone:$("customerPhone").value.trim(),email:$("customerEmail").value.trim(),created_by:user.id}).select("id").single();
   if(result.error)throw result.error;
   $("customerName").value="";$("customerPhone").value="";$("customerEmail").value="";
+  $("customerCreateConfirm").checked=false;
   await loadCustomerAccounts();status("customerStatus","Customer created. Link a sale only after verifying identity.");
  }catch(error){status("customerStatus","Customer was not created: "+(error?.message||"Request failed."));}
- finally{$("createCustomer").disabled=false;}
+ finally{$("createCustomer").disabled=!$("customerCreateConfirm").checked;}
 };
 $("customerSale").onchange=()=>{$("assignSaleCustomer").disabled=!$("customerSale").value||!$("saleCustomer").value||!$("customerAssignConfirm").checked;};
 $("saleCustomer").onchange=()=>{$("assignSaleCustomer").disabled=!$("customerSale").value||!$("saleCustomer").value||!$("customerAssignConfirm").checked;};
