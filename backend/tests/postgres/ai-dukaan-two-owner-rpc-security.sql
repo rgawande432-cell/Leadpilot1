@@ -5,6 +5,61 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
 
+-- Direct table-write paths used by the browser must remain tenant-scoped by RLS.
+-- Owner B must not create products, locations, customer records, or alert settings
+-- for Owner A even when authenticated has INSERT/UPDATE table grants.
+do $direct_write_isolation$
+begin
+  begin
+    insert into public.duk_products(business_id,name,sku)
+    values('22222222-2222-4222-8222-222222222222','Foreign product','B-FOREIGN-PRODUCT');
+    raise exception 'Owner B inserted a product into Owner A business';
+  exception when sqlstate '42501' then null;
+  end;
+
+  begin
+    insert into public.duk_inventory_locations(business_id,name)
+    values('22222222-2222-4222-8222-222222222222','Foreign warehouse');
+    raise exception 'Owner B inserted a location into Owner A business';
+  exception when sqlstate '42501' then null;
+  end;
+
+  begin
+    insert into public.duk_customers(business_id,display_name,created_by)
+    values('22222222-2222-4222-8222-222222222222','Foreign customer',
+      '33333333-3333-4333-8333-333333333333');
+    raise exception 'Owner B inserted a customer into Owner A business';
+  exception when sqlstate '42501' then null;
+  end;
+
+  begin
+    insert into public.duk_alert_settings(business_id,low_stock_multiplier)
+    values('22222222-2222-4222-8222-222222222222',2)
+    on conflict (business_id) do update
+      set low_stock_multiplier=excluded.low_stock_multiplier;
+    raise exception 'Owner B upserted alert settings for Owner A business';
+  exception when sqlstate '42501' then null;
+  end;
+
+  if exists(select 1 from public.duk_products
+      where business_id='22222222-2222-4222-8222-222222222222'
+        and sku='B-FOREIGN-PRODUCT') then
+    raise exception 'Foreign product write persisted despite RLS rejection';
+  end if;
+  if exists(select 1 from public.duk_inventory_locations
+      where business_id='22222222-2222-4222-8222-222222222222'
+        and name='Foreign warehouse') then
+    raise exception 'Foreign location write persisted despite RLS rejection';
+  end if;
+  if exists(select 1 from public.duk_customers
+      where business_id='22222222-2222-4222-8222-222222222222'
+        and display_name='Foreign customer') then
+    raise exception 'Foreign customer write persisted despite RLS rejection';
+  end if;
+end;
+$direct_write_isolation$;
+
+
 do $test$
 begin
   if has_function_privilege('authenticated','public.duk_post_stock_transaction(uuid,uuid,text,text,jsonb)','EXECUTE') then
