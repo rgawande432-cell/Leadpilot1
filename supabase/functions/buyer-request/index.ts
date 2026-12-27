@@ -4,6 +4,7 @@ import { scoreBuyerRequest } from "./scoring.ts";
 import { createBuyerRequestDedupeKey } from "./identity.ts";
 import { hasExplicitBuyerRequestConsent } from "./consent.ts";
 import { hasMeaningfulBuyerCategory } from "./validation.ts";
+import { validateConstructionPurchase } from "./construction.ts";
 
 const allowedOrigins = new Set(["https://urbanbuying.com", "https://www.urbanbuying.com"]);
 const isAllowedOrigin = (origin: string | null) => {
@@ -46,6 +47,9 @@ Deno.serve(async (req: Request) => {
     }
 
     const category = clean(payload.category, 120);
+    const vertical = clean(payload.vertical, 40).toLowerCase();
+    const quantity = clean(payload.quantity, 40);
+    const unit = clean(payload.unit, 40);
     const location = clean(payload.customer_location || payload.location, 160);
     const requirement = clean(payload.requirement || payload.message, 2000);
     const name = clean(payload.customer_name || payload.name, 100);
@@ -54,6 +58,10 @@ Deno.serve(async (req: Request) => {
     const budget = clean(payload.budget, 120);
     const timeline = clean(payload.timeline, 120);
     if (!hasExplicitBuyerRequestConsent(payload.consent)) return respond(req, 400, { success: false, error: "Please agree to share your request with relevant opted-in businesses." });
+    if (vertical === "construction") {
+      const constructionCheck = validateConstructionPurchase(category, quantity, unit);
+      if (!constructionCheck.valid) return respond(req, 400, { success: false, error: constructionCheck.reason });
+    }
     if (!hasMeaningfulBuyerCategory(category) || location.length < 2 || requirement.length < 15 || name.length < 2 || (!phone && !email)) {
       return respond(req, 400, { success: false, error: "Please provide category, location, requirement, name and phone or email." });
     }
