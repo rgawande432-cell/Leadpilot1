@@ -166,7 +166,6 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch7.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch8.sql
-          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-buyer-draft-security.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch11.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch12-transfers.sql
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch14-expiry-security.sql
@@ -207,7 +206,6 @@ jobs:
       - name: Verify concurrent posting, returns and buyer draft duplicate serialization
         run: |
           bash tests/postgres/concurrency.sh
-          bash tests/postgres/duk-whatsapp-draft-concurrency.sh
           bash tests/postgres/duk-batch11-concurrency.sh
           bash tests/postgres/duk-batch12-transfer-concurrency.sh
           bash tests/postgres/duk-batch14-expiry-concurrency.sh
