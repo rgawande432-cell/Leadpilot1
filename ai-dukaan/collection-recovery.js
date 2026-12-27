@@ -45,3 +45,22 @@ export function buildRecoveryQueueCsv(rows){
  ]);
  return [header,...records].map(row=>row.map(csvCell).join(",")).join("\r\n");
 }
+
+export function sortRecoveryQueue(rows,sort="source"){
+ if(!Array.isArray(rows))return [];
+ if(!["source","exposure_desc","days_desc","promise_date_asc"].includes(sort))sort="source";
+ const numeric=value=>{const n=Number(value);return Number.isFinite(n)?n:0;};
+ const text=value=>String(value??"").trim().toLocaleLowerCase();
+ return rows.map((item,index)=>({item,index})).sort((a,b)=>{
+  let primary=0;
+  if(sort==="exposure_desc")primary=numeric(b.item.recoverable_promise_amount)-numeric(a.item.recoverable_promise_amount);
+  else if(sort==="days_desc")primary=numeric(b.item.days_past_promise)-numeric(a.item.days_past_promise);
+  else if(sort==="promise_date_asc")primary=String(a.item.promised_date??"").localeCompare(String(b.item.promised_date??""));
+  if(primary)return primary;
+  if(sort==="source")return a.index-b.index;
+  return text(a.item.display_name).localeCompare(text(b.item.display_name))
+   ||text(a.item.invoice_number).localeCompare(text(b.item.invoice_number))
+   ||text(a.item.sale_id).localeCompare(text(b.item.sale_id))
+   ||a.index-b.index;
+ }).map(entry=>entry.item);
+}
