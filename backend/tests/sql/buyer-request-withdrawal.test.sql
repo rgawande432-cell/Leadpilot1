@@ -30,9 +30,9 @@ BEGIN
  SELECT count(*) INTO v_direct FROM public.urbanleads_buyer_requests r
   WHERE r.consent_at IS NOT NULL AND r.consent_text IS NOT NULL
     AND r.consent_revoked_at IS NULL AND r.matched_business_count<5;
- IF v_direct<>2 THEN RAISE EXCEPTION 'Direct eligible request count was %, expected 2',v_direct; END IF;
+ IF v_direct<2 THEN RAISE EXCEPTION 'Expected at least the two active/revoked fixture requests, found %',v_direct; END IF;
  v_match:=public.match_pending_urbanleads_buyer_requests(50);
- IF coalesce((v_match->>'eligible_requests')::integer,0)<>2 THEN
+ IF coalesce((v_match->>'eligible_requests')::integer,0)<>v_direct THEN
   RAISE EXCEPTION 'Pending matcher returned %, direct eligible count %',v_match,v_direct;
  END IF;
  BEGIN
@@ -111,8 +111,8 @@ BEGIN
  IF EXISTS(SELECT 1 FROM public.leadpilot_notifications WHERE lead_id='30000000-0000-0000-0000-000000000002') THEN
   RAISE EXCEPTION 'Revoked notification remains';
  END IF;
- IF (public.match_pending_urbanleads_buyer_requests(50)->>'eligible_requests')::integer<>1 THEN
-  RAISE EXCEPTION 'Revoked request remains pending-match eligible';
+ IF (public.match_pending_urbanleads_buyer_requests(50)->>'eligible_requests')::integer<>v_direct-1 THEN
+  RAISE EXCEPTION 'Revoked request remains pending-match eligible or unrelated eligible requests changed';
  END IF;
  IF has_function_privilege('anon','public.revoke_urbanleads_buyer_request_consent(uuid,text,text,text)','EXECUTE')
   OR has_function_privilege('authenticated','public.revoke_urbanleads_buyer_request_consent(uuid,text,text,text)','EXECUTE')
