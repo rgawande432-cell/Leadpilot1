@@ -1241,7 +1241,9 @@ async function loadCustomerAccounts(){
  renderCustomerActivity();
  statusRoot.textContent=customers.length+" active customers · "+sales.length+" posted sales available for explicit linking · "+customerActivityRows.length+" activity events.";
 }
-$("customerCreateConfirm").onchange=()=>{$("createCustomer").disabled=!$("customerCreateConfirm").checked;};
+const updateCustomerCreateButton=()=>{$("createCustomer").disabled=!$("customerCreateConfirm").checked||!$("customerName").value.trim();};
+$("customerCreateConfirm").onchange=updateCustomerCreateButton;
+$("customerName").oninput=updateCustomerCreateButton;
 $("createCustomer").onclick=async()=>{
  if(!$("customerCreateConfirm").checked||!business||!user)return;
  const name=$("customerName").value.trim();
