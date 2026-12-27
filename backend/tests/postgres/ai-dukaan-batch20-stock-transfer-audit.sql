@@ -4,17 +4,21 @@ select set_config('ci.b20_business','22222222-2222-4222-8222-222222222222',false
 select set_config('ci.b20_product',gen_random_uuid()::text,false);
 select set_config('ci.b20_source',gen_random_uuid()::text,false);
 select set_config('ci.b20_destination',gen_random_uuid()::text,false);
+select set_config('ci.b20_supplier',gen_random_uuid()::text,false);
 insert into public.duk_products(id,business_id,name,base_unit)
 values(current_setting('ci.b20_product')::uuid,current_setting('ci.b20_business')::uuid,'CI Batch 20 transfer product','bag');
 insert into public.duk_inventory_locations(id,business_id,name)
 values(current_setting('ci.b20_source')::uuid,current_setting('ci.b20_business')::uuid,'CI Batch 20 source'),
       (current_setting('ci.b20_destination')::uuid,current_setting('ci.b20_business')::uuid,'CI Batch 20 destination');
+insert into public.duk_suppliers(id,business_id,name)
+values(current_setting('ci.b20_supplier')::uuid,current_setting('ci.b20_business')::uuid,'CI Batch 20 supplier');
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
-select public.duk_post_stock_transaction(
- current_setting('ci.b20_business')::uuid,current_setting('ci.b20_source')::uuid,
- 'ci-b20-transfer-seed-0001','purchase',
- jsonb_build_array(jsonb_build_object('product_id',current_setting('ci.b20_product'),'quantity_delta',9))
+select public.duk_post_inventory_document(
+ current_setting('ci.b20_business')::uuid,'purchase',current_setting('ci.b20_source')::uuid,
+ 'ci-b20-transfer-seed-0001',
+ jsonb_build_array(jsonb_build_object('product_id',current_setting('ci.b20_product'),'quantity',9,'unit_cost',1)),
+ current_setting('ci.b20_supplier')::uuid,null,null,null,current_date,'',true
 );
 select public.duk_post_stock_transfer(
  current_setting('ci.b20_business')::uuid,current_setting('ci.b20_source')::uuid,
