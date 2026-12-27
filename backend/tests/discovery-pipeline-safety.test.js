@@ -34,12 +34,12 @@ test("direct enquiry intake validates a real contact channel and bounded message
 
 test("universal buyer-request endpoint enforces consent before RPC and timestamps server-side", () => {
   const endpoint = readFileSync(new URL("../../supabase/functions/buyer-request/index.ts", import.meta.url), "utf8");
-  const consentGuard = endpoint.indexOf("if (!hasExplicitBuyerRequestConsent(payload.consent))");
-  const rpcCall = endpoint.indexOf('db.rpc("submit_urbanleads_buyer_request"');
+  const consentGuard = endpoint.indexOf("if (!hasExplicitBuyerRequestConsent(raw.consent))");
+  const rpcCall = endpoint.indexOf('db.rpc("consume_urbanleads_buyer_request_otp_proof"');
   assert.ok(consentGuard >= 0 && rpcCall > consentGuard);
-  assert.match(endpoint, /hasExplicitBuyerRequestConsent\(payload\.consent\)/);
+  assert.match(endpoint, /hasExplicitBuyerRequestConsent\(raw\.consent\)/);
   assert.match(endpoint, /consent_at: new Date\(\)\.toISOString\(\)/);
-  assert.match(endpoint, /payload\.consent/);
+  assert.match(endpoint, /raw\.consent/);
 });
 
 test("buyer-request consent helper accepts only explicit boolean true", () => {
@@ -74,11 +74,57 @@ test("free-first worker keeps paid Tavily disabled while approved Bluesky and Se
 test("raw search duplicate merge preserves valid publication dates from either provider result", () => {
   assert.match(worker, /import \{ resolveSourcePublicationDate \} from "\.\/source-publication-date-policy\.js"/);
   assert.match(worker, /validRawPublicationDate=\(value:any\)=>resolveSourcePublicationDate\(value\)/);
-  assert.match(worker, /const date=validRawPublicationDate\(winner\)\|\|validRawPublicationDate\(other\)/);
-  assert.match(worker, /rawUnique\.set\(u\.href,\{\.\.\.winner,url:u\.href,\.\.\.\(date\?\{date\}:\{\}\)\}\)/);
+  const dedupePolicy = readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/raw-research-dedupe-policy.js", import.meta.url), "utf8");
+  assert.match(dedupePolicy, /resolveSourcePublicationDate\(winner\)\s*\|\|\s*resolveSourcePublicationDate\(other\)/);
+  assert.match(dedupePolicy, /unique\.set\(normalizedUrl/);
 });
 
 test("raw and candidate research persistence normalize provider alternate publication date fields", () => {
   const normalizedDateMappings = worker.match(/published_at:validRawPublicationDate\(item\)\.slice\(0,100\),classification:"research_unqualified"/g) || [];
   assert.equal(normalizedDateMappings.length, 2, "both raw search and candidate research rows must preserve alternate dates");
+});
+
+test("SearXNG non-post results persist as research only and never enter buyer qualification", () => {
+  const adapter = readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/searxng-adapter.js", import.meta.url), "utf8");
+  assert.match(adapter, /import \{ isSafeRawSearchUrl \} from "\.\/raw-search-policy\.js"/);
+  assert.match(adapter, /rawResearchResults\.length >= 400/);
+  assert.match(worker, /const researchOnlyResults=\[\.\.\.all,\.\.\.\(Array\.isArray\(searxngStats\.rawResearchResults\)/);
+  assert.match(worker, /deduplicateRawResearchResults\(researchOnlyResults,100\)/);
+  const dedupePolicy = readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/raw-research-dedupe-policy.js", import.meta.url), "utf8");
+  assert.match(dedupePolicy, /isSafeRawSearchUrl\(url\.href\)/);
+  assert.match(worker, /const candidateDedupe=deduplicatePublicPostCandidates\(all\)/);
+  assert.match(worker, /const candidates=candidateDedupe\.items\.slice\(0,60\)/);
+  assert.match(worker, /classification:"research_unqualified"/);
+});
+
+test("research persistence failures fail the run and enter retry handling", () => {
+  assert.match(worker, /persistenceFailed=true/);
+  assert.match(worker, /const runFailed=providerFailed\|\|persistenceFailed/);
+  assert.match(worker, /const runStatus=runFailed\?"failed":"completed"/);
+  assert.match(worker, /const retryDecision=runFailed\?evaluateDiscoveryRetry/);
+  assert.match(worker, /const retryQueuePatch=runFailed\?buildDiscoveryRetryQueuePatch/);
+});
+
+test("provider funnel telemetry is based only on strict public-post candidates", () => {
+  assert.match(worker, /const providerFunnelCounts:Record<string,any>=\{\}/);
+  assert.match(worker, /providerBucket\.url_deduped_candidates\+\+/);
+  assert.match(worker, /providerBucket\.buyer_authored_posts\+\+/);
+  assert.match(worker, /providerBucket\.explicit_b2c_intent_posts\+\+/);
+  assert.match(worker, /providerBucket\.qualified_candidates\+\+/);
+  const observabilityPolicy = readFileSync(new URL("../../supabase/functions/leadpilot-discovery-worker/discovery-run-observability-policy.js", import.meta.url), "utf8");
+  assert.match(observabilityPolicy, /provider_funnel: safeProviderFunnel\(input\.providerFunnel\)/);
+  assert.match(worker, /const candidates=candidateDedupe\.items\.slice\(0,60\)/);
+});
+
+test("raw research persistence errors cannot be reported as successful runs", () => {
+  assert.match(worker, /error_summary:runFailed\?failureNote:null/);
+  assert.match(worker, /const retryDecision=runFailed\?evaluateDiscoveryRetry/);
+  assert.match(worker, /const retryQueuePatch=runFailed\?buildDiscoveryRetryQueuePatch/);
+});
+
+test("provider error details are not persisted in source-health or run summaries", () => {
+  assert.match(worker, /const providerErrorClass=buildDiscoveryRunObservability\(\{providerError:providerErrors\.join\(" \| "\)\}\)\.provider_error_class/);
+  assert.match(worker, /Provider error class: "\+providerErrorClass/);
+  assert.doesNotMatch(worker, /providerErrors\.slice\(0,5\)\.join\(" \| "\)/);
+  assert.doesNotMatch(worker, /error_summary:runFailed\?failureNote:null[\s\S]{0,200}providerErrors\.join/);
 });
