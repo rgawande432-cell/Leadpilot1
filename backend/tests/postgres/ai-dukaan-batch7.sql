@@ -88,11 +88,11 @@ select public.duk_post_inventory_document(
 ) as fefo_purchase \gset
 select public.duk_register_expiry_lot(
  '22222222-2222-4222-8222-222222222222',:'margin_product_id',:'margin_location_id',
- 'FEFO-EARLY',2,current_date+5,'FEFO early fixture'
+ 'FEFO-EARLY',2,current_date+5,'FEFO early fixture',true
 );
 select public.duk_register_expiry_lot(
  '22222222-2222-4222-8222-222222222222',:'margin_product_id',:'margin_location_id',
- 'FEFO-LATE',2,current_date+20,'FEFO late fixture'
+ 'FEFO-LATE',2,current_date+20,'FEFO late fixture',true
 );
 select public.duk_post_inventory_document(
  '22222222-2222-4222-8222-222222222222','sale',:'margin_location_id',
