@@ -27,3 +27,7 @@ insert into public.businesses(id,owner_user_id) values
 on conflict do nothing;
 grant usage on schema public to authenticated, service_role;
 grant select on public.businesses to authenticated;
+
+-- pgcrypto is installed only in this disposable PostgreSQL fixture.
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
