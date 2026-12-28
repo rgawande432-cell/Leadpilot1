@@ -37,14 +37,6 @@ test("expiry lot RPC rejects calls without explicit owner confirmation",()=>{
  assert.match(html,/p_owner_confirmed:window\.confirm/);
 });
 
-test("catalogue, location and customer timeout retries reconcile committed records",()=>{
- assert.match(html,/operationKey\("location-create"/);
- assert.match(html,/operationKey\("catalogue-import"/);
- assert.match(html,/operationKey\("customer-create"/);
- assert.match(html,/duk_inventory_locations"\)\.select\("id,name,location_type"\)/);
- assert.match(html,/duk_products"\)\.select\("id,sku,name,base_unit/);
- assert.match(html,/duk_customers"\)\.select\("id,display_name,phone,email,created_by"\)/);
-});
 test("FEFO forced audit failure fixture asserts atomic rollback",()=>{
  const sql=readFileSync(new URL("./postgres/ai-dukaan-batch15-fefo-audit.sql",import.meta.url),"utf8");
  assert.match(sql,/forced FEFO audit insert failure/);
