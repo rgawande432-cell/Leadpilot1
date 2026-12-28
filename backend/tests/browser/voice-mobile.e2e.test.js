@@ -107,6 +107,7 @@ async function signedInPage(initScript=""){
  await page.locator("#password").fill("test-only-password");
  await page.locator("#login").click();
  await page.locator("#assistant").waitFor({state:"visible"});
+ await page.waitForFunction(()=>document.querySelector("#workStatus")?.textContent.includes("Loaded"));
  await page.locator("#supplier").selectOption("sup-1");
  return page;
 }
@@ -550,6 +551,7 @@ test("concurrent duplicate-SKU import rejection is surfaced without overwriting 
  await page.addInitScript(()=>{});
  await page.locator("#catalogueCsv").setInputFiles({name:"one.csv",mimeType:"text/csv",buffer:Buffer.from("name,base_unit,sku\nNew Product,kg,NEW-1")});
  await page.locator("#previewCatalogue").click();
+ await page.waitForFunction(()=>document.querySelector("#cataloguePreview").textContent.includes("Valid new products"));
  await page.locator("#catalogueOwnerConfirm").check();
  await page.evaluate(()=>window.__rpcErrors={duk_import_catalogue:"duplicate key value violates unique constraint"});
  await page.locator("#importCatalogue").click();
