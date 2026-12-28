@@ -12,10 +12,13 @@ run_twice() {
   local pids=()
   for i in 1 2; do
     (
+      # Hold both sessions until every worker is ready, then release them together.
+      while [[ ! -e "$tmp/go" ]]; do sleep 0.01; done
       psql -X -v ON_ERROR_STOP=1 -c "set role authenticated; select set_config('request.jwt.claim.sub','${owner}',false); ${sql}" >"$tmp/${i}.out"
     ) &
     pids+=("$!")
   done
+  touch "$tmp/go"
   for pid in "${pids[@]}"; do wait "$pid"; done
 }
 
