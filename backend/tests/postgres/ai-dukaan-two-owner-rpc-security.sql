@@ -297,7 +297,10 @@ begin
          to_regprocedure('public.duk_record_sale_payment(uuid,uuid,numeric,text,text,text,boolean)'),
          to_regprocedure('public.duk_record_sale_payment_refund(uuid,uuid,numeric,text,text,text,boolean)'),
          to_regprocedure('public.duk_assign_sale_customer(uuid,uuid,uuid,text,boolean)'),
-         to_regprocedure('public.duk_record_customer_collection_followup(uuid,uuid,date,numeric,text,text,boolean)')
+         to_regprocedure('public.duk_record_customer_collection_followup(uuid,uuid,date,numeric,text,text,boolean)'),
+         to_regprocedure('public.duk_create_inventory_location(uuid,jsonb,uuid,boolean)'),
+         to_regprocedure('public.duk_create_customer(uuid,jsonb,uuid,boolean)'),
+         to_regprocedure('public.duk_import_catalogue(uuid,jsonb,uuid,boolean)')
        ]::regprocedure[])) then
       raise exception 'authenticated has unapproved SECURITY DEFINER EXECUTE privilege: %',
         v_function.signature;
@@ -319,7 +322,10 @@ begin
       to_regprocedure('public.duk_record_sale_payment(uuid,uuid,numeric,text,text,text,boolean)'),
       to_regprocedure('public.duk_record_sale_payment_refund(uuid,uuid,numeric,text,text,text,boolean)'),
       to_regprocedure('public.duk_assign_sale_customer(uuid,uuid,uuid,text,boolean)'),
-      to_regprocedure('public.duk_record_customer_collection_followup(uuid,uuid,date,numeric,text,text,boolean)')
+      to_regprocedure('public.duk_record_customer_collection_followup(uuid,uuid,date,numeric,text,text,boolean)'),
+         to_regprocedure('public.duk_create_inventory_location(uuid,jsonb,uuid,boolean)'),
+         to_regprocedure('public.duk_create_customer(uuid,jsonb,uuid,boolean)'),
+         to_regprocedure('public.duk_import_catalogue(uuid,jsonb,uuid,boolean)')
     ]::regprocedure[]) as approved(oid)
     where approved.oid is null
        or not has_function_privilege('authenticated',approved.oid,'EXECUTE')
