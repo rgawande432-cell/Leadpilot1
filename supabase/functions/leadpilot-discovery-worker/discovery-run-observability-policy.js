@@ -9,6 +9,25 @@ const safeCountMap = (value) => {
   }
   return output;
 };
+const safeProviderFunnel = (value) => {
+  const output = {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) return output;
+  for (const [provider, counts] of Object.entries(value).slice(0, 10)) {
+    if (!SAFE_PROVIDER.test(provider) || !counts || typeof counts !== "object" || Array.isArray(counts)) continue;
+    output[provider] = {
+      query_attempts: safeCount(counts.query_attempts),
+      raw_results: safeCount(counts.raw_results),
+      url_deduped_candidates: safeCount(counts.url_deduped_candidates),
+      fresh_posts: safeCount(counts.fresh_posts),
+      buyer_authored_posts: safeCount(counts.buyer_authored_posts),
+      explicit_b2c_intent_posts: safeCount(counts.explicit_b2c_intent_posts),
+      locality_evidence_posts: safeCount(counts.locality_evidence_posts),
+      qualified_candidates: safeCount(counts.qualified_candidates),
+      rejection_reasons: safeCountMap(counts.rejection_reasons)
+    };
+  }
+  return output;
+};
 const validTime = (value) => {
   const parsed = Date.parse(value || "");
   return Number.isFinite(parsed) ? parsed : null;
@@ -111,6 +130,7 @@ export function buildDiscoveryRunObservability(input = {}) {
     result_yield_per_query: succeeded + failed ? Number((providerResults / (succeeded + failed)).toFixed(3)) : null,
     provider_error_class: providerErrorClass,
     providers: byProvider,
+    provider_funnel: safeProviderFunnel(input.providerFunnel),
     retry_scheduled: retryScheduled,
     retry_at: retryScheduled && typeof input.retryDecision?.retryAt === "string" ? input.retryDecision.retryAt : null,
     data_safety: { includes_query_text: false, includes_source_urls: false, includes_contact_details: false, creates_crm_lead: false, sends_outreach: false }
