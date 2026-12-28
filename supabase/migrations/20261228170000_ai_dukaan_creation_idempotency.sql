@@ -31,7 +31,7 @@ declare
 begin
   if v_user is null then raise exception 'Authentication required' using errcode='42501'; end if;
   if p_owner_confirmed is distinct from true then raise exception 'Explicit owner confirmation is required' using errcode='42501'; end if;
-  if p_idempotency_key is null or jsonb_typeof(p_location) <> 'object' then
+  if p_idempotency_key is null or jsonb_typeof(p_location) is distinct from 'object' or nullif(trim(p_location->>'name'),'') is null then
     raise exception 'A valid idempotency key and location payload are required' using errcode='22023';
   end if;
   if not exists(select 1 from public.businesses b where b.id=p_business_id and b.owner_user_id=v_user) then
@@ -76,7 +76,7 @@ declare
 begin
   if v_user is null then raise exception 'Authentication required' using errcode='42501'; end if;
   if p_owner_confirmed is distinct from true then raise exception 'Explicit owner confirmation is required' using errcode='42501'; end if;
-  if p_idempotency_key is null or jsonb_typeof(p_customer) <> 'object' then
+  if p_idempotency_key is null or jsonb_typeof(p_customer) is distinct from 'object' or nullif(trim(p_customer->>'display_name'),'') is null then
     raise exception 'A valid idempotency key and customer payload are required' using errcode='22023';
   end if;
   if not exists(select 1 from public.businesses b where b.id=p_business_id and b.owner_user_id=v_user) then
@@ -121,7 +121,7 @@ declare
 begin
   if v_user is null then raise exception 'Authentication required' using errcode='42501'; end if;
   if p_owner_confirmed is distinct from true then raise exception 'Explicit owner confirmation is required' using errcode='42501'; end if;
-  if p_idempotency_key is null or jsonb_typeof(p_products) <> 'array' or jsonb_array_length(p_products) not between 1 and 500 then
+  if p_idempotency_key is null or jsonb_typeof(p_products) is distinct from 'array' or jsonb_array_length(p_products) not between 1 and 500 then
     raise exception 'A valid idempotency key and 1–500 catalogue rows are required' using errcode='22023';
   end if;
   if not exists(select 1 from public.businesses b where b.id=p_business_id and b.owner_user_id=v_user) then
@@ -138,7 +138,7 @@ begin
     where r.business_id=p_business_id and r.operation_type='catalogue_import' and r.idempotency_key=p_idempotency_key;
     if v_hash <> md5(p_products::text) then raise exception 'Idempotency key was already used with a different payload' using errcode='22023'; end if;
     if v_response is null then raise exception 'Creation request is still being finalized; retry with the same key' using errcode='40001'; end if;
-    return v_response || jsonb_build_object('duplicate',true);
+    return jsonb_build_object('products',v_response,'duplicate',true);
   end if;
 
   with input_rows as (
@@ -159,7 +159,7 @@ begin
 
   update public.duk_creation_idempotency set response=v_response
   where business_id=p_business_id and operation_type='catalogue_import' and idempotency_key=p_idempotency_key;
-  return v_response || jsonb_build_object('duplicate',false);
+  return jsonb_build_object('products',v_response,'duplicate',false);
 end;
 $function$;
 
