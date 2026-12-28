@@ -119,3 +119,22 @@ begin
   end if;
 end;
 $creation_acl$;
+
+
+do $creation_sha256$
+begin
+  if exists (
+    select 1 from public.duk_creation_idempotency
+    where (operation_type='location_create' and idempotency_key='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'
+       and payload_hash <> encode(extensions.digest('{"name":"Idempotent location fixture","location_type":"warehouse"}'::jsonb::text,'sha256'),'hex'))
+       or (operation_type='customer_create' and idempotency_key='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2'
+       and payload_hash <> encode(extensions.digest('{"display_name":"Idempotent customer fixture","phone":"9000000001","email":"idempotent@example.test"}'::jsonb::text,'sha256'),'hex'))
+       or (operation_type='catalogue_import' and idempotency_key='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3'
+       and payload_hash <> encode(extensions.digest('[{"name":"Idempotent product fixture","sku":"CI-IDEMPOTENT-001","base_unit":"piece","selling_price":10,"cost_price":5,"reorder_level":2}]'::jsonb::text,'sha256'),'hex'))
+  ) then raise exception 'Creation idempotency receipt is not the expected SHA-256 digest'; end if;
+  if exists(select 1 from public.duk_creation_idempotency where length(payload_hash)<>64) then
+    raise exception 'Creation idempotency receipt is not a 64-character SHA-256 digest';
+  end if;
+end;
+$creation_sha256$;
+
