@@ -4,6 +4,7 @@ import {readFileSync} from "node:fs";
 
 const html=readFileSync(new URL("../../ai-dukaan-manager.html",import.meta.url),"utf8");
 const expiry=readFileSync(new URL("../../supabase/migrations/20261228160000_ai_dukaan_expiry_owner_confirmation.sql",import.meta.url),"utf8");
+const creation=readFileSync(new URL("../../supabase/migrations/20261228170000_ai_dukaan_creation_idempotency.sql",import.meta.url),"utf8");
 
 test("payment and refund retries reuse a stable pending operation key",()=>{
  assert.match(html,/operationKey\("payment",saleId/);
@@ -49,4 +50,28 @@ test("FEFO forced audit failure fixture asserts atomic rollback",()=>{
  assert.match(sql,/forced FEFO audit insert failure/);
  assert.match(sql,/FEFO lot decrement survived failed allocation audit insert/);
  assert.match(sql,/Sale item survived failed FEFO allocation audit insert/);
+});
+
+test("catalogue, location and customer creation use persistent request keys and database RPCs",()=>{
+ assert.match(html,/persistAcrossSessions\?localStorage:sessionStorage/);
+ assert.match(html,/operationKey\("location-create"[^\n]*true\)/);
+ assert.match(html,/operationKey\("catalogue-import"[^\n]*true\)/);
+ assert.match(html,/operationKey\("customer-create"[^\n]*true\)/);
+ assert.match(html,/db\.rpc\("duk_create_inventory_location"/);
+ assert.match(html,/db\.rpc\("duk_import_catalogue"/);
+ assert.match(html,/db\.rpc\("duk_create_customer"/);
+ assert.doesNotMatch(html,/db\.from\("duk_inventory_locations"\)\.insert/);
+ assert.doesNotMatch(html,/db\.from\("duk_products"\)\.insert/);
+ assert.doesNotMatch(html,/db\.from\("duk_customers"\)\.insert/);
+});
+
+test("creation receipt table is private and database RPCs enforce tenant and confirmation",()=>{
+ assert.match(creation,/create table if not exists public\.duk_creation_idempotency/);
+ assert.match(creation,/primary key \(business_id, operation_type, idempotency_key\)/);
+ assert.match(creation,/alter table public\.duk_creation_idempotency enable row level security/);
+ assert.match(creation,/revoke all on public\.duk_creation_idempotency from public, anon, authenticated/);
+ assert.equal((creation.match(/p_owner_confirmed is distinct from true/g)||[]).length,3);
+ assert.equal((creation.match(/b\.owner_user_id=v_user/g)||[]).length,3);
+ assert.match(creation,/on conflict do nothing/);
+ assert.match(creation,/Idempotency key was already used with a different payload/);
 });
