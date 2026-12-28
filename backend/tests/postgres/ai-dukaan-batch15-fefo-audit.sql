@@ -16,8 +16,8 @@ begin
  values(shop,'Batch 15 FEFO audit product','B15-FEFO-SKU','piece') returning id into product_id;
  insert into public.duk_inventory_locations(business_id,name,location_type)
  values(shop,'Batch 15 FEFO audit location','shop') returning id into location_id;
- lot_a:=public.duk_register_expiry_lot(shop,product_id,location_id,'B15-EARLY',3,current_date+10,'');
- lot_b:=public.duk_register_expiry_lot(shop,product_id,location_id,'B15-LATE',5,current_date+20,'');
+ lot_a:=public.duk_register_expiry_lot(shop,product_id,location_id,'B15-EARLY',3,current_date+10,'',true);
+ lot_b:=public.duk_register_expiry_lot(shop,product_id,location_id,'B15-LATE',5,current_date+20,'',true);
  insert into public.duk_sales(business_id,id,location_id,idempotency_key,request_hash,document_date)
  values(shop,v_sale_id,location_id,'B15-SALE-0001',md5('b15-sale'),current_date);
  insert into public.duk_sale_items(business_id,sale_id,product_id,line_no,quantity,unit_price)
@@ -73,7 +73,7 @@ begin
  create trigger duk_test_fail_fefo_audit_insert before insert on public.duk_expiry_lot_allocations for each row execute function public.duk_test_fail_fefo_audit_insert();
  begin
   insert into public.duk_sale_items(business_id,sale_id,product_id,line_no,quantity,unit_price) values(shop,sale_id,product_id,1,2,10);
-  raise exception 'Expected injected FEFO audit failure';
+  raise exception 'Expected injected FEFO audit failure' using errcode='P0002';
  exception when sqlstate 'P0001' then null;
  end;
  drop trigger duk_test_fail_fefo_audit_insert on public.duk_expiry_lot_allocations;
