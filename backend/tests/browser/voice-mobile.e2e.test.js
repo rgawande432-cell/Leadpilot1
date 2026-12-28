@@ -185,6 +185,7 @@ test("Android-sized stale physical count is rejected and asks the owner to recou
 
 test("Android-sized expiry-lot registration uses the owner-checked idempotent RPC and never writes the lot table directly",async()=>{
  const page=await signedInPage();
+ page.on("dialog",dialog=>dialog.accept());
  await page.waitForFunction(()=>document.querySelector("#expiryProduct").options.length>0&&document.querySelector("#expiryLocation").options.length>0);
  await page.locator("#expiryProduct").selectOption("p-en");
  await page.locator("#expiryLocation").selectOption("loc-1");
@@ -201,7 +202,8 @@ test("Android-sized expiry-lot registration uses the owner-checked idempotent RP
   p_lot_code:"MOBILE-LOT-14",
   p_received_quantity:12,
   p_expires_on:"2027-12-31",
-  p_notes:""
+  p_notes:"",
+  p_owner_confirmed:true
  });
  assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_expiry_lots")),false);
  assert.match(await page.locator("#intelligenceStatus").innerText(),/Expiry lot saved/);
