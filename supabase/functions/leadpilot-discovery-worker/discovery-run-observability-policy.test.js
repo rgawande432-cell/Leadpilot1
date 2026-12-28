@@ -87,3 +87,32 @@ test("B2C discovery excludes digital marketing agencies but keeps consumer busin
   assert.equal(evaluateB2CDiscoveryEligibility({ category: "Construction services" }).eligible, true);
   assert.equal(evaluateB2CDiscoveryEligibility({ category: "Footwear shop" }).eligible, true);
 });
+
+
+test("records provider-specific funnel stages independently", () => {
+  const out = buildDiscoveryRunObservability({...base, providerFunnel: {
+    searxng_self_hosted: {query_attempts:4,raw_results:40,url_deduped_candidates:0,fresh_posts:0,buyer_authored_posts:0,explicit_b2c_intent_posts:0,locality_evidence_posts:0,qualified_candidates:0,rejection_reasons:{not_public_post:40}},
+    bluesky_public_search: {query_attempts:6,raw_results:8,url_deduped_candidates:3,fresh_posts:2,buyer_authored_posts:1,explicit_b2c_intent_posts:1,locality_evidence_posts:1,qualified_candidates:0,rejection_reasons:{score_below_70:1}}
+  }});
+  assert.equal(out.provider_funnel.searxng_self_hosted.query_attempts, 4);
+  assert.equal(out.provider_funnel.searxng_self_hosted.raw_results, 40);
+  assert.equal(out.provider_funnel.searxng_self_hosted.url_deduped_candidates, 0);
+  assert.equal(out.provider_funnel.bluesky_public_search.fresh_posts, 2);
+  assert.equal(out.provider_funnel.bluesky_public_search.explicit_b2c_intent_posts, 1);
+  assert.equal(out.provider_funnel.bluesky_public_search.rejection_reasons.score_below_70, 1);
+});
+
+test("provider funnel telemetry clamps counts and excludes unsafe provider keys and content", () => {
+  const out = JSON.stringify(buildDiscoveryRunObservability({...base, providerFunnel: {
+    "bad-provider!": {raw_results:99},
+    bluesky_public_search: {raw_results:999999,query:"private query",url:"https://private.example",rejection_reasons:{"seller_promotion":4,"bad-key!":8}}
+  }}));
+  assert.doesNotMatch(out, /bad-provider|private query|private\\.example|bad-key/);
+  const parsed = JSON.parse(out);
+  assert.equal(parsed.provider_funnel.bluesky_public_search.raw_results, 10000);
+  assert.deepEqual(parsed.provider_funnel.bluesky_public_search.rejection_reasons, {seller_promotion:4});
+});
+
+test("provider funnel remains empty when no stage data is supplied", () => {
+  assert.deepEqual(buildDiscoveryRunObservability(base).provider_funnel, {});
+});
