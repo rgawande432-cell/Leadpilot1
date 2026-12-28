@@ -553,7 +553,7 @@ test("concurrent duplicate-SKU import rejection is surfaced without overwriting 
  await page.locator("#previewCatalogue").click();
  await page.waitForFunction(()=>document.querySelector("#cataloguePreview").textContent.includes("Valid new products"));
  await page.locator("#catalogueOwnerConfirm").check();
- await page.evaluate(()=>window.__rpcError="duplicate key value violates unique constraint");
+ await page.evaluate(()=>window.__rpcErrors={duk_import_catalogue:"duplicate key value violates unique constraint"});
  await page.locator("#importCatalogue").click();
  await page.waitForFunction(()=>document.querySelector("#catalogueStatus").textContent.includes("Import failed"));
  const calls=await page.evaluate(()=>window.__rpcCalls.filter(x=>x.name==="duk_import_catalogue"));
