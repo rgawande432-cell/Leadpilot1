@@ -62,7 +62,7 @@ begin
 
   begin
     perform public.duk_register_expiry_lot(
-      shop,product_id,location_id,'FOREIGN-OWNER',1,'2027-12-31',''
+      shop,product_id,location_id,'FOREIGN-OWNER',1,'2027-12-31','',true
     );
     raise exception 'Foreign owner registered a lot for another shop';
   exception when insufficient_privilege then null;
