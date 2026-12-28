@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolvePublishedDate, searchSearxngRawResults } from "./searxng-adapter.js";
+import { resolvePublishedDate, searchSearxngRawResults, searchSearxngCustomerPosts } from "./searxng-adapter.js";
 
 const base = "https://search.example.org/search";
 const token = "test-token";
@@ -93,4 +93,35 @@ test("SearXNG leaves time-range filtering to the strict local publication-date p
  let requestedUrl="";
  await searchSearxngRawResults("Pune looking for contractor",base,token,async(url)=>{requestedUrl=String(url);return valid();});
  assert.equal(new URL(requestedUrl).searchParams.get("time_range"),null);
+});
+
+
+test("customer-post search retains safe non-post results for research-only persistence", async () => {
+  const stats = {};
+  const response = new Response(JSON.stringify({ results: [
+    { url: "https://example.org/construction-guide", title: "Pune construction material guide", content: "Pune construction material guide and buyer information" },
+    { url: "https://bsky.app/profile/buyer.bsky.social/post/abc123", title: "Pune cement needed", content: "Looking to buy cement in Pune" }
+  ] }), { status: 200, headers: { "content-type": "application/json" } });
+  const posts = await searchSearxngCustomerPosts("Pune cement needed", base, token, async () => response, stats);
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].url, "https://bsky.app/profile/buyer.bsky.social/post/abc123");
+  assert.equal(stats.rawResultCount, 2);
+  assert.equal(stats.rawResearchResults.length, 2);
+  assert.equal(stats.rawResearchResults[0].url, "https://example.org/construction-guide");
+  assert.equal(stats.rawResearchResults[0].provider, "searxng_self_hosted");
+});
+
+test("research-only capture excludes unsafe URLs and does not weaken public-post filtering", async () => {
+  const stats = {};
+  const response = new Response(JSON.stringify({ results: [
+    { url: "http://example.org/insecure", title: "Pune cement buyer" },
+    { url: "https://example.org/article", title: "Pune cement buyer" },
+    { url: "https://bsky.app/profile/buyer.bsky.social/post/abc123", title: "Pune cement buyer", content: "Looking to buy cement in Pune" }
+  ] }), { status: 200, headers: { "content-type": "application/json" } });
+  const posts = await searchSearxngCustomerPosts("Pune cement buyer", base, token, async () => response, stats);
+  assert.equal(posts.length, 1);
+  assert.deepEqual(stats.rawResearchResults.map((item) => item.url), [
+    "https://example.org/article",
+    "https://bsky.app/profile/buyer.bsky.social/post/abc123"
+  ]);
 });
