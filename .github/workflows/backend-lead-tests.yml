@@ -169,6 +169,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261228170000_ai_dukaan_creation_idempotency.sql
       - name: Verify database-enforced catalogue, location and customer idempotency
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-creation-idempotency.sql
+      - name: Verify concurrent cross-session creation retries are single-write
+        run: bash tests/postgres/duk-creation-idempotency-concurrency.sh
       - name: Run Batch 3, 4, 7 and 8 PostgreSQL integration smoke tests
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
