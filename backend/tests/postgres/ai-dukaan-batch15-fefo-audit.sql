@@ -41,7 +41,7 @@ begin
 end $$;
 
 -- Forced FEFO audit-write failure: lot decrement and sale-item insert must roll back together.
-do $
+do $fefo$
 declare shop uuid := '22222222-2222-4222-8222-222222222222'; product_id uuid; location_id uuid;
  sale_id uuid := gen_random_uuid(); lot_id uuid; before_qty numeric(14,3); after_qty numeric(14,3);
 begin
@@ -64,8 +64,7 @@ begin
  if after_qty is distinct from before_qty then raise exception 'FEFO lot decrement survived failed allocation audit insert'; end if;
  if exists(select 1 from public.duk_sale_items where business_id=shop and sale_id=sale_id) then raise exception 'Sale item survived failed FEFO allocation audit insert'; end if;
  if exists(select 1 from public.duk_expiry_lot_allocations where business_id=shop and sale_id=sale_id) then raise exception 'FEFO allocation audit survived injected failure'; end if;
-end $;
-
+end $fefo$;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
