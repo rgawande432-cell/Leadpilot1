@@ -423,38 +423,17 @@ test("Android-sized PO receiving submits partial quantity, invoice reference and
 });
 
 
-test("Android-sized Buyer Engine drafts are fetched server-side and require owner approval before copy",async()=>{
- const page=await signedInPage('window.__buyerDraftResponse={success:true,safe_to_send:false,requires_owner_approval:true,drafts:[{requestRef:"request-ci-1",buyerName:"Asha",buyerPhone:"919876543210",category:"Grocery",locality:"Pimpri, Pune",requirement:"I need 20 kg rice delivered this week.",message:"Hello Asha, this is CI Shop responding to your UrbanLeads enquiry. Please confirm your preferred delivery slot.",status:"awaiting_owner_approval",safeToSend:false}]};');
- await page.context().grantPermissions(["clipboard-read","clipboard-write"]);
- await page.locator("#refreshBuyerDrafts").click();
- await page.waitForFunction(()=>document.querySelector("#buyerDraftResults").textContent.includes("Asha"));
- const call=await page.evaluate(()=>window.__functionCalls[0]);
- assert.equal(call.name,"duk-whatsapp-order-drafts");
- assert.equal(call.options.body.business_id,"22222222-2222-4222-8222-222222222222");
- assert.equal(await page.evaluate(()=>window.__tableReads.includes("urbanleads_buyer_requests")),false);
- assert.equal(await page.evaluate(()=>window.__tableReads.includes("urbanleads_buyer_request_matches")),false);
- const approve=page.getByRole("button",{name:"Approve draft & copy message"});
- assert.equal(await approve.isEnabled(),false);
- await page.getByLabel(/I reviewed the buyer's request/).check();
- assert.equal(await approve.isEnabled(),true);
- await approve.click();
- await page.waitForFunction(()=>document.querySelector("#buyerDraftStatus").textContent.includes("No WhatsApp message was sent"));
- const copied=await page.evaluate(()=>navigator.clipboard.readText());
- assert.match(copied,/Hello Asha/);
- assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
- assert.equal(await page.evaluate(()=>window.__functionCalls.length),1);
- assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
- await page.close();
-});
-
-test("Buyer WhatsApp draft UI fails closed when the server function rejects access",async()=>{
- const page=await signedInPage('window.__buyerDraftResponse={success:false,error:"Shop not found for this account."};');
- await page.locator("#refreshBuyerDrafts").click();
- await page.waitForFunction(()=>document.querySelector("#buyerDraftStatus").textContent.includes("Shop not found"));
- assert.equal(await page.locator("#buyerDraftResults").innerText(),"No buyer requests loaded.");
- assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
- await page.close();
-});
+test("Buyer WhatsApp follow-up drafts remain withheld pending separate privacy approval",async()=>{
+  const page=await signedInPage();
+  const notice=page.getByText(/temporarily withheld until the buyer contact-verification and privacy-withdrawal dependencies receive separate approval/i);
+  await notice.waitFor();
+  assert.equal(await page.locator("#refreshBuyerDrafts").count(),0);
+  assert.equal(await page.evaluate(()=>window.__functionCalls.length),0);
+  assert.equal(await page.evaluate(()=>window.__tableReads.includes("urbanleads_buyer_requests")),false);
+  assert.equal(await page.evaluate(()=>window.__tableReads.includes("urbanleads_buyer_request_matches")),false);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+  await page.close();
+ });
 
 test("Android-sized Shop Digital Twin is read-only, tenant-filtered and renders the live inventory snapshot",async()=>{
  const page=await signedInPage();
