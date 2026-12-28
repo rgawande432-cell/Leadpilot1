@@ -6,7 +6,7 @@ create table if not exists public.duk_creation_idempotency (
   business_id uuid not null references public.businesses(id) on delete cascade,
   operation_type text not null check (operation_type in ('catalogue_import','location_create','customer_create')),
   idempotency_key uuid not null,
-  payload_hash text not null check (length(payload_hash)=32),
+  payload_hash text not null check (length(payload_hash)=64),
   response jsonb,
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now(),
@@ -24,7 +24,7 @@ set search_path = ''
 as $function$
 declare
   v_user uuid := auth.uid();
-  v_hash text := md5(p_location::text);
+  v_hash text := encode(extensions.digest(p_location::text, 'sha256'), 'hex');
   v_rows integer;
   v_response jsonb;
   v_location_id uuid;
@@ -46,7 +46,7 @@ begin
     select r.payload_hash,r.response into v_hash,v_response
     from public.duk_creation_idempotency r
     where r.business_id=p_business_id and r.operation_type='location_create' and r.idempotency_key=p_idempotency_key;
-    if v_hash <> md5(p_location::text) then raise exception 'Idempotency key was already used with a different payload' using errcode='22023'; end if;
+    if v_hash <> encode(extensions.digest(p_location::text, 'sha256'), 'hex') then raise exception 'Idempotency key was already used with a different payload' using errcode='22023'; end if;
     if v_response is null then raise exception 'Creation request is still being finalized; retry with the same key' using errcode='40001'; end if;
     return v_response || jsonb_build_object('duplicate',true);
   end if;
@@ -69,7 +69,7 @@ set search_path = ''
 as $function$
 declare
   v_user uuid := auth.uid();
-  v_hash text := md5(p_customer::text);
+  v_hash text := encode(extensions.digest(p_customer::text, 'sha256'), 'hex');
   v_rows integer;
   v_response jsonb;
   v_customer_id uuid;
@@ -91,7 +91,7 @@ begin
     select r.payload_hash,r.response into v_hash,v_response
     from public.duk_creation_idempotency r
     where r.business_id=p_business_id and r.operation_type='customer_create' and r.idempotency_key=p_idempotency_key;
-    if v_hash <> md5(p_customer::text) then raise exception 'Idempotency key was already used with a different payload' using errcode='22023'; end if;
+    if v_hash <> encode(extensions.digest(p_customer::text, 'sha256'), 'hex') then raise exception 'Idempotency key was already used with a different payload' using errcode='22023'; end if;
     if v_response is null then raise exception 'Creation request is still being finalized; retry with the same key' using errcode='40001'; end if;
     return v_response || jsonb_build_object('duplicate',true);
   end if;
@@ -115,7 +115,7 @@ set search_path = ''
 as $function$
 declare
   v_user uuid := auth.uid();
-  v_hash text := md5(p_products::text);
+  v_hash text := encode(extensions.digest(p_products::text, 'sha256'), 'hex');
   v_rows integer;
   v_response jsonb;
 begin
@@ -136,7 +136,7 @@ begin
     select r.payload_hash,r.response into v_hash,v_response
     from public.duk_creation_idempotency r
     where r.business_id=p_business_id and r.operation_type='catalogue_import' and r.idempotency_key=p_idempotency_key;
-    if v_hash <> md5(p_products::text) then raise exception 'Idempotency key was already used with a different payload' using errcode='22023'; end if;
+    if v_hash <> encode(extensions.digest(p_products::text, 'sha256'), 'hex') then raise exception 'Idempotency key was already used with a different payload' using errcode='22023'; end if;
     if v_response is null then raise exception 'Creation request is still being finalized; retry with the same key' using errcode='40001'; end if;
     return jsonb_build_object('products',v_response,'duplicate',true);
   end if;
