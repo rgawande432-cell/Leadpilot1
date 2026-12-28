@@ -66,4 +66,7 @@ test("creation receipt table is private and database RPCs enforce tenant and con
  assert.equal((creation.match(/b\.owner_user_id=v_user/g)||[]).length,3);
  assert.match(creation,/on conflict do nothing/);
  assert.match(creation,/Idempotency key was already used with a different payload/);
+ assert.match(creation,/length\(payload_hash\)=64/);
+ assert.equal((creation.match(/extensions\.digest\(/g)||[]).length,6);
+ assert.doesNotMatch(creation,/md5\s*\(/i);
 });
