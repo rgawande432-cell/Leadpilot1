@@ -3,26 +3,59 @@ name: LeadPilot Backend Lead Processing Tests
 on:
   push:
     paths:
+      - "*.html"
+      - "**/*.html"
       - "backend/src/**"
       - "backend/tests/**"
       - "backend/package.json"
+      - "ai-dukaan/**"
+      - "ai-dukaan-manager.html"
+      - "vercel.json"
+      - "dist/_headers"
       - "supabase/functions/**"
+      - "supabase/migrations/**"
       - ".github/workflows/backend-lead-tests.yml"
+      - ".github/workflows/urbanleads-quality.yml"
+      - ".github/workflows/lighthouse-mobile.yml"
   pull_request:
     paths:
       - "backend/src/**"
       - "backend/tests/**"
       - "backend/package.json"
+      - "ai-dukaan/**"
+      - "ai-dukaan-manager.html"
       - "supabase/functions/**"
+      - "supabase/migrations/**"
       - ".github/workflows/backend-lead-tests.yml"
+      - ".github/workflows/urbanleads-quality.yml"
 
 jobs:
   tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: urbanleads_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d urbanleads_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: backend
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: urbanleads_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,3 +65,199 @@ jobs:
         run: npm test
       - name: Validate processing pipeline syntax
         run: npm run health
+      - name: Bootstrap disposable Supabase-compatible PostgreSQL fixture
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/bootstrap.sql
+      - name: Execute Batch 3 inventory migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224130000_ai_dukaan_inventory_foundation.sql
+      - name: Execute Batch 4 commercial documents migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224140000_ai_dukaan_purchases_sales_returns.sql
+      - name: Execute Batch 7 stock intelligence migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224150000_ai_dukaan_stock_intelligence.sql
+      - name: Execute Batch 8 reorder and purchase-order migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224160000_ai_dukaan_reorder_purchase_orders.sql
+      - name: Execute Batch 8 PO receiving migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224170000_ai_dukaan_purchase_order_receiving.sql
+      - name: Execute Batch 12 atomic stock transfer migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224180000_ai_dukaan_atomic_stock_transfers.sql
+      - name: Execute Batch 14 expiry-lot security migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224190000_ai_dukaan_expiry_lot_security.sql
+      - name: Execute Batch 15 FEFO allocation audit migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224200000_ai_dukaan_fefo_allocation_audit.sql
+      - name: Execute Batch 16 atomic stock-count migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224210000_ai_dukaan_atomic_stock_count.sql
+      - name: Execute Batch 17 PO status audit migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224220000_ai_dukaan_po_status_audit.sql
+      - name: Execute Batch 18 PO receipt audit migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224230000_ai_dukaan_po_receipt_audit.sql
+      - name: Execute Batch 19 sales return audit migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224240000_ai_dukaan_sales_return_audit.sql
+      - name: Execute Batch 20 stock transfer audit migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224250000_ai_dukaan_stock_transfer_audit.sql
+      - name: Execute Batch 21 stock adjustment audit migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224260000_ai_dukaan_stock_adjustment_audit.sql
+      - name: Execute Batch 22 low-stock acknowledgement migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224270000_ai_dukaan_low_stock_acknowledgements.sql
+      - name: Execute Batch 22 purchase return audit migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224275000_ai_dukaan_purchase_return_audit.sql
+      - name: Execute Batch 23 customer sale audit migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224280000_ai_dukaan_sale_audit.sql
+      - name: Execute Batch 24 immutable sale item audit migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224290000_ai_dukaan_sale_item_audit.sql
+      - name: Execute Batch 25 immutable sale header audit migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224300000_ai_dukaan_sale_header_audit.sql
+      - name: Execute Batch 26 immutable sale payment ledger migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224310000_ai_dukaan_sale_payment_ledger.sql
+      - name: Execute Batch 27 immutable sale payment refund migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224320000_ai_dukaan_sale_payment_refunds.sql
+      - name: Execute Batch 28 complete sale reconciliation summary migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224330000_ai_dukaan_sale_reconciliation_summary.sql
+      - name: Execute Batch 29 per-sale statement view migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224340000_ai_dukaan_sale_statement_view.sql
+      - name: Execute Batch 30 customer accounts migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224350000_ai_dukaan_customer_accounts.sql
+      - name: Execute Batch 31 customer activity migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224360000_ai_dukaan_customer_activity.sql
+      - name: Execute Batch 32 customer activity feed indexes on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224370000_ai_dukaan_customer_activity_indexes.sql
+      - name: Execute Batch 33 customer receivables aging view on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224380000_ai_dukaan_customer_receivables_aging.sql
+      - name: Execute Batch 34 customer collection worklist migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224390000_ai_dukaan_customer_collection_worklist.sql
+      - name: Execute Batch 35 customer collection follow-ups migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224400000_ai_dukaan_customer_collection_followups.sql
+      - name: Execute Batch 36 customer collection follow-up status view on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224410000_ai_dukaan_customer_collection_followup_status.sql
+      - name: Execute Batch 37 collection promise portfolio migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224420000_ai_dukaan_customer_collection_promise_portfolio.sql
+      - name: Execute Batch 38 daily collection forecast migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224430000_ai_dukaan_customer_collection_promise_forecast.sql
+      - name: Execute Batch 39 customer promise exposure migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224440000_ai_dukaan_customer_collection_promise_exposure.sql
+      - name: Execute Batch 40 customer collection priority migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224450000_ai_dukaan_customer_collection_priority.sql
+      - name: Execute Batch 41 collection next-step guidance migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224460000_ai_dukaan_collection_next_step_guidance.sql
+      - name: Execute Batch 41 customer collection priority summary migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224470000_ai_dukaan_customer_collection_priority_summary.sql
+      - name: Execute Batch 42 promise lateness breakdown migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224480000_ai_dukaan_customer_collection_promise_lateness.sql
+      - name: Execute Batch 43 promise recovery queue migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224490000_ai_dukaan_customer_collection_promise_recovery_queue.sql
+      - name: Execute Batch 44 recovery summary migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224500000_ai_dukaan_customer_collection_promise_recovery_summary.sql
+      - name: Execute Batch 45 direct stock-posting restriction migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224510000_ai_dukaan_restrict_direct_stock_posting.sql
+      - name: Execute stock-transfer NULL owner-confirmation guard migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224520000_ai_dukaan_transfer_null_confirmation_guard.sql
+      - name: Execute stock-transfer NULL line payload guard migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224530000_ai_dukaan_transfer_null_lines_guard.sql
+      - name: Execute PO receipt NULL line guard migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224540000_ai_dukaan_po_null_lines_guard.sql
+      - name: Execute sale payment NULL method guard migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224550000_ai_dukaan_payment_null_method_guard.sql
+      - name: Execute inventory document NULL line guard migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261224560000_ai_dukaan_inventory_document_null_lines_guard.sql
+      - name: Execute purchase-order creation NULL line guard migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261227100000_ai_dukaan_po_create_null_lines_guard.sql
+      - name: Execute physical stock-count owner-confirmation guard migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261227110000_ai_dukaan_stock_count_confirmation_guard.sql
+      - name: Run Batch 3, 4, 7 and 8 PostgreSQL integration smoke tests
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch7.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch8.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch11.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch12-transfers.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch14-expiry-security.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch15-stock-count.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch15-fefo-audit.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch16-atomic-count.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch17-po-status-audit.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch18-po-receipt-audit.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch19-sales-return-audit.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch20-stock-transfer-audit.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch21-stock-adjustment-audit.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch22-purchase-return-audit.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch22-low-stock-acknowledgements.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch23-sale-audit.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch24-sale-item-audit.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch25-sale-header-audit.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch26-sale-payment-ledger.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch27-sale-payment-refunds.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch28-sale-reconciliation.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch29-sale-statements.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch30-customer-accounts.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch31-customer-activity.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch32-customer-activity-indexes.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch33-customer-receivables-aging.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch34-customer-collection-worklist.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch35-customer-collection-followups.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch36-customer-collection-followup-status.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch37-customer-collection-promise-portfolio.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch38-customer-collection-promise-forecast.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch39-customer-collection-promise-exposure.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch40-customer-collection-priority.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch41-collection-next-step-guidance.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch41-customer-collection-priority-summary.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch42-customer-collection-promise-lateness.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch43-customer-collection-promise-recovery-queue.sql
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch44-customer-collection-promise-recovery-summary.sql
+      # Batch 9 security fixtures run only against this disposable CI PostgreSQL service.
+      - name: Verify concurrent posting, returns and buyer draft duplicate serialization
+        run: |
+          bash tests/postgres/concurrency.sh
+          bash tests/postgres/duk-batch11-concurrency.sh
+          bash tests/postgres/duk-batch12-transfer-concurrency.sh
+          bash tests/postgres/duk-batch14-expiry-concurrency.sh
+          bash tests/postgres/duk-batch15-stock-count-concurrency.sh
+          bash tests/postgres/duk-batch15-fefo-concurrency.sh
+          bash tests/postgres/duk-batch16-atomic-count-concurrency.sh
+          bash tests/postgres/duk-batch17-po-status-concurrency.sh
+          bash tests/postgres/duk-batch18-po-receipt-concurrency.sh
+          bash tests/postgres/duk-batch19-sales-return-concurrency.sh
+          bash tests/postgres/duk-batch20-stock-transfer-concurrency.sh
+          bash tests/postgres/duk-batch21-reverse-transfer-concurrency.sh
+          bash tests/postgres/duk-batch21-stock-adjustment-concurrency.sh
+          bash tests/postgres/duk-batch22-purchase-return-concurrency.sh
+          bash tests/postgres/duk-batch22-low-stock-ack-concurrency.sh
+          bash tests/postgres/duk-batch23-sale-audit-concurrency.sh
+          bash tests/postgres/duk-batch24-sale-item-audit-concurrency.sh
+          bash tests/postgres/duk-batch25-sale-header-audit-concurrency.sh
+          bash tests/postgres/duk-batch26-sale-payment-concurrency.sh
+          bash tests/postgres/duk-batch27-sale-payment-refund-concurrency.sh
+          bash tests/postgres/duk-batch28-sale-reconciliation-concurrency.sh
+          bash tests/postgres/duk-batch29-sale-statements-concurrency.sh
+          bash tests/postgres/duk-batch30-customer-accounts-concurrency.sh
+          bash tests/postgres/duk-batch31-customer-activity-concurrency.sh
+          bash tests/postgres/duk-batch32-customer-activity-concurrency.sh
+          bash tests/postgres/duk-batch33-customer-receivables-aging-concurrency.sh
+          bash tests/postgres/duk-batch34-customer-collection-worklist-concurrency.sh
+          bash tests/postgres/duk-batch35-customer-collection-followups-concurrency.sh
+          bash tests/postgres/duk-batch36-customer-collection-followup-status-concurrency.sh
+          bash tests/postgres/duk-batch37-customer-collection-promise-portfolio-concurrency.sh
+          bash tests/postgres/duk-batch38-customer-collection-promise-forecast-concurrency.sh
+          bash tests/postgres/duk-batch39-customer-collection-promise-exposure-concurrency.sh
+          bash tests/postgres/duk-batch40-customer-collection-priority-concurrency.sh
+          bash tests/postgres/duk-batch41-collection-next-step-guidance-concurrency.sh
+          bash tests/postgres/duk-batch41-customer-collection-priority-summary-concurrency.sh
+          bash tests/postgres/duk-batch42-customer-collection-promise-lateness-concurrency.sh
+          bash tests/postgres/duk-batch43-customer-collection-promise-recovery-queue-concurrency.sh
+          bash tests/postgres/duk-batch44-customer-collection-promise-recovery-summary-concurrency.sh
+      - name: Run complete inventory to FEFO sale, payment and collection allocation integration
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/duk-collection-lifecycle-integration.sql
+      - name: Verify two-owner AI Dukaan RPC tenant isolation
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-two-owner-rpc-security.sql
+      - name: Install free Playwright browser test dependency
+        run: npm install --no-save playwright@1.56.1
+      - name: Install isolated Chromium browser
+        run: npx playwright install --with-deps chromium
+      - name: Run Android-sized voice assistant browser E2E tests
+        run: set -o pipefail && node --test tests/browser/*.e2e.test.js 2>&1 | tee browser-e2e.log
+      - name: Preserve browser E2E diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-dukaan-browser-e2e-diagnostics
+          path: backend/browser-e2e.log
+          if-no-files-found: ignore
+          retention-days: 7

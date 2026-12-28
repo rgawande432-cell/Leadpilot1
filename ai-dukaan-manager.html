@@ -1,0 +1,1290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ff6a00">
+<meta name="description" content="Sign in to AI Dukaan Manager by UrbanLeads to manage shop inventory, purchases, sales, suppliers, expiry lots and customer collections.">
+<meta name="robots" content="noindex,follow">
+<link rel="canonical" href="https://urbanbuying.com/ai-dukaan-manager.html">
+<title>AI Dukaan Manager Workspace | UrbanLeads</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#202b3c;background:#fff8f2;--brand:#ff6a00;--line:#f2d2b9}*{box-sizing:border-box}body{margin:0}.wrap{max-width:920px;margin:auto;padding:20px}.top,.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 8px 25px #5b2a1010}h1{font-size:clamp(28px,6vw,42px);margin:12px 0}p{color:#65738b;line-height:1.5}.tag{font-size:12px;letter-spacing:1px;color:#a84b00;font-weight:bold;text-transform:uppercase}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{margin:10px 0}.field label{display:block;font-weight:bold;font-size:13px;margin-bottom:6px}input,select,textarea{width:100%;padding:12px;border:1px solid #d7dfe8;border-radius:9px;font:inherit;background:white}.btn{border:0;border-radius:10px;background:var(--brand);color:white;font-weight:bold;padding:12px 16px;cursor:pointer}.btn.alt{background:#fff0e4;color:#a84b00;border:1px solid var(--line)}.btn:disabled{opacity:.5;cursor:not-allowed}.status{padding:12px;border-radius:10px;background:#fff0e4;color:#914300;white-space:pre-wrap}.preview{border:1px dashed #ff9b4a;border-radius:12px;padding:14px;background:#fffaf6}.hidden{display:none!important}.small{font-size:12px;color:#7b879a}.confirm{display:flex;gap:9px;align-items:flex-start;margin:14px 0}.confirm input{width:auto;margin-top:3px}.danger{color:#a52a2a}.back{color:#a84b00;text-decoration:none;font-weight:bold}@media(max-width:650px){.grid{grid-template-columns:1fr}.wrap{padding:13px}.card{padding:15px}}
+</style>
+</head>
+<body><main class="wrap">
+<div class="top"><a class="back" href="/">← UrbanLeads</a><div class="actions"><a class="btn alt" href="/daily-collection-forecast.html">Daily Collection Forecast</a><span class="tag">AI Dukaan Manager</span></div></div>
+<h1>Voice Stock Assistant</h1><p>Speak or type in English, Hindi or Marathi. The assistant prepares a stock draft; nothing changes until you review and explicitly confirm it.</p>
+<section class="card" id="authCard"><h2>Sign in to your shop</h2><div class="grid"><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password"></div></div><div class="actions"><button class="btn" id="login">Login</button><button class="btn alt" id="signup">Create account</button></div><p id="authStatus" class="status" role="status">Sign in with your UrbanLeads account.</p></section>
+<section class="card hidden" id="assistant">
+<div class="top"><div><span class="tag">Your inventory workspace</span><h2 id="shopName">Shop</h2></div><button class="btn alt" id="logout">Sign out</button></div>
+<section class="card" id="buyerFollowups">
+ <span class="tag">UrbanLeads Buyer Engine</span><h2>Buyer WhatsApp follow-up drafts</h2>
+ <p>Draft preparation is temporarily withheld until the buyer contact-verification and privacy-withdrawal dependencies receive separate approval. No buyer contact data is accessed from this workspace, and no WhatsApp messages are sent.</p>
+</section>
+<div class="grid">
+<div class="field"><label>Voice language</label><select id="language"><option value="en-IN">English (India)</option><option value="hi-IN">Hindi</option><option value="mr-IN">Marathi</option></select></div>
+<div class="field"><label>Stock location</label><select id="location"></select></div>
+</div>
+<div class="field"><label>Speak a stock command or type it below</label><textarea id="command" rows="3" placeholder="Example: Purchase 10 kg rice / 10 किलो चावल खरीदा / पाच किलो तांदूळ खरेदी"></textarea></div>
+<div class="actions"><button class="btn" id="listen">🎙 Start speaking</button><button class="btn alt" id="parse">Understand command</button></div>
+<p class="small">Examples: “purchase 10 kg rice”, “sell 2 pieces soap”, “10 किलो चावल खरीदा”, “पाच किलो तांदूळ खरेदी”. Microphone access depends on browser permission and HTTPS.</p>
+<div class="grid">
+<div class="field"><label>Supplier (purchase)</label><select id="supplier"><option value="">Choose supplier</option></select></div>
+<div class="field"><label>Original document (for returns)</label><select id="reference"><option value="">Choose original document</option></select></div>
+</div>
+<div class="field"><label>Reason (returns / adjustment)</label><input id="reason" placeholder="e.g. damaged goods, expiry, customer return"></div>
+<div id="preview" class="preview hidden" aria-live="polite"></div>
+<label class="confirm hidden" id="confirmRow"><input type="checkbox" id="ownerConfirm"><span>I reviewed the product, quantity, action and location. I authorize this stock change.</span></label>
+<div class="actions"><button class="btn hidden" id="post" disabled>Confirm and update stock</button><button class="btn alt hidden" id="cancel">Cancel draft</button></div>
+<p id="workStatus" class="status" role="status" aria-live="polite">Your stock will not change until you confirm a reviewed draft.</p>
+<section class="card" id="invoiceTools"><span class="tag">Invoice & barcode</span><h2>Capture purchase invoice</h2><p>Upload a supplier invoice image. OCR creates a draft for your review; it never posts stock.</p><div class="field"><label for="invoiceImage">Invoice photo</label><input id="invoiceImage" type="file" accept="image/*" capture="environment"></div><button class="btn" id="runOcr" type="button">Read invoice with OCR</button><p class="small">OCR runs in your browser using the open-source Tesseract.js library. Image data is processed by the browser library; check its CDN/privacy terms before use.</p><div id="ocrStatus" class="status" role="status" aria-live="polite">No invoice selected.</div><div id="invoiceReview" class="preview hidden" aria-live="polite"></div><label class="confirm hidden" id="invoiceConfirmRow"><input id="invoiceOwnerConfirm" type="checkbox"><span>I checked the invoice details and approve this draft for later posting.</span></label><p id="invoiceApproval" class="small" aria-live="polite">Not reviewed. No stock changes will be made here.</p><div class="divider"></div><h2>Scan product barcode</h2><p>Use the rear camera to read a barcode, or type the code manually.</p><video id="barcodeVideo" class="hidden" playsinline muted style="width:100%;max-height:260px;background:#211;border-radius:12px"></video><div class="actions"><button class="btn" id="startBarcode" type="button">Start camera scanner</button><button class="btn alt hidden" id="stopBarcode" type="button">Stop camera</button></div><div class="field"><label for="manualBarcode">Barcode number</label><input id="manualBarcode" inputmode="numeric" autocomplete="off" placeholder="Scan or enter barcode"></div><button class="btn alt" id="lookupBarcode" type="button">Find product</button><p id="barcodeStatus" class="status" role="status" aria-live="polite">Scanner has not started.</p></section>
+<section class="card" id="stockIntelligence">
+ <span class="tag">Stock intelligence</span><h2>Shop health & demand</h2>
+ <p class="small">Live summaries from this shop's inventory ledger and posted sales. Profit figures are estimates using the current catalogue cost price.</p>
+ <div class="actions"><button class="btn alt" id="refreshIntelligence" type="button">Refresh insights</button></div>
+ <p id="intelligenceStatus" class="status" role="status" aria-live="polite">Insights load after sign-in.</p>
+<div class="grid">
+<div class="field"><label for="lowStockMultiplier">Low-stock threshold multiplier</label><input id="lowStockMultiplier" type="number" min="0" max="100" step="0.1" value="1"></div>
+<div class="field"><label for="expiryWarningDays">Expiry warning (days)</label><input id="expiryWarningDays" type="number" min="0" max="3650" value="30"></div>
+<div class="field"><label for="deadStockDays">Dead-stock inactivity (days)</label><input id="deadStockDays" type="number" min="1" max="3650" value="90"></div>
+<div class="field"><label>&nbsp;</label><button class="btn alt" id="saveAlertSettings" type="button">Save alert settings</button></div>
+</div>
+<h3>Register expiry lot</h3>
+<div class="grid">
+<div class="field"><label for="expiryProduct">Product</label><select id="expiryProduct"></select></div>
+<div class="field"><label for="expiryLocation">Location</label><select id="expiryLocation"></select></div>
+<div class="field"><label for="expiryLotCode">Lot / batch code</label><input id="expiryLotCode" maxlength="120" placeholder="Supplier batch code"></div>
+<div class="field"><label for="expiryQuantity">Received quantity</label><input id="expiryQuantity" type="number" min="0.001" step="0.001"></div>
+<div class="field"><label for="expiryDate">Expiry date</label><input id="expiryDate" type="date"></div>
+<div class="field"><label>&nbsp;</label><button class="btn" id="saveExpiryLot" type="button">Save expiry lot</button></div>
+</div>
+<p class="small">Expiry lot registration records batch traceability. It does not add stock; purchase posting remains the stock-ledger source of truth.</p>
+<h3>Physical stock count</h3>
+<p class="small">Compare the shelf count with this shop's live balance. A variance is only posted after owner review and confirmation.</p>
+<div class="grid">
+<div class="field"><label for="countProduct">Product</label><select id="countProduct"></select></div>
+<div class="field"><label for="countLocation">Location</label><select id="countLocation"></select></div>
+<div class="field"><label for="countQuantity">Physically counted quantity</label><input id="countQuantity" type="number" min="0" step="0.001" inputmode="decimal"></div>
+<div class="field"><label>&nbsp;</label><button class="btn alt" id="prepareCount" type="button">Compare stock count</button></div>
+</div>
+<div id="countPreview" class="preview hidden" aria-live="polite"></div>
+<label class="confirm hidden" id="countConfirmRow"><input type="checkbox" id="countOwnerConfirm"><span>I verified the physical count and authorize this exact variance adjustment.</span></label>
+<button class="btn hidden" id="postCount" type="button" disabled>Confirm stock count adjustment</button>
+<p id="countStatus" class="status" role="status" aria-live="polite">No physical count has been prepared.</p>
+ <section class="card" id="salePayments">
+  <span class="tag">Customer payments</span><h3>Record a sale payment</h3>
+  <p class="small">Record cash, UPI, card, bank transfer or cheque against a posted sale. Partial payments are supported. The ledger is append-only; overpayments and duplicate submissions are rejected.</p>
+  <div class="field"><label for="paymentSale">Posted sale</label><select id="paymentSale"><option value="">Choose posted sale</option></select></div>
+  <div class="grid">
+   <div class="field"><label for="paymentAmount">Amount (₹)</label><input id="paymentAmount" type="number" min="0.01" step="0.01" inputmode="decimal"></div>
+   <div class="field"><label for="paymentMethod">Payment method</label><select id="paymentMethod"><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option><option value="cheque">Cheque</option><option value="other">Other</option></select></div>
+  </div>
+  <div class="field"><label for="paymentReference">Reference (optional)</label><input id="paymentReference" maxlength="120" placeholder="UPI reference / receipt number"></div>
+  <label class="confirm"><input type="checkbox" id="paymentOwnerConfirm"><span>I verified the selected sale, amount and payment method, and authorize recording this payment.</span></label>
+  <button class="btn" id="recordSalePayment" type="button" disabled>Record payment</button>
+  <p id="paymentStatus" class="status" role="status" aria-live="polite">No payment recorded.</p>
+  <div id="paymentResults" class="preview" aria-live="polite">Payment history loads after sign-in.</div>
+  <hr><h3>Record a customer payment refund</h3>
+  <p class="small">Refunds must be tied to an original payment. Cumulative refunds cannot exceed that payment. A reason and owner confirmation are required.</p>
+  <div class="field"><label for="refundPayment">Original payment</label><select id="refundPayment"><option value="">Choose original payment</option></select></div>
+  <div class="grid"><div class="field"><label for="refundAmount">Refund amount (₹)</label><input id="refundAmount" type="number" min="0.01" step="0.01" inputmode="decimal"></div><div class="field"><label for="refundReference">Refund reference (optional)</label><input id="refundReference" maxlength="120" placeholder="Receipt / transaction reference"></div></div>
+  <div class="field"><label for="refundReason">Reason</label><input id="refundReason" maxlength="240" minlength="3" placeholder="Customer returned item"></div>
+  <label class="confirm"><input type="checkbox" id="refundOwnerConfirm"><span>I verified the original payment, refund amount and reason, and authorize recording this refund.</span></label>
+  <button class="btn" id="recordSaleRefund" type="button" disabled>Record refund</button>
+  <p id="refundStatus" class="status" role="status" aria-live="polite">No refund recorded.</p>
+  <div id="refundResults" class="preview" aria-live="polite">Refund history loads after sign-in.</div>
+  <hr><h3>Customer sale reconciliation</h3><p class="small">Complete totals from immutable posted-sale, payment and refund ledgers. This read-only summary is not limited by recent-history display caps.</p><div id="saleReconciliationResults" class="preview" aria-live="polite">Reconciliation loads after sign-in.</div>
+  <h4>Per-sale statements</h4><p class="small">Latest 100 posted sales. Each statement includes its own payment, refund, net received, outstanding and customer credit totals.</p><div id="saleStatementResults" class="preview" aria-live="polite">Sale statements load after sign-in.</div>
+  <hr><h3>Customer accounts</h3>
+  <p class="small">Create an explicit customer record and link it to a sale only after owner review. Existing sales stay unassigned until you choose a customer. No automatic name or phone matching.</p>
+  <div class="grid"><div class="field"><label for="customerName">Customer name</label><input id="customerName" maxlength="160" placeholder="Customer / business name"></div><div class="field"><label for="customerPhone">Phone (optional)</label><input id="customerPhone" maxlength="40" placeholder="+91…"></div><div class="field"><label for="customerEmail">Email (optional)</label><input id="customerEmail" type="email" maxlength="254" placeholder="name@example.com"></div></div>
+  <label class="confirm"><input type="checkbox" id="customerCreateConfirm"><span>I am the shop owner and approve creating this customer record for this business.</span></label>
+  <button class="btn alt" id="createCustomer" type="button" disabled>Create customer</button><p id="customerStatus" class="status" role="status" aria-live="polite">Customer records load after sign-in.</p>
+  <div class="grid"><div class="field"><label for="customerSale">Posted sale</label><select id="customerSale"><option value="">Choose sale</option></select></div><div class="field"><label for="saleCustomer">Customer</label><select id="saleCustomer"><option value="">Choose customer</option></select></div></div>
+  <label class="confirm"><input type="checkbox" id="customerAssignConfirm"><span>I verified this sale and customer identity. Link this sale to the selected customer.</span></label>
+  <button class="btn" id="assignSaleCustomer" type="button" disabled>Confirm customer link</button>
+  <h4>Consolidated customer statements</h4><div id="customerAccountResults" class="preview" aria-live="polite">Customer statements load after sign-in.</div>
+  <h4>Customer activity timeline</h4>
+  <p class="small">Filter and export this shop's read-only invoice, payment, refund and customer-link history. Results remain limited to the latest 500 events.</p>
+  <div class="grid">
+   <div class="field"><label for="activityCustomerFilter">Customer</label><select id="activityCustomerFilter"><option value="">All customers</option></select></div>
+   <div class="field"><label for="activityTypeFilter">Activity type</label><select id="activityTypeFilter"><option value="">All activity</option><option value="sale_invoice">Invoices</option><option value="payment_received">Payments received</option><option value="payment_refund">Payment refunds</option><option value="customer_linked">Customer linked</option><option value="customer_unlinked">Customer unlinked</option></select></div>
+   <div class="field"><label for="activityFromDate">From date</label><input id="activityFromDate" type="date"></div>
+   <div class="field"><label for="activityToDate">To date</label><input id="activityToDate" type="date"></div>
+  </div>
+  <div class="grid"><button class="btn alt" id="clearActivityFilters" type="button">Clear filters</button><button class="btn" id="exportCustomerActivity" type="button" disabled>Export filtered CSV</button></div>
+  <p id="customerActivityFilterStatus" class="status" role="status" aria-live="polite">No filters applied.</p>
+  <div id="customerActivityResults" class="preview" aria-live="polite">Customer activity loads after sign-in.</div>
+  <h4>Customer receivables aging</h4>
+  <p class="small">Read-only outstanding invoice aging: 0–30, 31–60, 61–90 and over 90 days. Figures are calculated from posted invoices, payments and refunds.</p>
+  <div id="customerReceivablesAging" class="preview" aria-live="polite">Receivables aging loads after sign-in.</div>
+  <h4>Invoice collection worklist</h4>
+  <p class="small">Review each open customer invoice, outstanding balance and age. This list is read-only; contact customers and record payments only through your normal owner-approved process.</p>
+  <div class="field"><label for="collectionAgingFilter">Aging bucket</label><select id="collectionAgingFilter"><option value="">All open invoices</option><option value="0-30">0–30 days</option><option value="31-60">31–60 days</option><option value="61-90">61–90 days</option><option value="90+">90+ days</option></select></div>
+  <p id="collectionWorklistStatus" class="status" role="status" aria-live="polite">Invoice worklist loads after sign-in.</p>
+  <div id="customerCollectionWorklist" class="preview" aria-live="polite">Invoice collection worklist loads after sign-in.</div>
+  <h4>Collection promise cash-flow forecast</h4>
+  <p class="small">Daily expected collection amounts from customer-agreed promises, reconciled against current outstanding balances. Read-only forecast; no payment or reminder is initiated.</p>
+  <p id="promiseForecastStatus" class="status" role="status" aria-live="polite">Promise forecast loads after sign-in.</p>
+  <div id="collectionPromiseForecast" class="preview" aria-live="polite">Promise forecast loads after sign-in.</div>
+  <h4>Collection promise portfolio</h4>
+  <p class="small">Business-scoped summary of customer-agreed promises by current status and committed amount. Read-only; this does not send reminders or post payments.</p>
+  <p id="promisePortfolioStatus" class="status" role="status" aria-live="polite">Promise portfolio loads after sign-in.</p>
+  <div id="collectionPromisePortfolio" class="preview" aria-live="polite">Promise portfolio loads after sign-in.</div>
+  <h4>Customer promise exposure</h4>
+  <p class="small">Customer-level view of committed promise amounts against deduplicated open invoice balances. Use it to spot overdue concentration; read-only and tenant-scoped.</p>
+  <p id="promiseExposureStatus" class="status" role="status" aria-live="polite">Customer promise exposure loads after sign-in.</p>
+  <div id="collectionPromiseExposure" class="preview" aria-live="polite">Customer promise exposure loads after sign-in.</div>
+  <h4>Customer collection priority portfolio</h4>
+  <p class="small">Business-level read-only totals by priority band. Values summarize the customer queue below; no collection action is triggered.</p>
+  <p id="collectionPrioritySummaryStatus" class="status" role="status" aria-live="polite">Priority portfolio loads after sign-in.</p>
+  <div id="collectionPrioritySummary" class="preview" aria-live="polite">Priority portfolio loads after sign-in.</div>
+  <h4>Customer collection priority</h4>
+  <p class="small">A read-only queue that combines oldest open invoice age and overdue customer-agreed promises. Priority bands are rules-based triage, not credit scoring; contact and collection actions remain manual.</p>
+  <div class="field"><label for="collectionPriorityFilter">Priority band</label><select id="collectionPriorityFilter"><option value="">All customers</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="standard">Standard</option></select></div>
+  <p id="collectionPriorityStatus" class="status" role="status" aria-live="polite">Collection priority loads after sign-in.</p>
+  <div id="collectionPriorityResults" class="preview" aria-live="polite">Collection priority loads after sign-in.</div>
+  <h4>Collection promise tracker</h4>
+  <p class="small">See which customer-agreed promises are upcoming, due today, overdue or settled against the latest invoice balance. Read-only; no reminders or payments are sent or posted.</p>
+  <div class="field"><label for="promiseStatusFilter">Promise status</label><select id="promiseStatusFilter"><option value="">All promises</option><option value="overdue">Overdue</option><option value="due_today">Due today</option><option value="upcoming">Upcoming</option><option value="settled">Settled</option></select></div>
+  <p id="promiseTrackerStatus" class="status" role="status" aria-live="polite">Promise tracker loads after sign-in.</p>
+  <div id="collectionPromiseTracker" class="preview" aria-live="polite">Collection promises load after sign-in.</div>
+  <h4>Promise lateness breakdown</h4><p class="small">Read-only counts and capped promise exposure grouped by current status and lateness band. No automatic contact or payment action.</p><p id="promiseLatenessStatus" class="status" role="status" aria-live="polite">Promise lateness breakdown loads after sign-in.</p><div id="promiseLatenessResults" class="preview" aria-live="polite">Promise lateness breakdown loads after sign-in.</div>
+  <h4>Recovery portfolio summary</h4><p class="small">Overdue promise counts, affected customers and capped exposure by lateness band.</p><p id="promiseRecoverySummaryStatus" class="status" role="status" aria-live="polite">Recovery summary loads after sign-in.</p><div id="promiseRecoverySummaryResults" class="preview" aria-live="polite">Recovery summary loads after sign-in.</div>
+  <h4>Overdue promise recovery queue</h4><p class="small">Manual review queue for overdue promises with current-balance-capped amounts and transparent next-step guidance. No messages or payments are sent.</p>
+  <div class="grid">
+   <div class="field"><label for="recoveryBandFilter">Recovery age band</label><select id="recoveryBandFilter"><option value="">All overdue bands</option><option value="overdue_1_7_days">1–7 days overdue</option><option value="overdue_8_30_days">8–30 days overdue</option><option value="overdue_over_30_days">Over 30 days overdue</option></select></div>
+   <div class="field"><label for="recoveryFromDate">Promise date from</label><input id="recoveryFromDate" type="date"></div>
+   <div class="field"><label for="recoveryToDate">Promise date to</label><input id="recoveryToDate" type="date"></div>
+   <div class="field"><label for="recoveryMinDays">Minimum days overdue</label><input id="recoveryMinDays" type="number" min="0" max="36500" step="1" placeholder="Any"></div>
+   <div class="field"><label for="recoveryMinExposure">Minimum recoverable amount (₹)</label><input id="recoveryMinExposure" type="number" min="0" step="0.01" placeholder="Any"></div>
+   <div class="field"><label for="recoverySearch">Find customer or invoice</label><input id="recoverySearch" type="search" maxlength="120" placeholder="Customer, invoice or sale ID"></div>
+   <div class="field"><label for="recoverySort">Sort recovery queue</label><select id="recoverySort"><option value="source">As received</option><option value="exposure_desc">Highest recoverable amount</option><option value="days_desc">Most overdue</option><option value="promise_date_asc">Oldest promise date</option></select></div>
+  </div>
+  <div class="grid"><button class="btn alt" id="clearRecoveryFilters" type="button">Clear recovery filters</button><button class="btn" id="exportRecoveryQueue" type="button" disabled>Export filtered recovery CSV</button></div>
+  <p id="recoveryQueueFilterStatus" class="status" role="status" aria-live="polite">No recovery filters applied.</p>
+  <div id="recoveryQueueMetrics" class="preview" aria-live="polite">Recovery metrics load after sign-in.</div><p id="promiseRecoveryStatus" class="status" role="status" aria-live="polite">Promise recovery queue loads after sign-in.</p><div id="promiseRecoveryResults" class="preview" aria-live="polite">Promise recovery queue loads after sign-in.</div>
+ </section>
+ <div id="intelligenceResults" class="preview" aria-live="polite"></div>
+</section>
+<section class="card" id="procurement">
+ <span class="tag">Procurement & supplier tracking</span><h2>Reorder recommendations</h2>
+ <p class="small">Recommendations use posted sales, reorder levels, current stock and supplier lead time. Creating a PO does not change stock. Approval and dispatch require a separate owner confirmation.</p>
+ <button class="btn alt" id="refreshProcurement" type="button">Refresh procurement</button>
+ <p id="procurementStatus" class="status" role="status" aria-live="polite">Procurement loads after sign-in.</p>
+ <div id="reorderResults" class="preview"></div>
+ <h3>Purchase orders</h3><div id="purchaseOrderResults" class="preview"></div>
+ <h3>Customer sales return audit</h3><div id="salesReturnAuditResults" class="preview"></div>
+ <h3>Supplier purchase return audit</h3><div id="purchaseReturnAuditResults" class="preview"></div>
+ <h3>Supplier performance & open orders</h3><div id="supplierTrackingResults" class="preview"></div>
+</section>
+<section class="card" id="shopTwin">
+ <span class="tag">Shop Digital Twin</span><h2 id="shopTwinTitle">Live shop snapshot</h2>
+ <p class="small">Read-only view of this shop's catalogue, stock balances, suppliers and recent ledger activity. Estimated stock cost uses current catalogue cost prices; it is not an accounting valuation.</p>
+ <button class="btn alt" id="refreshShopTwin" type="button">Refresh shop snapshot</button>
+ <p id="shopTwinStatus" class="status" role="status" aria-live="polite">Snapshot loads after sign-in.</p>
+ <div id="shopTwinResults" class="preview" aria-live="polite"></div>
+</section>
+<section class="card" id="shopOnboarding">
+ <span class="tag">Shop setup & catalogue</span><h2>Shop onboarding</h2>
+ <p class="small">Your UrbanLeads business profile is reused. Set up stock locations and import your existing catalogue; no new account or shop is created.</p>
+ <div class="grid"><div class="field"><label for="newLocationName">Stock location name</label><input id="newLocationName" maxlength="120" placeholder="Main Shop / Warehouse"></div><div class="field"><label for="newLocationType">Location type</label><select id="newLocationType"><option value="shop">Shop</option><option value="warehouse">Warehouse</option><option value="vehicle">Vehicle</option><option value="other">Other</option></select></div></div>
+ <label class="confirm"><input type="checkbox" id="locationOwnerConfirm"><span>I am the shop owner and approve adding this stock location to this business.</span></label>
+ <button class="btn" id="createLocation" type="button" disabled>Create stock location</button><p id="onboardingStatus" class="status" role="status">Existing shop profile will be retained. No location has been added.</p>
+ <h3>Bulk product catalogue import</h3><p class="small">CSV columns: name, base_unit and unique sku (required); description, selling_price, cost_price and reorder_level (optional). A unique SKU is required so the database can reject concurrent duplicates safely. Up to 500 rows and 1 MB. No overwrite or upsert: duplicates are skipped for review and database uniqueness protects against concurrent imports.</p>
+ <div class="field"><label for="catalogueCsv">Product catalogue CSV</label><input id="catalogueCsv" type="file" accept=".csv,text/csv"></div><button class="btn alt" id="previewCatalogue" type="button">Validate & preview CSV</button>
+ <div id="cataloguePreview" class="preview" aria-live="polite">No catalogue file selected.</div>
+ <label class="confirm"><input type="checkbox" id="catalogueOwnerConfirm"><span>I reviewed the valid product rows and approve adding only these new products to this shop.</span></label>
+ <button class="btn" id="importCatalogue" type="button" disabled>Import approved products</button><p id="catalogueStatus" class="status" role="status">No catalogue changes have been made.</p>
+</section>
+<section class="card" id="multiLocationOps">
+ <span class="tag">Multi-location inventory</span><h2>Location transfer review</h2>
+ <p class="small">Prepare a transfer between two locations. Stock changes only after you review the source, destination, quantity and explicitly approve the atomic transfer.</p>
+ <div class="grid"><div class="field"><label for="transferProduct">Product</label><select id="transferProduct"></select></div><div class="field"><label for="transferQuantity">Quantity to transfer</label><input id="transferQuantity" type="number" min="0.001" step="0.001"></div><div class="field"><label for="transferFrom">From location</label><select id="transferFrom"></select></div><div class="field"><label for="transferTo">To location</label><select id="transferTo"></select></div></div>
+ <button class="btn alt" id="prepareTransfer" type="button">Prepare transfer for owner review</button><div id="transferPreview" class="preview" aria-live="polite">Choose a product and two different locations.</div>
+ <label class="confirm"><input type="checkbox" id="transferOwnerReview"><span>I am the shop owner. I reviewed and approve this exact transfer; the source will decrease and destination will increase atomically.</span></label><button class="btn" id="postTransfer" type="button" disabled>Approve & transfer stock</button><p id="transferStatus" class="status" role="status">No transfer has been posted.</p>
+</section>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module">
+import {parseDukaanVoiceCommand,makeDukaanStockDraft} from "/ai-dukaan/voice-command.js";
+import {recognizeInvoiceImage,scanBarcode} from "/ai-dukaan/invoice-capture.js";
+import {buildShopTwinSnapshot,renderShopTwinSnapshot} from "/ai-dukaan/shop-twin.js";
+import {prepareCatalogueImport,buildShopOnboardingLocation,buildLocationTransferDraft} from "/ai-dukaan/onboarding-catalogue.js";
+import {filterRecoveryQueue,sortRecoveryQueue,buildRecoveryQueueCsv} from "/ai-dukaan/collection-recovery.js";
+import {applyOpenPurchaseOrderCoverage} from "/ai-dukaan/procurement-planner.js";
+const SUPABASE_URL="https://hbuttmjdlzqwxlqdkgca.supabase.co";
+const SUPABASE_KEY="sb_publishable_rHbGO86cBuo3tlGmtKl9DA_fRDlJl-N";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+let user=null,business=null,products=[],locations=[],suppliers=[],draft=null,recognition=null,posting=false,barcodeStream=null,barcodeLoop=false;
+let customerActivityRows=[],customerActivityNames=new Map();
+let customerCollectionRows=[];
+let customerCollectionFollowups=[];
+let customerCollectionPromiseRows=[];let customerPromiseLatenessBands=[];
+let customerPromiseRecoveryRows=[];
+let customerPromiseRecoverySummary=[];
+let customerCollectionPromisePortfolio=[];
+let customerCollectionPromiseForecast=[];let customerCollectionPromiseExposure=[];let customerCollectionPriority=[];let customerCollectionPrioritySummary=[];
+const status=(id,msg)=>$(id).textContent=msg;
+const show=(id)=>$(id).classList.remove("hidden");
+const hide=(id)=>$(id).classList.add("hidden");
+async function loadStockIntelligence(){
+ if(!business)return;
+ status("intelligenceStatus","Loading stock alerts and shop insights…");
+ const names=["duk_low_stock_alerts","duk_expiry_alerts","duk_dead_stock_alerts","duk_demand_intelligence","duk_profit_summary","duk_expiry_lot_allocations"];
+  const transferEventsResult=await db.from("duk_stock_transfer_events").select("id,transfer_id,source_location_id,destination_location_id,source_transaction_id,destination_transaction_id,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(100);
+  const adjustmentEventsResult=await db.from("duk_stock_adjustment_events").select("id,adjustment_id,location_id,stock_transaction_id,reason,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(100);
+  const saleEventsResult=await db.from("duk_sale_events").select("id,sale_id,stock_transaction_id,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(100);
+  const saleEventItemsResult=await db.from("duk_sale_event_items").select("id,sale_id,line_no,product_id,quantity,unit_price,line_total").eq("business_id",business.id).order("sale_id",{ascending:false}).order("line_no",{ascending:true}).limit(300);
+  const saleEventHeadersResult=await db.from("duk_sale_event_headers").select("id,sale_id,location_id,invoice_number,document_date,subtotal,captured_at").eq("business_id",business.id).order("sale_id",{ascending:false}).limit(100);
+  const salePaymentEventsResult=await db.from("duk_sale_payment_events").select("id,sale_id,amount,payment_method,reference,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(200);
+  const salePaymentRefundEventsResult=await db.from("duk_sale_payment_refund_events").select("id,payment_id,sale_id,amount,reason,reference,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(200);
+  const postedSalesResult=await db.from("duk_sales").select("id,invoice_number,document_date,subtotal,stock_transaction_id").eq("business_id",business.id).order("created_at",{ascending:false}).limit(100);
+  const saleReconciliationResult=await db.from("duk_sale_reconciliation_summary").select("business_id,sale_count,sale_amount,payment_count,payments_received,refund_count,refunds_total,net_received,outstanding_balance,customer_credit").eq("business_id",business.id).maybeSingle();
+  const saleStatementsResult=await db.from("duk_sale_reconciliation_by_sale").select("sale_id,invoice_number,document_date,subtotal,captured_at,payment_count,payments_received,refund_count,refunds_total,net_received,outstanding_balance,customer_credit").eq("business_id",business.id).order("captured_at",{ascending:false}).limit(100);
+ try{
+  const results=await Promise.all(names.map(name=>db.from(name).select("*").eq("business_id",business.id).limit(100)));
+  const failed=results.find(r=>r.error);if(failed)throw failed.error;
+  const [low,expiry,dead,demand,profit,allocations]=results.map(r=>r.data||[]);
+  const acknowledgementsResult=await db.from("duk_low_stock_acknowledgements").select("id,product_id,location_id,available_quantity,alert_threshold,acknowledged_at").eq("business_id",business.id).order("acknowledged_at",{ascending:false}).limit(200);
+  if(acknowledgementsResult.error)throw acknowledgementsResult.error;
+  const settings=await db.from("duk_alert_settings").select("*").eq("business_id",business.id).maybeSingle();
+  if(settings.error)throw settings.error;
+  $("lowStockMultiplier").value=settings.data?.low_stock_multiplier??1;
+  $("expiryWarningDays").value=settings.data?.expiry_warning_days??30;
+  $("deadStockDays").value=settings.data?.dead_stock_days??90;
+  $("expiryProduct").innerHTML=products.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+  $("countProduct").innerHTML=products.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+  $("countLocation").innerHTML=locations.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+  $("expiryLocation").innerHTML=Array.from($("location").options).map(x=>'<option value="'+x.value+'">'+escapeHtml(x.textContent)+'</option>').join("");
+  const paymentSelect=$("paymentSale");
+  paymentSelect.innerHTML='<option value="">Choose posted sale</option>'+(postedSalesResult.error?[]:(postedSalesResult.data||[]).filter(s=>!!s.stock_transaction_id).map(s=>'<option value="'+escapeHtml(s.id)+'">'+escapeHtml(s.invoice_number||s.id.slice(0,8))+' · ₹'+Number(s.subtotal).toFixed(2)+'</option>')).join("");
+  const refundPaymentSelect=$("refundPayment");
+  refundPaymentSelect.innerHTML='<option value="">Choose original payment</option>'+(salePaymentEventsResult.error?[]:(salePaymentEventsResult.data||[]).map(p=>'<option value="'+escapeHtml(p.id)+'">Sale '+escapeHtml(p.sale_id.slice(0,8))+' · ₹'+Number(p.amount).toFixed(2)+' · '+escapeHtml(p.payment_method)+'</option>')).join("");
+  const refundRoot=$("refundResults");refundRoot.replaceChildren();
+  if(salePaymentRefundEventsResult.error){refundRoot.textContent="Refund history unavailable until the Batch 27 migration is applied.";}
+  else if(!(salePaymentRefundEventsResult.data||[]).length){refundRoot.textContent="No customer refunds recorded yet.";}
+  else for(const refund of salePaymentRefundEventsResult.data){const row=document.createElement("p");row.textContent="Sale "+refund.sale_id.slice(0,8)+" · Refund ₹"+Number(refund.amount).toFixed(2)+" · "+refund.reason+(refund.reference?" · "+refund.reference:"")+" · "+new Date(refund.occurred_at).toLocaleString();refundRoot.append(row);}
+  const paymentRoot=$("paymentResults");paymentRoot.replaceChildren();
+  if(salePaymentEventsResult.error){paymentRoot.textContent="Payment history unavailable until the Batch 26 migration is applied.";}
+  else if(!(salePaymentEventsResult.data||[]).length){paymentRoot.textContent="No customer payments recorded yet.";}
+  else for(const payment of salePaymentEventsResult.data){const row=document.createElement("p");row.textContent="Sale "+payment.sale_id.slice(0,8)+" · ₹"+Number(payment.amount).toFixed(2)+" · "+payment.payment_method+(payment.reference?" · "+payment.reference:"")+" · "+new Date(payment.occurred_at).toLocaleString();paymentRoot.append(row);}
+  const reconciliationRoot=$("saleReconciliationResults");reconciliationRoot.replaceChildren();
+  if(saleReconciliationResult.error){reconciliationRoot.textContent="Reconciliation summary unavailable. Recent histories remain separate; totals are not estimated from truncated lists.";}
+  else if(!saleReconciliationResult.data){reconciliationRoot.textContent="No reconciliation summary is available for this business.";}
+  else {
+   const summary=saleReconciliationResult.data;
+   const rows=[["Posted sales",String(Number(summary.sale_count||0))],["Sale amount","₹"+Number(summary.sale_amount||0).toFixed(2)],["Payments received","₹"+Number(summary.payments_received||0).toFixed(2)],["Refunds total","₹"+Number(summary.refunds_total||0).toFixed(2)],["Net amount received","₹"+Number(summary.net_received||0).toFixed(2)],["Outstanding balance","₹"+Number(summary.outstanding_balance||0).toFixed(2)],["Customer credit / overpayment","₹"+Number(summary.customer_credit||0).toFixed(2)]];
+   for(const [label,value] of rows){const row=document.createElement("p");row.textContent=label+": "+value;reconciliationRoot.append(row);}
+  }
+  const statementRoot=$("saleStatementResults");statementRoot.replaceChildren();
+  if(saleStatementsResult.error){statementRoot.textContent="Per-sale statements are unavailable. Business-wide totals above remain separate.";}
+  else if(!(saleStatementsResult.data||[]).length){statementRoot.textContent="No posted sale statements available.";}
+  else for(const statement of saleStatementsResult.data){
+   const row=document.createElement("section");row.className="field";
+   const heading=document.createElement("strong");heading.textContent=(statement.invoice_number||("Sale "+statement.sale_id.slice(0,8)))+" · "+statement.document_date;row.append(heading);
+   const values=[["Sale amount",statement.subtotal],["Payments",statement.payments_received],["Refunds",statement.refunds_total],["Net received",statement.net_received],["Outstanding",statement.outstanding_balance],["Customer credit",statement.customer_credit]];
+   for(const [label,amount] of values){const line=document.createElement("p");line.textContent=label+": ₹"+Number(amount||0).toFixed(2);row.append(line);}
+   statementRoot.append(row);
+  }
+  const root=$("intelligenceResults");root.replaceChildren();
+  const acknowledged=new Set((acknowledgementsResult.data||[]).map(x=>[x.product_id,x.location_id,String(Number(x.available_quantity)),String(Number(x.alert_threshold))].join("|")));
+  const lowHeading=document.createElement("h3");lowHeading.textContent="Low stock";root.append(lowHeading);
+  if(!low.length){const p=document.createElement("p");p.textContent="No records currently.";root.append(p);}
+  for(const alert of low){
+   const key=[alert.product_id,alert.location_id,String(Number(alert.available_quantity)),String(Number(alert.alert_threshold))].join("|");
+   const row=document.createElement("div");row.className="field";
+   const detail=document.createElement("p");detail.textContent=alert.product_name+" · "+alert.location_name+" · "+alert.available_quantity+" "+alert.base_unit+" (threshold "+Number(alert.alert_threshold).toFixed(2)+", suggested reorder "+Number(alert.suggested_reorder_quantity||0).toFixed(2)+")";row.append(detail);
+   if(acknowledged.has(key)){const done=document.createElement("p");done.className="small";done.textContent="Acknowledged for this stock snapshot.";row.append(done);}
+   else{const button=document.createElement("button");button.type="button";button.className="btn alt";button.textContent="Acknowledge alert";button.addEventListener("click",async()=>{button.disabled=true;try{const result=await db.rpc("duk_acknowledge_low_stock_alert",{p_business_id:business.id,p_product_id:alert.product_id,p_location_id:alert.location_id,p_note:""});if(result.error)throw result.error;if(!result.data?.success)throw new Error("Acknowledgement was not saved.");await loadStockIntelligence();}catch(error){status("intelligenceStatus","Alert acknowledgement failed: "+(error?.message||"Retry after refreshing."));button.disabled=false;}});row.append(button);}
+   root.append(row);
+  }
+  const sections=[
+   ["Expiry warnings",expiry.map(x=>x.product_name+" · lot "+x.lot_code+" · "+x.remaining_quantity+" remaining · "+x.days_until_expiry+" days ("+x.alert_type+")")],
+   ["Dead stock",dead.map(x=>x.product_name+" · "+x.location_name+" · "+x.available_quantity+" "+x.base_unit+" · inactive "+x.inactive_days+" days")],
+   ["Demand (30 / 90 days)",demand.map(x=>x.product_name+" · "+(x.units_sold_30d||0)+" / "+(x.units_sold_90d||0)+" "+x.base_unit+" · avg/day "+x.avg_daily_demand_30d)],
+   ["Gross profit",profit.map(x=>x.product_name+" · revenue ₹"+Number(x.gross_revenue||0).toFixed(2)+" · cost ₹"+Number(x.cost_of_goods||0).toFixed(2)+" · gross profit ₹"+Number(x.gross_profit||0).toFixed(2))],
+   ["Recent FEFO lot allocations",allocations.map(x=>"Sale "+x.sale_id+" · lot "+x.lot_code+" · "+x.quantity+" units · expires "+x.expires_on+" · "+new Date(x.allocated_at).toLocaleString())],
+   ["Recent stock transfers",transferEventsResult.error?["Transfer audit history unavailable until the Batch 20 migration is applied."]:(transferEventsResult.data||[]).map(x=>"Transfer "+x.transfer_id.slice(0,8)+" · "+x.source_location_id.slice(0,8)+" → "+x.destination_location_id.slice(0,8)+" · "+new Date(x.occurred_at).toLocaleString())],
+   ["Recent stock adjustments",adjustmentEventsResult.error?["Adjustment audit history unavailable until the Batch 21 migration is applied."]:(adjustmentEventsResult.data||[]).map(x=>"Adjustment "+x.adjustment_id.slice(0,8)+" · "+x.reason+" · "+x.location_id.slice(0,8)+" · "+new Date(x.occurred_at).toLocaleString())],
+   ["Recent customer sales",saleEventsResult.error?["Sale audit history unavailable until the Batch 23 migration is applied."]:(saleEventsResult.data||[]).map(x=>{const lines=(saleEventItemsResult.data||[]).filter(i=>i.sale_id===x.sale_id);const detail=lines.map(i=>i.quantity+" × "+Number(i.unit_price).toFixed(2)+" = "+Number(i.line_total).toFixed(2)).join(", ");const header=(saleEventHeadersResult.data||[]).find(h=>h.sale_id===x.sale_id);const headerDetail=header?" · invoice "+(header.invoice_number||"—")+" · date "+header.document_date+" · total ₹"+Number(header.subtotal).toFixed(2):" · header snapshot unavailable";return "Sale "+x.sale_id.slice(0,8)+(detail?" · "+detail:" · line snapshot unavailable")+headerDetail+" · posted "+new Date(x.occurred_at).toLocaleString();})]
+  ];
+  for(const [heading,items] of sections){
+   const h=document.createElement("h3");h.textContent=heading;root.append(h);
+   if(!items.length){const p=document.createElement("p");p.textContent="No records currently.";root.append(p);}
+   else for(const item of items){const p=document.createElement("p");p.textContent=item;root.append(p);}
+  }
+  status("intelligenceStatus","Insights refreshed. "+low.length+" low-stock · "+expiry.length+" expiry · "+dead.length+" dead-stock alerts.");
+ }catch(error){status("intelligenceStatus","Insights unavailable: "+(error?.message||"Check that the Batch 7 migration is applied in this environment."));}
+}
+$("saveAlertSettings").onclick=async()=>{
+ if(!business)return;
+ const payload={business_id:business.id,low_stock_multiplier:Number($("lowStockMultiplier").value),expiry_warning_days:Number($("expiryWarningDays").value),dead_stock_days:Number($("deadStockDays").value)};
+ if(!Number.isFinite(payload.low_stock_multiplier)||payload.low_stock_multiplier<0||payload.low_stock_multiplier>100||!Number.isInteger(payload.expiry_warning_days)||payload.expiry_warning_days<0||payload.expiry_warning_days>3650||!Number.isInteger(payload.dead_stock_days)||payload.dead_stock_days<1||payload.dead_stock_days>3650){status("intelligenceStatus","Check alert settings: values are outside allowed ranges.");return;}
+ const result=await db.from("duk_alert_settings").upsert(payload,{onConflict:"business_id"});
+ if(result.error){status("intelligenceStatus","Settings not saved: "+result.error.message);return;}
+ status("intelligenceStatus","Alert settings saved.");await loadStockIntelligence();
+ loadProcurement();
+ loadShopTwin();
+};
+$("saveExpiryLot").onclick=async()=>{
+ if(!business)return;
+ const qty=Number($("expiryQuantity").value);
+ const payload={business_id:business.id,product_id:$("expiryProduct").value,location_id:$("expiryLocation").value,lot_code:$("expiryLotCode").value.trim(),received_quantity:qty,expires_on:$("expiryDate").value};
+
+ if(!payload.product_id||!payload.location_id||!payload.lot_code||!Number.isFinite(qty)||qty<=0||!payload.expires_on){status("intelligenceStatus","Enter product, location, lot code, positive quantity and expiry date.");return;}
+ const result=await db.rpc("duk_register_expiry_lot",{p_business_id:payload.business_id,p_product_id:payload.product_id,p_location_id:payload.location_id,p_lot_code:payload.lot_code,p_received_quantity:payload.received_quantity,p_expires_on:payload.expires_on,p_notes:""});
+ if(result.error||!result.data?.success){status("intelligenceStatus","Expiry lot not saved: "+(result.error?.message||"The lot could not be registered."));return;}
+ $("expiryLotCode").value="";$("expiryQuantity").value="";$("expiryDate").value="";
+ await loadStockIntelligence();
+ status("intelligenceStatus",result.data.duplicate?"This expiry lot was already registered. Stock balance was not changed.":"Expiry lot saved. Stock balance was not changed.");
+};
+$("prepareCount").onclick=async()=>{
+ if(!business||!user)return;
+ const productId=$("countProduct").value,locationId=$("countLocation").value,counted=Number($("countQuantity").value);
+ if(!productId||!locationId||!Number.isFinite(counted)||counted<0){status("countStatus","Choose a product and location, then enter a valid physical quantity (zero is allowed).");return;}
+ status("countStatus","Reading this shop's current stock balance…");
+ try{
+  const {data,error}=await db.from("duk_stock_balances").select("quantity").eq("business_id",business.id).eq("product_id",productId).eq("location_id",locationId).maybeSingle();
+  if(error)throw error;
+  const current=Number(data?.quantity||0),variance=Number((counted-current).toFixed(3));
+  window.__pendingStockCount={productId,locationId,counted,current,variance,idempotencyKey:crypto.randomUUID()};
+  const product=products.find(p=>p.id===productId),location=locations.find(l=>l.id===locationId);
+  $("countPreview").textContent="Product: "+(product?.name||"Selected product")+" · Location: "+(location?.name||"Selected location")+" · System: "+current+" · Counted: "+counted+" · Variance: "+(variance>0?"+":"")+variance+". No stock has changed.";
+  show("countPreview");show("countConfirmRow");show("postCount");$("countOwnerConfirm").checked=false;$("postCount").disabled=true;
+  status("countStatus",variance===0?"Count matches the ledger. No adjustment is required.":"Review the variance. Owner confirmation is required before posting.");
+  if(variance===0){hide("countConfirmRow");hide("postCount");}
+ }catch(error){status("countStatus","Could not compare stock count: "+(error?.message||"Unknown error"));}
+};
+$("countOwnerConfirm").onchange=()=>{$("postCount").disabled=!$("countOwnerConfirm").checked||!window.__pendingStockCount||window.__pendingStockCount.variance===0;};
+$("postCount").onclick=async()=>{
+ const draft=window.__pendingStockCount;
+ if(!draft||!$("countOwnerConfirm").checked||!user||!business||window.__postingCount)return;
+ window.__postingCount=true;$("postCount").disabled=true;
+ try{
+  const {data:{user:current}}=await db.auth.getUser();
+  if(!current||current.id!==user.id)throw new Error("Session changed. Sign in again.");
+  const {data,error}=await db.rpc("duk_post_stock_count",{p_business_id:business.id,p_location_id:draft.locationId,p_product_id:draft.productId,p_expected_quantity:draft.current,p_counted_quantity:draft.counted,p_idempotency_key:draft.idempotencyKey,p_owner_confirmed:true});
+  if(error)throw error;
+  if(data?.conflict){
+   window.__pendingStockCount=null;hide("countConfirmRow");hide("postCount");hide("countPreview");$("countOwnerConfirm").checked=false;
+   status("countStatus","Stock changed after this count was prepared (current: "+data.current_quantity+"). Please refresh and count again; no adjustment was posted.");
+   await loadWorkspace();return;
+  }
+  if(!data?.success)throw new Error("Stock count adjustment was not confirmed.");
+  window.__pendingStockCount=null;hide("countConfirmRow");hide("postCount");hide("countPreview");$("countOwnerConfirm").checked=false;
+  status("countStatus",data.duplicate?"This physical count was already posted. No duplicate stock change was made.":data.no_change?"Count matches the live ledger. No adjustment was needed.":"Physical count adjustment posted safely to the immutable stock ledger.");
+  await loadWorkspace();
+ }catch(error){status("countStatus","Count adjustment not confirmed: "+(error?.message||"Retry after checking stock history."));$("postCount").disabled=!$("countOwnerConfirm").checked;}
+ finally{window.__postingCount=false;}
+};
+$("paymentOwnerConfirm").addEventListener("change",()=>{$("recordSalePayment").disabled=!$("paymentOwnerConfirm").checked;});
+$("recordSalePayment").addEventListener("click",async()=>{
+ if(!business||!user||!$("paymentOwnerConfirm").checked)return;
+ const saleId=$("paymentSale").value,amount=Number($("paymentAmount").value),method=$("paymentMethod").value,reference=$("paymentReference").value.trim();
+ if(!saleId||!Number.isFinite(amount)||amount<=0||!Number.isInteger(Math.round(amount*100))||Math.abs(amount*100-Math.round(amount*100))>0.000001){status("paymentStatus","Choose a posted sale and enter a valid positive amount with at most two decimals.");return;}
+ const button=$("recordSalePayment");button.disabled=true;status("paymentStatus","Verifying owner session and recording payment…");
+ try{
+  const current=await db.auth.getUser();if(current.error||!current.data?.user||current.data.user.id!==user.id)throw new Error("Session changed. Sign in again.");
+  const result=await db.rpc("duk_record_sale_payment",{p_business_id:business.id,p_sale_id:saleId,p_amount:amount,p_payment_method:method,p_idempotency_key:crypto.randomUUID(),p_reference:reference,p_owner_confirmed:true});
+  if(result.error)throw result.error;if(!result.data?.success)throw new Error("Payment was not recorded.");
+  $("paymentAmount").value="";$("paymentReference").value="";$("paymentOwnerConfirm").checked=false;
+  status("paymentStatus",result.data.duplicate?"Duplicate payment request safely ignored.":"Payment recorded. Paid total ₹"+Number(result.data.paid_total).toFixed(2)+" · remaining ₹"+Number(result.data.remaining).toFixed(2)+".");
+  await loadStockIntelligence();
+ }catch(error){status("paymentStatus","Payment not recorded: "+(error?.message||"Check the sale balance and retry."));}
+ finally{button.disabled=!$("paymentOwnerConfirm").checked;}
+});
+$("refundOwnerConfirm").addEventListener("change",()=>{$("recordSaleRefund").disabled=!$("refundOwnerConfirm").checked;});
+$("recordSaleRefund").addEventListener("click",async()=>{
+ if(!business||!user||!$("refundOwnerConfirm").checked)return;
+ const paymentId=$("refundPayment").value,amount=Number($("refundAmount").value),reason=$("refundReason").value.trim(),reference=$("refundReference").value.trim();
+ if(!paymentId||!Number.isFinite(amount)||amount<=0||Math.abs(amount*100-Math.round(amount*100))>0.000001||reason.length<3){status("refundStatus","Choose an original payment, enter a valid amount and provide a reason (at least 3 characters).");return;}
+ const button=$("recordSaleRefund");button.disabled=true;status("refundStatus","Verifying owner session and recording refund…");
+ try{
+  const current=await db.auth.getUser();if(current.error||!current.data?.user||current.data.user.id!==user.id)throw new Error("Session changed. Sign in again.");
+  const result=await db.rpc("duk_record_sale_payment_refund",{p_business_id:business.id,p_payment_id:paymentId,p_amount:amount,p_reason:reason,p_idempotency_key:crypto.randomUUID(),p_reference:reference,p_owner_confirmed:true});
+  if(result.error)throw result.error;if(!result.data?.success)throw new Error("Refund was not recorded.");
+  $("refundAmount").value="";$("refundReason").value="";$("refundReference").value="";$("refundOwnerConfirm").checked=false;
+  status("refundStatus",result.data.duplicate?"Duplicate refund request safely ignored.":"Refund recorded. Refunded total ₹"+Number(result.data.refunded_total).toFixed(2)+" · remaining refundable ₹"+Number(result.data.remaining).toFixed(2)+".");
+  await loadStockIntelligence();
+ }catch(error){status("refundStatus","Refund not recorded: "+(error?.message||"Check the payment balance and retry."));}
+ finally{button.disabled=!$("refundOwnerConfirm").checked;}
+});
+async function loadProcurement(){
+ if(!business)return;
+ status("procurementStatus","Loading reorder recommendations and supplier tracking…");
+ const [reorders,orders,suppliers,poItems,poEvents,receiptEvents,salesReturnEvents,purchaseReturnEvents]=await Promise.all([
+  db.from("duk_reorder_recommendations").select("*").eq("business_id",business.id).limit(100),
+  db.from("duk_purchase_orders").select("id,supplier_id,location_id,status,subtotal,expected_delivery_date,created_at").eq("business_id",business.id).order("created_at",{ascending:false}).limit(50),
+  db.from("duk_supplier_tracking").select("*").eq("business_id",business.id).order("supplier_name"),
+  db.from("duk_purchase_order_items").select("id,purchase_order_id,product_id,ordered_quantity,received_quantity,unit_cost").eq("business_id",business.id).limit(500),
+  db.from("duk_purchase_order_status_events").select("id,purchase_order_id,from_status,to_status,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:true}).limit(500),
+  db.from("duk_purchase_order_receipt_events").select("id,purchase_order_id,receipt_id,purchase_id,supplier_invoice_reference,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(500),
+  db.from("duk_sales_return_events").select("id,return_id,sale_id,reason,stock_transaction_id,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(100),
+  db.from("duk_purchase_return_events").select("id,return_id,purchase_id,reason,stock_transaction_id,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(100)
+ ]);
+ const failed=[reorders,orders,suppliers,poItems,poEvents,receiptEvents,salesReturnEvents,purchaseReturnEvents].find(x=>x.error);
+ if(failed){status("procurementStatus","Procurement unavailable: "+failed.error.message+" (Batch 8 migrations must be applied to this test environment).");return;}
+ const rr=$("reorderResults");rr.replaceChildren();
+ const plannedRecommendations=applyOpenPurchaseOrderCoverage(reorders.data||[],orders.data||[],poItems.data||[]);
+ for(const item of plannedRecommendations){
+  const row=document.createElement("div");row.className="field";
+  const label=document.createElement("p");
+  label.textContent=item.product_name+" · "+item.location_name+" · stock "+item.available_quantity+" "+item.base_unit
+   +" · base suggestion "+item.suggested_quantity+" · open PO balance "+item.open_po_quantity
+   +" · net to order "+item.net_suggested_quantity+" · supplier "+(item.supplier_name||"not mapped");
+  row.append(label);
+  const btn=document.createElement("button");btn.className="btn";btn.type="button";
+  btn.textContent=item.reorder_covered?"Covered by open purchase orders":"Create draft purchase order";
+  btn.disabled=item.reorder_covered||!item.supplier_id||Number(item.net_suggested_quantity)<=0;
+  btn.onclick=async()=>{
+   const qty=Number(item.net_suggested_quantity),cost=Number(item.last_cost??0);
+   if(!Number.isFinite(qty)||qty<=0||!Number.isFinite(cost)||cost<0){status("procurementStatus","A valid reorder quantity and supplier cost are required.");return;}
+   if(!window.confirm("Create a draft PO for "+qty+" "+item.base_unit+" of "+item.product_name+" from "+item.supplier_name+"? This will not change stock."))return;
+   btn.disabled=true;
+   const {data,error}=await db.rpc("duk_create_purchase_order",{p_business_id:business.id,p_supplier_id:item.supplier_id,p_location_id:item.location_id,p_idempotency_key:crypto.randomUUID(),p_lines:[{product_id:item.product_id,quantity:qty,unit_cost:cost}],p_expected_delivery_date:null,p_notes:"Created from reorder recommendation",p_owner_confirmed:true});
+   if(error){status("procurementStatus","PO was not created: "+error.message);btn.disabled=false;return;}
+   status("procurementStatus","Draft PO created. Stock has not changed. Review it below and approve separately.");
+   await loadProcurement();
+  };
+  row.append(btn);rr.append(row);
+ }
+ if(!plannedRecommendations.length)rr.textContent="No reorder recommendations right now. Open purchase-order quantities are included in coverage calculations.";
+ const pr=$("purchaseOrderResults");pr.replaceChildren();
+ for(const po of orders.data||[]){
+  const row=document.createElement("div");row.className="field";
+  const p=document.createElement("p");p.textContent="PO "+po.id.slice(0,8)+" · "+po.status+" · ₹"+Number(po.subtotal).toFixed(2)+" · expected "+(po.expected_delivery_date||"not set");row.append(p);
+  const history=(poEvents.data||[]).filter(event=>event.purchase_order_id===po.id);
+  const historyLine=document.createElement("p");historyLine.className="small";
+  historyLine.textContent="Status history: "+(history.length?history.map(event=>event.to_status.replaceAll("_"," ")).join(" → "):"No recorded events");
+  historyLine.setAttribute("aria-label","Purchase order status history");
+  row.append(historyLine);
+  const receipts=(receiptEvents.data||[]).filter(event=>event.purchase_order_id===po.id);
+  const receiptLine=document.createElement("p");receiptLine.className="small";
+  receiptLine.textContent="Goods receipts: "+(receipts.length?receipts.map(event=>event.supplier_invoice_reference+" · "+new Date(event.occurred_at).toLocaleString()).join(" | "):"No posted receipts");
+  receiptLine.setAttribute("aria-label","Purchase order goods receipt history");
+  row.append(receiptLine);
+  if(po.status==="draft"||po.status==="approved"){
+   const action=document.createElement("button");action.className="btn alt";action.type="button";action.textContent=po.status==="draft"?"Approve PO":"Mark as sent";
+   action.onclick=async()=>{
+    const next=po.status==="draft"?"approve":"send";
+    if(!window.confirm("Owner confirmation: "+next+" this purchase order?"))return;
+    action.disabled=true;
+    const result=await db.rpc("duk_transition_purchase_order",{p_business_id:business.id,p_purchase_order_id:po.id,p_action:next,p_owner_confirmed:true});
+    if(result.error){status("procurementStatus","PO status not changed: "+result.error.message);action.disabled=false;return;}
+    status("procurementStatus",next==="approve"?"PO approved.":"PO marked as sent.");await loadProcurement();
+   };row.append(action);
+  }
+  if(["draft","approved"].includes(po.status)){
+   const action=po.status==="draft"?"approve":"send";
+   const transition=document.createElement("button");transition.className="btn alt";transition.type="button";
+   transition.textContent=action==="approve"?"Approve purchase order":"Mark purchase order sent";
+   transition.onclick=async()=>{
+    if(!window.confirm("Owner confirmation: "+(action==="approve"?"approve":"mark as sent")+" purchase order "+po.id+"? This does not update stock."))return;
+    transition.disabled=true;
+    const {data,error}=await db.rpc("duk_transition_purchase_order",{p_business_id:business.id,p_purchase_order_id:po.id,p_action:action,p_owner_confirmed:true});
+    if(error){status("procurementStatus","PO state was not changed: "+error.message);transition.disabled=false;return;}
+    status("procurementStatus","Purchase order status: "+data.status+". Stock is unchanged until a receipt is posted.");
+    await loadProcurement();
+   };
+   row.append(transition);
+  }
+  const lines=(poItems.data||[]).filter(x=>x.purchase_order_id===po.id);
+  for(const line of lines){
+   const product=products.find(x=>x.id===line.product_id);
+   const remaining=Math.max(0,Number(line.ordered_quantity)-Number(line.received_quantity));
+   const detail=document.createElement("label");detail.className="field";
+   detail.textContent=(product?.name||"Product")+" · received "+line.received_quantity+" / "+line.ordered_quantity+" · remaining "+remaining+" · ₹"+Number(line.unit_cost).toFixed(2);
+   row.append(detail);
+   if(["sent","partially_received"].includes(po.status)&&remaining>0){
+    const qty=document.createElement("input");qty.type="number";qty.inputMode="decimal";qty.min="0";qty.max=String(remaining);qty.step="0.001";qty.placeholder="Receive quantity (max "+remaining+")";qty.setAttribute("aria-label","Receive quantity for "+(product?.name||"product"));qty.dataset.poItemId=line.id;qty.dataset.remaining=String(remaining);row.append(qty);
+    const lotCode=document.createElement("input");lotCode.type="text";lotCode.maxLength=120;lotCode.placeholder="Supplier lot code (if expiry-tracked)";lotCode.setAttribute("aria-label","Supplier lot code for "+(product?.name||"product"));lotCode.dataset.poLotCodeFor=line.id;row.append(lotCode);
+    const expiresOn=document.createElement("input");expiresOn.type="date";expiresOn.setAttribute("aria-label","Expiry date for "+(product?.name||"product"));expiresOn.dataset.poExpiresFor=line.id;row.append(expiresOn);
+   }
+  }
+  if(["sent","partially_received"].includes(po.status)&&lines.some(x=>Number(x.ordered_quantity)>Number(x.received_quantity))){
+   const invoice=document.createElement("input");invoice.type="text";invoice.maxLength=120;invoice.placeholder="Supplier invoice reference";invoice.setAttribute("aria-label","Supplier invoice reference");row.append(invoice);
+   const receive=document.createElement("button");receive.className="btn";receive.type="button";receive.textContent="Receive selected quantities";
+   receive.dataset.receiptKey=crypto.randomUUID();
+   receive.onclick=async()=>{
+    const receiptLines=[...row.querySelectorAll("input[data-po-item-id]")].map(el=>{
+     const lotCode=row.querySelector('input[data-po-lot-code-for="'+el.dataset.poItemId+'"]')?.value.trim()||"";
+     const expiresOn=row.querySelector('input[data-po-expires-for="'+el.dataset.poItemId+'"]')?.value||"";
+     return {purchase_order_item_id:el.dataset.poItemId,quantity_received:Number(el.value),lot_code:lotCode,expires_on:expiresOn};
+    }).filter(x=>Number.isFinite(x.quantity_received)&&x.quantity_received>0);
+    if(!receiptLines.length){status("procurementStatus","Enter at least one positive received quantity.");return;}
+    if(!invoice.value.trim()){status("procurementStatus","Enter the supplier invoice reference before receiving.");invoice.focus();return;}
+    const invalid=[...row.querySelectorAll("input[data-po-item-id]")].some(el=>Number(el.value||0)>Number(el.dataset.remaining));
+    if(invalid){status("procurementStatus","A receipt quantity exceeds the remaining ordered quantity.");return;}
+    if(!window.confirm("Owner confirmation: receive "+receiptLines.length+" selected PO line(s) against supplier invoice "+invoice.value.trim()+"? Stock will be updated atomically."))return;
+    receive.disabled=true;
+    const {data,error}=await db.rpc("duk_receive_purchase_order",{p_business_id:business.id,p_purchase_order_id:po.id,p_idempotency_key:receive.dataset.receiptKey,p_supplier_invoice_reference:invoice.value.trim(),p_lines:receiptLines,p_document_date:new Date().toISOString().slice(0,10),p_notes:"PO receipt",p_owner_confirmed:true});
+    if(error){status("procurementStatus","Receipt was not posted: "+error.message+" The retry key is retained.");receive.disabled=false;return;}
+    receive.dataset.receiptKey=crypto.randomUUID();
+    status("procurementStatus","Receipt posted. PO status: "+data.status+". Stock ledger, balances and supplied expiry lots updated.");
+    await loadProcurement();await loadStockIntelligence();
+   };
+   row.append(receive);
+  }
+  pr.append(row);
+ }
+ if(!(orders.data||[]).length)pr.textContent="No purchase orders yet.";
+ const returns=$("salesReturnAuditResults");returns.replaceChildren();
+ if(salesReturnEvents.error){returns.textContent="Sales return audit history is unavailable until its migration is applied.";}
+ for(const event of salesReturnEvents.data||[]){
+  const row=document.createElement("p");row.className="small";
+  row.textContent="Return "+event.return_id.slice(0,8)+" · Sale "+event.sale_id.slice(0,8)+" · "+event.reason+" · "+new Date(event.occurred_at).toLocaleString();
+  row.setAttribute("aria-label","Customer sales return audit event");returns.append(row);
+ }
+ if(!salesReturnEvents.error&&!(salesReturnEvents.data||[]).length)returns.textContent="No posted customer returns.";
+ const purchaseReturns=$("purchaseReturnAuditResults");purchaseReturns.replaceChildren();
+ if(purchaseReturnEvents.error){purchaseReturns.textContent="Supplier purchase return audit history is unavailable until its migration is applied.";}
+ for(const event of purchaseReturnEvents.data||[]){
+  const row=document.createElement("p");row.className="small";
+  row.textContent="Supplier return "+event.return_id.slice(0,8)+" · Purchase "+event.purchase_id.slice(0,8)+" · "+event.reason+" · "+new Date(event.occurred_at).toLocaleString();
+  row.setAttribute("aria-label","Supplier purchase return audit event");purchaseReturns.append(row);
+ }
+ if(!purchaseReturnEvents.error&&!(purchaseReturnEvents.data||[]).length)purchaseReturns.textContent="No posted supplier returns.";
+ const sr=$("supplierTrackingResults");sr.replaceChildren();
+ for(const s of suppliers.data||[]){
+  const p=document.createElement("p");p.textContent=s.supplier_name+" · "+s.posted_purchase_count+" posted purchases · ₹"+Number(s.total_purchased).toFixed(2)+" purchased · "+s.open_order_count+" open orders ("+s.partially_received_order_count+" partially received) · "+s.received_order_count+" fully received · ₹"+Number(s.open_order_value).toFixed(2)+" outstanding · last receipt "+(s.last_received_at||"none");sr.append(p);
+ }
+ if(!(suppliers.data||[]).length)sr.textContent="No supplier records.";
+ status("procurementStatus",(reorders.data||[]).length+" reorder recommendations · "+(orders.data||[]).length+" purchase orders · "+(suppliers.data||[]).length+" suppliers loaded.");
+}
+$("refreshProcurement").onclick=loadProcurement;
+async function fetchAllShopBalancePages(pageSize=500){
+ const rows=[];
+ for(let offset=0;offset<100000;offset+=pageSize){
+  const {data,error}=await db.from("duk_stock_balances").select("product_id,location_id,quantity,updated_at")
+   .eq("business_id",business.id).order("updated_at",{ascending:false}).range(offset,offset+pageSize-1);
+  if(error)throw error;
+  const page=data||[];rows.push(...page);
+  if(page.length<pageSize)return rows;
+ }
+ throw new Error("Inventory snapshot exceeds the 100,000-row safety limit. Narrow the shop inventory before retrying.");
+}
+async function loadShopTwin(){
+ if(!business)return;
+ status("shopTwinStatus","Loading this shop's read-only catalogue, stock and ledger snapshot…");
+ try{
+  const [balances,movements]=await Promise.all([
+   fetchAllShopBalancePages(),
+   db.from("duk_stock_movements").select("product_id,location_id,movement_type,quantity_delta,unit,created_at").eq("business_id",business.id).order("created_at",{ascending:false}).limit(15)
+  ]);
+  if(movements.error)throw movements.error;
+  const snapshot=buildShopTwinSnapshot({products,locations,suppliers,balances,movements:movements.data||[]});
+  renderShopTwinSnapshot($("shopTwinResults"),snapshot);
+  $("shopTwinTitle").textContent=(business.name||"Shop")+" · live snapshot";
+  status("shopTwinStatus","Complete read-only snapshot refreshed. "+snapshot.productCount+" products · "+snapshot.stockedLines+" stocked product/location lines · "+snapshot.lowStockLines+" low-stock lines. Stock was not changed.");
+ }catch(error){
+  status("shopTwinStatus","Shop snapshot unavailable: "+(error?.message||"Check the inventory schema and owner access."));
+ }
+}
+$("refreshShopTwin").onclick=loadShopTwin;
+
+let pendingCatalogueImport=null,pendingTransferDraft=null;
+function fillTransferSelectors(){
+ const fill=(id,items,placeholder)=>{const select=$(id);select.replaceChildren();const first=document.createElement("option");first.value="";first.textContent=placeholder;select.append(first);for(const item of items){const option=document.createElement("option");option.value=item.id;option.textContent=item.name;select.append(option);}};
+ fill("transferProduct",products,"Choose product");fill("transferFrom",locations,"Source location");fill("transferTo",locations,"Destination location");
+}
+$("locationOwnerConfirm").onchange=()=>{$("createLocation").disabled=!$("locationOwnerConfirm").checked;};
+$("createLocation").onclick=async()=>{
+ if(!$("locationOwnerConfirm").checked||!business||!user)return;
+ const built=buildShopOnboardingLocation({name:$("newLocationName").value,locationType:$("newLocationType").value});
+ if(!built.ok){status("onboardingStatus",built.error);return;}
+ $("createLocation").disabled=true;status("onboardingStatus","Checking owner session and creating location…");
+ try{
+  const {data:{user:current},error:authError}=await db.auth.getUser();
+  if(authError||!current||current.id!==user.id)throw new Error("Sign-in changed. Sign in again before creating a location.");
+  const {data,error}=await db.from("duk_inventory_locations").insert({...built.location,business_id:business.id}).select("id,name").single();
+  if(error)throw error;
+  $("newLocationName").value="";$("locationOwnerConfirm").checked=false;status("onboardingStatus","Location added: "+data.name+". No stock was created or moved.");await loadWorkspace();
+ }catch(error){status("onboardingStatus","Location not added: "+(error?.message||"Owner check failed."));}
+ finally{$("createLocation").disabled=!$("locationOwnerConfirm").checked;}
+};
+$("previewCatalogue").onclick=async()=>{
+ pendingCatalogueImport=null;$("catalogueOwnerConfirm").checked=false;$("importCatalogue").disabled=true;
+ const file=$("catalogueCsv").files?.[0];if(!file){status("catalogueStatus","Choose a CSV file first.");return;}
+ if(file.size>1_000_000){status("catalogueStatus","CSV exceeds the 1 MB safety limit.");return;}
+ try{
+  const result=prepareCatalogueImport(await file.text(),{existingProducts:products});
+  if(!result.ok){$("cataloguePreview").textContent=result.error;status("catalogueStatus","Import blocked. Fix the CSV and preview again.");return;}
+  pendingCatalogueImport=result;
+  $("cataloguePreview").textContent="Rows: "+result.totalRows+" · Valid new products: "+result.validRows.length+" · Duplicates skipped: "+result.duplicateRows.length+" · Invalid rows: "+result.invalidRows.length+
+   (result.duplicateRows.length?"\nDuplicates: "+result.duplicateRows.map(x=>"row "+x.row+" "+x.name+" ("+x.reason+")").join("; "):"")+
+   (result.invalidRows.length?"\nInvalid: "+result.invalidRows.map(x=>"row "+x.row+" "+x.errors.join(", ")).join("; "):"");
+  status("catalogueStatus",result.validRows.length?"Preview ready. No products have been saved.":"No valid new products to import.");
+ }catch(error){status("catalogueStatus","CSV could not be read: "+(error?.message||"Unknown error."));}
+};
+$("catalogueOwnerConfirm").onchange=()=>{$("importCatalogue").disabled=!$("catalogueOwnerConfirm").checked||!pendingCatalogueImport?.validRows?.length;};
+$("importCatalogue").onclick=async()=>{
+ if(!$("catalogueOwnerConfirm").checked||!pendingCatalogueImport?.validRows?.length||!business||!user)return;
+ $("importCatalogue").disabled=true;status("catalogueStatus","Rechecking owner session and importing approved rows…");
+ try{
+  const {data:{user:current},error:authError}=await db.auth.getUser();
+  if(authError||!current||current.id!==user.id)throw new Error("Sign-in changed. Sign in again before importing.");
+  const payload=pendingCatalogueImport.validRows.map(row=>({...row,business_id:business.id}));
+  const {data,error}=await db.from("duk_products").insert(payload).select("id");
+  if(error)throw error;
+  status("catalogueStatus","Imported "+(data?.length??payload.length)+" products. Duplicate and invalid rows were not inserted.");
+  pendingCatalogueImport=null;$("catalogueOwnerConfirm").checked=false;$("catalogueCsv").value="";$("cataloguePreview").textContent="Import completed. Preview a new file to continue.";await loadWorkspace();
+ }catch(error){status("catalogueStatus","Import failed: "+(error?.message||"Database rejected the batch. Existing rows were not overwritten."));}
+ finally{$("importCatalogue").disabled=!$("catalogueOwnerConfirm").checked||!pendingCatalogueImport?.validRows?.length;}
+};
+$("prepareTransfer").onclick=async()=>{
+ pendingTransferDraft=null;$("transferOwnerReview").checked=false;
+ if(!business){status("transferStatus","Sign in to your shop first.");return;}
+ const product=products.find(x=>x.id===$("transferProduct").value),fromLocation=locations.find(x=>x.id===$("transferFrom").value),toLocation=locations.find(x=>x.id===$("transferTo").value);
+ if(!product||!fromLocation||!toLocation){status("transferStatus","Choose a product and both locations.");return;}
+ try{
+  const {data,error}=await db.from("duk_stock_balances").select("quantity").eq("business_id",business.id).eq("product_id",product.id).eq("location_id",fromLocation.id).maybeSingle();
+  if(error)throw error;
+  const result=buildLocationTransferDraft({product,fromLocation,toLocation,quantity:$("transferQuantity").value,sourceQuantity:data?.quantity??0});
+  if(!result.ok){$("transferPreview").textContent=result.error;status("transferStatus","Transfer draft was not prepared.");return;}
+  pendingTransferDraft={...result.draft,idempotencyKey:crypto.randomUUID()};$("transferOwnerReview").checked=false;$("postTransfer").disabled=true;
+  $("transferPreview").textContent=product.name+" · "+result.draft.quantity+" "+product.base_unit+"\nFrom: "+fromLocation.name+" (available "+(data?.quantity??0)+")\nTo: "+toLocation.name+"\nStatus: awaiting owner approval. Not posted.";
+  status("transferStatus","Transfer draft prepared. Review and approve below; no stock has changed.");
+ }catch(error){status("transferStatus","Transfer draft unavailable: "+(error?.message||"Check location access."));}
+};
+$("transferOwnerReview").onchange=()=>{$("postTransfer").disabled=!($("transferOwnerReview").checked&&pendingTransferDraft);if($("transferOwnerReview").checked&&pendingTransferDraft)status("transferStatus","Owner approval recorded in this page; stock is not posted yet. Press Approve & transfer stock to post the atomic transfer.");};
+$("postTransfer").onclick=async()=>{
+ if(!$("transferOwnerReview").checked||!pendingTransferDraft||posting||!business||!user)return;
+ posting=true;$("postTransfer").disabled=true;status("transferStatus","Rechecking owner session and posting both ledger legs atomically…");
+ try{
+  const {data:{user:current},error:authError}=await db.auth.getUser();
+  if(authError||!current||current.id!==user.id)throw new Error("Sign-in changed. Sign in again; the transfer draft is retained.");
+  const d=pendingTransferDraft;
+  const {data,error}=await db.rpc("duk_post_stock_transfer",{
+   p_business_id:business.id,p_source_location_id:d.fromLocationId,p_destination_location_id:d.toLocationId,
+   p_idempotency_key:d.idempotencyKey,p_lines:[{product_id:d.productId,quantity:d.quantity}],p_owner_confirmed:true
+  });
+  if(error)throw error;
+  if(!data?.success)throw new Error("Transfer was not confirmed by the database.");
+  pendingTransferDraft=null;$("transferOwnerReview").checked=false;$("transferOwnerReview").disabled=false;
+  $("transferPreview").textContent="Transfer "+(data.duplicate?"already posted (safe retry).":"posted successfully.")+" Both source and destination ledger entries were committed together.";
+  status("transferStatus","Stock transfer confirmed. Refreshing location balances…");
+  await loadWorkspace();status("transferStatus","Transfer complete. Source and destination balances have been refreshed.");
+ }catch(error){status("transferStatus","Transfer not confirmed: "+(error?.message||"The draft remains available for a safe retry."));$("postTransfer").disabled=!$("transferOwnerReview").checked;}
+ finally{posting=false;}
+};
+async function loadWorkspace(){
+ const {data:{user:u}}=await db.auth.getUser();user=u;
+ if(!user){show("authCard");hide("assistant");return;}
+ const {data:biz,error}=await db.from("businesses").select("id,name").eq("owner_user_id",user.id).limit(1).maybeSingle();
+ if(error||!biz){status("authStatus",error?.message||"No business profile found. Create your business profile in UrbanLeads first.");show("authCard");hide("assistant");return;}
+ business=biz;$("shopName").textContent=biz.name||"Your shop";
+ const [p,l,s,pur,sales]=await Promise.all([
+  db.from("duk_products").select("id,name,sku,base_unit,cost_price,selling_price,reorder_level").eq("business_id",biz.id).eq("is_active",true).order("name"),
+  db.from("duk_inventory_locations").select("id,name").eq("business_id",biz.id).eq("is_active",true).order("name"),
+  db.from("duk_suppliers").select("id,name").eq("business_id",biz.id).eq("is_active",true).order("name"),
+  db.from("duk_purchases").select("id,invoice_number,created_at").eq("business_id",biz.id).order("created_at",{ascending:false}).limit(50),
+  db.from("duk_sales").select("id,invoice_number,created_at").eq("business_id",biz.id).order("created_at",{ascending:false}).limit(50)
+ ]);
+ if(p.error||l.error||s.error||pur.error||sales.error){status("authStatus","Inventory schema is not yet applied to this environment. Sign-in works, but voice posting is unavailable until the approved feature migration is deployed.");return;}
+ products=p.data||[];locations=l.data||[];suppliers=s.data||[];
+ // Populate stock-count and expiry selectors as soon as tenant-scoped workspace data is ready.
+ // These controls must not depend on the slower, optional stock-intelligence aggregate queries.
+ $("expiryProduct").innerHTML=products.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+ $("countProduct").innerHTML=products.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+ $("countLocation").innerHTML=locations.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+ $("expiryLocation").innerHTML=locations.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+ fillTransferSelectors();
+ $("location").innerHTML=locations.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+ $("supplier").innerHTML='<option value="">Choose supplier</option>'+suppliers.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+ $("reference").innerHTML='<option value="">Choose original document</option>'+
+  (pur.data||[]).map(x=>'<option data-type="purchase_return" value="'+x.id+'">Purchase · '+escapeHtml(x.invoice_number||x.id.slice(0,8))+'</option>').join("")+
+  (sales.data||[]).map(x=>'<option data-type="sale_return" value="'+x.id+'">Sale · '+escapeHtml(x.invoice_number||x.id.slice(0,8))+'</option>').join("");
+ hide("authCard");show("assistant");status("workStatus","Loaded "+products.length+" products. Speak or type a command; stock remains unchanged until owner confirmation.");
+ loadStockIntelligence();
+ loadProcurement();
+ loadShopTwin();
+ loadCustomerAccounts();
+}
+function escapeHtml(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function signIn(signup=false){
+ const email=$("email").value.trim(),password=$("password").value;
+ if(!email||!password){status("authStatus","Enter your email and password.");return;}
+ const r=signup?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});
+ if(r.error){status("authStatus",r.error.message);return;}
+ status("authStatus",signup?"Account created. Verify your email if prompted, then sign in.":"Signed in.");
+ await loadWorkspace();
+}
+$("login").onclick=()=>signIn(false);$("signup").onclick=()=>signIn(true);
+$("refreshIntelligence").onclick=loadStockIntelligence;
+$("logout").onclick=async()=>{await db.auth.signOut();location.reload();};
+function renderDraft(){
+ const parsed=parseDukaanVoiceCommand($("command").value,products);
+ if(parsed.requiresClarification){
+  draft=null;hide("confirmRow");hide("post");hide("cancel");
+  $("preview").innerHTML="<b>Need clarification</b><p>"+escapeHtml(parsed.missing.join(", "))+"</p><p>Check the action, quantity and product name. If the product is missing, add it to your catalogue first.</p>";
+  show("preview");status("workStatus","No stock change. Please clarify the command.");return;
+ }
+ const original=$("reference").selectedOptions[0];
+ const referenceId=$("reference").value;
+ const referenceType=original?.dataset?.type;
+ if(parsed.action==="purchase_return"&&referenceType!=="purchase_return"||parsed.action==="sale_return"&&referenceType!=="sale_return"){
+  draft=null;hide("confirmRow");hide("post");hide("cancel");show("preview");
+  $("preview").innerHTML="<b>Select a matching original document</b><p>Choose a purchase for supplier returns or a sale for customer returns.</p>";return;
+ }
+ const options={locationId:$("location").value,supplierId:$("supplier").value,referenceId,reason:$("reason").value};
+ const built=makeDukaanStockDraft(parsed,options);
+ if(!built.ok){draft=null;hide("confirmRow");hide("post");hide("cancel");show("preview");$("preview").innerHTML="<b>More details required</b><p>"+escapeHtml(built.missing.join(", "))+"</p>";return;}
+ if(parsed.action==="sale")built.lines[0].unit_price=Number(parsed.product.selling_price||0);
+ if(parsed.action==="purchase"||parsed.action==="purchase_return")built.lines[0].unit_cost=Number(parsed.product.cost_price||0);
+ if(parsed.action==="sale_return")built.lines[0].unit_price=Number(parsed.product.selling_price||0);
+ draft={parsed,built,idempotencyKey:crypto.randomUUID()};
+ $("preview").innerHTML="<b>Review before stock update</b><p>Action: <strong>"+escapeHtml(built.documentType)+"</strong><br>Product: <strong>"+escapeHtml(parsed.product.name)+"</strong><br>Quantity: <strong>"+parsed.quantity+" "+escapeHtml(parsed.unit)+"</strong><br>Location: <strong>"+escapeHtml($("location").selectedOptions[0]?.textContent||"")+"</strong></p><p>Estimated line value: ₹"+(parsed.quantity*Number(built.lines[0].unit_cost??built.lines[0].unit_price??0)).toFixed(2)+"</p><p class='small'>No change has been saved yet. Review carefully.</p>";
+ show("preview");show("confirmRow");show("post");show("cancel");$("ownerConfirm").checked=false;$("post").disabled=true;status("workStatus","Draft ready. Check the confirmation box to authorize posting.");
+}
+$("parse").onclick=renderDraft;
+$("ownerConfirm").onchange=()=>{$("post").disabled=!$("ownerConfirm").checked||!draft;};
+$("cancel").onclick=()=>{draft=null;$("ownerConfirm").checked=false;hide("preview");hide("confirmRow");hide("post");hide("cancel");status("workStatus","Draft cancelled. Stock was not changed.");};
+$("post").onclick=async()=>{
+ if(posting||!draft||!$("ownerConfirm").checked||!user||!business)return;
+ posting=true;$("post").disabled=true;status("workStatus","Posting confirmed transaction…");
+ try{
+  const {parsed,built,idempotencyKey}=draft;
+  const {data:{user:current}}=await db.auth.getUser();
+  if(!current||current.id!==user.id){posting=false;status("workStatus","Session changed. Sign in again.");return;}
+  const {data,error}=await db.rpc("duk_post_inventory_document",{
+   p_business_id:business.id,p_document_type:built.documentType,p_location_id:built.locationId,
+   p_idempotency_key:idempotencyKey,p_lines:built.lines,p_supplier_id:built.supplierId,
+   p_reference_id:built.referenceId,p_reason:built.reason,p_invoice_number:null,p_document_date:new Date().toISOString().slice(0,10),p_notes:"Voice command: "+parsed.transcript,p_owner_confirmed:true
+  });
+  if(error){posting=false;status("workStatus","Stock was not updated: "+error.message);$("post").disabled=false;return;}
+  posting=false;status("workStatus","Stock transaction posted. Transaction ID: "+(data.stock_transaction_id||"recorded")+".");
+  draft=null;hide("confirmRow");hide("post");hide("cancel");$("command").value="";$("ownerConfirm").checked=false;
+ }catch(error){posting=false;status("workStatus","Stock was not updated: "+(error?.message||"Network request failed")+". Retry only after checking the transaction history.");$("post").disabled=false;}
+};
+$("listen").onclick=()=>{
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){status("workStatus","Speech recognition is not supported in this browser. Type the command instead.");return;}
+ if(recognition){recognition.stop();recognition=null;}
+ recognition=new SR();recognition.lang=$("language").value;recognition.interimResults=false;recognition.maxAlternatives=1;
+ recognition.onstart=()=>status("workStatus","Listening…");
+ recognition.onerror=e=>status("workStatus","Microphone error: "+e.error+". You can type the command instead.");
+ recognition.onresult=e=>{$("command").value=e.results[0][0].transcript;status("workStatus","Speech captured. Tap Understand command to review.");};
+ recognition.onend=()=>{recognition=null;};recognition.start();
+};
+
+
+function renderCustomerActivity(){
+ const root=$("customerActivityResults");root.replaceChildren();
+ const customerId=$("activityCustomerFilter").value,type=$("activityTypeFilter").value;
+ const fromValue=$("activityFromDate").value,toValue=$("activityToDate").value;
+ const from=fromValue?new Date(fromValue+"T00:00:00").getTime():null;
+ const to=toValue?new Date(toValue+"T23:59:59.999").getTime():null;
+ if(from!==null&&to!==null&&from>to){status("customerActivityFilterStatus","From date must be on or before the to date.");$("exportCustomerActivity").disabled=true;return;}
+ const rows=customerActivityRows.filter(event=>{
+  const time=new Date(event.occurred_at).getTime();
+  return (!customerId||event.customer_id===customerId)&&(!type||event.event_type===type)&&(from===null||time>=from)&&(to===null||time<=to);
+ });
+ const labels={sale_invoice:"Invoice",payment_received:"Payment received",payment_refund:"Payment refund",customer_linked:"Customer linked",customer_unlinked:"Customer unlinked"};
+ if(!rows.length)root.textContent="No activity matches these filters.";
+ for(const event of rows){
+  const row=document.createElement("p");
+  const amount=Number(event.amount||0)>0?" · ₹"+Number(event.amount).toFixed(2):"";
+  row.textContent=(customerActivityNames.get(event.customer_id)||"Customer")+" · "+(labels[event.event_type]||event.event_type)+amount+" · "+new Date(event.occurred_at).toLocaleString()+" · "+(event.details||"");
+  root.append(row);
+ }
+ $("exportCustomerActivity").disabled=rows.length===0;
+ status("customerActivityFilterStatus",rows.length+" of "+customerActivityRows.length+" activity events shown · "+(customerId?"customer filtered · ":"")+(type?"type filtered · ":"")+(fromValue||toValue?"date range filtered":"all dates")+".");
+}
+["activityCustomerFilter","activityTypeFilter","activityFromDate","activityToDate"].forEach(id=>$(id).addEventListener("change",renderCustomerActivity));
+$("clearActivityFilters").addEventListener("click",()=>{
+ $("activityCustomerFilter").value="";$("activityTypeFilter").value="";$("activityFromDate").value="";$("activityToDate").value="";renderCustomerActivity();
+});
+$("exportCustomerActivity").addEventListener("click",()=>{
+ if(!business)return;
+ const customerId=$("activityCustomerFilter").value,type=$("activityTypeFilter").value;
+ const fromValue=$("activityFromDate").value,toValue=$("activityToDate").value;
+ const from=fromValue?new Date(fromValue+"T00:00:00").getTime():null,to=toValue?new Date(toValue+"T23:59:59.999").getTime():null;
+ if(from!==null&&to!==null&&from>to)return;
+ const rows=customerActivityRows.filter(event=>{
+  const time=new Date(event.occurred_at).getTime();
+  return (!customerId||event.customer_id===customerId)&&(!type||event.event_type===type)&&(from===null||time>=from)&&(to===null||time<=to);
+ });
+ if(!rows.length)return;
+ const csvCell=value=>{let text=String(value??"");if(["=","+","-","@","\\t","\\r"].includes(text[0]))text="'"+text;return '"' + text.replace(/"/g,'""') + '"';};
+ const header=["Customer","Activity","Occurred at","Amount (INR)","Sale ID","Details"];
+ const labels={sale_invoice:"Invoice",payment_received:"Payment received",payment_refund:"Payment refund",customer_linked:"Customer linked",customer_unlinked:"Customer unlinked"};
+ const csv=[header,...rows.map(event=>[customerActivityNames.get(event.customer_id)||"Customer",labels[event.event_type]||event.event_type,event.occurred_at,Number(event.amount||0).toFixed(2),event.sale_id||"",event.details||""])].map(row=>row.map(csvCell).join(",")).join("\r\n");
+ const blob=new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"});
+ const url=URL.createObjectURL(blob),link=document.createElement("a");
+ link.href=url;link.download="customer-activity-"+new Date().toISOString().slice(0,10)+".csv";
+ document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+});
+async function loadCustomerReceivablesAging(){
+ if(!business)return;
+ const root=$("customerReceivablesAging");root.replaceChildren();
+ const result=await db.from("duk_customer_receivables_aging")
+  .select("customer_id,display_name,open_invoice_count,total_outstanding,current_0_30,overdue_31_60,overdue_61_90,overdue_over_90,oldest_open_invoice_date")
+  .eq("business_id",business.id).order("total_outstanding",{ascending:false}).limit(300);
+ if(result.error){root.textContent="Receivables aging unavailable: "+result.error.message;return;}
+ const rows=result.data||[];
+ if(!rows.length){root.textContent="No outstanding customer invoices.";return;}
+ for(const item of rows){
+  const card=document.createElement("section");card.className="field";
+  const heading=document.createElement("strong");heading.textContent=item.display_name+" · ₹"+Number(item.total_outstanding||0).toFixed(2);card.append(heading);
+  const detail=document.createElement("p");detail.textContent=Number(item.open_invoice_count||0)+" open invoices · 0–30 days ₹"+Number(item.current_0_30||0).toFixed(2)+" · 31–60 days ₹"+Number(item.overdue_31_60||0).toFixed(2)+" · 61–90 days ₹"+Number(item.overdue_61_90||0).toFixed(2)+" · 90+ days ₹"+Number(item.overdue_over_90||0).toFixed(2)+" · Oldest: "+(item.oldest_open_invoice_date||"—");card.append(detail);root.append(card);
+ }
+}
+async function loadCustomerCollectionWorklist(){
+ if(!business)return;
+ const root=$("customerCollectionWorklist"),statusRoot=$("collectionWorklistStatus");
+ root.replaceChildren();statusRoot.textContent="Loading open invoices…";
+ const [worklistResult,followupsResult,promiseResult,portfolioResult,forecastResult,exposureResult,priorityResult,prioritySummaryResult,latenessResult,recoveryResult,recoverySummaryResult]=await Promise.all([
+  db.from("duk_customer_collection_worklist")
+   .select("customer_id,display_name,sale_id,invoice_number,document_date,invoice_total,payment_count,payments_received,refund_count,refunds_total,net_received,outstanding_balance,age_days,aging_bucket")
+   .eq("business_id",business.id).order("age_days",{ascending:false}).limit(500),
+  db.from("duk_customer_collection_followups")
+   .select("sale_id,promised_date,promised_amount,note,occurred_at")
+   .eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(1000),
+  db.from("duk_customer_collection_followup_status")
+   .select("followup_id,sale_id,customer_id,display_name,invoice_number,promised_date,promised_amount,note,occurred_at,outstanding_balance,promise_status,days_past_promise")
+   .eq("business_id",business.id).order("promised_date",{ascending:true}).limit(1000),
+  db.from("duk_customer_collection_promise_portfolio")
+   .select("business_id,total_promises,overdue_promises,due_today_promises,upcoming_promises,settled_promises,overdue_promised_amount,due_today_promised_amount,upcoming_promised_amount,settled_promised_amount,next_promise_date")
+   .eq("business_id",business.id).limit(1),
+  db.from("duk_customer_collection_promise_forecast")
+   .select("business_id,promised_date,promise_status,promise_count,expected_collection_amount")
+   .eq("business_id",business.id).order("promised_date",{ascending:true}).limit(90),
+  db.from("duk_customer_collection_promise_exposure")
+   .select("business_id,customer_id,display_name,promise_count,overdue_promises,promised_invoice_count,open_invoice_count,outstanding_balance,promised_amount,overdue_promised_amount,next_promise_date")
+   .eq("business_id",business.id).order("overdue_promised_amount",{ascending:false}).limit(100),
+  db.from("duk_customer_collection_priority")
+   .select("business_id,customer_id,display_name,open_invoice_count,total_outstanding,oldest_open_invoice_age_days,overdue_promise_count,overdue_promise_amount,next_promise_date,priority_band,suggested_next_step")
+   .eq("business_id",business.id).order("total_outstanding",{ascending:false}).limit(100),
+  db.from("duk_customer_collection_priority_summary")
+   .select("business_id,priority_band,customer_count,open_invoice_count,total_outstanding,overdue_promise_count,overdue_promise_amount,oldest_open_invoice_age_days")
+   .eq("business_id",business.id).order("total_outstanding",{ascending:false}),
+  db.from("duk_customer_collection_promise_lateness")
+   .select("business_id,promise_status,lateness_band,promise_count,customer_count,promised_exposure,outstanding_balance")
+   .eq("business_id",business.id).order("promise_status").order("lateness_band"),
+  db.from("duk_customer_collection_promise_recovery_queue")
+   .select("business_id,followup_id,sale_id,customer_id,display_name,invoice_number,promised_date,promised_amount,note,outstanding_balance,days_past_promise,recovery_band,recoverable_promise_amount,suggested_manual_step")
+   .eq("business_id",business.id).order("days_past_promise",{ascending:false}).limit(100),
+  db.from("duk_customer_collection_promise_recovery_summary")
+   .select("business_id,recovery_band,overdue_promise_count,affected_customer_count,recoverable_exposure,max_days_past_promise,oldest_promised_date")
+   .eq("business_id",business.id).order("recovery_band")
+ ]);
+ if(worklistResult.error){statusRoot.textContent="Collection worklist unavailable: "+worklistResult.error.message;return;}
+ if(followupsResult.error){statusRoot.textContent="Collection follow-up history unavailable: "+followupsResult.error.message;return;}
+ if(promiseResult.error){$("promiseTrackerStatus").textContent="Promise tracker unavailable: "+promiseResult.error.message;return;}
+ if(portfolioResult.error){$("promisePortfolioStatus").textContent="Promise portfolio unavailable: "+portfolioResult.error.message;return;}
+ if(forecastResult.error){$("promiseForecastStatus").textContent="Promise forecast unavailable: "+forecastResult.error.message;return;}
+ if(exposureResult.error){$("promiseExposureStatus").textContent="Customer promise exposure unavailable: "+exposureResult.error.message;return;}
+ if(priorityResult.error){$("collectionPriorityStatus").textContent="Customer collection priority unavailable: "+priorityResult.error.message;return;}
+ if(prioritySummaryResult.error){$("collectionPrioritySummaryStatus").textContent="Priority portfolio unavailable: "+prioritySummaryResult.error.message;return;}
+ if(latenessResult.error){$("promiseLatenessStatus").textContent="Promise lateness breakdown unavailable: "+latenessResult.error.message;return;}
+ if(recoveryResult.error){$("promiseRecoveryStatus").textContent="Promise recovery queue unavailable: "+recoveryResult.error.message;return;}
+ if(recoverySummaryResult.error){$("promiseRecoverySummaryStatus").textContent="Recovery summary unavailable: "+recoverySummaryResult.error.message;return;}
+ customerCollectionRows=worklistResult.data||[];
+ customerCollectionFollowups=followupsResult.data||[];
+ customerCollectionPromiseRows=promiseResult.data||[];
+ customerCollectionPromisePortfolio=portfolioResult.data||[];
+ customerCollectionPromiseForecast=forecastResult.data||[];
+ customerCollectionPromiseExposure=exposureResult.data||[];
+ customerCollectionPriority=priorityResult.data||[];
+ customerCollectionPrioritySummary=prioritySummaryResult.data||[];
+ customerPromiseLatenessBands=latenessResult.data||[];
+ customerPromiseRecoveryRows=recoveryResult.data||[];
+ customerPromiseRecoverySummary=recoverySummaryResult.data||[];
+ renderCustomerCollectionWorklist();
+ renderCustomerCollectionPromiseTracker();
+ renderCustomerCollectionPromisePortfolio();
+ renderCustomerCollectionPromiseForecast();
+ renderCustomerCollectionPromiseExposure();
+ renderCustomerCollectionPriority();
+ renderCustomerCollectionPrioritySummary();
+ renderCustomerPromiseLateness();
+ renderCustomerPromiseRecoveryQueue();
+ renderCustomerPromiseRecoverySummary();
+}
+function renderCustomerCollectionWorklist(){
+ const root=$("customerCollectionWorklist"),statusRoot=$("collectionWorklistStatus");
+ if(!root||!statusRoot)return;
+ root.replaceChildren();
+ const bucket=$("collectionAgingFilter")?.value||"";
+ const rows=customerCollectionRows.filter(row=>!bucket||row.aging_bucket===bucket);
+ statusRoot.textContent=rows.length+" open invoices shown · follow-up log is owner-confirmed";
+ if(!rows.length){root.textContent="No open invoices match this aging bucket.";return;}
+ for(const item of rows){
+  const card=document.createElement("section");card.className="field";
+  const heading=document.createElement("strong");
+  heading.textContent=(item.display_name||"Customer")+" · "+(item.invoice_number||"Invoice "+String(item.sale_id||"").slice(0,8));
+  card.append(heading);
+  const detail=document.createElement("p");
+  detail.textContent="Invoice date: "+(item.document_date||"—")+" · Age: "+Number(item.age_days||0)+" days ("+item.aging_bucket+") · Invoice: ₹"+Number(item.invoice_total||0).toFixed(2)+" · Net received: ₹"+Number(item.net_received||0).toFixed(2)+" · Outstanding: ₹"+Number(item.outstanding_balance||0).toFixed(2);
+  card.append(detail);
+  const history=customerCollectionFollowups.filter(entry=>entry.sale_id===item.sale_id);
+  if(history.length){
+   const log=document.createElement("p");log.className="small";
+   log.textContent="Latest promise: "+history[0].promised_date+" · ₹"+Number(history[0].promised_amount).toFixed(2)+(history[0].note?" · "+history[0].note:"");
+   card.append(log);
+  }
+  const controls=document.createElement("div");controls.className="grid";
+  const date=document.createElement("input");date.type="date";date.min=new Date().toISOString().slice(0,10);date.max=new Date(Date.now()+365*86400000).toISOString().slice(0,10);date.value=new Date(Date.now()+7*86400000).toISOString().slice(0,10);date.setAttribute("aria-label","Promised payment date");
+  const amount=document.createElement("input");amount.type="number";amount.min="0.01";amount.max=String(item.outstanding_balance);amount.step="0.01";amount.placeholder="Promised amount";amount.setAttribute("aria-label","Promised amount");
+  const note=document.createElement("input");note.type="text";note.maxLength=500;note.placeholder="Optional follow-up note";note.setAttribute("aria-label","Follow-up note");
+  const confirmLabel=document.createElement("label");confirmLabel.className="confirm";
+  const confirm=document.createElement("input");confirm.type="checkbox";
+  const confirmText=document.createElement("span");confirmText.textContent="I confirm this collection promise was agreed with the customer.";
+  confirmLabel.append(confirm,confirmText);
+  const save=document.createElement("button");save.type="button";save.className="btn alt";save.textContent="Record promise";
+  save.onclick=async()=>{
+   const promisedAmount=Number(amount.value);
+   if(!confirm.checked||!date.value||!Number.isFinite(promisedAmount)||promisedAmount<=0||promisedAmount>Number(item.outstanding_balance)){
+    statusRoot.textContent="Confirm the customer-agreed promise and enter a valid amount/date.";return;
+   }
+   save.disabled=true;save.textContent="Saving…";
+   try{
+    const response=await db.rpc("duk_record_customer_collection_followup",{
+     p_business_id:business.id,p_sale_id:item.sale_id,p_promised_date:date.value,
+     p_promised_amount:promisedAmount,p_note:note.value,p_idempotency_key:crypto.randomUUID(),
+     p_owner_confirmed:true
+    });
+    if(response.error)throw response.error;
+    statusRoot.textContent="Collection promise recorded. No message was sent and no payment was posted.";
+    await loadCustomerCollectionWorklist();
+   }catch(error){statusRoot.textContent="Could not record promise: "+(error.message||"Unknown error");}
+   finally{save.disabled=false;save.textContent="Record promise";}
+  };
+  controls.append(date,amount,note);card.append(controls,confirmLabel,save);root.append(card);
+ }
+}
+$("collectionAgingFilter").onchange=renderCustomerCollectionWorklist;
+function renderCustomerCollectionPromiseForecast(){
+ const root=$("collectionPromiseForecast"),statusRoot=$("promiseForecastStatus");
+ if(!root||!statusRoot)return;
+ root.replaceChildren();
+ if(!customerCollectionPromiseForecast.length){statusRoot.textContent="No dated collection promises recorded.";root.textContent="No collection forecast yet.";return;}
+ statusRoot.textContent=customerCollectionPromiseForecast.length+" daily promise buckets · read-only";
+ for(const item of customerCollectionPromiseForecast){
+  const row=document.createElement("article");row.className="field";
+  const heading=document.createElement("strong");heading.textContent=item.promised_date+" · "+String(item.promise_status||"").replaceAll("_"," ").toUpperCase();
+  const detail=document.createElement("p");detail.textContent=Number(item.promise_count||0)+" promise(s) · Expected collection: ₹"+Number(item.expected_collection_amount||0).toFixed(2);
+  row.append(heading,detail);root.append(row);
+ }
+}
+function renderCustomerCollectionPromisePortfolio(){
+ const root=$("collectionPromisePortfolio"),statusRoot=$("promisePortfolioStatus");
+ if(!root||!statusRoot)return;
+ root.replaceChildren();
+ const item=customerCollectionPromisePortfolio[0];
+ if(!item){statusRoot.textContent="No collection promises recorded for this shop.";root.textContent="No collection promises yet.";return;}
+ statusRoot.textContent="Live promise summary · read-only";
+ const rows=[
+  ["Total promises",item.total_promises],
+  ["Overdue",item.overdue_promises+" · ₹"+Number(item.overdue_promised_amount||0).toFixed(2)],
+  ["Due today",item.due_today_promises+" · ₹"+Number(item.due_today_promised_amount||0).toFixed(2)],
+  ["Upcoming",item.upcoming_promises+" · ₹"+Number(item.upcoming_promised_amount||0).toFixed(2)],
+  ["Settled",item.settled_promises+" · ₹"+Number(item.settled_promised_amount||0).toFixed(2)]
+ ];
+ for(const [label,value] of rows){const line=document.createElement("p");line.textContent=label+": "+value;root.append(line);}
+ const next=document.createElement("p");next.className="small";next.textContent="Next promise date: "+(item.next_promise_date||"—");root.append(next);
+}
+function renderCustomerCollectionPromiseExposure(){
+ const root=$("collectionPromiseExposure"),statusRoot=$("promiseExposureStatus");
+ if(!root||!statusRoot)return;
+ root.replaceChildren();
+ if(!customerCollectionPromiseExposure.length){statusRoot.textContent="No customer promises recorded.";root.textContent="No customer promise exposure yet.";return;}
+ statusRoot.textContent=customerCollectionPromiseExposure.length+" customers · read-only exposure";
+ for(const item of customerCollectionPromiseExposure){
+  const card=document.createElement("article");card.className="field";
+  const heading=document.createElement("strong");heading.textContent=item.display_name||"Customer";
+  const detail=document.createElement("p");
+  detail.textContent=Number(item.promise_count||0)+" promises · "+Number(item.overdue_promises||0)+" overdue · Promised ₹"+Number(item.promised_amount||0).toFixed(2)+" · Overdue ₹"+Number(item.overdue_promised_amount||0).toFixed(2);
+  const balance=document.createElement("p");balance.className="small";
+  balance.textContent=Number(item.open_invoice_count||0)+" open invoices · Outstanding ₹"+Number(item.outstanding_balance||0).toFixed(2)+" · Next promise "+(item.next_promise_date||"—");
+  card.append(heading,detail,balance);root.append(card);
+ }
+}
+function renderCustomerCollectionPrioritySummary(){
+ const root=$("collectionPrioritySummary"),statusRoot=$("collectionPrioritySummaryStatus");
+ if(!root||!statusRoot)return;
+ root.replaceChildren();
+ statusRoot.textContent=customerCollectionPrioritySummary.length+" priority bands · read-only portfolio";
+ if(!customerCollectionPrioritySummary.length){root.textContent="No open customer balances in the priority portfolio.";return;}
+ for(const item of customerCollectionPrioritySummary){
+  const card=document.createElement("article");card.className="field";
+  const heading=document.createElement("strong");heading.textContent=String(item.priority_band||"standard").toUpperCase()+" · "+Number(item.customer_count||0)+" customers";
+  const detail=document.createElement("p");detail.textContent=Number(item.open_invoice_count||0)+" open invoices · Outstanding ₹"+Number(item.total_outstanding||0).toFixed(2);
+  const promise=document.createElement("p");promise.className="small";promise.textContent=Number(item.overdue_promise_count||0)+" overdue promises · ₹"+Number(item.overdue_promise_amount||0).toFixed(2)+" overdue exposure · Oldest invoice "+Number(item.oldest_open_invoice_age_days||0)+" days";
+  card.append(heading,detail,promise);root.append(card);
+ }
+}
+function renderCustomerCollectionPriority(){
+ const root=$("collectionPriorityResults"),statusRoot=$("collectionPriorityStatus");
+ if(!root||!statusRoot)return;
+ root.replaceChildren();
+ const band=$("collectionPriorityFilter")?.value||"";
+ const rows=customerCollectionPriority.filter(item=>!band||item.priority_band===band);
+ statusRoot.textContent=rows.length+" customers · rules-based read-only triage";
+ if(!rows.length){root.textContent="No customers match this priority band.";return;}
+ for(const item of rows){
+  const card=document.createElement("article");card.className="field";
+  const heading=document.createElement("strong");
+  heading.textContent=(item.display_name||"Customer")+" · "+String(item.priority_band||"standard").toUpperCase();
+  const detail=document.createElement("p");
+  detail.textContent=Number(item.open_invoice_count||0)+" open invoices · Outstanding ₹"+Number(item.total_outstanding||0).toFixed(2)+" · Oldest invoice "+Number(item.oldest_open_invoice_age_days||0)+" days";
+  const promise=document.createElement("p");promise.className="small";
+  promise.textContent=Number(item.overdue_promise_count||0)+" overdue promises · ₹"+Number(item.overdue_promise_amount||0).toFixed(2)+" overdue promise exposure · Next promise "+(item.next_promise_date||"—");
+  const nextStep=document.createElement("p");nextStep.className="small";
+  nextStep.textContent="Suggested next step (manual): "+(item.suggested_next_step||"Review account manually");
+
+  card.append(heading,detail,promise,nextStep);root.append(card);
+ }
+}
+$("collectionPriorityFilter").onchange=renderCustomerCollectionPriority;
+
+function renderCustomerPromiseRecoverySummary(){
+ const root=$("promiseRecoverySummaryResults"),statusRoot=$("promiseRecoverySummaryStatus");
+ if(!root||!statusRoot)return;
+ root.replaceChildren();
+ statusRoot.textContent=customerPromiseRecoverySummary.length+" overdue recovery bands · read-only";
+ if(!customerPromiseRecoverySummary.length){root.textContent="No overdue recovery exposure.";return;}
+ for(const item of customerPromiseRecoverySummary){
+  const card=document.createElement("article");card.className="field";
+  const heading=document.createElement("strong");heading.textContent=String(item.recovery_band||"").replaceAll("_"," ").toUpperCase();
+  const detail=document.createElement("p");detail.textContent=Number(item.overdue_promise_count||0)+" overdue promises · "+Number(item.affected_customer_count||0)+" customers · Recoverable exposure ₹"+Number(item.recoverable_exposure||0).toFixed(2);
+  const age=document.createElement("p");age.className="small";age.textContent="Maximum lateness "+Number(item.max_days_past_promise||0)+" days · Oldest promised date "+(item.oldest_promised_date||"—");
+  card.append(heading,detail,age);root.append(card);
+ }
+}
+function getFilteredCustomerPromiseRecoveryRows(){
+ const rows=filterRecoveryQueue(customerPromiseRecoveryRows,{
+  recoveryBand:$("recoveryBandFilter")?.value||"",
+  fromDate:$("recoveryFromDate")?.value||"",
+  toDate:$("recoveryToDate")?.value||"",
+  minDays:$("recoveryMinDays")?.value??"",
+  minExposure:$("recoveryMinExposure")?.value??"",
+  search:$("recoverySearch")?.value||""
+ });
+ return sortRecoveryQueue(rows,$("recoverySort")?.value||"source");
+}
+function renderCustomerPromiseRecoveryQueue(){
+ const root=$("promiseRecoveryResults"),statusRoot=$("promiseRecoveryStatus");
+ if(!root||!statusRoot)return;
+ root.replaceChildren();
+ const rows=getFilteredCustomerPromiseRecoveryRows();
+ const fromDate=$("recoveryFromDate")?.value||"",toDate=$("recoveryToDate")?.value||"";
+ if(fromDate&&toDate&&fromDate>toDate){
+  statusRoot.textContent="Promise date range is invalid. Choose a from-date on or before the to-date.";
+  $("recoveryQueueFilterStatus").textContent="Date range is invalid; no rows are shown or exported.";
+  $("recoveryQueueMetrics").textContent="Correct the date range to calculate recovery metrics.";
+  $("exportRecoveryQueue").disabled=true;root.textContent="Correct the date range to view recovery records.";return;
+ }
+ const totalExposure=rows.reduce((sum,item)=>sum+Math.max(0,Number(item.recoverable_promise_amount)||0),0);
+ const affectedCustomers=new Set(rows.map(item=>item.customer_id).filter(Boolean)).size;
+ statusRoot.textContent=rows.length+" of "+customerPromiseRecoveryRows.length+" loaded overdue promises · manual review only · source capped at 100 rows";
+ $("recoveryQueueFilterStatus").textContent=rows.length+" recovery record(s) match the selected filters. Export contains only these filtered records.";
+ $("recoveryQueueMetrics").textContent="Filtered promises: "+rows.length+" · Affected customers: "+affectedCustomers+" · Capped recoverable exposure: ₹"+totalExposure.toFixed(2);
+ $("exportRecoveryQueue").disabled=rows.length===0;
+ if(!rows.length){root.textContent=customerPromiseRecoveryRows.length?"No overdue promises match these filters.":"No overdue open promises need recovery review.";return;}
+ for(const item of rows){
+  const card=document.createElement("article");card.className="field";
+  const heading=document.createElement("strong");
+  heading.textContent=(item.display_name||"Customer")+" · "+(item.invoice_number||"Invoice "+String(item.sale_id||"").slice(0,8));
+  const detail=document.createElement("p");
+  detail.textContent=String(item.recovery_band||"").replaceAll("_"," ").toUpperCase()+" · "+Number(item.days_past_promise||0)+" days overdue · Promise ₹"+Number(item.promised_amount||0).toFixed(2)+" · Recoverable exposure ₹"+Number(item.recoverable_promise_amount||0).toFixed(2)+" · Outstanding ₹"+Number(item.outstanding_balance||0).toFixed(2);
+  const step=document.createElement("p");step.className="small";
+  step.textContent="Suggested next step (manual): "+(item.suggested_manual_step||"Review the account manually");
+  const note=document.createElement("p");note.className="small";note.textContent=item.note||"No customer note recorded";
+  card.append(heading,detail,step,note);root.append(card);
+ }
+}
+["recoveryBandFilter","recoveryFromDate","recoveryToDate","recoveryMinDays","recoveryMinExposure","recoverySearch","recoverySort"].forEach(id=>$(id).addEventListener("input",renderCustomerPromiseRecoveryQueue));
+$("clearRecoveryFilters").addEventListener("click",()=>{
+ $("recoveryBandFilter").value="";$("recoveryFromDate").value="";$("recoveryToDate").value="";$("recoveryMinDays").value="";$("recoveryMinExposure").value="";$("recoverySearch").value="";$("recoverySort").value="source";
+ renderCustomerPromiseRecoveryQueue();
+});
+$("exportRecoveryQueue").addEventListener("click",()=>{
+ if(!business)return;
+ const rows=getFilteredCustomerPromiseRecoveryRows();
+ if(!rows.length)return;
+ const csv=buildRecoveryQueueCsv(rows);
+ const blob=new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"});
+ const url=URL.createObjectURL(blob),link=document.createElement("a");
+ link.href=url;link.download="customer-promise-recovery-"+new Date().toISOString().slice(0,10)+".csv";
+ document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+});
+function renderCustomerPromiseLateness(){
+ const root=$("promiseLatenessResults"),statusRoot=$("promiseLatenessStatus");
+ if(!root||!statusRoot)return;
+ root.replaceChildren();
+ if(!customerPromiseLatenessBands.length){statusRoot.textContent="No promise records available for lateness analysis.";root.textContent="No promise lateness data yet.";return;}
+ statusRoot.textContent=customerPromiseLatenessBands.length+" status/lateness buckets · read-only";
+ for(const item of customerPromiseLatenessBands){
+  const row=document.createElement("article");row.className="field";
+  const heading=document.createElement("strong");heading.textContent=String(item.promise_status||"").replaceAll("_"," ").toUpperCase()+" · "+String(item.lateness_band||"").replaceAll("_"," ").toUpperCase();
+  const detail=document.createElement("p");detail.textContent=Number(item.promise_count||0)+" promise(s) · "+Number(item.customer_count||0)+" customer(s) · Promise exposure ₹"+Number(item.promised_exposure||0).toFixed(2)+" · Current outstanding ₹"+Number(item.outstanding_balance||0).toFixed(2);
+  row.append(heading,detail);root.append(row);
+ }
+}
+function renderCustomerCollectionPromiseTracker(){
+ const root=$("collectionPromiseTracker"),statusRoot=$("promiseTrackerStatus");
+ if(!root||!statusRoot)return;
+ root.replaceChildren();
+ const statusFilter=$("promiseStatusFilter")?.value||"";
+ const rows=customerCollectionPromiseRows.filter(row=>!statusFilter||row.promise_status===statusFilter);
+ statusRoot.textContent=rows.length+" promises shown · read-only status from current invoice balances";
+ if(!rows.length){root.textContent="No collection promises match this status.";return;}
+ for(const item of rows){
+  const card=document.createElement("article");card.className="field";
+  const heading=document.createElement("strong");
+  heading.textContent=(item.display_name||"Customer")+" · "+(item.invoice_number||"Invoice "+String(item.sale_id||"").slice(0,8));
+  const detail=document.createElement("p");
+  const statusLabel={overdue:"OVERDUE",due_today:"DUE TODAY",upcoming:"UPCOMING",settled:"SETTLED"}[item.promise_status]||item.promise_status;
+  detail.textContent=statusLabel+" · Promise: "+item.promised_date+" · ₹"+Number(item.promised_amount||0).toFixed(2)+" · Current outstanding: ₹"+Number(item.outstanding_balance||0).toFixed(2)+(Number(item.days_past_promise)>0?" · "+item.days_past_promise+" days past due":"");
+  const note=document.createElement("p");note.className="small";note.textContent=item.note||"No note";
+  card.append(heading,detail,note);root.append(card);
+ }
+}
+$("promiseStatusFilter").onchange=renderCustomerCollectionPromiseTracker;
+
+async function loadCustomerAccounts(){
+ if(!business)return;
+ const [customersResult,salesResult,accountsResult,activityResult]=await Promise.all([
+  db.from("duk_customers").select("id,display_name,phone,email").eq("business_id",business.id).eq("is_active",true).order("display_name").limit(300),
+  db.from("duk_sales").select("id,invoice_number,document_date,subtotal,customer_id,stock_transaction_id").eq("business_id",business.id).not("stock_transaction_id","is",null).order("created_at",{ascending:false}).limit(200),
+  db.from("duk_customer_account_statement").select("customer_id,display_name,phone,email,sale_count,invoiced_total,payments_received,refunds_total,net_received,outstanding_balance,customer_credit,latest_sale_date").eq("business_id",business.id).order("display_name").limit(300),
+  db.from("duk_customer_account_activity").select("customer_id,event_type,event_id,occurred_at,sale_id,amount,details").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(500)
+ ]);
+ const statusRoot=$("customerStatus");
+ const failed=[customersResult,salesResult,accountsResult,activityResult].find(r=>r.error);
+ if(failed){statusRoot.textContent="Customer accounts unavailable: "+failed.error.message;return;}
+ const customers=customersResult.data||[],sales=salesResult.data||[];
+ const customerSelect=$("saleCustomer"),saleSelect=$("customerSale");
+ customerSelect.replaceChildren(new Option("Choose customer",""));
+ for(const customer of customers)customerSelect.add(new Option(customer.display_name+(customer.phone?" · "+customer.phone:""),customer.id));
+ saleSelect.replaceChildren(new Option("Choose posted sale",""));
+ for(const sale of sales){const label=(sale.invoice_number||("Sale "+sale.id.slice(0,8)))+" · "+sale.document_date+" · ₹"+Number(sale.subtotal||0).toFixed(2)+(sale.customer_id?" · linked":" · unassigned");saleSelect.add(new Option(label,sale.id));}
+ $("assignSaleCustomer").disabled=!saleSelect.value||!customerSelect.value||!$("customerAssignConfirm").checked;
+ const root=$("customerAccountResults");root.replaceChildren();
+ const accounts=accountsResult.data||[];
+ if(!accounts.length)root.textContent="No customer-linked sales yet. Create a customer and explicitly link a posted sale above.";
+ for(const account of accounts){
+  const card=document.createElement("section");card.className="field";
+  const heading=document.createElement("strong");heading.textContent=account.display_name+(account.phone?" · "+account.phone:"");card.append(heading);
+  const rows=[["Sales",account.sale_count],["Invoiced","₹"+Number(account.invoiced_total||0).toFixed(2)],["Payments","₹"+Number(account.payments_received||0).toFixed(2)],["Refunds","₹"+Number(account.refunds_total||0).toFixed(2)],["Net received","₹"+Number(account.net_received||0).toFixed(2)],["Outstanding","₹"+Number(account.outstanding_balance||0).toFixed(2)],["Customer credit","₹"+Number(account.customer_credit||0).toFixed(2)],["Latest sale",account.latest_sale_date||"—"]];
+  for(const [label,value] of rows){const line=document.createElement("p");line.textContent=label+": "+value;card.append(line);}
+  root.append(card);
+ }
+ customerActivityNames=new Map(customers.map(customer=>[customer.id,customer.display_name]));
+ customerActivityRows=activityResult.data||[];
+ await loadCustomerReceivablesAging();
+ await loadCustomerCollectionWorklist();
+ const activityCustomerFilter=$("activityCustomerFilter");
+ const selectedActivityCustomer=activityCustomerFilter.value;
+ activityCustomerFilter.replaceChildren(new Option("All customers",""));
+ for(const customer of customers)activityCustomerFilter.add(new Option(customer.display_name,customer.id));
+ if(selectedActivityCustomer&&customers.some(customer=>customer.id===selectedActivityCustomer))activityCustomerFilter.value=selectedActivityCustomer;
+ renderCustomerActivity();
+ statusRoot.textContent=customers.length+" active customers · "+sales.length+" posted sales available for explicit linking · "+customerActivityRows.length+" activity events.";
+}
+const updateCustomerCreateButton=()=>{$("createCustomer").disabled=!$("customerCreateConfirm").checked||!$("customerName").value.trim();};
+$("customerCreateConfirm").onchange=updateCustomerCreateButton;
+$("customerName").oninput=updateCustomerCreateButton;
+$("createCustomer").onclick=async()=>{
+ if(!$("customerCreateConfirm").checked||!business||!user)return;
+ const name=$("customerName").value.trim();
+ if(!name){status("customerStatus","Enter a customer name.");return;}
+ $("createCustomer").disabled=true;
+ try{
+  const {data:{user:current},error:authError}=await db.auth.getUser();
+  if(authError||!current||current.id!==user.id)throw new Error("Sign-in changed. Sign in again before creating a customer.");
+  const result=await db.from("duk_customers").insert({business_id:business.id,display_name:name,phone:$("customerPhone").value.trim(),email:$("customerEmail").value.trim(),created_by:user.id}).select("id").single();
+  if(result.error)throw result.error;
+  $("customerName").value="";$("customerPhone").value="";$("customerEmail").value="";
+  $("customerCreateConfirm").checked=false;
+  await loadCustomerAccounts();status("customerStatus","Customer created. Link a sale only after verifying identity.");
+ }catch(error){status("customerStatus","Customer was not created: "+(error?.message||"Request failed."));}
+ finally{$("createCustomer").disabled=!$("customerCreateConfirm").checked;}
+};
+$("customerSale").onchange=()=>{$("assignSaleCustomer").disabled=!$("customerSale").value||!$("saleCustomer").value||!$("customerAssignConfirm").checked;};
+$("saleCustomer").onchange=()=>{$("assignSaleCustomer").disabled=!$("customerSale").value||!$("saleCustomer").value||!$("customerAssignConfirm").checked;};
+$("customerAssignConfirm").onchange=()=>{$("assignSaleCustomer").disabled=!$("customerSale").value||!$("saleCustomer").value||!$("customerAssignConfirm").checked;};
+$("assignSaleCustomer").onclick=async()=>{
+ if(!$("customerAssignConfirm").checked||!$("customerSale").value||!$("saleCustomer").value||!business)return;
+ $("assignSaleCustomer").disabled=true;status("customerStatus","Verifying and linking customer to sale…");
+ try{
+  const result=await db.rpc("duk_assign_sale_customer",{p_business_id:business.id,p_sale_id:$("customerSale").value,p_customer_id:$("saleCustomer").value,p_idempotency_key:crypto.randomUUID(),p_owner_confirmed:true});
+  if(result.error)throw result.error;
+  if(!result.data?.success)throw new Error("Customer link was not confirmed.");
+  $("customerAssignConfirm").checked=false;$("customerSale").value="";$("saleCustomer").value="";
+  await loadCustomerAccounts();status("customerStatus","Customer link saved with an immutable audit event.");
+ }catch(error){status("customerStatus","Customer link failed: "+(error?.message||"Request failed."));$("assignSaleCustomer").disabled=false;}
+};
+
+function stopBarcodeCamera(){
+ barcodeLoop=false;
+ if(barcodeStream){barcodeStream.getTracks().forEach(track=>track.stop());barcodeStream=null;}
+ $("barcodeVideo").srcObject=null;hide("barcodeVideo");hide("stopBarcode");show("startBarcode");
+}
+$("runOcr").onclick=async()=>{
+ const file=$("invoiceImage").files?.[0];
+ if(!file){status("ocrStatus","Choose an invoice image first.");return;}
+ $("runOcr").disabled=true;status("ocrStatus","Loading OCR engine and reading image…");
+ try{
+  const {createWorker}=await import("https://cdn.jsdelivr.net/npm/tesseract.js@6/dist/tesseract.esm.min.js");
+  const worker=await createWorker("eng");
+  let raw="";
+  try{const result=await worker.recognize(file);raw=result.data.text||"";}finally{await worker.terminate();}
+  const result=await recognizeInvoiceImage(file,{recognizeText:async()=>raw});
+  if(!result.ok){status("ocrStatus","OCR could not read usable text. Try a clearer, well-lit image.");hide("invoiceReview");return;}
+  window.__invoiceDraft=result;
+  $("invoiceReview").replaceChildren();
+  const heading=document.createElement("strong");heading.textContent="Invoice draft — owner review required";$("invoiceReview").append(heading);
+  const meta=document.createElement("p");meta.textContent="Invoice: "+(result.invoiceNumber||"Not detected")+" · Date: "+(result.date||"Not detected")+" · Items detected: "+result.items.length;$("invoiceReview").append(meta);
+  for(const item of result.items){
+   const line=document.createElement("p");line.textContent=item.description+" — "+item.quantity+" "+(item.unit||"unit")+" · "+(item.unitPrice===null?"Price not detected":"₹"+item.unitPrice)+" · "+(item.productMatch==="exact_name"?"Matched: "+item.productId:item.productMatch==="ambiguous"?"Needs product selection":"Unmatched product");$("invoiceReview").append(line);
+  }
+  const note=document.createElement("p");note.textContent="Review supplier, every product, quantity, unit, price, tax and invoice date. OCR can make mistakes. This draft is not saved and cannot update stock."; $("invoiceReview").append(note);
+  show("invoiceReview");show("invoiceConfirmRow");$("invoiceOwnerConfirm").checked=false;status("ocrStatus","OCR complete. Nothing has been saved or posted.");
+ }catch(error){status("ocrStatus","OCR unavailable: "+(error?.message||"Check internet access and try again."));}
+ finally{$("runOcr").disabled=false;}
+};
+$("invoiceOwnerConfirm").onchange=()=>{
+ const approved=$("invoiceOwnerConfirm").checked&&!!window.__invoiceDraft;
+ status("invoiceApproval",approved?"Owner reviewed this local draft. No inventory transaction has been created.":"Not reviewed. No stock changes will be made here.");
+};
+$("startBarcode").onclick=async()=>{
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error("Camera access is unavailable in this browser.");
+  if(typeof globalThis.BarcodeDetector!=="function")throw new Error("This browser does not support native barcode detection. Enter the barcode manually.");
+  stopBarcodeCamera();
+  barcodeStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+  const video=$("barcodeVideo");video.srcObject=barcodeStream;await video.play();show("barcodeVideo");hide("startBarcode");show("stopBarcode");barcodeLoop=true;status("barcodeStatus","Camera active. Hold one barcode steady in the frame.");
+  const detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","code_39","qr_code"]});
+  const scan=async()=>{
+   if(!barcodeLoop)return;
+   try{const result=await scanBarcode({video,detectorFactory:()=>detector});if(result.values.length===1){$("manualBarcode").value=result.values[0];status("barcodeStatus","Code detected. Verify it and tap Find product.");stopBarcodeCamera();return;}if(result.ambiguous)status("barcodeStatus","More than one code visible. Frame only one barcode.");}
+   catch(error){status("barcodeStatus","Scan error: "+error.message);}
+   if(barcodeLoop)requestAnimationFrame(scan);
+  };requestAnimationFrame(scan);
+ }catch(error){stopBarcodeCamera();status("barcodeStatus",error?.message||"Camera permission denied. Enter the barcode manually.");}
+};
+$("stopBarcode").onclick=stopBarcodeCamera;
+$("lookupBarcode").onclick=async()=>{
+ const code=$("manualBarcode").value.trim();
+ if(!code){status("barcodeStatus","Scan or enter a barcode first.");return;}
+ if(!business){status("barcodeStatus","Sign in to your shop first.");return;}
+ status("barcodeStatus","Looking up barcode in this shop catalogue…");
+ try{
+  const {data,error}=await db.from("duk_product_barcodes").select("product_id,barcode,barcode_type").eq("business_id",business.id).eq("barcode",code).limit(2);
+  if(error)throw error;
+  if(!data?.length){status("barcodeStatus","No matching product barcode in this shop. Ask the owner to map this code to a catalogue product.");return;}
+  if(data.length!==1){status("barcodeStatus","Multiple matches found. Owner must resolve the catalogue mapping.");return;}
+  const product=products.find(p=>p.id===data[0].product_id);
+  status("barcodeStatus",product?"Matched product: "+product.name+". Barcode verified; no stock change.":"Barcode belongs to a product not in the active catalogue. Owner review required.");
+ }catch(error){status("barcodeStatus","Barcode lookup failed: "+(error?.message||"Unknown error"));}
+};
+window.addEventListener("pagehide",stopBarcodeCamera);
+
+db.auth.onAuthStateChange(()=>{loadWorkspace().catch(e=>status("authStatus",e.message));});
+loadWorkspace().catch(e=>status("authStatus",e.message));
+</script></body></html>

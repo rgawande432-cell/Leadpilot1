@@ -6,6 +6,11 @@ on:
     paths:
       - "index.html"
       - "buyer-request.html"
+      - "ai-dukaan-manager.html"
+      - "ai-dukaan-manager-for-shops.html"
+      - "ai-dukaan/**"
+      - "vercel.json"
+      - "dist/_headers"
       - "supabase/migrations/**"
       - "supabase/config.toml"
       - "backend/**"
