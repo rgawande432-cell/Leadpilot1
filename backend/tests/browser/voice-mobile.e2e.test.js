@@ -10,6 +10,7 @@ let server, browser, baseUrl;
 const supabaseStub = `
 window.__rpcCalls=[];window.__functionCalls=[];window.__tableReads=[];window.__tableQueries=[];window.__tableWrites=[];
 window.supabase={createClient:()=>({
+ rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcErrors?.[name])return {data:null,error:{message:window.__rpcErrors[name]}};if(name==="duk_create_inventory_location")return {data:{id:"loc-new",name:args.p_location.name},error:null};if(name==="duk_import_catalogue")return {data:{products:args.p_products.map((row,i)=>({id:"product-new-"+i,...row}))},error:null};if(name==="duk_create_customer")return {data:{id:"customer-new",...args.p_customer},error:null};return {data:{success:true},error:null};},
  auth:{
   getUser:async()=>({data:{user:window.__signedIn?{id:"11111111-1111-4111-8111-111111111111"}:null}}),
   signInWithPassword:async()=>{window.__signedIn=true;return {error:null};},
@@ -546,7 +547,7 @@ test("concurrent duplicate-SKU import rejection is surfaced without overwriting 
  await page.locator("#catalogueCsv").setInputFiles({name:"one.csv",mimeType:"text/csv",buffer:Buffer.from("name,base_unit,sku\nNew Product,kg,NEW-1")});
  await page.locator("#previewCatalogue").click();
  await page.locator("#catalogueOwnerConfirm").check();
- await page.evaluate(()=>window.__insertErrors={duk_products:"duplicate key value violates unique constraint"});
+ await page.evaluate(()=>window.__rpcErrors={duk_import_catalogue:"duplicate key value violates unique constraint"});
  await page.locator("#importCatalogue").click();
  await page.waitForFunction(()=>document.querySelector("#catalogueStatus").textContent.includes("Import failed"));
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
