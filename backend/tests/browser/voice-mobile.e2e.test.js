@@ -803,10 +803,10 @@ test("Android-sized customer account flow requires explicit identity confirmatio
  await page.waitForFunction(()=>document.querySelector("#customerStatus").textContent.includes("Customer created"));
  assert.equal(await page.locator("#customerCreateConfirm").isChecked(),false);
  const created=await page.evaluate(()=>window.__createdCustomer);
- const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_create_customer"));
- assert.equal(call.args.p_business_id,"22222222-2222-4222-8222-222222222222");
- assert.equal(call.args.p_owner_confirmed,true);
- assert.match(call.args.p_idempotency_key,/^[0-9a-f-]{36}$/);
+ const createCustomerCall=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_create_customer"));
+ assert.equal(createCustomerCall.args.p_business_id,"22222222-2222-4222-8222-222222222222");
+ assert.equal(createCustomerCall.args.p_owner_confirmed,true);
+ assert.match(createCustomerCall.args.p_idempotency_key,/^[0-9a-f-]{36}$/);
  assert.equal(created.business_id,"22222222-2222-4222-8222-222222222222");
  assert.equal(created.created_by,"11111111-1111-4111-8111-111111111111");
  assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_customers")),false);
