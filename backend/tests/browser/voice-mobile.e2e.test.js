@@ -1145,6 +1145,60 @@ test("Android-sized manual barcode fallback matches one active shop product with
  await page.close();
 });
 
+
+test("Android camera stream stops when the document becomes hidden",async()=>{
+ const page=await signedInPage(`
+  window.__cameraStopped=false;
+  navigator.mediaDevices.getUserMedia=async()=>({getTracks:()=>[{stop:()=>{window.__cameraStopped=true;}}]});
+  let streamValue=null;Object.defineProperty(HTMLMediaElement.prototype,"srcObject",{configurable:true,get(){return streamValue;},set(value){streamValue=value;}});
+  HTMLMediaElement.prototype.play=async function(){return undefined;};
+  Object.defineProperty(HTMLVideoElement.prototype,"readyState",{configurable:true,get(){return 2;}});
+  window.BarcodeDetector=class{static getSupportedFormats(){return ["ean_13"];}constructor(){}async detect(){return [];}};
+ `);
+ await page.locator("#startBarcode").click();
+ await page.waitForFunction(()=>window.__cameraStopped===false&&document.querySelector("#barcodeStatus").textContent.includes("Camera active"));
+ await page.evaluate(()=>{Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});document.dispatchEvent(new Event("visibilitychange"));});
+ await page.waitForFunction(()=>window.__cameraStopped===true);
+ assert.equal(await page.evaluate(()=>document.querySelector("#barcodeVideo").srcObject),null);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ await page.close();
+});
+
+test("Android speech recognition stops on pagehide",async()=>{
+ const page=await signedInPage(`
+  window.__speechInstances=[];
+  window.SpeechRecognition=class{constructor(){this.stopCount=0;window.__speechInstances.push(this);}start(){this.started=true;}stop(){this.stopCount++;}};
+ `);
+ await page.locator("#listen").click();
+ assert.equal(await page.evaluate(()=>window.__speechInstances.length),1);
+ await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
+ assert.equal(await page.evaluate(()=>window.__speechInstances[0].stopCount),1);
+ await page.close();
+});
+
+test("Android speech recognition stops immediately on Supabase auth sign-out",async()=>{
+ const page=await signedInPage(`
+  window.__speechInstances=[];
+  window.SpeechRecognition=class{constructor(){this.stopCount=0;window.__speechInstances.push(this);}start(){this.started=true;}stop(){this.stopCount++;}};
+ `);
+ await page.locator("#listen").click();
+ await page.evaluate(()=>window.__authCallback("SIGNED_OUT",{}));
+ assert.equal(await page.evaluate(()=>window.__speechInstances[0].stopCount),1);
+ await page.close();
+});
+
+test("camera and microphone Permissions-Policy is denied globally and allowed only on AI Dukaan workspace",async()=>{
+ const vercel=JSON.parse(await readFile(resolve(root,"vercel.json"),"utf8"));
+ const global=vercel.headers.find(x=>x.source==="/(.*)").headers.find(x=>x.key==="Permissions-Policy").value;
+ const route=vercel.headers.find(x=>x.source==="/ai-dukaan-manager.html").headers.find(x=>x.key==="Permissions-Policy").value;
+ assert.match(global,/camera=\(\)/);assert.match(global,/microphone=\(\)/);
+ assert.match(route,/camera=\(self\)/);assert.match(route,/microphone=\(self\)/);
+ const staticHeaders=await readFile(resolve(root,"dist/_headers"),"utf8");
+ assert.match(staticHeaders,/Permissions-Policy: camera=\(\), microphone=\(\)/);
+ assert.match(staticHeaders,/\/ai-dukaan-manager\.html\n  Permissions-Policy: camera=\(self\), microphone=\(self\)/);
+});
+
+
 test("Android-sized camera permission denial keeps manual entry available",async()=>{
  const page=await signedInPage(`
   navigator.mediaDevices.getUserMedia=async()=>{const error=new Error("permission denied");error.name="NotAllowedError";throw error;};

@@ -1022,11 +1022,11 @@ $("listen").onclick=()=>{
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){status("workStatus","Speech recognition is not supported in this browser. Type the command instead.");return;}
  if(recognition){recognition.stop();recognition=null;}
- recognition=new SR();recognition.lang=$("language").value;recognition.interimResults=false;recognition.maxAlternatives=1;
- recognition.onstart=()=>status("workStatus","Listening…");
- recognition.onerror=e=>status("workStatus","Microphone error: "+e.error+". You can type the command instead.");
- recognition.onresult=e=>{$("command").value=e.results[0][0].transcript;status("workStatus","Speech captured. Tap Understand command to review.");};
- recognition.onend=()=>{recognition=null;};recognition.start();
+ recognition=new SR();const activeRecognition=recognition;recognition.lang=$("language").value;recognition.interimResults=false;recognition.maxAlternatives=1;
+ activeRecognition.onstart=()=>{if(recognition===activeRecognition)status("workStatus","Listening…");};
+ activeRecognition.onerror=e=>{if(recognition===activeRecognition)status("workStatus","Microphone error: "+e.error+". You can type the command instead.");};
+ activeRecognition.onresult=e=>{if(recognition!==activeRecognition)return;$("command").value=e.results[0][0].transcript;status("workStatus","Speech captured. Tap Understand command to review.");};
+ activeRecognition.onend=()=>{if(recognition===activeRecognition)recognition=null;};activeRecognition.start();
 };
 
 
@@ -1479,6 +1479,10 @@ $("assignSaleCustomer").onclick=async()=>{
  }catch(error){status("customerStatus","Customer link failed: "+(error?.message||"Request failed."));$("assignSaleCustomer").disabled=false;}
 };
 
+function stopSpeechRecognition(){
+ const active=recognition;recognition=null;
+ if(active){try{active.onend=null;active.onerror=null;active.onresult=null;active.stop();}catch(_error){}}
+}
 function stopBarcodeCamera(){
  barcodeLoop=false;barcodeFrameBusy=false;
  if(barcodeStream){barcodeStream.getTracks().forEach(track=>{try{track.stop();}catch(_error){}});barcodeStream=null;}
@@ -1787,8 +1791,9 @@ $("saveBarcodeMapping").addEventListener("click",async()=>{
 });
 $("cancelBarcodeEdit").addEventListener("click",resetBarcodeMappingForm);
 $("refreshBarcodeMappings").addEventListener("click",loadBarcodeMappings);
-window.addEventListener("pagehide",stopBarcodeCamera);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")stopBarcodeCamera();});
+window.addEventListener("pagehide",()=>{stopBarcodeCamera();stopSpeechRecognition();});
 
-db.auth.onAuthStateChange(()=>{loadWorkspace().catch(e=>status("authStatus",e.message));});
+db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){stopBarcodeCamera();stopSpeechRecognition();}loadWorkspace().catch(e=>status("authStatus",e.message));});
 loadWorkspace().catch(e=>status("authStatus",e.message));
 </script></body></html>
