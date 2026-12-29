@@ -3,6 +3,7 @@ begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
 do $test$
+#variable_conflict use_variable
 declare
  shop uuid:='22222222-2222-4222-8222-222222222222';
  product_id uuid; location_id uuid; supplier_id uuid; sale_id uuid; return_id uuid; return_item_id uuid; allocation_id uuid; lot_id uuid; disposition_id uuid;
