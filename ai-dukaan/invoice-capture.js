@@ -1,8 +1,22 @@
-const clean=value=>String(value??"").normalize("NFKC").replace(/[\u0000-\u001f]/g," ").replace(/\s+/g," ").trim();
+const clean=value=>String(value??"").normalize("NFKC").replace(/[\\u0000-\\u001f]/g," ").replace(/\\s+/g," ").trim();
 const number=value=>{const n=Number(String(value??"").replace(/[,₹]/g,"").trim());return Number.isFinite(n)&&n>=0?n:null;};
+const normalizeDigits=value=>String(value??"").replace(/[०-९]/g,d=>String("०१२३४५६७८९".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+const normalizeUnit=value=>{
+ const unit=clean(value||"").toLocaleLowerCase();
+ if(!unit)return null;
+ if(["kg","kgs","kilo","kilos","किलो","किलोग्राम"].includes(unit))return "kg";
+ if(["g","gm","gram","grams","ग्राम"].includes(unit))return "g";
+ if(["l","ltr","litre","liter","litres","liters","लीटर","लिटर"].includes(unit))return "l";
+ if(["pcs","pc","piece","pieces","नग","पीस","पिस"].includes(unit))return "pcs";
+ if(["box","boxes","बॉक्स","डबा","डब्बा"].includes(unit))return "box";
+ if(["bag","bags","बॅग","गोणी"].includes(unit))return "bag";
+ if(["pack","packs","पॅक"].includes(unit))return "pack";
+ if(["unit","units","युनिट"].includes(unit))return "unit";
+ return unit;
+};
 export function normalizeInvoiceText(raw){
- const source=String(raw??"").replace(/\u0000/g," ");
- const lines=source.split(/\r?\n/).map(clean).filter(Boolean);
+ const source=String(raw??"").replace(/\\u0000/g," ");
+ const lines=source.split(/\\r?\\n/).map(clean).filter(Boolean);
  const text=clean(source);
  if(!text)return {ok:false,error:"empty_text",lines:[]};
  return {ok:true,text,lines};
@@ -11,17 +25,19 @@ export function parseInvoiceDraft(rawText,{products=[],barcode=null}={}){
  const normalized=normalizeInvoiceText(rawText);
  if(!normalized.ok)return {...normalized,items:[],requiresOwnerReview:true,safeToPost:false};
  const text=normalized.text;
- const invoiceNumber=(text.match(/(?:invoice|bill|inv)\s*(?:no\.?|number|#)?\s*[:：-]?\s*([A-Z0-9/-]{2,})/i)||[])[1]||null;
- const date=(text.match(/\b(20\d{2}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]20\d{2})\b/)||[])[1]||null;
+ const invoiceNumber=(text.match(/(?:invoice|bill|inv|बिल|चलन|इन्व्हॉइस|बीजक)\\s*(?:no\\.?|number|#|नंबर|क्रमांक)?\\s*[:：-]?\\s*([A-Z0-9/-]{2,})/i)||[])[1]||null;
+ const date=(text.match(/\\b(20\\d{2}[-/]\\d{1,2}[-/]\\d{1,2}|\\d{1,2}[-/]\\d{1,2}[-/]20\\d{2})\\b/)||[])[1]||null;
  const items=[];
- for(const line of normalized.lines){
-  const match=line.match(/^(.+?)\s+(\d+(?:\.\d+)?)\s*(kg|kgs|g|l|ltr|pcs|pc|piece|box|bag|pack|unit)?\s*(?:x|@|at)?\s*(?:₹\s*)?(\d+(?:,\d{3})*(?:\.\d{1,2})?)?$/i);
+ for(const sourceLine of normalized.lines){
+  const line=normalizeDigits(sourceLine);
+  const match=line.match(/^(.+?)\\s+(\\d+(?:\\.\\d+)?)\\s*(kg|kgs|kilo|kilos|g|gm|gram|grams|l|ltr|litre|liter|litres|liters|pcs|pc|piece|pieces|box|boxes|bag|bags|pack|packs|unit|units|किलो(?:ग्राम)?|ग्राम|लीटर|लिटर|नग|पीस|पिस|बॉक्स|डबा|डब्बा|बॅग|गोणी|पॅक|युनिट)?\\s*(?:x|@|at|दर|प्रति)?\\s*(?:₹|रु\\.?|Rs\\.?\\s*)?\\s*(\\d+(?:,\\d{3})*(?:\\.\\d{1,2})?)?$/i);
   if(!match)continue;
   const label=clean(match[1]).replace(/[:：-]$/,"");
-  if(!label||/^(subtotal|total|tax|gst|cgst|sgst|discount|grand total|invoice|bill|date)$/i.test(label))continue;
-  const quantity=number(match[2]),unit=clean(match[3]||"")||null,unitPrice=match[4]?number(match[4]):null;
+  if(!label||/^(subtotal|total|tax|gst|cgst|sgst|discount|grand total|invoice|bill|date|एकूण|जमा|कर|सवलत|एकंदर)$/i.test(label))continue;
+  const quantity=number(match[2]),unit=normalizeUnit(match[3]),unitPrice=match[4]?number(match[4]):null;
   if(!quantity||quantity<=0)continue;
-  const candidates=products.filter(p=>p?.name&&clean(p.name).toLocaleLowerCase()===label.toLocaleLowerCase());
+  const normalizedLabel=clean(label).toLocaleLowerCase();
+  const candidates=products.filter(p=>p?.name&&clean(p.name).toLocaleLowerCase()===normalizedLabel);
   items.push({description:label,quantity,unit,unitPrice,productId:candidates.length===1?candidates[0].id:null,productMatch:candidates.length===1?"exact_name":candidates.length>1?"ambiguous":"unmatched"});
  }
  return {ok:true,invoiceNumber,date,barcode:barcode?clean(barcode):null,items,sourceText:text,requiresOwnerReview:true,safeToPost:false,notice:"OCR output is untrusted draft data. Verify supplier, product, quantity, unit, price and tax before any stock posting."};
@@ -38,9 +54,9 @@ export async function scanBarcode({video,detectorFactory,signal}={}){
  const values=[...new Set((codes||[]).map(x=>clean(x.rawValue)).filter(Boolean))];
  return {supported:true,values,ambiguous:values.length>1,requiresOwnerReview:true,safeToPost:false};
 }
-export async function recognizeInvoiceImage(file,{recognizeText}={}){
+export async function recognizeInvoiceImage(file,{recognizeText,products=[],barcode=null}={}){
  if(!file||typeof file.type!=="string"||!file.type.startsWith("image/"))throw new Error("image_file_required");
  if(typeof recognizeText!=="function")return {ok:false,error:"ocr_provider_not_configured",requiresOwnerReview:true,safeToPost:false};
  const raw=await recognizeText(file);
- return parseInvoiceDraft(raw);
+ return parseInvoiceDraft(raw,{products,barcode});
 }
