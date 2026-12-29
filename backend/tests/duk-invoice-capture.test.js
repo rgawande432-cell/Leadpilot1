@@ -87,7 +87,7 @@ test("Batch 7 migration implements FEFO, refuses insufficient tracked lots and p
 });
 
 test("invoice OCR exact-matches the active shop catalogue when supplied and keeps unmatched rows review-only",async()=>{
- const result=await recognizeInvoiceImage({type:"image/jpeg"},{recognizeText:async()=>"Rice 2 kg 50\\nMystery 1 pcs 10",products:[{id:"rice-1",name:"Rice"}],barcode:"890123"});
+ const result=await recognizeInvoiceImage({type:"image/jpeg"},{recognizeText:async()=>"Rice 2 kg 50\nMystery 1 pcs 10",products:[{id:"rice-1",name:"Rice"}],barcode:"890123"});
  assert.equal(result.items[0].productId,"rice-1");
  assert.equal(result.items[0].productMatch,"exact_name");
  assert.equal(result.items[1].productId,null);
