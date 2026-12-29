@@ -39,7 +39,7 @@ create unique index if not exists duk_sales_return_items_business_return_id_prod
 alter table public.duk_sales_return_items
   add constraint duk_sales_return_items_original_sale_line_fk
   foreign key(business_id,product_id,original_sale_item_id)
-  references public.duk_sale_items(business_id,product_id,id);
+  references public.duk_sale_items(business_id,product_id,id) on delete cascade;
 
 create or replace function public.duk_link_sales_return_to_original_line()
 returns trigger
