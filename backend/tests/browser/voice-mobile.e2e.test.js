@@ -58,8 +58,8 @@ window.supabase={createClient:()=>({
     duk_expiry_lot_allocations:window.__returnFixture?[{id:"allocation-ci-45",sale_id:"sale-ci-45",sale_item_id:"sale-item-ci-45",lot_id:"lot-ci-45",product_id:"p-en",location_id:"loc-1",lot_code:"B45-LOT-01",expires_on:window.__returnExpired?"2026-12-28":"2027-06-30",quantity:2}]:[{sale_id:"sale-ci-15",lot_code:"BATCH-15-A",expires_on:"2027-06-30",quantity:2,allocated_at:"2026-12-24T10:00:00Z"}],
     duk_sales_return_lot_dispositions:window.__returnDispositions||(window.__returnQuarantine?[{id:"quarantine-ci-46",return_id:"return-ci-45",return_item_id:"return-item-ci-45",sale_id:"sale-ci-45",sale_item_id:"sale-item-ci-45",allocation_id:"allocation-ci-45",lot_id:"lot-ci-45",product_id:"p-en",location_id:"loc-1",quantity:1,disposition:"quarantine",reason:"Packaging opened",occurred_at:"2026-12-29T10:05:00Z"}]:[]),
     duk_sales_return_quarantine_resolutions:window.__quarantineResolutions||[],
-    duk_return_quarantine_alerts:window.__quarantineAlerts||[],
-    duk_expiry_lots:window.__returnFixture?[{id:"lot-ci-45",lot_code:"B45-LOT-01",product_id:"p-en",location_id:"loc-1",expires_on:window.__returnExpired?"2026-12-28":"2027-06-30",remaining_quantity:0,received_quantity:2}]:[],
+    duk_return_quarantine_alerts:window.__countQuarantineAlerts||window.__quarantineAlerts||[],
+    duk_expiry_lots:window.__countLots||(window.__returnFixture?[{id:"lot-ci-45",lot_code:"B45-LOT-01",product_id:"p-en",location_id:"loc-1",expires_on:window.__returnExpired?"2026-12-28":"2027-06-30",remaining_quantity:0,received_quantity:2}]:[]),
     
     duk_stock_transfer_events:[{id:"transfer-event-20",transfer_id:"transfer-ci-20",source_location_id:"loc-source-20",destination_location_id:"loc-dest-20",source_transaction_id:"tx-out-20",destination_transaction_id:"tx-in-20",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-24T10:05:00Z"}],
     duk_stock_adjustment_events:[{id:"adjust-event-21",adjustment_id:"adjustment-ci-21",location_id:"loc-adjust-21",stock_transaction_id:"tx-adjust-21",reason:"Damaged during handling",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-24T10:06:00Z"}],
@@ -84,7 +84,7 @@ window.supabase={createClient:()=>({
    }[table]||[];if(table==="duk_stock_balances"&&window.__largeBalanceCount)data=Array.from({length:window.__largeBalanceCount},(_,i)=>({product_id:"p-en",location_id:"loc-1",quantity:1,updated_at:"2026-12-24T10:00:00Z"}));const pageData=Array.isArray(data)&&q.rangeBounds?data.slice(q.rangeBounds[0],q.rangeBounds[1]+1):data;return Promise.resolve({data:pageData,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
   };return q;
  },
- rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};if(window.__rpcReject?.[name]){if(window.__rpcCommitThenReject?.[name])window.__purchaseOrderStatus=window.__rpcCommitThenReject[name];throw new Error(window.__rpcReject[name]);}if(name==="duk_acknowledge_low_stock_alert"){window.__acknowledged=true;return {data:{success:true,duplicate:false,acknowledgement_id:"ack-22"},error:null};}if(name==="duk_assign_sale_customer")return {data:{success:true,duplicate:false,event_id:"customer-event-ci-30"},error:null};if(name==="duk_record_customer_collection_followup")return {data:{success:true,duplicate:false,followup_id:"followup-ci-35"},error:null};if(name==="duk_dispose_sales_return_lot"){window.__returnDispositions=[...(window.__returnDispositions||[]),{id:"disposition-ci-45-"+window.__rpcCalls.length,return_item_id:args.p_return_item_id,allocation_id:args.p_allocation_id,quantity:args.p_quantity,disposition:args.p_disposition,occurred_at:"2026-12-29T10:05:00Z"}];return {data:{success:true,duplicate:false,disposition_id:"disposition-ci-45",disposition:args.p_disposition,quantity:args.p_quantity},error:null};}if(name==="duk_resolve_sales_return_quarantine"){window.__quarantineResolutions=[...(window.__quarantineResolutions||[]),{id:"resolution-ci-46-"+window.__rpcCalls.length,disposition_id:args.p_disposition_id,quantity:args.p_quantity,resolution:args.p_resolution,occurred_at:"2026-12-30T10:05:00Z"}];return {data:{success:true,duplicate:false,resolution_id:"resolution-ci-46",resolution:args.p_resolution,quantity:args.p_quantity},error:null};}if(name==="duk_record_sale_payment")return {data:{success:true,duplicate:false,payment_id:"payment-ci-26-new",paid_total:50,remaining:75},error:null};if(name==="duk_record_sale_payment_refund")return {data:{success:true,duplicate:false,refund_id:"refund-ci-27-new",refunded_total:10,remaining:15},error:null};return {data:name==="duk_post_inventory_document"?{success:true,duplicate:false,document_id:"purchase-ocr-1"}:name==="duk_receive_purchase_order"?(window.__receiptResponse||{status:"partially_received",receipt_id:"receipt-ci-1"}):name==="duk_post_stock_transfer"?{success:true,duplicate:false,transfer_id:"transfer-ci-1"}:name==="duk_register_expiry_lot"?{success:true,duplicate:false,lot_id:"expiry-lot-ci-1"}:name==="duk_post_stock_count"?(window.__countConflict?{success:false,conflict:true,current_quantity:4,message:"Stock changed after this count was prepared."}:{success:true,duplicate:false,no_change:false,transaction_id:"count-stock-ci-1",current_quantity:5}):{stock_transaction_id:"stock-ci-1"},error:null};}
+ rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};if(window.__rpcReject?.[name]){if(window.__rpcCommitThenReject?.[name])window.__purchaseOrderStatus=window.__rpcCommitThenReject[name];throw new Error(window.__rpcReject[name]);}if(name==="duk_acknowledge_low_stock_alert"){window.__acknowledged=true;return {data:{success:true,duplicate:false,acknowledgement_id:"ack-22"},error:null};}if(name==="duk_assign_sale_customer")return {data:{success:true,duplicate:false,event_id:"customer-event-ci-30"},error:null};if(name==="duk_record_customer_collection_followup")return {data:{success:true,duplicate:false,followup_id:"followup-ci-35"},error:null};if(name==="duk_dispose_sales_return_lot"){window.__returnDispositions=[...(window.__returnDispositions||[]),{id:"disposition-ci-45-"+window.__rpcCalls.length,return_item_id:args.p_return_item_id,allocation_id:args.p_allocation_id,quantity:args.p_quantity,disposition:args.p_disposition,occurred_at:"2026-12-29T10:05:00Z"}];return {data:{success:true,duplicate:false,disposition_id:"disposition-ci-45",disposition:args.p_disposition,quantity:args.p_quantity},error:null};}if(name==="duk_resolve_sales_return_quarantine"){window.__quarantineResolutions=[...(window.__quarantineResolutions||[]),{id:"resolution-ci-46-"+window.__rpcCalls.length,disposition_id:args.p_disposition_id,quantity:args.p_quantity,resolution:args.p_resolution,occurred_at:"2026-12-30T10:05:00Z"}];return {data:{success:true,duplicate:false,resolution_id:"resolution-ci-46",resolution:args.p_resolution,quantity:args.p_quantity},error:null};}if(name==="duk_post_stock_count_quarantine_aware")return {data:window.__countConflict?{success:false,conflict:true,current_gross_quantity:3,current_quarantined_quantity:1}:{success:true,duplicate:false,no_change:false,transaction_id:"count-stock-ci-1",gross_quantity:2.5,quarantined_quantity:1,saleable_quantity:1.5},error:null};if(name==="duk_record_sale_payment")return {data:{success:true,duplicate:false,payment_id:"payment-ci-26-new",paid_total:50,remaining:75},error:null};if(name==="duk_record_sale_payment_refund")return {data:{success:true,duplicate:false,refund_id:"refund-ci-27-new",refunded_total:10,remaining:15},error:null};return {data:name==="duk_post_inventory_document"?{success:true,duplicate:false,document_id:"purchase-ocr-1"}:name==="duk_receive_purchase_order"?(window.__receiptResponse||{status:"partially_received",receipt_id:"receipt-ci-1"}):name==="duk_post_stock_transfer"?{success:true,duplicate:false,transfer_id:"transfer-ci-1"}:name==="duk_register_expiry_lot"?{success:true,duplicate:false,lot_id:"expiry-lot-ci-1"}:name==="duk_post_stock_count"?(window.__countConflict?{success:false,conflict:true,current_quantity:4,message:"Stock changed after this count was prepared."}:{success:true,duplicate:false,no_change:false,transaction_id:"count-stock-ci-1",current_quantity:5}):{stock_transaction_id:"stock-ci-1"},error:null};}
 })};
 `;
 
@@ -1361,6 +1361,52 @@ test("Android-sized shop twin excludes quarantined and expired FEFO units from s
  const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>["duk_sales_return_lot_dispositions","duk_sales_return_quarantine_resolutions","duk_expiry_lots"].includes(x.table)));
  assert.ok(reads.length>=3);
  assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+
+test("Android-sized stock count separates gross, quarantined and exact FEFO lot quantities",async()=>{
+ const page=await signedInPage("window.__countQuarantineAlerts=[{remaining_quarantined_quantity:1}];window.__countLots=[{id:'lot-count-1',lot_code:'COUNT-LOT-A',expires_on:'2027-06-30',remaining_quantity:2,received_quantity:10}];");
+ await page.locator("#countProduct").selectOption("p-en");
+ await page.locator("#countLocation").selectOption("loc-1");
+ await page.locator("#countQuantity").fill("1.5");
+ await page.locator("#prepareCount").click();
+ await page.locator("#countLot").selectOption("lot-count-1");
+ await page.locator("#prepareCount").click();
+ const preview=await page.locator("#countPreview").innerText();
+ assert.match(preview,/Gross ledger: 3/);
+ assert.match(preview,/Quarantined \(locked\): 1/);
+ assert.match(preview,/Saleable ledger: 2/);
+ assert.match(preview,/FEFO saleable: 2/);
+ assert.match(preview,/lot COUNT-LOT-A/);
+ assert.match(preview,/Variance: -0.5/);
+ await page.locator("#countOwnerConfirm").check();
+ await page.locator("#postCount").click();
+ const calls=await page.evaluate(()=>window.__rpcCalls.filter(x=>x.name==="duk_post_stock_count_quarantine_aware"));
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].args.p_expected_gross_quantity,3);
+ assert.equal(calls[0].args.p_expected_quarantined_quantity,1);
+ assert.equal(calls[0].args.p_lot_id,"lot-count-1");
+ assert.equal(calls[0].args.p_expected_lot_quantity,2);
+ assert.equal(calls[0].args.p_counted_quantity,1.5);
+ assert.equal(calls[0].args.p_owner_confirmed,true);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+test("Android-sized stock count blocks aggregate reconciliation for expiry-tracked stock",async()=>{
+ const page=await signedInPage("window.__countLots=[{id:'lot-count-1',lot_code:'COUNT-LOT-A',expires_on:'2027-06-30',remaining_quantity:2,received_quantity:10}];");
+ await page.locator("#countProduct").selectOption("p-en");
+ await page.locator("#countLocation").selectOption("loc-1");
+ await page.locator("#countQuantity").fill("2");
+ await page.locator("#prepareCount").click();
+ assert.match(await page.locator("#countStatus").innerText(),/Select the exact lot/);
+ assert.equal(await page.locator("#postCount").isVisible(),false);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.filter(x=>x.name==="duk_post_stock_count_quarantine_aware").length),0);
  assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
  assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
