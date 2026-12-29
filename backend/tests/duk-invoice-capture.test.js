@@ -86,6 +86,7 @@ test("invoice capture UI is owner-review-only and includes camera and manual bar
  assert.match(html,/id="manualBarcode"/);assert.match(html,/id="lookupBarcode"/);
  assert.match(html,/createWorker/);assert.match(html,/invoiceLanguage/);assert.match(html,/hin\+eng/);assert.match(html,/mar\+eng/);assert.match(html,/recognizeInvoiceImage\(file,\{recognizeText:async\(\)=>raw,products\}\)/);assert.match(html,/duk_product_barcodes/);
  assert.match(html,/id="postInvoicePurchase"/);assert.match(html,/duk_post_inventory_document/);assert.match(html,/p_owner_confirmed:true/);
+ assert.match(html,/id="invoiceDocumentDate"/);assert.match(html,/if\(!verifiedDate\)/);assert.match(html,/p_document_date:\$\("invoiceDocumentDate"\)\.value/);
 });
 
 
