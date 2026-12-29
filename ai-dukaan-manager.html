@@ -1515,7 +1515,7 @@ $("manualBarcode").addEventListener("keydown",event=>{if(event.key==="Enter")$("
 $("lookupBarcode").onclick=async()=>{
  const code=$("manualBarcode").value.normalize("NFKC").trim();
  if(!code){status("barcodeStatus","Scan or enter a barcode first.");$("manualBarcode").focus();return;}
- if(code.length>128||/[\\u0000-\\u001f]/.test(code)){status("barcodeStatus","Enter a valid barcode value (maximum 128 characters).");return;}
+ if(code.length>128||/[\u0000-\u001f]/.test(code)){status("barcodeStatus","Enter a valid barcode value (maximum 128 characters).");return;}
  if(!business||!user){status("barcodeStatus","Sign in to your shop first.");return;}
  const requestedBusinessId=business.id;
  status("barcodeStatus","Looking up barcode in this shop catalogue…");
