@@ -8,6 +8,18 @@ select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333'
 
 do $missing_owner_rpc_isolation$
 begin
+  -- PO receipt: ownership must be rejected before resolving the order or its lines.
+  begin
+    perform public.duk_receive_purchase_order(
+      '22222222-2222-4222-8222-222222222222',
+      '00000000-0000-4000-8000-000000000022',
+      'b-owner-receipt-foreign-001','FOREIGN-RECEIPT-001','[]'::jsonb,
+      current_date,'foreign owner test',true
+    );
+    raise exception 'Owner B received Owner A purchase order';
+  exception when insufficient_privilege then null;
+  end;
+
   -- Stock transfer: ownership must be rejected before source/destination lookup.
   begin
     perform public.duk_post_stock_transfer(
@@ -26,7 +38,7 @@ begin
       '22222222-2222-4222-8222-222222222222',
       '00000000-0000-4000-8000-000000000013',
       '00000000-0000-4000-8000-000000000014',
-      'B-FOREIGN-LOT-001',1,current_date + 30,'foreign owner test'
+      'B-FOREIGN-LOT-001',1::numeric,current_date + 30,'foreign owner test'
     );
     raise exception 'Owner B registered an expiry lot for Owner A';
   exception when insufficient_privilege then null;
@@ -38,7 +50,7 @@ begin
       '22222222-2222-4222-8222-222222222222',
       '00000000-0000-4000-8000-000000000015',
       '00000000-0000-4000-8000-000000000016',
-      0,0,'b-owner-count-foreign-001'
+      0::numeric,0::numeric,'b-owner-count-foreign-001'
     );
     raise exception 'Owner B posted a stock count for Owner A';
   exception when insufficient_privilege then null;
@@ -61,7 +73,7 @@ begin
     perform public.duk_record_sale_payment_refund(
       '22222222-2222-4222-8222-222222222222',
       '00000000-0000-4000-8000-000000000019',
-      1,'foreign owner test','b-owner-refund-foreign-001','',true
+      1::numeric,'foreign owner test','b-owner-refund-foreign-001','',true
     );
     raise exception 'Owner B recorded a refund for Owner A';
   exception when insufficient_privilege then null;
