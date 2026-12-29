@@ -4,7 +4,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Resolve the repository root from this test file, independent of the CI working directory.\nconst root = fileURLToPath(new URL("../../", import.meta.url));
+// Resolve the repository root from this test file, independent of the CI working directory.
+const root = fileURLToPath(new URL("../../", import.meta.url));
 const htmlFiles = readdirSync(root).filter((name) => name.endsWith(".html")).sort();
 const sitemap = readFileSync(join(root, "sitemap.xml"), "utf8");
 const robots = readFileSync(join(root, "robots.txt"), "utf8");
