@@ -41,7 +41,14 @@
 <label class="confirm hidden" id="confirmRow"><input type="checkbox" id="ownerConfirm"><span>I reviewed the product, quantity, action and location. I authorize this stock change.</span></label>
 <div class="actions"><button class="btn hidden" id="post" disabled>Confirm and update stock</button><button class="btn alt hidden" id="cancel">Cancel draft</button></div>
 <p id="workStatus" class="status" role="status" aria-live="polite">Your stock will not change until you confirm a reviewed draft.</p>
-<section class="card" id="invoiceTools"><span class="tag">Invoice & barcode</span><h2>Capture purchase invoice</h2><p>Upload a supplier invoice image. OCR creates a draft for your review; it never posts stock.</p><div class="field"><label for="invoiceImage">Invoice photo</label><input id="invoiceImage" type="file" accept="image/*" capture="environment"></div><div class="field"><label for="invoiceLanguage">Invoice language</label><select id="invoiceLanguage"><option value="eng">English</option><option value="hin+eng">Hindi + English</option><option value="mar+eng">Marathi + English</option><option value="eng+hin+mar">English + Hindi + Marathi</option></select></div><button class="btn" id="runOcr" type="button">Read invoice with OCR</button><p class="small">OCR runs in your browser using the open-source Tesseract.js library. Image data is processed by the browser library; check its CDN/privacy terms before use.</p><div id="ocrStatus" class="status" role="status" aria-live="polite">No invoice selected.</div><div id="invoiceReview" class="preview hidden" aria-live="polite"></div><label class="confirm hidden" id="invoiceConfirmRow"><input id="invoiceOwnerConfirm" type="checkbox"><span>I checked the supplier, location, product mapping, quantities and unit costs. I authorize this purchase to update this shop's stock.</span></label><button class="btn" id="postInvoicePurchase" type="button" disabled>Post reviewed purchase to stock</button><p id="invoiceApproval" class="small" role="status" aria-live="polite">Not reviewed. No stock changes will be made here.</p><div class="divider"></div><h2>Scan product barcode</h2><p>Use the rear camera to read a barcode, or type the code manually.</p><video id="barcodeVideo" class="hidden" playsinline muted style="width:100%;max-height:260px;background:#211;border-radius:12px"></video><div class="actions"><button class="btn" id="startBarcode" type="button">Start camera scanner</button><button class="btn alt hidden" id="stopBarcode" type="button">Stop camera</button></div><div class="field"><label for="manualBarcode">Barcode number</label><input id="manualBarcode" inputmode="numeric" autocomplete="off" placeholder="Scan or enter barcode"></div><button class="btn alt" id="lookupBarcode" type="button">Find product</button><p id="barcodeStatus" class="status" role="status" aria-live="polite">Scanner has not started.</p></section>
+<section class="card" id="invoiceTools"><span class="tag">Invoice & barcode</span><h2>Capture purchase invoice</h2><p>Upload a supplier invoice image. OCR creates a draft for your review; it never posts stock.</p><div class="field"><label for="invoiceImage">Invoice photo</label><input id="invoiceImage" type="file" accept="image/*" capture="environment"></div><div class="field"><label for="invoiceLanguage">Invoice language</label><select id="invoiceLanguage"><option value="eng">English</option><option value="hin+eng">Hindi + English</option><option value="mar+eng">Marathi + English</option><option value="eng+hin+mar">English + Hindi + Marathi</option></select></div><button class="btn" id="runOcr" type="button">Read invoice with OCR</button><p class="small">OCR runs in your browser using the open-source Tesseract.js library. Image data is processed by the browser library; check its CDN/privacy terms before use.</p><div id="ocrStatus" class="status" role="status" aria-live="polite">No invoice selected.</div><div id="invoiceReview" class="preview hidden" aria-live="polite"></div><label class="confirm hidden" id="invoiceConfirmRow"><input id="invoiceOwnerConfirm" type="checkbox"><span>I checked the supplier, location, product mapping, quantities and unit costs. I authorize this purchase to update this shop's stock.</span></label><button class="btn" id="postInvoicePurchase" type="button" disabled>Post reviewed purchase to stock</button><p id="invoiceApproval" class="small" role="status" aria-live="polite">Not reviewed. No stock changes will be made here.</p><div class="divider"></div><h2>Scan product barcode</h2><p>Use the rear camera to read a barcode, or type the code manually.</p><video id="barcodeVideo" class="hidden" playsinline muted style="width:100%;max-height:260px;background:#211;border-radius:12px"></video><div class="actions"><button class="btn" id="startBarcode" type="button">Start camera scanner</button><button class="btn alt hidden" id="stopBarcode" type="button">Stop camera</button></div><div class="field"><label for="manualBarcode">Barcode number</label><input id="manualBarcode" inputmode="numeric" autocomplete="off" placeholder="Scan or enter barcode"></div><button class="btn alt" id="lookupBarcode" type="button">Find product</button><p id="barcodeStatus" class="status" role="status" aria-live="polite">Scanner has not started.</p>
+<div class="divider"></div><h3>Manage shop barcode catalogue</h3>
+<p class="small">Add, correct or remove a barcode for one active product in this signed-in shop. Mapping changes never change stock. Duplicate codes are blocked by the database.</p>
+<div class="grid"><div class="field"><label for="barcodeProduct">Catalogue product</label><select id="barcodeProduct"></select></div><div class="field"><label for="barcodeType">Barcode format</label><select id="barcodeType"><option value="unknown">Unknown</option><option value="ean8">EAN-8</option><option value="ean13">EAN-13</option><option value="upc_a">UPC-A</option><option value="upc_e">UPC-E</option><option value="code128">Code 128</option><option value="qr">QR</option></select></div></div>
+<div class="field"><label for="barcodeMappingValue">Barcode value</label><input id="barcodeMappingValue" maxlength="128" autocomplete="off" placeholder="Enter barcode value"></div><input id="barcodeMappingId" type="hidden">
+<div class="actions"><button class="btn" id="saveBarcodeMapping" type="button">Add barcode mapping</button><button class="btn alt hidden" id="cancelBarcodeEdit" type="button">Cancel edit</button><button class="btn alt" id="refreshBarcodeMappings" type="button">Refresh mappings</button></div>
+<p id="barcodeManageStatus" class="status" role="status" aria-live="polite">Barcode catalogue loads after sign-in.</p><div id="barcodeMappingList" class="preview">No barcode mappings loaded.</div>
+<h3>Barcode change history</h3><p class="small">Owner-visible audit history. Records are append-only.</p><div id="barcodeAuditList" class="preview">Audit history loads after sign-in.</div></section>
 <section class="card" id="stockIntelligence">
  <span class="tag">Stock intelligence</span><h2>Shop health & demand</h2>
  <p class="small">Live summaries from this shop's inventory ledger and posted sales. Profit figures are estimates using the current catalogue cost price.</p>
@@ -749,6 +756,8 @@ async function loadWorkspace(){
  ]);
  if(p.error||l.error||s.error||pur.error||sales.error){status("authStatus","Inventory schema is not yet applied to this environment. Sign-in works, but voice posting is unavailable until the approved feature migration is deployed.");return;}
  products=p.data||[];locations=l.data||[];suppliers=s.data||[];
+ $("barcodeProduct").replaceChildren(...products.map(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+" · "+item.base_unit;return option;}));
+ await loadBarcodeMappings();
  // Populate stock-count and expiry selectors as soon as tenant-scoped workspace data is ready.
  // These controls must not depend on the slower, optional stock-intelligence aggregate queries.
  $("expiryProduct").innerHTML=products.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
@@ -1530,6 +1539,68 @@ $("lookupBarcode").onclick=async()=>{
   status("barcodeStatus","Catalogue match: "+match.product.name+" · "+match.product.base_unit+". Owner review required before any action. Barcode lookup does not change stock.");
  }catch(error){status("barcodeStatus","Barcode lookup failed: "+(error?.message||"Unknown error")+". You can retry or use the manual catalogue workflow.");}
 };
+let barcodeMappingRows=[];
+function resetBarcodeMappingForm(){
+ $("barcodeMappingId").value="";$("barcodeMappingValue").value="";$("barcodeType").value="unknown";$("saveBarcodeMapping").textContent="Add barcode mapping";hide("cancelBarcodeEdit");
+}
+function renderBarcodeMappings(rows){
+ const root=$("barcodeMappingList");root.replaceChildren();
+ if(!rows.length){root.textContent="No barcode mappings yet. Add one above.";return;}
+ for(const row of rows){
+  const card=document.createElement("article");card.className="field";
+  const product=products.find(item=>item.id===row.product_id);
+  const heading=document.createElement("strong");heading.textContent=(product?.name||"Inactive or unavailable product")+" · "+row.barcode;card.append(heading);
+  const detail=document.createElement("p");detail.className="small";detail.textContent="Format: "+(row.barcode_type||"unknown")+" · Updated: "+(row.updated_at||row.created_at||"not recorded");card.append(detail);
+  const actions=document.createElement("div");actions.className="actions";
+  const edit=document.createElement("button");edit.type="button";edit.className="btn alt";edit.textContent="Edit";
+  edit.addEventListener("click",()=>{ $("barcodeMappingId").value=row.id;$("barcodeProduct").value=row.product_id;$("barcodeMappingValue").value=row.barcode;$("barcodeType").value=row.barcode_type||"unknown";$("saveBarcodeMapping").textContent="Save barcode changes";show("cancelBarcodeEdit");$("barcodeMappingValue").focus(); });
+  const remove=document.createElement("button");remove.type="button";remove.className="btn alt";remove.textContent="Remove";
+  remove.addEventListener("click",async()=>{
+   if(!business||!user||!window.confirm("Remove this barcode mapping? This does not change inventory or stock."))return;
+   const requestedBusinessId=business.id,requestedUserId=user.id;remove.disabled=true;
+   try{const auth=await db.auth.getUser();if(!auth.data?.user||auth.data.user.id!==requestedUserId||!business||business.id!==requestedBusinessId)throw new Error("Shop session changed. Sign in again.");
+    const result=await db.from("duk_product_barcodes").delete().eq("business_id",requestedBusinessId).eq("id",row.id);if(result.error)throw result.error;
+    status("barcodeManageStatus","Barcode mapping removed. Inventory and stock were not changed.");if($("barcodeMappingId").value===row.id)resetBarcodeMappingForm();await loadBarcodeMappings();
+   }catch(error){status("barcodeManageStatus","Mapping was not removed: "+(error?.message||"Unknown error"));remove.disabled=false;}
+  });
+  actions.append(edit,remove);card.append(actions);root.append(card);
+ }
+}
+async function loadBarcodeMappings(){
+ if(!business||!user)return;
+ const requestedBusinessId=business.id;
+ const [mappingResult,auditResult]=await Promise.all([
+  db.from("duk_product_barcodes").select("id,product_id,barcode,barcode_type,created_at,updated_at").eq("business_id",requestedBusinessId).order("barcode"),
+  db.from("duk_product_barcode_audit").select("action,actor_user_id,occurred_at,barcode_id").eq("business_id",requestedBusinessId).order("occurred_at",{ascending:false}).limit(20)
+ ]);
+ if(!business||business.id!==requestedBusinessId||!user)return;
+ if(mappingResult.error){status("barcodeManageStatus","Could not load this shop’s barcode mappings: "+mappingResult.error.message);return;}
+ barcodeMappingRows=mappingResult.data||[];renderBarcodeMappings(barcodeMappingRows);
+ const auditRoot=$("barcodeAuditList");auditRoot.replaceChildren();
+ if(auditResult.error){auditRoot.textContent="Audit history is unavailable until the barcode audit migration is applied.";return;}
+ const events=auditResult.data||[];
+ if(!events.length){auditRoot.textContent="No barcode changes recorded yet.";return;}
+ for(const event of events){const line=document.createElement("p");line.className="small";line.textContent=event.action.toUpperCase()+" · "+(event.occurred_at||"time unavailable")+" · "+(event.actor_user_id||"system actor");auditRoot.append(line);}
+}
+$("saveBarcodeMapping").addEventListener("click",async()=>{
+ if(!business||!user){status("barcodeManageStatus","Sign in to the shop owner account first.");return;}
+ const requestedBusinessId=business.id,requestedUserId=user.id;
+ const code=$("barcodeMappingValue").value.normalize("NFKC").trim(),productId=$("barcodeProduct").value,type=$("barcodeType").value,id=$("barcodeMappingId").value;
+ if(!productId||!products.some(item=>item.id===productId)){status("barcodeManageStatus","Choose one active product from this shop.");return;}
+ if(code.length<4||code.length>128||/[\\u0000-\\u001f\\u007f]/.test(code)){status("barcodeManageStatus","Enter a barcode from 4 to 128 characters without control characters.");return;}
+ if(!["unknown","ean8","ean13","upc_a","upc_e","code128","qr"].includes(type)){status("barcodeManageStatus","Choose a supported barcode format.");return;}
+ if(barcodeMappingRows.some(row=>row.id!==id&&String(row.barcode).normalize("NFKC").trim().toLocaleLowerCase()===code.toLocaleLowerCase())){status("barcodeManageStatus","This barcode is already mapped in this shop. Edit the existing mapping instead.");return;}
+ const payload={business_id:requestedBusinessId,product_id:productId,barcode:code,barcode_type:type};
+ $("saveBarcodeMapping").disabled=true;
+ try{const auth=await db.auth.getUser();if(!auth.data?.user||auth.data.user.id!==requestedUserId||!business||business.id!==requestedBusinessId)throw new Error("Shop session changed. Sign in again.");
+  const query=id?db.from("duk_product_barcodes").update(payload).eq("business_id",requestedBusinessId).eq("id",id):db.from("duk_product_barcodes").insert(payload);
+  const result=await query;if(result.error)throw result.error;
+  resetBarcodeMappingForm();status("barcodeManageStatus",id?"Barcode mapping updated and audit-recorded. No stock changed.":"Barcode mapping added and audit-recorded. No stock changed.");await loadBarcodeMappings();
+ }catch(error){status("barcodeManageStatus","Mapping was not saved. It may be a duplicate code or an inactive product: "+(error?.message||"Unknown error"));}
+ finally{$("saveBarcodeMapping").disabled=false;}
+});
+$("cancelBarcodeEdit").addEventListener("click",resetBarcodeMappingForm);
+$("refreshBarcodeMappings").addEventListener("click",loadBarcodeMappings);
 window.addEventListener("pagehide",stopBarcodeCamera);
 
 db.auth.onAuthStateChange(()=>{loadWorkspace().catch(e=>status("authStatus",e.message));});
