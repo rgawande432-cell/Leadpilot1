@@ -7,6 +7,7 @@ returning id as product_id \gset
 insert into public.duk_products(business_id,name,base_unit)
 values ('44444444-4444-4444-8444-444444444444','CI barcode audit product two','each')
 returning id as other_product_id \gset
+select set_config('ci.other_product_id', :'other_product_id', false);
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
@@ -82,7 +83,7 @@ do $$
 begin
   begin
     insert into public.duk_product_barcodes(business_id,product_id,barcode)
-    values ('44444444-4444-4444-8444-444444444444', :'other_product_id', 'CI-CROSS-TENANT');
+    values ('44444444-4444-4444-8444-444444444444', current_setting('ci.other_product_id')::uuid, 'CI-CROSS-TENANT');
     raise exception 'cross-tenant barcode insert unexpectedly succeeded';
   exception when insufficient_privilege then
     null;
