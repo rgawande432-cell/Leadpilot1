@@ -1091,3 +1091,56 @@ test("rejected PO transition reconciles a server-committed approval from refresh
  assert.match(await page.locator("#procurementStatus").innerText(),/PO transition request failed/);
  await page.close();
 });
+
+
+test("Android-sized barcode camera scans one code, stops tracks and never posts stock",async()=>{
+ const page=await signedInPage(`
+  window.__cameraStopped=false;window.__cameraStarted=0;
+  navigator.mediaDevices.getUserMedia=async()=>{window.__cameraStarted++;return {getTracks:()=>[{stop:()=>{window.__cameraStopped=true;}}]};};
+  HTMLMediaElement.prototype.play=async function(){return undefined;};
+  Object.defineProperty(HTMLMediaElement.prototype,"readyState",{configurable:true,get(){return 2;}});
+  window.BarcodeDetector=class{static getSupportedFormats(){return ["ean_13","ean_8","code_128"];}constructor(options){window.__barcodeFormats=options.formats;}async detect(){return [{rawValue:"8901234567890"}];}};
+ `);
+ await page.locator("#startBarcode").click();
+ await page.waitForFunction(()=>document.querySelector("#manualBarcode").value==="8901234567890");
+ assert.match(await page.locator("#barcodeStatus").innerText(),/Verify the code and tap Find product/);
+ assert.equal(await page.evaluate(()=>window.__cameraStarted),1);
+ assert.equal(await page.evaluate(()=>window.__cameraStopped),true);
+ assert.deepEqual(await page.evaluate(()=>window.__barcodeFormats),["ean_13","ean_8","code_128"]);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+test("Android-sized manual barcode fallback matches one active shop product without changing stock",async()=>{
+ const page=await signedInPage();
+ await page.locator("#manualBarcode").fill("8901234567890");
+ await page.locator("#lookupBarcode").click();
+ await page.waitForFunction(()=>document.querySelector("#barcodeStatus").textContent.includes("Catalogue match: Rice"));
+ assert.match(await page.locator("#barcodeStatus").innerText(),/Owner review required/);
+ assert.match(await page.locator("#barcodeStatus").innerText(),/does not change stock/);
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_product_barcodes"));
+ assert.ok(reads.length>0);
+ assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.ok(reads.every(x=>x.filters.some(f=>f.column==="barcode"&&f.value==="8901234567890")));
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+test("Android-sized camera permission denial keeps manual entry available",async()=>{
+ const page=await signedInPage(`
+  navigator.mediaDevices.getUserMedia=async()=>{const error=new Error("permission denied");error.name="NotAllowedError";throw error;};
+  window.BarcodeDetector=class{static getSupportedFormats(){return ["ean_13"];}constructor(){}};
+ `);
+ await page.locator("#startBarcode").click();
+ await page.waitForFunction(()=>document.querySelector("#barcodeStatus").textContent.includes("Allow camera access"));
+ assert.equal(await page.locator("#manualBarcode").isVisible(),true);
+ assert.equal(await page.locator("#lookupBarcode").isVisible(),true);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.close();
+});
