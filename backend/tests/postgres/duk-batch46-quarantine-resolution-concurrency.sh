@@ -30,7 +30,7 @@ disposition_id="$(psql -X -Atq -c "select id from public.duk_sales_return_lot_di
 before_low="$(psql -X -Atq -c "select available_quantity::text||'|'||quarantined_quantity::text from public.duk_low_stock_alerts where business_id='$shop' and product_id='$product_id' and location_id='$location_id'")"
 before_reorder="$(psql -X -Atq -c "select available_quantity::text||'|'||quarantined_quantity::text from public.duk_reorder_recommendations where business_id='$shop' and product_id='$product_id' and location_id='$location_id'")"
 before_alert="$(psql -X -Atq -c "select remaining_quarantined_quantity::text||'|'||review_status from public.duk_return_quarantine_alerts where business_id='$shop' and disposition_id='$disposition_id'")"
-[[ "$before_low" == "1.000|1.000" && "$before_reorder" == "1.000|1.000" && "$before_alert" == "1.000|recent" ]] || {
+[[ "$before_low" == "1.000|1.000" && "$before_reorder" == "1.000|1.000" && "$before_alert" == "1.000|expiry_risk" ]] || {
  echo "Quarantine was counted as saleable stock or missing from owner alert queue: low=$before_low reorder=$before_reorder alert=$before_alert" >&2
  exit 1
 }
