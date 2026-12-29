@@ -87,6 +87,8 @@ test("voice UI includes mobile viewport and single-column small-screen layout",(
 test("compound voice commands with conflicting actions or repeated quantities require clarification",()=>{
  const mixed=parseDukaanVoiceCommand("sell 5 kg rice and purchase 2 kg rice",products);
  assert.equal(mixed.action,null);assert.ok(mixed.missing.includes("action_choice"));assert.equal(mixed.safeToPost,false);
+ const mixedReturn=parseDukaanVoiceCommand("purchase 2 kg rice and sale return 1 piece soap",products);
+ assert.equal(mixedReturn.action,null);assert.ok(mixedReturn.missing.includes("action_choice"));
  const repeated=parseDukaanVoiceCommand("sell 2 kg rice and 2 kg rice",products);
  assert.equal(repeated.quantity,null);assert.ok(repeated.missing.includes("quantity_choice"));assert.equal(repeated.safeToPost,false);
 });
