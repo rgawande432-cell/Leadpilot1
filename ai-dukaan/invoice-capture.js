@@ -57,7 +57,7 @@ export async function scanBarcode({video,detectorFactory,signal}={}){
 }
 export function matchBarcodeCatalogueRows(rows,products,barcode){
  const code=clean(barcode);
- if(!code||code.length>128||/[\\u0000-\\u001f]/.test(code))return {status:"invalid"};
+ if(!code||code.length>128||/[\u0000-\u001f]/.test(code))return {status:"invalid"};
  if(!Array.isArray(rows)||rows.length===0)return {status:"not_found"};
  if(rows.length!==1)return {status:"ambiguous"};
  const productId=rows[0]?.product_id;
