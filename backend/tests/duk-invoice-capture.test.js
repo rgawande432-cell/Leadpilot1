@@ -52,7 +52,7 @@ test("Hindi and Marathi invoice digits and unit labels normalize without relaxin
  assert.equal(hindi.items[0].productId,"rice-1");
  const marathi=parseInvoiceDraft("Rice ३ नग २५",{products:[{id:"rice-1",name:"Rice"}]});
  assert.equal(marathi.items[0].quantity,3);
- assert.equal(marathi.items[0].unit,"pcs");
+ assert.equal(marathi.items[0].unit,"piece");
  assert.equal(marathi.items[0].unitPrice,25);
  assert.equal(marathi.safeToPost,false);
 });
