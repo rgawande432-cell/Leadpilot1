@@ -58,7 +58,7 @@ Run `backend/tests/duk-whatsapp-order-drafts-policy.test.js` through `cd backend
 | `duk_post_inventory_document` | integration + two-owner | Existing |
 | `duk_create_purchase_order` | PO concurrency + two-owner | Existing |
 | `duk_transition_purchase_order` | PO lifecycle/concurrency + two-owner | Existing |
-| `duk_receive_purchase_order` | receipt concurrency/audit | Not in two-owner extra; add after fixture/signature review |
+| `duk_receive_purchase_order` | receipt concurrency/audit | Added (extra two-owner SQL; foreign-owner check before PO/line lookup) |
 | `duk_post_stock_transfer` | transfer concurrency/audit | Added |
 | `duk_register_expiry_lot` | expiry replay/concurrency/audit | Added |
 | `duk_post_stock_count` | count concurrency/audit | Added |
