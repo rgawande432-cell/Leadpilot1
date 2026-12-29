@@ -122,6 +122,10 @@ language plpgsql
 set search_path = pg_catalog
 as $function$
 begin
+  -- Permit parent-business ON DELETE CASCADE cleanup; direct audit edits remain forbidden.
+  if tg_op = 'DELETE' and pg_trigger_depth() > 1 then
+    return old;
+  end if;
   raise exception 'Barcode audit history is immutable'
     using errcode = '55000';
 end;
