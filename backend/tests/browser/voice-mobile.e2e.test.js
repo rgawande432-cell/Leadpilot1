@@ -1124,7 +1124,7 @@ test("Android-sized manual barcode fallback matches one active shop product with
  assert.match(await page.locator("#barcodeStatus").innerText(),/Owner review required/);
  assert.match(await page.locator("#barcodeStatus").innerText(),/does not change stock/);
  const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_product_barcodes"));
- const lookupReads=reads.filter(x=>x.filters.some(f=>f.column==="barcode"));
+ const lookupReads=reads.filter(x=>x.filters.some(f=>f.column==="barcode_normalized"));
  assert.ok(lookupReads.length>0);
  assert.ok(lookupReads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
  assert.ok(lookupReads.every(x=>x.filters.some(f=>f.column==="barcode_normalized"&&f.value==="8901234567890")));
