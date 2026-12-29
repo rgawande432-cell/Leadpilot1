@@ -132,6 +132,46 @@ where (select coalesce(sum(received_quantity-remaining_quantity),0) from public.
 \q 1
 \endif
 
+
+-- Net demand must subtract posted customer returns from the original sale cohort.
+insert into public.duk_products(business_id,name,base_unit,cost_price,selling_price)
+values('22222222-2222-4222-8222-222222222222','CI Batch7 net demand product','piece',4.00,10.00)
+returning id as demand_product_id \gset
+insert into public.duk_inventory_locations(business_id,name)
+values('22222222-2222-4222-8222-222222222222','CI Batch7 net demand location')
+returning id as demand_location_id \gset
+select public.duk_post_inventory_document(
+ '22222222-2222-4222-8222-222222222222','purchase',:'demand_location_id',
+ 'ci-b7-demand-purchase',
+ jsonb_build_array(jsonb_build_object('product_id',:'demand_product_id','quantity',10,'unit_cost',4.00)),
+ :'supplier_id',null,null,'CI-B7-DEMAND-PURCHASE',current_date,'Net demand fixture',true
+) as demand_purchase \gset
+select public.duk_post_inventory_document(
+ '22222222-2222-4222-8222-222222222222','sale',:'demand_location_id',
+ 'ci-b7-demand-sale',
+ jsonb_build_array(jsonb_build_object('product_id',:'demand_product_id','quantity',5,'unit_price',10.00)),
+ null,null,null,'CI-B7-DEMAND-SALE',current_date,'Net demand fixture',true
+) as demand_sale \gset
+select (:'demand_sale'::jsonb->>'document_id') as demand_sale_id \gset
+select public.duk_post_inventory_document(
+ '22222222-2222-4222-8222-222222222222','sale_return',:'demand_location_id',
+ 'ci-b7-demand-return',
+ jsonb_build_array(jsonb_build_object('product_id',:'demand_product_id','quantity',2,'unit_price',10.00)),
+ null,:'demand_sale_id','Customer returned 2 units',null,current_date,'Net demand fixture',true
+) as demand_return \gset
+select count(*)=1 as net_demand_after_returns
+from public.duk_demand_intelligence
+where business_id='22222222-2222-4222-8222-222222222222'
+ and product_id=:'demand_product_id'
+ and units_sold_30d=3 and units_sold_90d=3
+ and avg_daily_demand_30d=0.100 and sales_count_30d=1 \gset
+\if :net_demand_after_returns
+\else
+\echo 'demand intelligence did not subtract posted customer returns'
+\q 1
+\endif
+
+
 -- Even privileged maintenance code cannot rewrite the captured unit cost.
 reset role;
 set role service_role;

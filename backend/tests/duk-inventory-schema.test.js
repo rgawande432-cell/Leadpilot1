@@ -56,3 +56,9 @@ test("profit summary reconciles posted sale returns into net units, revenue, cos
   assert.match(profitReturns, /stock_transaction_id is not null/i);
   for (const field of ["returned_units", "net_revenue", "net_cost_of_goods", "net_gross_profit", "unit_cost_snapshot"]) assert.match(profitReturns, new RegExp(field));
 });
+
+
+test("reorder demand subtracts posted returns per original sale without multiplying sale lines", () => {
+  assert.match(profitReturns, /create or replace view public\.duk_demand_intelligence[\s\S]*with returned as[\s\S]*group by r\.business_id,r\.sale_id,ri\.product_id[\s\S]*greatest\(si\.quantity-coalesce\(r\.returned_units,0\),0\)/i);
+  assert.match(profitReturns, /units_sold_30d[\s\S]*units_sold_90d[\s\S]*avg_daily_demand_30d/i);
+});

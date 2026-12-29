@@ -44,7 +44,42 @@ select business_id,product_id,product_name,
 from reconciled
 group by business_id,product_id,product_name;
 
-grant select on public.duk_profit_summary to authenticated,service_role;
+grant select on public.duk_profit_summary,public.duk_demand_intelligence to authenticated,service_role;
+
+-- Reorder demand must reflect net retained units, not gross sale lines. Aggregate
+-- returns by original sale/product first so multiple returns cannot multiply sale rows.
+create or replace view public.duk_demand_intelligence
+with (security_invoker=true) as
+with returned as (
+ select r.business_id,r.sale_id,ri.product_id,
+        sum(ri.quantity)::numeric(14,3) as returned_units
+ from public.duk_sales_returns r
+ join public.duk_sales_return_items ri
+  on ri.business_id=r.business_id and ri.return_id=r.id
+ where r.stock_transaction_id is not null
+ group by r.business_id,r.sale_id,ri.product_id
+), net_sales as (
+ select si.business_id,si.sale_id,si.product_id,p.name as product_name,p.base_unit,
+        s.document_date,
+        greatest(si.quantity-coalesce(r.returned_units,0),0)::numeric(14,3) as net_units
+ from public.duk_sale_items si
+ join public.duk_sales s on s.business_id=si.business_id and s.id=si.sale_id
+ join public.duk_products p on p.business_id=si.business_id and p.id=si.product_id
+ left join returned r on r.business_id=si.business_id
+  and r.sale_id=si.sale_id and r.product_id=si.product_id
+)
+select business_id,product_id,product_name,base_unit,
+       sum(net_units) filter(where document_date>=current_date-30) as units_sold_30d,
+       sum(net_units) filter(where document_date>=current_date-90) as units_sold_90d,
+       round(coalesce(sum(net_units) filter(where document_date>=current_date-30),0)/30.0,3) as avg_daily_demand_30d,
+       count(distinct sale_id) filter(where document_date>=current_date-30 and net_units>0) as sales_count_30d
+from net_sales
+group by business_id,product_id,product_name,base_unit;
+
+grant select on public.duk_demand_intelligence to authenticated,service_role;
+comment on view public.duk_demand_intelligence is
+ '30/90-day demand uses net retained sale quantities after posted customer returns, grouped by original sale date; used for advisory reorder coverage.';
+
 comment on view public.duk_profit_summary is
  'Gross sales and cost totals plus net units, revenue, cost and gross profit after posted customer returns; returned cost is allocated at the original sale/product weighted sale-time cost snapshot.';
 commit;
