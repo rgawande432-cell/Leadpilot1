@@ -249,6 +249,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/duk-collection-lifecycle-integration.sql
       - name: Verify two-owner AI Dukaan RPC tenant isolation
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-two-owner-rpc-security.sql
+      - name: Verify additional two-owner AI Dukaan RPC isolation gaps
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-two-owner-rpc-security-extra.sql
       - name: Install free Playwright browser test dependency
         run: npm install --no-save playwright@1.56.1
       - name: Install isolated Chromium browser
