@@ -9,15 +9,16 @@ alter table public.duk_sales_return_items
   add column if not exists original_sale_item_id uuid;
 
 update public.duk_sales_return_items ri
-set original_sale_item_id = si.id
-from public.duk_sales_returns r
-join public.duk_sale_items si
-  on si.business_id=r.business_id
- and si.sale_id=r.sale_id
- and si.product_id=ri.product_id
-where r.business_id=ri.business_id
-  and r.id=ri.return_id
-  and ri.original_sale_item_id is null;
+set original_sale_item_id = (
+  select si.id
+  from public.duk_sales_returns r
+  join public.duk_sale_items si
+    on si.business_id=r.business_id
+   and si.sale_id=r.sale_id
+   and si.product_id=ri.product_id
+  where r.business_id=ri.business_id and r.id=ri.return_id
+)
+where ri.original_sale_item_id is null;
 
 do $validate$
 begin
@@ -31,6 +32,8 @@ alter table public.duk_sales_return_items
   alter column original_sale_item_id set not null;
 create index if not exists duk_sales_return_items_original_sale_item_idx
   on public.duk_sales_return_items(business_id,original_sale_item_id);
+create unique index if not exists duk_sales_return_items_business_id_id_uq
+  on public.duk_sales_return_items(business_id,id);
 create unique index if not exists duk_sales_return_items_business_return_id_product_uq
   on public.duk_sales_return_items(business_id,return_id,id,product_id);
 alter table public.duk_sales_return_items
@@ -186,7 +189,7 @@ begin
     raise exception 'Business access denied' using errcode='42501';
   end if;
   if p_quantity is null or p_quantity<=0 or p_quantity>=100000000000
-     or p_disposition not in('restock','quarantine','damage')
+     or p_disposition is null or p_disposition not in('restock','quarantine','damage')
      or p_reason is null or length(trim(p_reason)) not between 1 and 500
      or p_idempotency_key is null or length(p_idempotency_key) not between 8 and 128 then
     raise exception 'Invalid return lot disposition details' using errcode='22023';
