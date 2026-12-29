@@ -258,7 +258,7 @@ begin
   'Remaining unit failed quality check','B45-RESOLVE-WRITEOFF-01',true);
  if (v_result->>'stock_transaction_id') is null then raise exception 'Quarantine write-off did not post compensating ledger transaction'; end if;
  v_result:=public.duk_resolve_sales_return_quarantine(v_shop,v_quarantine_id,0.5,'release',
-  'retry release','B45-RESOLVE-RELEASE-01',true);
+  'Owner inspected seal; safe to sell','B45-RESOLVE-RELEASE-01',true);
  if not coalesce((v_result->>'duplicate')::boolean,false) then raise exception 'Resolution retry was not idempotent'; end if;
  select remaining_quantity into v_lot_after from public.duk_expiry_lots
  where business_id=v_shop and lot_code='B45-RETURN-EARLY';
