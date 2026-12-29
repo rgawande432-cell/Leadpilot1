@@ -439,7 +439,7 @@ $("refreshReturnDispositions").addEventListener("click",loadReturnLotDisposition
 async function loadStockIntelligence(){
  if(!business)return;
  status("intelligenceStatus","Loading stock alerts and shop insights…");
- const names=["duk_low_stock_alerts","duk_expiry_alerts","duk_dead_stock_alerts","duk_demand_intelligence","duk_profit_summary","duk_expiry_lot_allocations","duk_return_quarantine_alerts"];
+ const names=["duk_low_stock_alerts","duk_expiry_alerts","duk_dead_stock_alerts","duk_demand_intelligence","duk_profit_summary","duk_expiry_lot_allocations"];
   const transferEventsResult=await db.from("duk_stock_transfer_events").select("id,transfer_id,source_location_id,destination_location_id,source_transaction_id,destination_transaction_id,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(100);
   const adjustmentEventsResult=await db.from("duk_stock_adjustment_events").select("id,adjustment_id,location_id,stock_transaction_id,reason,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(100);
   const saleEventsResult=await db.from("duk_sale_events").select("id,sale_id,stock_transaction_id,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(100);
@@ -451,9 +451,10 @@ async function loadStockIntelligence(){
   const saleReconciliationResult=await db.from("duk_sale_reconciliation_summary").select("business_id,sale_count,sale_amount,payment_count,payments_received,refund_count,refunds_total,net_received,outstanding_balance,customer_credit").eq("business_id",business.id).maybeSingle();
   const saleStatementsResult=await db.from("duk_sale_reconciliation_by_sale").select("sale_id,invoice_number,document_date,subtotal,captured_at,payment_count,payments_received,refund_count,refunds_total,net_received,outstanding_balance,customer_credit").eq("business_id",business.id).order("captured_at",{ascending:false}).limit(100);
  try{
-  const results=await Promise.all(names.map(name=>db.from(name).select("*").eq("business_id",business.id).limit(100)));
-  const failed=results.find(r=>r.error);if(failed)throw failed.error;
-  const [low,expiry,dead,demand,profit,allocations,quarantineAlerts]=results.map(r=>r.data||[]);
+  const [results,quarantineAlertsResult]=await Promise.all([Promise.all(names.map(name=>db.from(name).select("*").eq("business_id",business.id).limit(100))),fetchAllBusinessRows("duk_return_quarantine_alerts","*",["quarantined_at","disposition_id"])]);
+  const failed=results.find(r=>r.error);if(failed)throw failed.error;if(quarantineAlertsResult.error)throw quarantineAlertsResult.error;
+  const [low,expiry,dead,demand,profit,allocations]=results.map(r=>r.data||[]);
+  const quarantineAlerts=quarantineAlertsResult.data||[];
   const acknowledgementsResult=await db.from("duk_low_stock_acknowledgements").select("id,product_id,location_id,available_quantity,alert_threshold,acknowledged_at").eq("business_id",business.id).order("acknowledged_at",{ascending:false}).limit(200);
   if(acknowledgementsResult.error)throw acknowledgementsResult.error;
   const settings=await db.from("duk_alert_settings").select("*").eq("business_id",business.id).maybeSingle();
@@ -507,6 +508,8 @@ async function loadStockIntelligence(){
    else{const button=document.createElement("button");button.type="button";button.className="btn alt";button.textContent="Acknowledge alert";button.addEventListener("click",async()=>{button.disabled=true;try{const result=await db.rpc("duk_acknowledge_low_stock_alert",{p_business_id:business.id,p_product_id:alert.product_id,p_location_id:alert.location_id,p_note:""});if(result.error)throw result.error;if(!result.data?.success)throw new Error("Acknowledgement was not saved.");await loadStockIntelligence();}catch(error){status("intelligenceStatus","Alert acknowledgement failed: "+(error?.message||"Retry after refreshing."));button.disabled=false;}});row.append(button);}
    root.append(row);
   }
+  const quarantinePriority={expired:0,expiry_risk:1,review_overdue:2,ageing:3,recent:4};
+  quarantineAlerts.sort((a,b)=>(quarantinePriority[a.review_status]??5)-(quarantinePriority[b.review_status]??5)||Number(a.days_until_expiry??99999)-Number(b.days_until_expiry??99999)||Number(b.days_quarantined??0)-Number(a.days_quarantined??0));
   const sections=[
    ["Expiry warnings",expiry.map(x=>x.product_name+" · lot "+x.lot_code+" · "+x.remaining_quantity+" remaining · "+x.days_until_expiry+" days ("+x.alert_type+")")],
    ["Dead stock",dead.map(x=>x.product_name+" · "+x.location_name+" · saleable "+x.available_quantity+" "+x.base_unit+(Number(x.quarantined_quantity)>0?" · quarantined "+x.quarantined_quantity:"")+" · inactive "+x.inactive_days+" days")],
