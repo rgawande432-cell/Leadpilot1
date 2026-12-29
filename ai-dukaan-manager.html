@@ -396,8 +396,8 @@ $("saveExpiryLot").onclick=async()=>{
   if(result.error)throw result.error;
   if(!result.data?.success)throw new Error("The lot could not be registered.");
   $("expiryLotCode").value="";$("expiryQuantity").value="";$("expiryDate").value="";
-  status("intelligenceStatus",result.data.duplicate?"This expiry lot was already registered. Stock balance was not changed.":"Expiry lot saved. Stock balance was not changed.");
   await loadStockIntelligence();
+  status("intelligenceStatus",result.data.duplicate?"This expiry lot was already registered. Stock balance was not changed.":"Expiry lot saved. Stock balance was not changed.");
  }catch(error){
   const message=error?.message||"Request failed.";
   try{await loadStockIntelligence();}catch(_refreshError){}
