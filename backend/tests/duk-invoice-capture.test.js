@@ -85,3 +85,13 @@ test("Batch 7 migration implements FEFO, refuses insufficient tracked lots and p
  assert.match(sql,/Sale-time cost snapshots are immutable/);
  assert.match(sql,/security_invoker=true/);
 });
+
+test("invoice OCR exact-matches the active shop catalogue when supplied and keeps unmatched rows review-only",async()=>{
+ const result=await recognizeInvoiceImage({type:"image/jpeg"},{recognizeText:async()=>"Rice 2 kg 50\\nMystery 1 pcs 10",products:[{id:"rice-1",name:"Rice"}],barcode:"890123"});
+ assert.equal(result.items[0].productId,"rice-1");
+ assert.equal(result.items[0].productMatch,"exact_name");
+ assert.equal(result.items[1].productId,null);
+ assert.equal(result.items[1].productMatch,"unmatched");
+ assert.equal(result.barcode,"890123");
+ assert.equal(result.safeToPost,false);
+});
