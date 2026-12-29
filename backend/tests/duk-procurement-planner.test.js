@@ -60,9 +60,9 @@ test("missing inputs return safe empty output",()=>{
 
 test("reorder coverage loads all paginated PO and recommendation rows instead of truncating at the first page",()=>{
  const html=readFileSync(new URL("../../ai-dukaan-manager.html",import.meta.url),"utf8");
- assert.match(html,/async function fetchAllBusinessRows\(table,columns,orderColumns,pageSize=500\)/);
- assert.match(html,/fetchAllBusinessRows\("duk_reorder_recommendations","\\*",\["product_id","location_id"\]\)/);
- assert.match(html,/fetchAllBusinessRows\("duk_purchase_orders","id,supplier_id,location_id,status,subtotal,expected_delivery_date,created_at",\["created_at","id"\]\)/);
- assert.match(html,/fetchAllBusinessRows\("duk_purchase_order_items","id,purchase_order_id,product_id,ordered_quantity,received_quantity,unit_cost","id"\)/);
- assert.match(html,/Inventory snapshot exceeds the 100,000-row safety limit/);
+ assert.ok(html.includes("async function fetchAllBusinessRows(table,columns,orderColumns,pageSize=500)"));
+ assert.ok(html.includes('fetchAllBusinessRows("duk_reorder_recommendations","*",["product_id","location_id"])'));
+ assert.ok(html.includes('fetchAllBusinessRows("duk_purchase_orders","id,supplier_id,location_id,status,subtotal,expected_delivery_date,created_at",["created_at","id"])'));
+ assert.ok(html.includes('fetchAllBusinessRows("duk_purchase_order_items","id,purchase_order_id,product_id,ordered_quantity,received_quantity,unit_cost","id")'));
+ assert.ok(html.includes("exceeds the 100,000-row safety limit"));
 });
