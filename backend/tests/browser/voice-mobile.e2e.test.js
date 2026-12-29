@@ -22,7 +22,7 @@ window.supabase={createClient:()=>({
   window.__tableReads.push(table);
   const filters=[];
   const q={select(){return q;},insert(rows){q.insertRows=rows;window.__tableWrites.push({table,rows,filters});return q;},update(rows){q.updateRows=rows;window.__tableWrites.push({table,update:rows,filters});return q;},delete(){q.deleteRows=true;window.__tableWrites.push({table,delete:true,filters});return q;},eq(column,value){filters.push({column,value});return q;},not(column,operator,value){filters.push({column,operator,value});return q;},order(){return q;},limit(){return q;},range(from,to){q.rangeBounds=[from,to];return q;},single:async()=>({data:{id:"loc-new",name:q.insertRows?.name||"New Location"},error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:null}),maybeSingle:async()=>{window.__tableQueries.push({table,filters:[...filters],range:q.rangeBounds||null});return {data:table==="businesses"?{id:"22222222-2222-4222-8222-222222222222",name:"CI Shop"}:table==="duk_stock_balances"?{quantity:3}:table==="duk_sale_reconciliation_summary"?{business_id:"22222222-2222-4222-8222-222222222222",sale_count:1,sale_amount:125,payment_count:1,payments_received:25,refund_count:1,refunds_total:5,net_received:20,outstanding_balance:105,customer_credit:0}:null,error:null};},
-   then(resolve){window.__tableQueries.push({table,filters:[...filters],range:q.rangeBounds||null});let data=q.insertRows?(Array.isArray(q.insertRows)?q.insertRows:[q.insertRows]).map((row,i)=>({id:"inserted-"+i,...row})):q.updateRows||q.deleteRows?[]: {
+   then(resolve){window.__tableQueries.push({table,filters:[...filters],range:q.rangeBounds||null});if(table==="duk_product_barcodes"&&q.insertRows){window.__barcodeMappings=[...(window.__barcodeMappings||[{id:"barcode-ci-1",product_id:"p-en",barcode:"8901234567890",barcode_type:"ean13"}]),...(Array.isArray(q.insertRows)?q.insertRows:[q.insertRows]).map((row,i)=>({id:"barcode-new-"+i,...row}))];}if(table==="duk_product_barcodes"&&q.updateRows){window.__barcodeMappings=(window.__barcodeMappings||[]).map(row=>filters.some(f=>f.column==="id"&&f.value===row.id)?{...row,...q.updateRows}:row);}if(table==="duk_product_barcodes"&&q.deleteRows){window.__barcodeMappings=(window.__barcodeMappings||[]).filter(row=>!filters.some(f=>f.column==="id"&&f.value===row.id));}let data=q.insertRows?(Array.isArray(q.insertRows)?q.insertRows:[q.insertRows]).map((row,i)=>({id:"inserted-"+i,...row})):q.updateRows||q.deleteRows?[]: {
     duk_customers:window.__customers||[],duk_customer_account_statement:window.__customerAccounts||[],duk_customer_account_activity:[{customer_id:"customer-ci-30",event_type:"sale_invoice",event_id:"activity-invoice-31",sale_id:"sale-ci-23",amount:125,occurred_at:"2026-12-25T10:00:00Z",details:"INV-CI-23"},{customer_id:"customer-ci-30",event_type:"payment_received",event_id:"activity-payment-31",sale_id:"sale-ci-23",amount:25,occurred_at:"2026-12-25T10:05:00Z",details:"UPI · PAY-CI-26"}],duk_low_stock_alerts:[{business_id:"22222222-2222-4222-8222-222222222222",product_id:"p-en",product_name:"Rice",base_unit:"kg",location_id:"loc-1",location_name:"Main Shop",available_quantity:3,alert_threshold:5,suggested_reorder_quantity:2}],
     duk_low_stock_acknowledgements:window.__acknowledged?[{id:"ack-22",product_id:"p-en",location_id:"loc-1",available_quantity:3,alert_threshold:5,acknowledged_at:"2026-12-25T10:00:00Z"}]:[],
     duk_products:[
@@ -1144,5 +1144,55 @@ test("Android-sized camera permission denial keeps manual entry available",async
  assert.equal(await page.locator("#manualBarcode").isVisible(),true);
  assert.equal(await page.locator("#lookupBarcode").isVisible(),true);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.close();
+});
+
+
+test("Android-sized owner can add a shop-scoped barcode mapping without changing stock",async()=>{
+ const page=await signedInPage();
+ await page.locator("#barcodeProduct").selectOption("p-en");
+ await page.locator("#barcodeMappingValue").fill("8909876543210");
+ await page.locator("#barcodeType").selectOption("ean13");
+ await page.locator("#saveBarcodeMapping").click();
+ await page.waitForFunction(()=>document.querySelector("#barcodeManageStatus").textContent.includes("Barcode mapping added"));
+ const write=await page.evaluate(()=>window.__tableWrites.find(x=>x.table==="duk_product_barcodes"&&x.rows));
+ assert.equal(write.rows.business_id,"22222222-2222-4222-8222-222222222222");
+ assert.equal(write.rows.product_id,"p-en");assert.equal(write.rows.barcode,"8909876543210");
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_stock_transactions"||x.table==="duk_stock_movements")),false);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+test("barcode catalogue blocks a case-insensitive duplicate before writing",async()=>{
+ const page=await signedInPage();
+ await page.locator("#barcodeMappingValue").fill(" 8901234567890 ");
+ await page.locator("#saveBarcodeMapping").click();
+ await page.waitForFunction(()=>document.querySelector("#barcodeManageStatus").textContent.includes("already mapped"));
+ assert.equal(await page.evaluate(()=>window.__tableWrites.filter(x=>x.table==="duk_product_barcodes").length),0);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.close();
+});
+
+test("owner can edit and remove a barcode mapping with tenant filters and no stock writes",async()=>{
+ const page=await signedInPage();
+ await page.getByRole("button",{name:"Edit"}).click();
+ assert.equal(await page.locator("#barcodeMappingId").inputValue(),"barcode-ci-1");
+ await page.locator("#barcodeMappingValue").fill("8900000000001");
+ await page.locator("#barcodeType").selectOption("code128");
+ await page.locator("#saveBarcodeMapping").click();
+ await page.waitForFunction(()=>document.querySelector("#barcodeManageStatus").textContent.includes("updated and audit-recorded"));
+ const update=await page.evaluate(()=>window.__tableWrites.find(x=>x.table==="duk_product_barcodes"&&x.update));
+ assert.equal(update.update.barcode,"8900000000001");
+ assert.ok(update.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222"));
+ assert.ok(update.filters.some(f=>f.column==="id"&&f.value==="barcode-ci-1"));
+ page.on("dialog",dialog=>dialog.accept());
+ await page.getByRole("button",{name:"Remove"}).click();
+ await page.waitForFunction(()=>document.querySelector("#barcodeManageStatus").textContent.includes("Barcode mapping removed"));
+ const remove=await page.evaluate(()=>window.__tableWrites.find(x=>x.table==="duk_product_barcodes"&&x.delete));
+ assert.ok(remove.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222"));
+ assert.ok(remove.filters.some(f=>f.column==="id"&&f.value==="barcode-ci-1"));
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_stock_transactions"||x.table==="duk_stock_movements")),false);
  await page.close();
 });
