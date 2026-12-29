@@ -233,6 +233,7 @@ import {filterRecoveryQueue,sortRecoveryQueue,buildRecoveryQueueCsv} from "/ai-d
 import {applyOpenPurchaseOrderCoverage} from "/ai-dukaan/procurement-planner.js";
 import {getReturnLotDispositionCapacity,buildReturnLotDispositionPayload} from "/ai-dukaan/return-lot-disposition.js";
 import {getQuarantineResolutionCapacity,buildQuarantineResolutionPayload} from "/ai-dukaan/return-quarantine-resolution.js";
+import {getQuarantineReviewRisk} from "/ai-dukaan/inventory-intelligence.js";
 const SUPABASE_URL="https://hbuttmjdlzqwxlqdkgca.supabase.co";
 const SUPABASE_KEY="sb_publishable_rHbGO86cBuo3tlGmtKl9DA_fRDlJl-N";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -351,7 +352,8 @@ function makeQuarantineResolutionCard(disposition,lot,resolutions){
  if(capacity.remainingQuantity<=0)return null;
  const card=document.createElement("article");card.className="preview";card.style.margin="12px 0";
  const heading=document.createElement("h3");heading.textContent="Quarantine review · Lot "+lot.lot_code;card.append(heading);
- const detail=document.createElement("p");detail.textContent="Original quarantine decision "+disposition.id.slice(0,8)+" · Expiry "+lot.expires_on+" · Remaining quarantined "+capacity.remainingQuantity;card.append(detail);
+ const risk=getQuarantineReviewRisk({daysQuarantined:Math.max(0,Math.floor((Date.now()-Date.parse(disposition.occurred_at||Date.now()))/86400000)),expiresOn:lot.expires_on});
+ const detail=document.createElement("p");detail.textContent="Original quarantine decision "+disposition.id.slice(0,8)+" · Quarantined "+risk.daysQuarantined+" day(s) · Expiry "+lot.expires_on+" · "+(risk.daysToExpiry===null?"expiry unknown":risk.daysToExpiry<0?"expired "+Math.abs(risk.daysToExpiry)+" day(s) ago":risk.daysToExpiry+" day(s) to expiry")+" · Review status: "+risk.status.replaceAll("_"," ")+" · Remaining quarantined "+capacity.remainingQuantity;card.append(detail);
  const grid=document.createElement("div");grid.className="grid";
  const decisionField=document.createElement("div");decisionField.className="field";
  const decisionLabel=document.createElement("label");decisionLabel.textContent="Owner review outcome";decisionField.append(decisionLabel);
@@ -437,7 +439,7 @@ $("refreshReturnDispositions").addEventListener("click",loadReturnLotDisposition
 async function loadStockIntelligence(){
  if(!business)return;
  status("intelligenceStatus","Loading stock alerts and shop insights…");
- const names=["duk_low_stock_alerts","duk_expiry_alerts","duk_dead_stock_alerts","duk_demand_intelligence","duk_profit_summary","duk_expiry_lot_allocations"];
+ const names=["duk_low_stock_alerts","duk_expiry_alerts","duk_dead_stock_alerts","duk_demand_intelligence","duk_profit_summary","duk_expiry_lot_allocations","duk_return_quarantine_alerts"];
   const transferEventsResult=await db.from("duk_stock_transfer_events").select("id,transfer_id,source_location_id,destination_location_id,source_transaction_id,destination_transaction_id,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(100);
   const adjustmentEventsResult=await db.from("duk_stock_adjustment_events").select("id,adjustment_id,location_id,stock_transaction_id,reason,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(100);
   const saleEventsResult=await db.from("duk_sale_events").select("id,sale_id,stock_transaction_id,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(100);
@@ -451,7 +453,7 @@ async function loadStockIntelligence(){
  try{
   const results=await Promise.all(names.map(name=>db.from(name).select("*").eq("business_id",business.id).limit(100)));
   const failed=results.find(r=>r.error);if(failed)throw failed.error;
-  const [low,expiry,dead,demand,profit,allocations]=results.map(r=>r.data||[]);
+  const [low,expiry,dead,demand,profit,allocations,quarantineAlerts]=results.map(r=>r.data||[]);
   const acknowledgementsResult=await db.from("duk_low_stock_acknowledgements").select("id,product_id,location_id,available_quantity,alert_threshold,acknowledged_at").eq("business_id",business.id).order("acknowledged_at",{ascending:false}).limit(200);
   if(acknowledgementsResult.error)throw acknowledgementsResult.error;
   const settings=await db.from("duk_alert_settings").select("*").eq("business_id",business.id).maybeSingle();
@@ -507,7 +509,8 @@ async function loadStockIntelligence(){
   }
   const sections=[
    ["Expiry warnings",expiry.map(x=>x.product_name+" · lot "+x.lot_code+" · "+x.remaining_quantity+" remaining · "+x.days_until_expiry+" days ("+x.alert_type+")")],
-   ["Dead stock",dead.map(x=>x.product_name+" · "+x.location_name+" · "+x.available_quantity+" "+x.base_unit+" · inactive "+x.inactive_days+" days")],
+   ["Dead stock",dead.map(x=>x.product_name+" · "+x.location_name+" · saleable "+x.available_quantity+" "+x.base_unit+(Number(x.quarantined_quantity)>0?" · quarantined "+x.quarantined_quantity:"")+" · inactive "+x.inactive_days+" days")],
+   ["Returned stock quarantine · owner review",quarantineAlerts.map(x=>x.product_name+" · "+x.location_name+" · lot "+x.lot_code+" · pending "+x.remaining_quarantined_quantity+" · "+x.days_quarantined+" days quarantined · "+x.review_status.replaceAll("_"," ")+" · "+(x.days_until_expiry<0?"expired "+Math.abs(x.days_until_expiry)+" days ago":x.days_until_expiry+" days to expiry"))],
    ["Demand (30 / 90 days)",demand.map(x=>x.product_name+" · "+(x.units_sold_30d||0)+" / "+(x.units_sold_90d||0)+" "+x.base_unit+" · avg/day "+x.avg_daily_demand_30d)],
    ["Gross profit",profit.map(x=>x.product_name+" · revenue ₹"+Number(x.gross_revenue||0).toFixed(2)+" · cost ₹"+Number(x.cost_of_goods||0).toFixed(2)+" · gross profit ₹"+Number(x.gross_profit||0).toFixed(2))],
    ["Recent FEFO lot allocations",allocations.map(x=>"Sale "+x.sale_id+" · lot "+x.lot_code+" · "+x.quantity+" units · expires "+x.expires_on+" · "+new Date(x.allocated_at).toLocaleString())],
@@ -520,7 +523,7 @@ async function loadStockIntelligence(){
    if(!items.length){const p=document.createElement("p");p.textContent="No records currently.";root.append(p);}
    else for(const item of items){const p=document.createElement("p");p.textContent=item;root.append(p);}
   }
-  status("intelligenceStatus","Insights refreshed. "+low.length+" low-stock · "+expiry.length+" expiry · "+dead.length+" dead-stock alerts.");
+  status("intelligenceStatus","Insights refreshed. "+low.length+" saleable-stock reorder alerts · "+expiry.length+" FEFO expiry · "+dead.length+" dead-stock · "+quarantineAlerts.length+" unresolved quarantine reviews.");
  }catch(error){status("intelligenceStatus","Insights unavailable: "+(error?.message||"Check that the Batch 7 migration is applied in this environment."));}
 }
 $("saveAlertSettings").onclick=async()=>{
@@ -796,12 +799,17 @@ async function loadShopTwin(){
  if(!business)return;
  status("shopTwinStatus","Loading this shop's read-only catalogue, stock and ledger snapshot…");
  try{
-  const [balances,movements]=await Promise.all([
+  const [balances,movements,dispositions,resolutions,lots]=await Promise.all([
    fetchAllShopBalancePages(),
-   db.from("duk_stock_movements").select("product_id,location_id,movement_type,quantity_delta,unit,created_at").eq("business_id",business.id).order("created_at",{ascending:false}).limit(15)
+   db.from("duk_stock_movements").select("product_id,location_id,movement_type,quantity_delta,unit,created_at").eq("business_id",business.id).order("created_at",{ascending:false}).limit(15),
+   fetchAllBusinessRows("duk_sales_return_lot_dispositions","id,product_id,location_id,quantity,disposition,occurred_at",["occurred_at","id"]),
+   fetchAllBusinessRows("duk_sales_return_quarantine_resolutions","id,disposition_id,quantity,resolution,occurred_at",["occurred_at","id"]),
+   fetchAllBusinessRows("duk_expiry_lots","id,product_id,location_id,expires_on,remaining_quantity",["id"])
   ]);
   if(movements.error)throw movements.error;
-  const snapshot=buildShopTwinSnapshot({products,locations,suppliers,balances,movements:movements.data||[]});
+  for(const result of [dispositions,resolutions,lots])if(result.error)throw result.error;
+  const snapshot=buildShopTwinSnapshot({products,locations,suppliers,balances,movements:movements.data||[],
+   quarantineDispositions:dispositions.data||[],quarantineResolutions:resolutions.data||[],expiryLots:lots.data||[]});
   renderShopTwinSnapshot($("shopTwinResults"),snapshot);
   $("shopTwinTitle").textContent=(business.name||"Shop")+" · live snapshot";
   status("shopTwinStatus","Complete read-only snapshot refreshed. "+snapshot.productCount+" products · "+snapshot.stockedLines+" stocked product/location lines · "+snapshot.lowStockLines+" low-stock lines. Stock was not changed.");
