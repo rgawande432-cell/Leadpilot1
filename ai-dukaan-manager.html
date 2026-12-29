@@ -486,10 +486,10 @@ async function loadProcurement(){
  if(!business)return;
  status("procurementStatus","Loading reorder recommendations and supplier tracking…");
  const [reorders,orders,suppliers,poItems,poEvents,receiptEvents,salesReturnEvents,purchaseReturnEvents]=await Promise.all([
-  db.from("duk_reorder_recommendations").select("*").eq("business_id",business.id).limit(100),
-  db.from("duk_purchase_orders").select("id,supplier_id,location_id,status,subtotal,expected_delivery_date,created_at").eq("business_id",business.id).order("created_at",{ascending:false}).limit(50),
+  fetchAllBusinessRows("duk_reorder_recommendations","*","product_id"),
+  fetchAllBusinessRows("duk_purchase_orders","id,supplier_id,location_id,status,subtotal,expected_delivery_date,created_at","created_at"),
   db.from("duk_supplier_tracking").select("*").eq("business_id",business.id).order("supplier_name"),
-  db.from("duk_purchase_order_items").select("id,purchase_order_id,product_id,ordered_quantity,received_quantity,unit_cost").eq("business_id",business.id).limit(500),
+  fetchAllBusinessRows("duk_purchase_order_items","id,purchase_order_id,product_id,ordered_quantity,received_quantity,unit_cost","id"),
   db.from("duk_purchase_order_status_events").select("id,purchase_order_id,from_status,to_status,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:true}).limit(500),
   db.from("duk_purchase_order_receipt_events").select("id,purchase_order_id,receipt_id,purchase_id,supplier_invoice_reference,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(500),
   db.from("duk_sales_return_events").select("id,return_id,sale_id,reason,stock_transaction_id,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(100),
@@ -636,6 +636,17 @@ async function fetchAllShopBalancePages(pageSize=500){
   if(page.length<pageSize)return rows;
  }
  throw new Error("Inventory snapshot exceeds the 100,000-row safety limit. Narrow the shop inventory before retrying.");
+}
+async function fetchAllBusinessRows(table,columns,orderColumn,pageSize=500){
+ const rows=[];
+ for(let offset=0;offset<100000;offset+=pageSize){
+  const {data,error}=await db.from(table).select(columns).eq("business_id",business.id)
+   .order(orderColumn,{ascending:true}).range(offset,offset+pageSize-1);
+  if(error)return{data:null,error};
+  const page=data||[];rows.push(...page);
+  if(page.length<pageSize)return{data:rows,error:null};
+ }
+ return{data:null,error:new Error(table+" exceeds the 100,000-row safety limit.")};
 }
 async function loadShopTwin(){
  if(!business)return;
