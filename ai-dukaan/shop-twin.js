@@ -1,3 +1,5 @@
+const nonNegative = value => Math.max(0, number(value));
+
 const number = value => {
   const parsed = Number(value ?? 0);
   return Number.isFinite(parsed) ? parsed : 0;
@@ -9,8 +11,8 @@ export function buildShopTwinSnapshot({ products = [], locations = [], suppliers
   const inventory = balances.map(balance => {
     const product = productById.get(balance.product_id);
     const location = locationById.get(balance.location_id);
-    const quantity = number(balance.quantity);
-    const reorderLevel = number(product?.reorder_level);
+    const quantity = nonNegative(balance.quantity);
+    const reorderLevel = nonNegative(product?.reorder_level);
     return {
       productId: balance.product_id,
       locationId: balance.location_id,
@@ -20,13 +22,18 @@ export function buildShopTwinSnapshot({ products = [], locations = [], suppliers
       locationName: location?.name || "Unknown location",
       quantity,
       reorderLevel,
-      estimatedCostValue: quantity * number(product?.cost_price),
+      estimatedCostValue: quantity * nonNegative(product?.cost_price),
       isLowStock: reorderLevel > 0 && quantity <= reorderLevel,
       updatedAt: balance.updated_at || null
     };
   }).sort((a, b) => a.productName.localeCompare(b.productName) || a.locationName.localeCompare(b.locationName));
 
-  const recentMovements = movements.slice(0, 15).map(movement => ({
+  const recentMovements = [...(Array.isArray(movements) ? movements : [])]
+    .sort((a, b) => {
+      const aTime = Date.parse(a?.created_at || "");
+      const bTime = Date.parse(b?.created_at || "");
+      return (Number.isFinite(bTime) ? bTime : 0) - (Number.isFinite(aTime) ? aTime : 0);
+    }).slice(0, 15).map(movement => ({
     productName: productById.get(movement.product_id)?.name || "Unknown product",
     locationName: locationById.get(movement.location_id)?.name || "Unknown location",
     type: movement.movement_type || "stock movement",
