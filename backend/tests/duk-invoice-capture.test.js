@@ -35,6 +35,28 @@ test("OCR requires an image and an explicitly supplied recognition adapter",asyn
  assert.equal(result.items[0].description,"Soap");assert.equal(result.safeToPost,false);
 });
 
+test("image OCR adapter carries the signed-in shop catalogue into conservative exact matching",async()=>{
+ const file={type:"image/jpeg"};
+ const result=await recognizeInvoiceImage(file,{recognizeText:async()=>"Rice 2 kg @ 50",products:[{id:"rice-1",name:"Rice"}]});
+ assert.equal(result.items[0].productId,"rice-1");
+ assert.equal(result.items[0].productMatch,"exact_name");
+ assert.equal(result.safeToPost,false);
+});
+
+test("Hindi and Marathi invoice digits and unit labels normalize without relaxing owner review",()=>{
+ const hindi=parseInvoiceDraft("बिल नंबर: H-12\\nRice २ किलो @ ५०",{products:[{id:"rice-1",name:"Rice"}]});
+ assert.equal(hindi.invoiceNumber,"H-12");
+ assert.equal(hindi.items[0].quantity,2);
+ assert.equal(hindi.items[0].unit,"kg");
+ assert.equal(hindi.items[0].unitPrice,50);
+ assert.equal(hindi.items[0].productId,"rice-1");
+ const marathi=parseInvoiceDraft("Rice ३ नग २५",{products:[{id:"rice-1",name:"Rice"}]});
+ assert.equal(marathi.items[0].quantity,3);
+ assert.equal(marathi.items[0].unit,"pcs");
+ assert.equal(marathi.items[0].unitPrice,25);
+ assert.equal(marathi.safeToPost,false);
+});
+
 test("invoice normalization strips control characters and preserves readable lines",()=>{
  const result=normalizeInvoiceText("  Bill\u0000 No: B-2  \n Rice  3 kg ");
  assert.equal(result.ok,true);assert.match(result.text,/Bill No: B-2/);assert.equal(result.lines.length,2);
@@ -62,7 +84,7 @@ test("invoice capture UI is owner-review-only and includes camera and manual bar
  assert.match(html,/id="invoiceImage"/);assert.match(html,/id="runOcr"/);
  assert.match(html,/id="invoiceOwnerConfirm"/);assert.match(html,/id="startBarcode"/);
  assert.match(html,/id="manualBarcode"/);assert.match(html,/id="lookupBarcode"/);
- assert.match(html,/createWorker/);assert.match(html,/"eng"/);assert.match(html,/duk_product_barcodes/);
+ assert.match(html,/createWorker/);assert.match(html,/invoiceLanguage/);assert.match(html,/hin\+eng/);assert.match(html,/mar\+eng/);assert.match(html,/recognizeInvoiceImage\(file,\{recognizeText:async\(\)=>raw,products\}\)/);assert.match(html,/duk_product_barcodes/);
  assert.match(html,/No inventory transaction has been created/);
 });
 
