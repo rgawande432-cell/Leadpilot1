@@ -1314,8 +1314,10 @@ function buildInvoicePurchaseLines(){
   const invoiceUnit=normalizeInvoiceUnit(item.unit);
   const productUnit=normalizeInvoiceUnit(product.base_unit);
   if(invoiceUnit&&productUnit&&invoiceUnit!==productUnit)throw new Error("Unit mismatch for "+product.name+": invoice uses "+item.unit+" but catalogue uses "+product.base_unit+". Correct the catalogue or invoice before posting.");
-  const quantity=Number(item.quantity),unitCost=Number(item.unitPrice);
+  const quantity=Number(item.quantity);
   if(!Number.isFinite(quantity)||quantity<=0)throw new Error("Every invoice quantity must be positive.");
+  if(item.unitPrice===null||item.unitPrice===undefined||item.unitPrice==="")throw new Error("Enter and verify the unit cost for every invoice line.");
+  const unitCost=Number(item.unitPrice);
   if(!Number.isFinite(unitCost)||unitCost<0)throw new Error("Enter a valid non-negative unit cost for every invoice line.");
   const current=grouped.get(product.id);
   if(current){
@@ -1367,7 +1369,7 @@ function renderInvoiceDraft(result){
   select.addEventListener("change",()=>{
    item.productId=select.value||null;
    const selected=products.find(p=>p.id===item.productId);
-   if(item.unitPrice===null&&selected)item.unitPrice=Number(selected.cost_price||0);
+   if(item.unitPrice===null&&selected&&Number(selected.cost_price)>0)item.unitPrice=Number(selected.cost_price);
    price.value=item.unitPrice===null?"":String(item.unitPrice);
    refreshInvoicePostButton();
   });
@@ -1375,7 +1377,7 @@ function renderInvoiceDraft(result){
   const priceLabel=document.createElement("label");priceLabel.textContent="Unit cost (₹)";section.append(priceLabel);
   const price=document.createElement("input");price.type="number";price.min="0";price.step="0.01";price.inputMode="decimal";
   const selected=products.find(p=>p.id===item.productId);
-  price.value=item.unitPrice===null?(selected?String(selected.cost_price||0):""):String(item.unitPrice);
+  price.value=item.unitPrice===null?"":String(item.unitPrice);
   if(item.unitPrice===null&&selected)item.unitPrice=Number(selected.cost_price||0);
   price.addEventListener("input",()=>{item.unitPrice=price.value===""?null:Number(price.value);refreshInvoicePostButton();});
   section.append(price);
