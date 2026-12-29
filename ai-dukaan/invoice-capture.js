@@ -7,7 +7,7 @@ const normalizeUnit=value=>{
  if(["kg","kgs","kilo","kilos","किलो","किलोग्राम"].includes(unit))return "kg";
  if(["g","gm","gram","grams","ग्राम"].includes(unit))return "g";
  if(["l","ltr","litre","liter","litres","liters","लीटर","लिटर"].includes(unit))return "l";
- if(["pcs","pc","piece","pieces","नग","पीस","पिस"].includes(unit))return "pcs";
+ if(["pcs","pc","piece","pieces","नग","पीस","पिस"].includes(unit))return "piece";
  if(["box","boxes","बॉक्स","डबा","डब्बा"].includes(unit))return "box";
  if(["bag","bags","बॅग","गोणी"].includes(unit))return "bag";
  if(["pack","packs","पॅक"].includes(unit))return "pack";
@@ -25,7 +25,8 @@ export function parseInvoiceDraft(rawText,{products=[],barcode=null}={}){
  const normalized=normalizeInvoiceText(rawText);
  if(!normalized.ok)return {...normalized,items:[],requiresOwnerReview:true,safeToPost:false};
  const text=normalized.text;
- const invoiceNumber=(text.match(/(?:invoice|bill|inv|बिल|चलन|इन्व्हॉइस|बीजक)\s*(?:no\.?|number|#|नंबर|क्रमांक)?\s*[:：-]?\s*([A-Z0-9/-]{2,})/i)||[])[1]||null;
+ const normalizedText=normalizeDigits(text);
+ const invoiceNumber=(normalizedText.match(/(?:invoice|bill|inv|बिल|चलन|इन्व्हॉइस|बीजक)\s*(?:no\.?|number|#|नंबर|क्रमांक)?\s*[:：-]?\s*([A-Z0-9/-]{2,})/i)||[])[1]||null;
  const date=(text.match(/\b(20\d{2}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]20\d{2})\b/)||[])[1]||null;
  const items=[];
  for(const sourceLine of normalized.lines){
