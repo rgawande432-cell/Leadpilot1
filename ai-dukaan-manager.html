@@ -216,6 +216,12 @@
  <label class="confirm"><input type="checkbox" id="transferOwnerReview"><span>I am the shop owner. I reviewed and approve this exact transfer; the source will decrease and destination will increase atomically.</span></label><button class="btn" id="postTransfer" type="button" disabled>Approve & transfer stock</button><p id="transferStatus" class="status" role="status">No transfer has been posted.</p>
 </section>
 </section>
+<section class="card" id="returnDispositionCard">
+ <div class="top"><div><div class="tag">Inventory integrity</div><h2>Returned expiry-lot disposition</h2></div><button class="btn alt" id="refreshReturnDispositions" type="button">Refresh returns</button></div>
+ <p>Review posted customer returns against the exact original sale lot. Restock only inspected, unexpired goods; quarantine or write off the rest. Every decision requires owner confirmation.</p>
+ <div id="returnDispositionList" aria-live="polite"></div>
+ <p id="returnDispositionStatus" class="status" role="status">No return lot disposition has been recorded from this screen.</p>
+</section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script type="module">
@@ -225,6 +231,7 @@ import {buildShopTwinSnapshot,renderShopTwinSnapshot} from "/ai-dukaan/shop-twin
 import {prepareCatalogueImport,buildShopOnboardingLocation,buildLocationTransferDraft} from "/ai-dukaan/onboarding-catalogue.js";
 import {filterRecoveryQueue,sortRecoveryQueue,buildRecoveryQueueCsv} from "/ai-dukaan/collection-recovery.js";
 import {applyOpenPurchaseOrderCoverage} from "/ai-dukaan/procurement-planner.js";
+import {getReturnLotDispositionCapacity,buildReturnLotDispositionPayload} from "/ai-dukaan/return-lot-disposition.js";
 const SUPABASE_URL="https://hbuttmjdlzqwxlqdkgca.supabase.co";
 const SUPABASE_KEY="sb_publishable_rHbGO86cBuo3tlGmtKl9DA_fRDlJl-N";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -292,6 +299,88 @@ async function refreshBuyerDrafts(){
  finally{button.disabled=false;}
 }
 $("refreshBuyerDrafts").addEventListener("click",refreshBuyerDrafts);
+function makeReturnDispositionCard(returnRecord,returnItem,allocation,lot,dispositions){
+ const product=products.find(p=>p.id===returnItem.product_id);
+ const capacity=getReturnLotDispositionCapacity(returnItem,allocation,dispositions);
+ const card=document.createElement("article");card.className="preview";card.style.margin="12px 0";
+ const heading=document.createElement("h3");heading.textContent=(product?.name||"Product")+" · Lot "+allocation.lot_code;card.append(heading);
+ const detail=document.createElement("p");detail.textContent="Return "+returnRecord.id.slice(0,8)+" · Original sale "+returnRecord.sale_id.slice(0,8)+" · Expires "+lot.expires_on+" · Remaining disposition capacity "+capacity.maxQuantity;card.append(detail);
+ const grid=document.createElement("div");grid.className="grid";
+ const dispositionField=document.createElement("div");dispositionField.className="field";
+ const dispositionLabel=document.createElement("label");dispositionLabel.textContent="Decision";dispositionField.append(dispositionLabel);
+ const select=document.createElement("select");
+ for(const [value,label] of [["restock","Restock to original lot"],["quarantine","Quarantine / hold"],["damage","Damage / write off"]]){
+  const option=document.createElement("option");option.value=value;option.textContent=label;
+  if(value==="restock"&&lot.expires_on<new Date().toISOString().slice(0,10))option.disabled=true;
+  select.append(option);
+ }
+ dispositionField.append(select);
+ const quantityField=document.createElement("div");quantityField.className="field";
+ const quantityLabel=document.createElement("label");quantityLabel.textContent="Quantity";quantityField.append(quantityLabel);
+ const quantity=document.createElement("input");quantity.type="number";quantity.min="0.001";quantity.step="0.001";quantity.max=String(capacity.maxQuantity);quantity.value=String(capacity.maxQuantity);quantityField.append(quantity);
+ grid.append(dispositionField,quantityField);card.append(grid);
+ const reasonField=document.createElement("div");reasonField.className="field";
+ const reasonLabel=document.createElement("label");reasonLabel.textContent="Inspection reason";reasonField.append(reasonLabel);
+ const reason=document.createElement("textarea");reason.rows=2;reason.maxLength=500;reason.placeholder="Describe packaging, seal, temperature or damage inspection";reasonField.append(reason);card.append(reasonField);
+ const confirm=document.createElement("label");confirm.className="confirm";
+ const checkbox=document.createElement("input");checkbox.type="checkbox";confirm.append(checkbox);
+ const confirmText=document.createElement("span");confirmText.textContent="I am the shop owner. I inspected this return and approve this exact lot disposition.";confirm.append(confirmText);card.append(confirm);
+ const button=document.createElement("button");button.type="button";button.className="btn";button.textContent="Confirm disposition";button.disabled=true;
+ checkbox.addEventListener("change",()=>button.disabled=!checkbox.checked);
+ const localStatus=document.createElement("p");localStatus.className="small";localStatus.setAttribute("role","status");
+ button.addEventListener("click",async()=>{
+  if(!checkbox.checked||!business||!user)return;
+  button.disabled=true;localStatus.textContent="Verifying owner session and recording immutable disposition…";
+  try{
+   const current=await db.auth.getUser();if(current.error||!current.data?.user||current.data.user.id!==user.id)throw new Error("Session changed. Sign in again.");
+   const payload=buildReturnLotDispositionPayload({businessId:business.id,returnItem,allocation,lot,existing:dispositions,quantity:quantity.value,disposition:select.value,reason:reason.value,idempotencyKey:crypto.randomUUID(),ownerConfirmed:checkbox.checked});
+   const result=await db.rpc("duk_dispose_sales_return_lot",payload);
+   if(result.error)throw result.error;
+   if(!result.data?.success)throw new Error("The database did not confirm the disposition.");
+   localStatus.textContent=result.data.duplicate?"This disposition was already recorded; no additional stock change was made.":"Disposition recorded in the immutable return audit. Stock and FEFO lots reconciled.";
+   checkbox.checked=false;
+   await loadReturnLotDispositions();
+  }catch(error){localStatus.textContent=error?.message||"Disposition was not recorded.";button.disabled=!checkbox.checked;}
+ });
+ card.append(button,localStatus);
+ return card;
+}
+async function loadReturnLotDispositions(){
+ if(!business)return;
+ const root=$("returnDispositionList");root.replaceChildren();
+ status("returnDispositionStatus","Loading posted returns and original FEFO allocations…");
+ try{
+  const [returnsResult,itemsResult,allocationsResult,dispositionsResult,lotsResult]=await Promise.all([
+   db.from("duk_sales_returns").select("id,sale_id,location_id,reason,stock_transaction_id,created_at").eq("business_id",business.id).order("created_at",{ascending:false}).limit(500),
+   db.from("duk_sales_return_items").select("id,return_id,product_id,quantity,original_sale_item_id").eq("business_id",business.id).limit(1000),
+   db.from("duk_expiry_lot_allocations").select("id,sale_id,sale_item_id,lot_id,product_id,location_id,lot_code,expires_on,quantity").eq("business_id",business.id).limit(2000),
+   db.from("duk_sales_return_lot_dispositions").select("id,return_item_id,allocation_id,quantity,disposition,occurred_at").eq("business_id",business.id).limit(5000),
+   db.from("duk_expiry_lots").select("id,lot_code,expires_on,remaining_quantity,product_id,location_id").eq("business_id",business.id).limit(2000)
+  ]);
+  for(const result of [returnsResult,itemsResult,allocationsResult,dispositionsResult,lotsResult])if(result.error)throw result.error;
+  const returns=(returnsResult.data||[]).filter(x=>x.stock_transaction_id);
+  const items=itemsResult.data||[],allocations=allocationsResult.data||[],dispositions=dispositionsResult.data||[],lots=lotsResult.data||[];
+  let cards=0;
+  for(const ret of returns){
+   for(const item of items.filter(x=>x.return_id===ret.id)){
+    const matching=allocations.filter(x=>x.sale_id===ret.sale_id&&x.sale_item_id===item.original_sale_item_id&&x.product_id===item.product_id&&x.location_id===ret.location_id);
+    for(const allocation of matching){
+     const lot=lots.find(x=>x.id===allocation.lot_id&&x.product_id===item.product_id&&x.location_id===ret.location_id);
+     if(!lot)continue;
+     const capacity=getReturnLotDispositionCapacity(item,allocation,dispositions);
+     if(capacity.maxQuantity<=0)continue;
+     root.append(makeReturnDispositionCard(ret,item,allocation,lot,dispositions));cards++;
+    }
+   }
+  }
+  if(!cards){const empty=document.createElement("p");empty.textContent="No posted expiry-tracked returns are awaiting lot disposition.";root.append(empty);}
+  status("returnDispositionStatus",cards+" original sale-lot allocation(s) awaiting owner disposition. No stock changes occur until an individual decision is confirmed.");
+ }catch(error){
+  const message=document.createElement("p");message.textContent="Return lot disposition is unavailable: "+(error?.message||"Refresh after the migration is available.");root.append(message);
+  status("returnDispositionStatus","No disposition was posted. Confirm the branch migration and retry loading.");
+ }
+}
+$("refreshReturnDispositions").addEventListener("click",loadReturnLotDispositions);
 async function loadStockIntelligence(){
  if(!business)return;
  status("intelligenceStatus","Loading stock alerts and shop insights…");
@@ -788,6 +877,7 @@ async function loadWorkspace(){
  loadProcurement();
  loadShopTwin();
  loadCustomerAccounts();
+ loadReturnLotDispositions();
 }
 function escapeHtml(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function signIn(signup=false){
