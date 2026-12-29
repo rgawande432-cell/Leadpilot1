@@ -82,7 +82,7 @@ BEGIN
   ) THEN RAISE EXCEPTION 'Locality or opt-in filter was bypassed'; END IF;
   IF NOT EXISTS (
     SELECT 1 FROM public.urbanleads_buyer_requests
-    WHERE id=rid AND consent_at IS NOT NULL AND consent_text ILIKE '%consent%'
+    WHERE id=rid AND consent_at IS NOT NULL AND length(consent_text) > 40
   ) THEN RAISE EXCEPTION 'Consent evidence was not retained'; END IF;
 
   -- No requirement overlap: category-only supplier must not be matched.
