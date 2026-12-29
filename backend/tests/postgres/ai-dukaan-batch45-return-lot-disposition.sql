@@ -229,6 +229,7 @@ end;
 $tenant$;
 
 -- Resolution events are separate append-only records; the original quarantine row remains untouched.
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
 do $resolution$
 declare
  v_shop uuid:='22222222-2222-4222-8222-222222222222';
