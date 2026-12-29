@@ -1,5 +1,13 @@
 -- Disposable PostgreSQL only. Exercises barcode CRUD audit, normalization and tenant isolation.
 \set ON_ERROR_STOP on
+set role service_role;
+insert into public.duk_products(business_id,name,base_unit)
+values ('22222222-2222-4222-8222-222222222222','CI barcode audit product one','each')
+returning id as product_id \gset
+insert into public.duk_products(business_id,name,base_unit)
+values ('44444444-4444-4444-8444-444444444444','CI barcode audit product two','each')
+returning id as other_product_id \gset
+reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 
@@ -102,8 +110,8 @@ begin
   begin
     update public.duk_product_barcode_audit
     set action='update'
-    where business_id='22222222-2222-4222-8222-222222222222'
-    limit 1;
+    where id=(select id from public.duk_product_barcode_audit
+      where business_id='22222222-2222-4222-8222-222222222222' limit 1);
     raise exception 'barcode audit history was mutable';
   exception when sqlstate '55000' then
     null;
