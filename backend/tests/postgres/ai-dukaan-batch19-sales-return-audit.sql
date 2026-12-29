@@ -22,8 +22,8 @@ begin
  end if;
 end $null_doc$;
 select public.duk_post_inventory_document(
- '22222222-2222-4222-8222-222222222222','sale',current_setting('ci.location_id')::uuid,'B19-SALE-0001',
- jsonb_build_array(jsonb_build_object('product_id',current_setting('ci.product_id')::uuid,'quantity',1,'unit_price',100)),
+ '22222222-2222-4222-8222-222222222222','sale',:'location_id','B19-SALE-0001',
+ jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',1,'unit_price',100)),
  null,null,null,'B19-SALE-INV',current_date,'Batch 19 sale fixture',true
 ) as sale_result \gset
 select (:'sale_result'::jsonb->>'document_id') as sale_id \gset
@@ -43,9 +43,9 @@ do $location_guard$
 begin
  begin
   perform public.duk_post_inventory_document(
-   '22222222-2222-4222-8222-222222222222','sale_return',:'other_location_id','B19-WRONG-LOCATION',
-   jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',1,'unit_price',100)),
-   null,:'sale_id','Wrong location return',null,current_date,'location mismatch',true
+   '22222222-2222-4222-8222-222222222222','sale_return',current_setting('ci.other_location_id')::uuid,'B19-WRONG-LOCATION',
+   jsonb_build_array(jsonb_build_object('product_id',current_setting('ci.product_id')::uuid,'quantity',1,'unit_price',100)),
+   null,current_setting('ci.sale_id')::uuid,'Wrong location return',null,current_date,'location mismatch',true
   );
   raise exception 'sale return from another location unexpectedly succeeded';
  exception when sqlstate '22023' then null;
@@ -61,9 +61,9 @@ do $over_return_guard$
 begin
  begin
   perform public.duk_post_inventory_document(
-   '22222222-2222-4222-8222-222222222222','sale_return',:'location_id','B19-OVER-RETURN',
-   jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',1,'unit_price',100)),
-   null,:'sale_id','Cumulative return exceeds original sale',null,current_date,'over-return guard',true
+   '22222222-2222-4222-8222-222222222222','sale_return',current_setting('ci.location_id')::uuid,'B19-OVER-RETURN',
+   jsonb_build_array(jsonb_build_object('product_id',current_setting('ci.product_id')::uuid,'quantity',1,'unit_price',100)),
+   null,current_setting('ci.sale_id')::uuid,'Cumulative return exceeds original sale',null,current_date,'over-return guard',true
   );
   raise exception 'cumulative sale return over original quantity unexpectedly succeeded';
  exception when check_violation then null;
