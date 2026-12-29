@@ -222,7 +222,7 @@ const SUPABASE_URL="https://hbuttmjdlzqwxlqdkgca.supabase.co";
 const SUPABASE_KEY="sb_publishable_rHbGO86cBuo3tlGmtKl9DA_fRDlJl-N";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
-let user=null,business=null,products=[],locations=[],suppliers=[],draft=null,recognition=null,posting=false,barcodeStream=null,barcodeLoop=false;
+let user=null,business=null,products=[],locations=[],suppliers=[],draft=null,recognition=null,posting=false,barcodeStream=null,barcodeLoop=false,barcodeFrameBusy=false,barcodeStartPending=false;
 let customerActivityRows=[],customerActivityNames=new Map();
 let customerCollectionRows=[];
 let customerCollectionFollowups=[];
@@ -1285,9 +1285,28 @@ $("assignSaleCustomer").onclick=async()=>{
 };
 
 function stopBarcodeCamera(){
- barcodeLoop=false;
- if(barcodeStream){barcodeStream.getTracks().forEach(track=>track.stop());barcodeStream=null;}
- $("barcodeVideo").srcObject=null;hide("barcodeVideo");hide("stopBarcode");show("startBarcode");
+ barcodeLoop=false;barcodeFrameBusy=false;
+ if(barcodeStream){barcodeStream.getTracks().forEach(track=>{try{track.stop();}catch(_error){}});barcodeStream=null;}
+ const video=$("barcodeVideo");if(video){try{video.pause();}catch(_error){}video.srcObject=null;video.removeAttribute("src");}
+ hide("barcodeVideo");hide("stopBarcode");show("startBarcode");
+ if($("startBarcode"))$("startBarcode").disabled=barcodeStartPending;
+}
+function barcodeCameraError(error){
+ const name=error?.name||"";
+ if(name==="NotAllowedError"||name==="PermissionDeniedError"||name==="SecurityError")return "Camera permission was denied or blocked. Allow camera access for this HTTPS site, or enter the barcode manually.";
+ if(name==="NotFoundError"||name==="DevicesNotFoundError")return "No camera was found. Enter the barcode manually.";
+ if(name==="NotReadableError"||name==="TrackStartError")return "The camera is busy in another app. Close other camera apps and retry, or enter the barcode manually.";
+ if(name==="OverconstrainedError"||name==="ConstraintNotSatisfiedError")return "The rear camera is unavailable. Try another camera or enter the barcode manually.";
+ if(name==="AbortError")return "Camera startup was interrupted. You can retry or enter the barcode manually.";
+ return (error?.message||"Camera scanner unavailable.")+" You can enter the barcode manually.";
+}
+function createSupportedBarcodeDetector(){
+ if(typeof globalThis.BarcodeDetector!=="function")throw new Error("This browser has no native barcode detector. Enter the barcode manually.");
+ const preferred=["ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf","qr_code"];
+ const supported=typeof globalThis.BarcodeDetector.getSupportedFormats==="function"?globalThis.BarcodeDetector.getSupportedFormats():preferred;
+ const formats=preferred.filter(format=>supported.includes(format));
+ if(!formats.length)throw new Error("This browser cannot detect supported product barcode formats. Enter the barcode manually.");
+ return new globalThis.BarcodeDetector({formats});
 }
 function normalizeInvoiceUnit(value){
  const unit=String(value||"").normalize("NFKC").toLocaleLowerCase().trim();
@@ -1450,35 +1469,67 @@ $("postInvoicePurchase").onclick=async()=>{
  }
 };
 $("startBarcode").onclick=async()=>{
+ if(barcodeStartPending||barcodeStream)return;
+ barcodeStartPending=true;$("startBarcode").disabled=true;
  try{
-  if(!navigator.mediaDevices?.getUserMedia)throw new Error("Camera access is unavailable in this browser.");
-  if(typeof globalThis.BarcodeDetector!=="function")throw new Error("This browser does not support native barcode detection. Enter the barcode manually.");
-  stopBarcodeCamera();
-  barcodeStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
-  const video=$("barcodeVideo");video.srcObject=barcodeStream;await video.play();show("barcodeVideo");hide("startBarcode");show("stopBarcode");barcodeLoop=true;status("barcodeStatus","Camera active. Hold one barcode steady in the frame.");
-  const detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","code_39","qr_code"]});
+  if(!window.isSecureContext)throw new Error("Camera access requires HTTPS or localhost. Enter the barcode manually on this connection.");
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error("Camera access is unavailable in this browser. Enter the barcode manually.");
+  const detector=createSupportedBarcodeDetector();
+  stopBarcodeCamera();barcodeLoop=true;
+  const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}}});
+  if(!barcodeLoop){stream.getTracks().forEach(track=>track.stop());return;}
+  barcodeStream=stream;
+  const video=$("barcodeVideo");video.srcObject=stream;video.muted=true;video.playsInline=true;
+  await video.play();
+  if(!barcodeLoop){stopBarcodeCamera();return;}
+  show("barcodeVideo");hide("startBarcode");show("stopBarcode");
+  status("barcodeStatus","Camera active. Hold one barcode steady in the frame. Scanning never changes stock.");
   const scan=async()=>{
-   if(!barcodeLoop)return;
-   try{const result=await scanBarcode({video,detectorFactory:()=>detector});if(result.values.length===1){$("manualBarcode").value=result.values[0];status("barcodeStatus","Code detected. Verify it and tap Find product.");stopBarcodeCamera();return;}if(result.ambiguous)status("barcodeStatus","More than one code visible. Frame only one barcode.");}
-   catch(error){status("barcodeStatus","Scan error: "+error.message);}
+   if(!barcodeLoop||barcodeFrameBusy)return;
+   barcodeFrameBusy=true;
+   try{
+    if(video.readyState>=HTMLMediaElement.HAVE_CURRENT_DATA){
+     const result=await scanBarcode({video,detectorFactory:()=>detector});
+     if(result.values.length===1){
+      $("manualBarcode").value=result.values[0];
+      status("barcodeStatus","Barcode detected. Verify the code and tap Find product. No stock has changed.");
+      stopBarcodeCamera();return;
+     }
+     if(result.ambiguous)status("barcodeStatus","More than one code is visible. Frame only one barcode; no product has been selected.");
+    }
+   }catch(error){
+    if(barcodeLoop){status("barcodeStatus",barcodeCameraError(error));stopBarcodeCamera();return;}
+   }finally{barcodeFrameBusy=false;}
    if(barcodeLoop)requestAnimationFrame(scan);
-  };requestAnimationFrame(scan);
- }catch(error){stopBarcodeCamera();status("barcodeStatus",error?.message||"Camera permission denied. Enter the barcode manually.");}
+  };
+  requestAnimationFrame(scan);
+ }catch(error){
+  stopBarcodeCamera();status("barcodeStatus",barcodeCameraError(error));
+ }finally{
+  barcodeStartPending=false;
+  $("startBarcode").disabled=false;
+ }
 };
 $("stopBarcode").onclick=stopBarcodeCamera;
+$("manualBarcode").addEventListener("keydown",event=>{if(event.key==="Enter")$("lookupBarcode").click();});
 $("lookupBarcode").onclick=async()=>{
- const code=$("manualBarcode").value.trim();
- if(!code){status("barcodeStatus","Scan or enter a barcode first.");return;}
- if(!business){status("barcodeStatus","Sign in to your shop first.");return;}
+ const code=$("manualBarcode").value.normalize("NFKC").trim();
+ if(!code){status("barcodeStatus","Scan or enter a barcode first.");$("manualBarcode").focus();return;}
+ if(code.length>128||/[\\u0000-\\u001f]/.test(code)){status("barcodeStatus","Enter a valid barcode value (maximum 128 characters).");return;}
+ if(!business||!user){status("barcodeStatus","Sign in to your shop first.");return;}
+ const requestedBusinessId=business.id;
  status("barcodeStatus","Looking up barcode in this shop catalogue…");
  try{
-  const {data,error}=await db.from("duk_product_barcodes").select("product_id,barcode,barcode_type").eq("business_id",business.id).eq("barcode",code).limit(2);
+  const {data,error}=await db.from("duk_product_barcodes").select("product_id,barcode,barcode_type").eq("business_id",requestedBusinessId).eq("barcode",code).limit(2);
   if(error)throw error;
-  if(!data?.length){status("barcodeStatus","No matching product barcode in this shop. Ask the owner to map this code to a catalogue product.");return;}
-  if(data.length!==1){status("barcodeStatus","Multiple matches found. Owner must resolve the catalogue mapping.");return;}
-  const product=products.find(p=>p.id===data[0].product_id);
-  status("barcodeStatus",product?"Matched product: "+product.name+". Barcode verified; no stock change.":"Barcode belongs to a product not in the active catalogue. Owner review required.");
- }catch(error){status("barcodeStatus","Barcode lookup failed: "+(error?.message||"Unknown error"));}
+  if(!business||business.id!==requestedBusinessId||!user){status("barcodeStatus","Shop session changed. Sign in again before looking up this barcode.");return;}
+  if(!data?.length){status("barcodeStatus","No matching barcode in this shop. Ask the owner to review and map this code to a catalogue product.");return;}
+  if(data.length!==1){status("barcodeStatus","Multiple barcode mappings found. Owner must resolve the duplicate catalogue mapping.");return;}
+  const matches=products.filter(p=>p.id===data[0].product_id);
+  if(matches.length!==1){status("barcodeStatus","Barcode mapping is not linked to exactly one active catalogue product. Owner review required.");return;}
+  const product=matches[0];
+  status("barcodeStatus","Catalogue match: "+product.name+" · "+product.base_unit+". Owner review required before any action. Barcode lookup does not change stock.");
+ }catch(error){status("barcodeStatus","Barcode lookup failed: "+(error?.message||"Unknown error")+". You can retry or use the manual catalogue workflow.");}
 };
 window.addEventListener("pagehide",stopBarcodeCamera);
 
