@@ -111,3 +111,8 @@ test("negated English, Hindi and Marathi commands cannot create stock drafts",()
   assert.equal(makeDukaanStockDraft(parsed,{locationId:"loc-1",supplierId:"sup-1",reason:"test"}).ok,false,phrase);
  }
 });
+
+test("decimal quantities remain intact after punctuation normalization",()=>{
+ const parsed=parseDukaanVoiceCommand("sell 1.5 kg rice",products);
+ assert.equal(parsed.quantity,1.5);assert.equal(parsed.requiresClarification,false);
+});
