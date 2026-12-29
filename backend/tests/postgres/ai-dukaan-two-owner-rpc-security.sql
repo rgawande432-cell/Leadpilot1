@@ -297,7 +297,9 @@ begin
          to_regprocedure('public.duk_record_sale_payment(uuid,uuid,numeric,text,text,text,boolean)'),
          to_regprocedure('public.duk_record_sale_payment_refund(uuid,uuid,numeric,text,text,text,boolean)'),
          to_regprocedure('public.duk_assign_sale_customer(uuid,uuid,uuid,text,boolean)'),
-         to_regprocedure('public.duk_record_customer_collection_followup(uuid,uuid,date,numeric,text,text,boolean)')
+         to_regprocedure('public.duk_record_customer_collection_followup(uuid,uuid,date,numeric,text,text,boolean)'),
+      to_regprocedure('public.duk_dispose_sales_return_lot(uuid,uuid,uuid,numeric,text,text,text,boolean)'),
+         to_regprocedure('public.duk_dispose_sales_return_lot(uuid,uuid,uuid,numeric,text,text,text,boolean)')
        ]::regprocedure[])) then
       raise exception 'authenticated has unapproved SECURITY DEFINER EXECUTE privilege: %',
         v_function.signature;
