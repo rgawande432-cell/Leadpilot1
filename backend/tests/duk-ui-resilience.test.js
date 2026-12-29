@@ -37,7 +37,7 @@ test("PO transition rejected promises restore controls and reconcile authoritati
 });
 
 test("expiry natural-key replay rejects date and notes changes independently", () => {
-  assert.match(expirySql, /expires_on changed retry/i);
+  assert.match(expirySql, /Expiry date changed retry/i);
   assert.match(expirySql, /notes changed retry/i);
 });
 
