@@ -409,7 +409,7 @@ test("manual barcode lookup stays inside the signed-in shop and never posts stoc
  const page=await signedInPage();
  await page.locator("#manualBarcode").fill("8901234567890");
  await page.locator("#lookupBarcode").click();
- await page.waitForFunction(()=>document.querySelector("#barcodeStatus").textContent.includes("Matched product"));
+ await page.waitForFunction(()=>document.querySelector("#barcodeStatus").textContent.includes("Catalogue match"));
  assert.match(await page.locator("#barcodeStatus").innerText(),/Rice/);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  const dimensions=await page.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
@@ -429,11 +429,11 @@ test("rear-camera barcode scan detects one code, releases camera and requires ma
  await page.locator("#startBarcode").click();
  await page.waitForFunction(()=>document.querySelector("#manualBarcode").value==="8901234567890");
  assert.equal(await page.evaluate(()=>window.__cameraRequested),true);
- assert.match(await page.locator("#barcodeStatus").innerText(),/Code detected/);
+ assert.match(await page.locator("#barcodeStatus").innerText(),/Barcode detected/);
  assert.equal(await page.evaluate(()=>window.__cameraStopped),true);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  await page.locator("#lookupBarcode").click();
- await page.waitForFunction(()=>document.querySelector("#barcodeStatus").textContent.includes("Matched product"));
+ await page.waitForFunction(()=>document.querySelector("#barcodeStatus").textContent.includes("Catalogue match"));
  assert.match(await page.locator("#barcodeStatus").innerText(),/Rice/);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  await page.close();
@@ -1097,8 +1097,9 @@ test("Android-sized barcode camera scans one code, stops tracks and never posts 
  const page=await signedInPage(`
   window.__cameraStopped=false;window.__cameraStarted=0;
   navigator.mediaDevices.getUserMedia=async()=>{window.__cameraStarted++;return {getTracks:()=>[{stop:()=>{window.__cameraStopped=true;}}]};};
+  let streamValue=null;Object.defineProperty(HTMLMediaElement.prototype,"srcObject",{configurable:true,get(){return streamValue;},set(value){streamValue=value;}});
   HTMLMediaElement.prototype.play=async function(){return undefined;};
-  Object.defineProperty(HTMLMediaElement.prototype,"readyState",{configurable:true,get(){return 2;}});
+  Object.defineProperty(HTMLVideoElement.prototype,"readyState",{configurable:true,get(){return 2;}});
   window.BarcodeDetector=class{static getSupportedFormats(){return ["ean_13","ean_8","code_128"];}constructor(options){window.__barcodeFormats=options.formats;}async detect(){return [{rawValue:"8901234567890"}];}};
  `);
  await page.locator("#startBarcode").click();
