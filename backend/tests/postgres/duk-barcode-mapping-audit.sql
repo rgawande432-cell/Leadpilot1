@@ -82,10 +82,7 @@ do $$
 begin
   begin
     insert into public.duk_product_barcodes(business_id,product_id,barcode)
-    select '44444444-4444-4444-8444-444444444444', p.id, 'CI-CROSS-TENANT'
-    from public.duk_products p
-    where p.business_id='44444444-4444-4444-8444-444444444444' and p.is_active
-    order by p.created_at limit 1;
+    values ('44444444-4444-4444-8444-444444444444', :'other_product_id', 'CI-CROSS-TENANT');
     raise exception 'cross-tenant barcode insert unexpectedly succeeded';
   exception when insufficient_privilege then
     null;
@@ -104,8 +101,10 @@ select (select count(*)=3 from public.duk_product_barcode_audit
 \quit 1
 \endif
 
--- Audit rows cannot be modified by an authenticated owner.
-do $$
+-- Audit rows remain immutable even to the privileged database role.
+reset role;
+set role service_role;
+do $
 begin
   begin
     update public.duk_product_barcode_audit
