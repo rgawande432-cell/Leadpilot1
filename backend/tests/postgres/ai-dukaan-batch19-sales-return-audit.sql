@@ -28,8 +28,13 @@ select public.duk_post_inventory_document(
 ) as sale_result \gset
 select (:'sale_result'::jsonb->>'document_id') as sale_id \gset
 -- A return cannot be posted from a different shop location.
-select id as other_location_id from public.duk_inventory_locations
- where business_id='22222222-2222-4222-8222-222222222222' and id<>:'location_id' limit 1 \gset
+reset role;
+set role service_role;
+insert into public.duk_inventory_locations(business_id,name,location_type)
+values('22222222-2222-4222-8222-222222222222','B19 other location','warehouse')
+returning id as other_location_id \gset
+reset role;
+set role authenticated;
 do $location_guard$
 begin
  begin
