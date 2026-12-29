@@ -486,8 +486,8 @@ async function loadProcurement(){
  if(!business)return;
  status("procurementStatus","Loading reorder recommendations and supplier tracking…");
  const [reorders,orders,suppliers,poItems,poEvents,receiptEvents,salesReturnEvents,purchaseReturnEvents]=await Promise.all([
-  fetchAllBusinessRows("duk_reorder_recommendations","*","product_id"),
-  fetchAllBusinessRows("duk_purchase_orders","id,supplier_id,location_id,status,subtotal,expected_delivery_date,created_at","created_at"),
+  fetchAllBusinessRows("duk_reorder_recommendations","*",["product_id","location_id"]),
+  fetchAllBusinessRows("duk_purchase_orders","id,supplier_id,location_id,status,subtotal,expected_delivery_date,created_at",["created_at","id"]),
   db.from("duk_supplier_tracking").select("*").eq("business_id",business.id).order("supplier_name"),
   fetchAllBusinessRows("duk_purchase_order_items","id,purchase_order_id,product_id,ordered_quantity,received_quantity,unit_cost","id"),
   db.from("duk_purchase_order_status_events").select("id,purchase_order_id,from_status,to_status,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:true}).limit(500),
@@ -637,11 +637,15 @@ async function fetchAllShopBalancePages(pageSize=500){
  }
  throw new Error("Inventory snapshot exceeds the 100,000-row safety limit. Narrow the shop inventory before retrying.");
 }
-async function fetchAllBusinessRows(table,columns,orderColumn,pageSize=500){
+async function fetchAllBusinessRows(table,columns,orderColumns,pageSize=500){
  const rows=[];
  for(let offset=0;offset<100000;offset+=pageSize){
   const {data,error}=await db.from(table).select(columns).eq("business_id",business.id)
-   .order(orderColumn,{ascending:true}).range(offset,offset+pageSize-1);
+   .order(Array.isArray(orderColumns)?orderColumns[0]:orderColumns,{ascending:true});
+  const ordered=Array.isArray(orderColumns)?orderColumns.slice(1):[];
+  let query=Array.isArray(orderColumns)?db.from(table).select(columns).eq("business_id",business.id).order(orderColumns[0],{ascending:true}):null;
+  for(const column of ordered)query=query.order(column,{ascending:true});
+  const {data,error}=await (query||db.from(table).select(columns).eq("business_id",business.id).order(orderColumns,{ascending:true})).range(offset,offset+pageSize-1);
   if(error)return{data:null,error};
   const page=data||[];rows.push(...page);
   if(page.length<pageSize)return{data:rows,error:null};
