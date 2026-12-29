@@ -1298,7 +1298,7 @@ $("runOcr").onclick=async()=>{
   const worker=await createWorker("eng");
   let raw="";
   try{const result=await worker.recognize(file);raw=result.data.text||"";}finally{await worker.terminate();}
-  const result=await recognizeInvoiceImage(file,{recognizeText:async()=>raw});
+  const result=await recognizeInvoiceImage(file,{recognizeText:async()=>raw,products,barcode:$("manualBarcode").value.trim()||null});
   if(!result.ok){status("ocrStatus","OCR could not read usable text. Try a clearer, well-lit image.");hide("invoiceReview");return;}
   window.__invoiceDraft=result;
   $("invoiceReview").replaceChildren();
