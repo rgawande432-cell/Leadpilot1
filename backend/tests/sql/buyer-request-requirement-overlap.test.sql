@@ -8,7 +8,13 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN; END IF;
-END $$;
+END $;
+
+-- Minimal pg_cron-compatible disposable stub for the historical migration.
+CREATE SCHEMA cron;
+CREATE TABLE cron.job(jobid bigserial PRIMARY KEY, jobname text);
+CREATE FUNCTION cron.schedule(text,text,text) RETURNS bigint LANGUAGE sql AS $ SELECT 1::bigint $;
+CREATE FUNCTION cron.unschedule(bigint) RETURNS boolean LANGUAGE sql AS $ SELECT true $;
 
 CREATE TABLE public.businesses (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL,
@@ -81,7 +87,7 @@ BEGIN
 
   -- No requirement overlap: category-only supplier must not be matched.
   r := public.submit_urbanleads_buyer_request(jsonb_build_object(
-    'category','Ready Mix Concrete','requirement','Need slab foundation excavation',
+    'category','Ready Mix Concrete','requirement','Need terrazzo flooring installation for indoor renovation',
     'customer_location','Pune, Maharashtra','customer_name','No overlap buyer','phone','9000000002',
     'contact_hash',repeat(md5('fixture-contact-b'),2),'dedupe_key',repeat(md5('fixture-dedupe-b'),2),'consent_at',now()
   ));
@@ -95,8 +101,8 @@ BEGIN
 
   -- A later eligible business should receive the retained request via pending matcher.
   INSERT INTO public.businesses(name,business_type,niche,description,location,services,public_listing_enabled,buyer_requests_enabled)
-  VALUES('Later Slab Supplier','Ready Mix Concrete','Concrete','ready mix concrete slab foundation excavation',
-         'Pune, Maharashtra',ARRAY['slab foundation excavation'],true,true);
+  VALUES('Later Flooring Supplier','Ready Mix Concrete','Concrete','ready mix concrete terrazzo flooring installation',
+         'Pune, Maharashtra',ARRAY['terrazzo flooring installation'],true,true);
   r := public.match_pending_urbanleads_buyer_requests(50);
   SELECT count(*) INTO n FROM public.urbanleads_buyer_request_matches WHERE request_id=rid;
   IF n<>1 THEN RAISE EXCEPTION 'Pending matcher failed to add newly eligible business; result %, rows %',r,n; END IF;
