@@ -25,6 +25,10 @@ $block$;
 create unique index if not exists duk_product_barcodes_business_normalized_uq
   on public.duk_product_barcodes (business_id, lower(trim(barcode)));
 
+-- Canonicalize legacy whitespace only after collision detection and before enforcing the check.
+update public.duk_product_barcodes set barcode = trim(barcode)
+where barcode <> trim(barcode);
+
 alter table public.duk_product_barcodes
   add constraint duk_product_barcodes_trimmed_code_check
   check (barcode = trim(barcode) and barcode !~ '[[:cntrl:]]');
