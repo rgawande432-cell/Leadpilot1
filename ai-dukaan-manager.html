@@ -545,8 +545,10 @@ async function loadProcurement(){
      await loadProcurement();
     }catch(error){
      const message=error?.message||"Request failed.";
-     status("procurementStatus","PO transition request failed: "+message+" Rechecking the saved PO status; if the server committed, the refreshed list will show it.");
-     try{await loadProcurement();}catch(_refreshError){
+     try{
+      await loadProcurement();
+      status("procurementStatus","PO transition request failed: "+message+" Purchase-order list refreshed; verify its current status before retrying.");
+     }catch(_refreshError){
       status("procurementStatus","PO transition request failed: "+message+" Status could not be refreshed. Reload procurement before retrying.");
      }
     }finally{transition.disabled=false;}
