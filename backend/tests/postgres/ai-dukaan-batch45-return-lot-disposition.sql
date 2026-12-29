@@ -227,4 +227,105 @@ begin
  end;
 end;
 $tenant$;
+
+-- Resolution events are separate append-only records; the original quarantine row remains untouched.
+do $resolution$
+declare
+ v_shop uuid:='22222222-2222-4222-8222-222222222222';
+ v_quarantine_id uuid;
+ v_expired_quarantine_id uuid;
+ v_result jsonb;
+ v_lot_before numeric(14,3);
+ v_lot_after numeric(14,3);
+ v_balance_before numeric(14,3);
+ v_balance_after numeric(14,3);
+ v_original_reason text;
+begin
+ select d.id,d.reason into v_quarantine_id,v_original_reason
+ from public.duk_sales_return_lot_dispositions d
+ where d.business_id=v_shop and d.idempotency_key='B45-DISP-QUARANTINE';
+ select remaining_quantity into v_lot_before from public.duk_expiry_lots
+ where business_id=v_shop and lot_code='B45-RETURN-EARLY';
+ select quantity into v_balance_before from public.duk_stock_balances
+ where business_id=v_shop and product_id=(select id from public.duk_products where business_id=v_shop and sku='B45-RETURN-DISP')
+ and location_id=(select id from public.duk_inventory_locations where business_id=v_shop and name='B45 return disposition location');
+
+ v_result:=public.duk_resolve_sales_return_quarantine(v_shop,v_quarantine_id,0.5,'release',
+  'Owner inspected seal; safe to sell','B45-RESOLVE-RELEASE-01',true);
+ if not coalesce((v_result->>'success')::boolean,false) then raise exception 'Quarantine release failed: %',v_result; end if;
+ v_result:=public.duk_resolve_sales_return_quarantine(v_shop,v_quarantine_id,0.5,'writeoff',
+  'Remaining unit failed quality check','B45-RESOLVE-WRITEOFF-01',true);
+ if (v_result->>'stock_transaction_id') is null then raise exception 'Quarantine write-off did not post compensating ledger transaction'; end if;
+ v_result:=public.duk_resolve_sales_return_quarantine(v_shop,v_quarantine_id,0.5,'release',
+  'retry release','B45-RESOLVE-RELEASE-01',true);
+ if not coalesce((v_result->>'duplicate')::boolean,false) then raise exception 'Resolution retry was not idempotent'; end if;
+ select remaining_quantity into v_lot_after from public.duk_expiry_lots
+ where business_id=v_shop and lot_code='B45-RETURN-EARLY';
+ select quantity into v_balance_after from public.duk_stock_balances
+ where business_id=v_shop and product_id=(select id from public.duk_products where business_id=v_shop and sku='B45-RETURN-DISP')
+ and location_id=(select id from public.duk_inventory_locations where business_id=v_shop and name='B45 return disposition location');
+ if v_lot_after<>v_lot_before+0.5 then raise exception 'Release did not restore only the original FEFO lot'; end if;
+ if v_balance_after<>v_balance_before-0.5 then raise exception 'Write-off did not reduce aggregate stock exactly once'; end if;
+ if (select reason from public.duk_sales_return_lot_dispositions where id=v_quarantine_id)<>v_original_reason then
+  raise exception 'Original quarantine decision was modified by resolution';
+ end if;
+ if (select count(*) from public.duk_sales_return_quarantine_resolutions where disposition_id=v_quarantine_id)<>2 then
+  raise exception 'Expected separate release and write-off resolution events';
+ end if;
+
+ select d.id into v_expired_quarantine_id
+ from public.duk_sales_return_lot_dispositions d
+ where d.business_id=v_shop and d.idempotency_key='B45-DISP-EXPIRED-QUARANTINE';
+ begin
+  perform public.duk_resolve_sales_return_quarantine(v_shop,v_expired_quarantine_id,0.25,'release',
+   'must remain expired','B45-RESOLVE-EXPIRED-RELEASE',true);
+  raise exception 'Expired quarantine unexpectedly released to FEFO';
+ exception when check_violation then null;
+ end;
+ v_result:=public.duk_resolve_sales_return_quarantine(v_shop,v_expired_quarantine_id,0.5,'writeoff',
+  'Expired stock written off','B45-RESOLVE-EXPIRED-WRITEOFF',true);
+ if (v_result->>'stock_transaction_id') is null then raise exception 'Expired quarantine write-off missing stock ledger transaction'; end if;
+ begin
+  perform public.duk_resolve_sales_return_quarantine(v_shop,v_quarantine_id,0.001,'release',
+   'over resolution cap','B45-RESOLVE-OVER-CAP',true);
+  raise exception 'Resolution exceeded original quarantine quantity';
+ exception when check_violation then null;
+ end;
+ begin
+  perform public.duk_resolve_sales_return_quarantine(v_shop,v_quarantine_id,0.1,'release',
+   'no confirmation','B45-RESOLVE-NO-CONFIRM',false);
+  raise exception 'Unconfirmed quarantine resolution unexpectedly succeeded';
+ exception when insufficient_privilege then null;
+ end;
+end;
+$resolution$;
+
+reset role;
+set local role service_role;
+do $resolution_immutable$
+declare v_id uuid;
+begin
+ select id into v_id from public.duk_sales_return_quarantine_resolutions limit 1;
+ begin
+  update public.duk_sales_return_quarantine_resolutions set reason='tampered' where id=v_id;
+  raise exception 'Quarantine resolution audit was mutable';
+ exception when sqlstate '55000' then null;
+ end;
+end;
+$resolution_immutable$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
+do $resolution_tenant$
+begin
+ if exists(select 1 from public.duk_sales_return_quarantine_resolutions where business_id='22222222-2222-4222-8222-222222222222') then
+  raise exception 'Foreign owner can read quarantine resolution history';
+ end if;
+ begin
+  perform public.duk_resolve_sales_return_quarantine('22222222-2222-4222-8222-222222222222',gen_random_uuid(),1,'writeoff','foreign owner','B45-RESOLVE-FOREIGN',true);
+  raise exception 'Foreign owner resolved quarantine';
+ exception when insufficient_privilege then null;
+ end;
+end;
+$resolution_tenant$;
 rollback;
