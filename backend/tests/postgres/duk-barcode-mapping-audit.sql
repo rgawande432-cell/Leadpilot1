@@ -21,6 +21,13 @@ insert into public.duk_product_barcodes(business_id,product_id,barcode,barcode_t
 values ('22222222-2222-4222-8222-222222222222', :'product_id', 'CI-BARCODE-01', 'code128')
 returning id as barcode_id \gset
 
+select (select barcode_normalized='ci-barcode-01' from public.duk_product_barcodes where id=:'barcode_id')::text as normalized_insert_ok \gset
+\if :normalized_insert_ok
+\else
+\echo 'normalized barcode generated column missing or incorrect after insert'
+\quit 1
+\endif
+
 select (select count(*)=1 from public.duk_product_barcode_audit
  where business_id='22222222-2222-4222-8222-222222222222'
  and barcode_id=:'barcode_id' and action='insert')::text as insert_audit_ok \gset
