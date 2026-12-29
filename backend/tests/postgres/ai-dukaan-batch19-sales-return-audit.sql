@@ -27,12 +27,39 @@ select public.duk_post_inventory_document(
  null,null,null,'B19-SALE-INV',current_date,'Batch 19 sale fixture',true
 ) as sale_result \gset
 select (:'sale_result'::jsonb->>'document_id') as sale_id \gset
+-- A return cannot be posted from a different shop location.
+select id as other_location_id from public.duk_inventory_locations
+ where business_id='22222222-2222-4222-8222-222222222222' and id<>:'location_id' limit 1 \gset
+do $location_guard$
+begin
+ begin
+  perform public.duk_post_inventory_document(
+   '22222222-2222-4222-8222-222222222222','sale_return',:'other_location_id','B19-WRONG-LOCATION',
+   jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',1,'unit_price',100)),
+   null,:'sale_id','Wrong location return',null,current_date,'location mismatch',true
+  );
+  raise exception 'sale return from another location unexpectedly succeeded';
+ exception when sqlstate '22023' then null;
+ end;
+end $location_guard$;
 select public.duk_post_inventory_document(
  '22222222-2222-4222-8222-222222222222','sale_return',:'location_id','B19-RETURN-0001',
  jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',1,'unit_price',100)),
  null,:'sale_id','Customer returned damaged item',null,current_date,'Batch 19 return fixture',true
 ) as return_result \gset
 select (:'return_result'::jsonb->>'document_id') as return_id \gset
+do $over_return_guard$
+begin
+ begin
+  perform public.duk_post_inventory_document(
+   '22222222-2222-4222-8222-222222222222','sale_return',:'location_id','B19-OVER-RETURN',
+   jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',1,'unit_price',100)),
+   null,:'sale_id','Cumulative return exceeds original sale',null,current_date,'over-return guard',true
+  );
+  raise exception 'cumulative sale return over original quantity unexpectedly succeeded';
+ exception when check_violation then null;
+ end;
+end $over_return_guard$;
 select count(*)=1 as one_audit_event from public.duk_sales_return_events
  where business_id='22222222-2222-4222-8222-222222222222' and return_id=:'return_id'
  and sale_id=:'sale_id' and event_type='sale_return_posted'
