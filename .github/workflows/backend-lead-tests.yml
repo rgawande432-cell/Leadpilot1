@@ -63,6 +63,11 @@ jobs:
           node-version: 22
       - name: Run complete backend regression suite
         run: npm test
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Run WhatsApp order-draft Edge Function handler tests
+        run: deno test ../supabase/functions/duk-whatsapp-order-drafts/index.test.ts
       - name: Validate processing pipeline syntax
         run: npm run health
       - name: Bootstrap disposable Supabase-compatible PostgreSQL fixture
