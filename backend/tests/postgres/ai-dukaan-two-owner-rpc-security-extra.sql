@@ -1,7 +1,7 @@
 -- Disposable PostgreSQL only. This file adds missing explicit foreign-owner RPC
 -- attempts to the existing two-owner security suite. Never run against shared or
 -- production databases. Owner B (3333...) targets Owner A's business (2222...).
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
