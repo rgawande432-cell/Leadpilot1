@@ -578,8 +578,8 @@ async function loadProcurement(){
     const {data,error}=await db.rpc("duk_receive_purchase_order",{p_business_id:business.id,p_purchase_order_id:po.id,p_idempotency_key:receive.dataset.receiptKey,p_supplier_invoice_reference:invoice.value.trim(),p_lines:receiptLines,p_document_date:new Date().toISOString().slice(0,10),p_notes:"PO receipt",p_owner_confirmed:true});
     if(error){status("procurementStatus","Receipt was not posted: "+error.message+" The retry key is retained.");receive.disabled=false;return;}
     receive.dataset.receiptKey=crypto.randomUUID();
-    status("procurementStatus","Receipt posted. PO status: "+data.status+". Stock ledger, balances and supplied expiry lots updated.");
     await loadProcurement();await loadStockIntelligence();
+    status("procurementStatus","Receipt posted. PO status: "+data.status+". Stock ledger, balances and supplied expiry lots updated.");
    };
    row.append(receive);
   }
