@@ -213,7 +213,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script type="module">
 import {parseDukaanVoiceCommand,makeDukaanStockDraft} from "/ai-dukaan/voice-command.js";
-import {recognizeInvoiceImage,scanBarcode} from "/ai-dukaan/invoice-capture.js";
+import {recognizeInvoiceImage,scanBarcode,matchBarcodeCatalogueRows} from "/ai-dukaan/invoice-capture.js";
 import {buildShopTwinSnapshot,renderShopTwinSnapshot} from "/ai-dukaan/shop-twin.js";
 import {prepareCatalogueImport,buildShopOnboardingLocation,buildLocationTransferDraft} from "/ai-dukaan/onboarding-catalogue.js";
 import {filterRecoveryQueue,sortRecoveryQueue,buildRecoveryQueueCsv} from "/ai-dukaan/collection-recovery.js";
@@ -1523,12 +1523,11 @@ $("lookupBarcode").onclick=async()=>{
   const {data,error}=await db.from("duk_product_barcodes").select("product_id,barcode,barcode_type").eq("business_id",requestedBusinessId).eq("barcode",code).limit(2);
   if(error)throw error;
   if(!business||business.id!==requestedBusinessId||!user){status("barcodeStatus","Shop session changed. Sign in again before looking up this barcode.");return;}
-  if(!data?.length){status("barcodeStatus","No matching barcode in this shop. Ask the owner to review and map this code to a catalogue product.");return;}
-  if(data.length!==1){status("barcodeStatus","Multiple barcode mappings found. Owner must resolve the duplicate catalogue mapping.");return;}
-  const matches=products.filter(p=>p.id===data[0].product_id);
-  if(matches.length!==1){status("barcodeStatus","Barcode mapping is not linked to exactly one active catalogue product. Owner review required.");return;}
-  const product=matches[0];
-  status("barcodeStatus","Catalogue match: "+product.name+" · "+product.base_unit+". Owner review required before any action. Barcode lookup does not change stock.");
+  const match=matchBarcodeCatalogueRows(data,products,code);
+  if(match.status==="not_found"){status("barcodeStatus","No matching barcode in this shop. Ask the owner to review and map this code to a catalogue product.");return;}
+  if(match.status==="ambiguous"){status("barcodeStatus","Multiple barcode mappings found. Owner must resolve the duplicate catalogue mapping.");return;}
+  if(match.status!=="matched"){status("barcodeStatus","Barcode mapping is invalid or not linked to exactly one active catalogue product. Owner review required.");return;}
+  status("barcodeStatus","Catalogue match: "+match.product.name+" · "+match.product.base_unit+". Owner review required before any action. Barcode lookup does not change stock.");
  }catch(error){status("barcodeStatus","Barcode lookup failed: "+(error?.message||"Unknown error")+". You can retry or use the manual catalogue workflow.");}
 };
 window.addEventListener("pagehide",stopBarcodeCamera);
