@@ -44,7 +44,7 @@ test("image OCR adapter carries the signed-in shop catalogue into conservative e
 });
 
 test("Hindi and Marathi invoice digits and unit labels normalize without relaxing owner review",()=>{
- const hindi=parseInvoiceDraft("बिल नंबर: H-12\\nRice २ किलो @ ५०",{products:[{id:"rice-1",name:"Rice"}]});
+ const hindi=parseInvoiceDraft("बिल नंबर: H-12\nRice २ किलो @ ५०",{products:[{id:"rice-1",name:"Rice"}]});
  assert.equal(hindi.invoiceNumber,"H-12");
  assert.equal(hindi.items[0].quantity,2);
  assert.equal(hindi.items[0].unit,"kg");
