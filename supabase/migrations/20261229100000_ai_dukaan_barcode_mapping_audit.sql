@@ -87,6 +87,7 @@ begin
         using errcode = '42501';
     end if;
     new.barcode := trim(new.barcode);
+    new.created_by := old.created_by;
     new.updated_at := now();
     new.updated_by := auth.uid();
     insert into public.duk_product_barcode_audit(
@@ -97,7 +98,7 @@ begin
     return new;
   else
     new.barcode := trim(new.barcode);
-    new.created_by := coalesce(new.created_by, auth.uid());
+    new.created_by := auth.uid();
     new.updated_by := auth.uid();
     new.updated_at := now();
     insert into public.duk_product_barcode_audit(
