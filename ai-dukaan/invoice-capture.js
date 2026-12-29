@@ -56,8 +56,10 @@ export async function scanBarcode({video,detectorFactory,signal}={}){
  return {supported:true,values,ambiguous:values.length>1,requiresOwnerReview:true,safeToPost:false};
 }
 export function matchBarcodeCatalogueRows(rows,products,barcode){
- const code=clean(barcode);
- if(!code||code.length>128||/[\u0000-\u001f]/.test(code))return {status:"invalid"};
+ const raw=String(barcode??"");
+ if(/[\u0000-\u001f]/.test(raw))return {status:"invalid"};
+ const code=clean(raw);
+ if(!code||code.length>128)return {status:"invalid"};
  if(!Array.isArray(rows)||rows.length===0)return {status:"not_found"};
  if(rows.length!==1)return {status:"ambiguous"};
  const productId=rows[0]?.product_id;
