@@ -9,7 +9,7 @@ select b.business_id,b.product_id,p.name as product_name,p.base_unit,
        case when coalesce(f.tracked_lot_count,0)>0 then least(greatest(b.quantity-coalesce(q.quarantined_quantity,0),0),coalesce(f.fefo_saleable_quantity,0)) else greatest(b.quantity-coalesce(q.quarantined_quantity,0),0) end::numeric(14,3) as available_quantity,
        (p.reorder_level*coalesce(s.low_stock_multiplier,1)) as alert_threshold,
        greatest((p.reorder_level*coalesce(s.low_stock_multiplier,1))
-         - case when coalesce(f.tracked_lot_count,0)>0 then least(greatest(b.quantity-coalesce(q.quarantined_quantity,0),0),coalesce(f.fefo_saleable_quantity,0)) else greatest(b.quantity-coalesce(q.quarantined_quantity,0),0) end,0)::numeric(14,3) as suggested_reorder_quantity,
+         - case when coalesce(f.tracked_lot_count,0)>0 then least(greatest(b.quantity-coalesce(q.quarantined_quantity,0),0),coalesce(f.fefo_saleable_quantity,0)) else greatest(b.quantity-coalesce(q.quarantined_quantity,0),0) end,0) as suggested_reorder_quantity,
        coalesce(q.quarantined_quantity,0)::numeric(14,3) as quarantined_quantity
 from public.duk_stock_balances b
 join public.duk_products p on p.business_id=b.business_id and p.id=b.product_id and p.is_active
