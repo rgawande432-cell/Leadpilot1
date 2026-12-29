@@ -7,6 +7,10 @@ alter table public.duk_product_barcodes
   add column if not exists updated_by uuid references auth.users(id) on delete set null,
   add column if not exists updated_at timestamptz not null default now();
 
+alter table public.duk_product_barcodes
+  add column if not exists barcode_normalized text
+  generated always as (lower(trim(barcode))) stored;
+
 -- Fail safely instead of silently choosing a winner if historical codes collide
 -- after whitespace/case normalization.
 do $block$
