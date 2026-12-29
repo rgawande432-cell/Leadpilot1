@@ -165,6 +165,10 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261229100000_ai_dukaan_barcode_mapping_audit.sql
       - name: Test barcode mapping audit and tenant isolation on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/duk-barcode-mapping-audit.sql
+      - name: Execute owner-confirmed returned FEFO lot disposition migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261229235100_ai_dukaan_sales_return_lot_disposition.sql
+      - name: Test returned lot disposition traceability, expiry, audit and reconciliation
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch45-return-lot-disposition.sql
       - name: Run Batch 3, 4, 7 and 8 PostgreSQL integration smoke tests
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
@@ -249,6 +253,7 @@ jobs:
           bash tests/postgres/duk-batch42-customer-collection-promise-lateness-concurrency.sh
           bash tests/postgres/duk-batch43-customer-collection-promise-recovery-queue-concurrency.sh
           bash tests/postgres/duk-batch44-customer-collection-promise-recovery-summary-concurrency.sh
+          bash tests/postgres/duk-batch45-return-lot-disposition-concurrency.sh
       - name: Run complete inventory to FEFO sale, payment and collection allocation integration
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/duk-collection-lifecycle-integration.sql
       - name: Verify two-owner AI Dukaan RPC tenant isolation
