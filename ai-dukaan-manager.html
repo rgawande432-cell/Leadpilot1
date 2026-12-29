@@ -1304,6 +1304,8 @@ function normalizeInvoiceUnit(value){
 function buildInvoicePurchaseLines(){
  const invoice=window.__invoiceDraft;
  if(!invoice||!Array.isArray(invoice.items)||invoice.items.length<1)throw new Error("No invoice line items were detected.");
+ const verifiedDate=$("invoiceDocumentDate")?.value||"";
+ if(!/^20\\d{2}-\\d{2}-\\d{2}$/.test(verifiedDate))throw new Error("Enter and verify the invoice date before posting this purchase.");
  if(invoice.items.length>100)throw new Error("This invoice has more than 100 lines. Split it into smaller reviewed purchases.");
  if(!$("supplier").value)throw new Error("Choose the supplier before posting this purchase.");
  if(!$("location").value)throw new Error("Choose the stock location before posting this purchase.");
@@ -1335,10 +1337,10 @@ function invoiceDocumentDate(value){
   const dmy=raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](20\d{2})$/);
   if(dmy)match=[raw,dmy[3],dmy[2],dmy[1]];
  }
- if(!match)return new Date().toISOString().slice(0,10);
+ if(!match)return "";
  const year=Number(match[1]),month=Number(match[2]),day=Number(match[3]);
  const date=new Date(Date.UTC(year,month-1,day));
- if(date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day)return new Date().toISOString().slice(0,10);
+ if(date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day)return "";
  return date.toISOString().slice(0,10);
 }
 function refreshInvoicePostButton(){
@@ -1356,7 +1358,9 @@ function refreshInvoicePostButton(){
 function renderInvoiceDraft(result){
  const root=$("invoiceReview");root.replaceChildren();
  const heading=document.createElement("strong");heading.textContent="Invoice draft — review every line";root.append(heading);
- const meta=document.createElement("p");meta.textContent="Invoice: "+(result.invoiceNumber||"Not detected")+" · Date: "+(result.date||"Not detected")+" · Items detected: "+result.items.length;root.append(meta);
+ const meta=document.createElement("p");meta.textContent="Invoice: "+(result.invoiceNumber||"Not detected")+" · OCR date: "+(result.date||"Not detected")+" · Items detected: "+result.items.length;root.append(meta);
+ const dateLabel=document.createElement("label");dateLabel.textContent="Invoice date (verify or enter)";dateLabel.htmlFor="invoiceDocumentDate";root.append(dateLabel);
+ const dateInput=document.createElement("input");dateInput.id="invoiceDocumentDate";dateInput.type="date";dateInput.required=true;dateInput.value=invoiceDocumentDate(result.date);dateInput.addEventListener("change",refreshInvoicePostButton);root.append(dateInput);
  if(!result.items.length){const empty=document.createElement("p");empty.textContent="No line items were detected. Try a clearer image or enter the purchase manually.";root.append(empty);}
  result.items.forEach((item,index)=>{
   const section=document.createElement("div");section.className="field";
@@ -1426,7 +1430,7 @@ $("postInvoicePurchase").onclick=async()=>{
    p_business_id:business.id,p_document_type:"purchase",p_location_id:$("location").value,
    p_idempotency_key:window.__invoiceIdempotencyKey,p_lines:lines,p_supplier_id:$("supplier").value,
    p_reference_id:null,p_reason:null,p_invoice_number:window.__invoiceDraft.invoiceNumber,
-   p_document_date:invoiceDocumentDate(window.__invoiceDraft.date),
+   p_document_date:$("invoiceDocumentDate").value,
    p_notes:"Owner-reviewed invoice OCR purchase. Source image is not stored.",p_owner_confirmed:true
   });
   if(result.error)throw result.error;
