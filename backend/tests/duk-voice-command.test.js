@@ -101,3 +101,11 @@ test("duplicate matching SKUs and duplicate names never auto-select a product",(
  const duplicateName=[{id:"a",name:"Rice",sku:"A",base_unit:"kg"},{id:"b",name:"Rice",sku:"B",base_unit:"kg"}];
  assert.ok(parseDukaanVoiceCommand("sell 2 kg rice",duplicateName).missing.includes("product_choice"));
 });
+
+test("negated English, Hindi and Marathi commands cannot create stock drafts",()=>{
+ for(const phrase of ["do not sell 2 kg rice","don't sell 2 kg rice","never purchase 3 bags cement","2 किलो चावल मत बेचो","2 किलो तांदूळ विकू नका"]){
+  const parsed=parseDukaanVoiceCommand(phrase,products);
+  assert.ok(parsed.missing.includes("negated_command"),phrase);
+  assert.equal(makeDukaanStockDraft(parsed,{locationId:"loc-1",supplierId:"sup-1",reason:"test"}).ok,false,phrase);
+ }
+});
