@@ -1,4 +1,4 @@
-const clean=value=>String(value??"").normalize("NFKC").replace(/[\\u0000-\\u001f]/g," ").replace(/\\s+/g," ").trim();
+const clean=value=>String(value??"").normalize("NFKC").replace(/[\u0000-\u001f]/g," ").replace(/\s+/g," ").trim();
 const number=value=>{const n=Number(String(value??"").replace(/[,₹]/g,"").trim());return Number.isFinite(n)&&n>=0?n:null;};
 const normalizeDigits=value=>String(value??"").replace(/[०-९]/g,d=>String("०१२३४५६७८९".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 const normalizeUnit=value=>{
@@ -15,8 +15,8 @@ const normalizeUnit=value=>{
  return unit;
 };
 export function normalizeInvoiceText(raw){
- const source=String(raw??"").replace(/\\u0000/g," ");
- const lines=source.split(/\\r?\\n/).map(clean).filter(Boolean);
+ const source=String(raw??"").replace(/\u0000/g," ");
+ const lines=source.split(/\r?\n/).map(clean).filter(Boolean);
  const text=clean(source);
  if(!text)return {ok:false,error:"empty_text",lines:[]};
  return {ok:true,text,lines};
@@ -25,12 +25,12 @@ export function parseInvoiceDraft(rawText,{products=[],barcode=null}={}){
  const normalized=normalizeInvoiceText(rawText);
  if(!normalized.ok)return {...normalized,items:[],requiresOwnerReview:true,safeToPost:false};
  const text=normalized.text;
- const invoiceNumber=(text.match(/(?:invoice|bill|inv|बिल|चलन|इन्व्हॉइस|बीजक)\\s*(?:no\\.?|number|#|नंबर|क्रमांक)?\\s*[:：-]?\\s*([A-Z0-9/-]{2,})/i)||[])[1]||null;
- const date=(text.match(/\\b(20\\d{2}[-/]\\d{1,2}[-/]\\d{1,2}|\\d{1,2}[-/]\\d{1,2}[-/]20\\d{2})\\b/)||[])[1]||null;
+ const invoiceNumber=(text.match(/(?:invoice|bill|inv|बिल|चलन|इन्व्हॉइस|बीजक)\s*(?:no\.?|number|#|नंबर|क्रमांक)?\s*[:：-]?\s*([A-Z0-9/-]{2,})/i)||[])[1]||null;
+ const date=(text.match(/\b(20\d{2}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]20\d{2})\b/)||[])[1]||null;
  const items=[];
  for(const sourceLine of normalized.lines){
   const line=normalizeDigits(sourceLine);
-  const match=line.match(/^(.+?)\\s+(\\d+(?:\\.\\d+)?)\\s*(kg|kgs|kilo|kilos|g|gm|gram|grams|l|ltr|litre|liter|litres|liters|pcs|pc|piece|pieces|box|boxes|bag|bags|pack|packs|unit|units|किलो(?:ग्राम)?|ग्राम|लीटर|लिटर|नग|पीस|पिस|बॉक्स|डबा|डब्बा|बॅग|गोणी|पॅक|युनिट)?\\s*(?:x|@|at|दर|प्रति)?\\s*(?:₹|रु\\.?|Rs\\.?\\s*)?\\s*(\\d+(?:,\\d{3})*(?:\\.\\d{1,2})?)?$/i);
+  const match=line.match(/^(.+?)\s+(\d+(?:\.\d+)?)\s*(kg|kgs|kilo|kilos|g|gm|gram|grams|l|ltr|litre|liter|litres|liters|pcs|pc|piece|pieces|box|boxes|bag|bags|pack|packs|unit|units|किलो(?:ग्राम)?|ग्राम|लीटर|लिटर|नग|पीस|पिस|बॉक्स|डबा|डब्बा|बॅग|गोणी|पॅक|युनिट)?\s*(?:x|@|at|दर|प्रति)?\s*(?:₹|रु\.?|Rs\.?\s*)?\s*(\d+(?:,\d{3})*(?:\.\d{1,2})?)?$/i);
   if(!match)continue;
   const label=clean(match[1]).replace(/[:：-]$/,"");
   if(!label||/^(subtotal|total|tax|gst|cgst|sgst|discount|grand total|invoice|bill|date|एकूण|जमा|कर|सवलत|एकंदर)$/i.test(label))continue;
