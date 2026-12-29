@@ -222,8 +222,7 @@ begin
 
   select * into v_return
   from public.duk_sales_returns r
-  where r.business_id=p_business_id and r.id=v_return_item.return_id
-  for update;
+  where r.business_id=p_business_id and r.id=v_return_item.return_id;
   if not found or v_return.stock_transaction_id is null then
     raise exception 'A posted customer return is required before lot disposition' using errcode='22023';
   end if;
@@ -234,6 +233,15 @@ begin
   for update;
   if not found or v_sale.location_id<>v_return.location_id then
     raise exception 'Original sale and return location mismatch' using errcode='22023';
+  end if;
+
+  -- Match the sale-return posting lock order: original sale, return header, return line.
+  select * into v_return
+  from public.duk_sales_returns r
+  where r.business_id=p_business_id and r.id=v_return_item.return_id
+  for update;
+  if not found or v_return.stock_transaction_id is null then
+    raise exception 'A posted customer return is required before lot disposition' using errcode='22023';
   end if;
 
   select * into v_return_item
