@@ -395,7 +395,7 @@ async function loadReturnLotDispositions(){
  const root=$("returnDispositionList");root.replaceChildren();
  status("returnDispositionStatus","Loading posted returns and original FEFO allocations…");
  try{
-  const [returnsResult,itemsResult,allocationsResult,dispositionsResult,lotsResult]=await Promise.all([
+  const [returnsResult,itemsResult,allocationsResult,dispositionsResult,lotsResult,resolutionsResult]=await Promise.all([
    fetchAllBusinessRows("duk_sales_returns","id,sale_id,location_id,reason,stock_transaction_id,created_at",["created_at","id"]),
    fetchAllBusinessRows("duk_sales_return_items","id,return_id,product_id,quantity,original_sale_item_id",["id"]),
    fetchAllBusinessRows("duk_expiry_lot_allocations","id,sale_id,sale_item_id,lot_id,product_id,location_id,lot_code,expires_on,quantity",["id"]),
