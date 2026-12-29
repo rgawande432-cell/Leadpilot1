@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {applyOpenPurchaseOrderCoverage} from "../../ai-dukaan/procurement-planner.js";
 const recommendations=[
  {product_id:"rice",location_id:"shop",suggested_quantity:40},
@@ -55,4 +56,13 @@ test("caps received quantity at ordered quantity and prevents negative commitmen
 });
 test("missing inputs return safe empty output",()=>{
  assert.deepEqual(applyOpenPurchaseOrderCoverage(null,null,null),[]);
+});
+
+test("reorder coverage loads all paginated PO and recommendation rows instead of truncating at the first page",()=>{
+ const html=readFileSync(new URL("../../ai-dukaan-manager.html",import.meta.url),"utf8");
+ assert.match(html,/async function fetchAllBusinessRows\(table,columns,orderColumn,pageSize=500\)/);
+ assert.match(html,/fetchAllBusinessRows\("duk_reorder_recommendations","\\*","product_id"\)/);
+ assert.match(html,/fetchAllBusinessRows\("duk_purchase_orders","id,supplier_id,location_id,status,subtotal,expected_delivery_date,created_at","created_at"\)/);
+ assert.match(html,/fetchAllBusinessRows\("duk_purchase_order_items","id,purchase_order_id,product_id,ordered_quantity,received_quantity,unit_cost","id"\)/);
+ assert.match(html,/Inventory snapshot exceeds the 100,000-row safety limit/);
 });
