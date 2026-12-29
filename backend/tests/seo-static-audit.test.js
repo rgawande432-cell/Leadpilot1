@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = process.cwd();
+// Resolve the repository root from this test file, independent of the CI working directory.
+const root = fileURLToPath(new URL("../../", import.meta.url));
 const htmlFiles = readdirSync(root).filter((name) => name.endsWith(".html")).sort();
 const sitemap = readFileSync(join(root, "sitemap.xml"), "utf8");
 const robots = readFileSync(join(root, "robots.txt"), "utf8");
