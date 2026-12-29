@@ -386,7 +386,9 @@ test("invoice OCR on Android-sized screen requires owner review and never posts 
  assert.equal(await page.locator("#invoiceReview select").inputValue(),"p-hi");
  assert.match(await page.locator("#invoiceReview").innerText(),/चावल/);
  assert.equal(await page.locator("#invoiceOwnerConfirm").isChecked(),false);
+ assert.equal(await page.locator("#postInvoicePurchase").isEnabled(),false);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.locator("#invoiceDocumentDate").fill("2026-12-29");
  await page.locator("#invoiceOwnerConfirm").check();
  assert.match(await page.locator("#invoiceApproval").innerText(),/Invoice review passed/);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
