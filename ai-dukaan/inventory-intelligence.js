@@ -33,7 +33,7 @@ export function getQuarantineReviewRisk({daysQuarantined=0,expiresOn=null,today=
  else if(daysToExpiry!==null&&daysToExpiry<=30)status="expiry_risk";
  else if(daysQuarantined>=14)status="review_overdue";
  else if(daysQuarantined>=7)status="ageing";
- return {status,daysToExpiry};
+ return {status,daysToExpiry,daysQuarantined:nonNegative(daysQuarantined)};
 }
 
 export function applyQuarantineToAvailableRows(rows,summary){
