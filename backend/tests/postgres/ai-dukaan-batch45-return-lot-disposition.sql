@@ -17,10 +17,10 @@ declare
   v_return_item_a uuid;
   v_return_item_b uuid;
   v_result jsonb;
-  v_balance numeric(14,3);
-  v_lot_remaining numeric(14,3);
+  balance numeric(14,3);
+  lot remaining numeric(14,3);
   v_disposed numeric(14,3);
-  v_quarantined numeric(14,3);
+  quarantined numeric(14,3);
 begin
   insert into public.duk_products(business_id,name,sku,base_unit)
   values(shop,'B45 return disposition product','B45-RETURN-DISP','piece')
@@ -34,34 +34,34 @@ begin
 
   perform public.duk_post_inventory_document(
     shop,'purchase',v_location_id,'B45-RETURN-STOCK-SEED',
-    jsonb_build_array(jsonb_build_object('v_product_id',v_product_id,'quantity',10,'unit_cost',10)),
+    jsonb_build_array(jsonb_build_object('product_id',v_product_id,'quantity',10,'unit_cost',10)),
     v_supplier_id,null,null,null,current_date,'return disposition opening stock',true
   );
   v_result:=public.duk_register_expiry_lot(
     shop,v_product_id,v_location_id,'B45-RETURN-LOT',10,current_date+30,'original receipt'
   );
-  v_lot_id:=(v_result->>'v_lot_id')::uuid;
+  v_lot_id:=(v_result->>'lot_id')::uuid;
 
   v_result:=public.duk_post_inventory_document(
     shop,'sale',v_location_id,'B45-RETURN-SALE',
-    jsonb_build_array(jsonb_build_object('v_product_id',v_product_id,'quantity',5,'unit_price',20)),
+    jsonb_build_array(jsonb_build_object('product_id',v_product_id,'quantity',5,'unit_price',20)),
     null,null,null,null,current_date,'sale with FEFO trace',true
   );
   v_sale_id:=(v_result->>'document_id')::uuid;
   select id into v_sale_item_id from public.duk_sale_items
-    where business_id=shop and v_sale_id=v_sale_id and v_product_id=v_product_id;
+    where business_id=shop and sale_id=v_sale_id and product_id=v_product_id;
   select id into v_allocation_id from public.duk_expiry_lot_allocations
-    where business_id=shop and v_sale_id=v_sale_id and v_sale_item_id=v_sale_item_id and v_lot_id=v_lot_id;
+    where business_id=shop and sale_id=v_sale_id and sale_item_id=v_sale_item_id and lot_id=v_lot_id;
   if v_allocation_id is null then raise exception 'Original sale lot allocation missing'; end if;
 
   v_result:=public.duk_post_inventory_document(
     shop,'sale_return',v_location_id,'B45-RETURN-A',
-    jsonb_build_array(jsonb_build_object('v_product_id',v_product_id,'quantity',3,'unit_price',20)),
+    jsonb_build_array(jsonb_build_object('product_id',v_product_id,'quantity',3,'unit_price',20)),
     null,v_sale_id,'Partial customer return A',null,current_date,'first partial return',true
   );
   v_return_a:=(v_result->>'document_id')::uuid;
   select id into v_return_item_a from public.duk_sales_return_items
-    where business_id=shop and return_id=v_return_a and v_product_id=v_product_id;
+    where business_id=shop and return_id=v_return_a and product_id=v_product_id;
   if (select original_sale_item_id from public.duk_sales_return_items where id=v_return_item_a)<>v_sale_item_id then
     raise exception 'Return line did not preserve original sale-item trace';
   end if;
@@ -94,12 +94,12 @@ begin
   update public.duk_expiry_lots set expires_on=current_date-1 where business_id=shop and id=v_lot_id;
   v_result:=public.duk_post_inventory_document(
     shop,'sale_return',v_location_id,'B45-RETURN-B',
-    jsonb_build_array(jsonb_build_object('v_product_id',v_product_id,'quantity',2,'unit_price',20)),
+    jsonb_build_array(jsonb_build_object('product_id',v_product_id,'quantity',2,'unit_price',20)),
     null,v_sale_id,'Second partial customer return',null,current_date,'second partial return',true
   );
   v_return_b:=(v_result->>'document_id')::uuid;
   select id into v_return_item_b from public.duk_sales_return_items
-    where business_id=shop and return_id=v_return_b and v_product_id=v_product_id;
+    where business_id=shop and return_id=v_return_b and product_id=v_product_id;
   begin
     perform public.duk_dispose_sales_return_lot(
       shop,v_return_item_b,v_allocation_id,0.5,'restock','Expired lot must not re-enter FEFO','B45-DISP-EXPIRED-RESTOCK',true
@@ -108,7 +108,7 @@ begin
   exception when check_violation then null;
   end;
   v_result:=public.duk_dispose_sales_return_lot(
-    shop,v_return_item_b,v_allocation_id,1,'quarantine','Expired on return; v_quarantined','B45-DISP-EXPIRED-QUARANTINE',true
+    shop,v_return_item_b,v_allocation_id,1,'quarantine','Expired on return; quarantined','B45-DISP-EXPIRED-QUARANTINE',true
   );
   if not coalesce((v_result->>'success')::boolean,false) then raise exception 'Expired quarantine failed'; end if;
   v_result:=public.duk_dispose_sales_return_lot(
@@ -116,18 +116,18 @@ begin
   );
   if (v_result->>'stock_transaction_id') is null then raise exception 'Expired damage did not post stock correction'; end if;
 
-  select remaining_quantity into v_lot_remaining from public.duk_expiry_lots where id=v_lot_id;
-  select quantity into v_balance from public.duk_stock_balances
-    where business_id=shop and v_product_id=v_product_id and v_location_id=v_location_id;
+  select remaining_quantity into lot remaining from public.duk_expiry_lots where id=v_lot_id;
+  select quantity into balance from public.duk_stock_balances
+    where business_id=shop and product_id=v_product_id and location_id=v_location_id;
   select coalesce(sum(quantity),0) into v_disposed from public.duk_sales_return_lot_dispositions
-    where business_id=shop and v_allocation_id=v_allocation_id;
-  select coalesce(sum(quantity),0) into v_quarantined from public.duk_sales_return_lot_dispositions
-    where business_id=shop and v_allocation_id=v_allocation_id and disposition='quarantine';
+    where business_id=shop and allocation_id=v_allocation_id;
+  select coalesce(sum(quantity),0) into quarantined from public.duk_sales_return_lot_dispositions
+    where business_id=shop and allocation_id=v_allocation_id and disposition='quarantine';
   if v_disposed<>5 then raise exception 'Expected 5 units dispositioned exactly once; got %',v_disposed; end if;
-  if v_lot_remaining<>6 then raise exception 'Restock/FEFO v_balance mismatch: expected 6, got %',v_lot_remaining; end if;
-  if v_quarantined<>2 then raise exception 'Expected 2 v_quarantined units, got %',v_quarantined; end if;
-  if v_balance<>v_lot_remaining+v_quarantined then
-    raise exception 'Aggregate stock does not reconcile to saleable lot plus v_quarantined stock: v_balance %, lot %, quarantine %',v_balance,v_lot_remaining,v_quarantined;
+  if lot remaining<>6 then raise exception 'Restock/FEFO balance mismatch: expected 6, got %',lot remaining; end if;
+  if quarantined<>2 then raise exception 'Expected 2 quarantined units, got %',quarantined; end if;
+  if balance<>lot remaining+quarantined then
+    raise exception 'Aggregate stock does not reconcile to saleable lot plus quarantined stock: balance %, lot %, quarantine %',balance,lot remaining,quarantined;
   end if;
 
   begin
