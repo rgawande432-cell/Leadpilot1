@@ -33,8 +33,8 @@ begin
  result:=public.duk_post_stock_count_quarantine_aware(shop,location_id,product_id,9,1,7.5,lot_id,8,'QC-COUNT-POST-01',true);
  if not coalesce((result->>'duplicate')::boolean,false) then raise exception 'Stock count retry was not idempotent'; end if;
 
- select quantity into gross from public.duk_stock_balances where business_id=shop and product_id=product_id and location_id=location_id;
- select remaining_quantity into lot_qty from public.duk_expiry_lots where business_id=shop and id=lot_id;
+ select b.quantity into gross from public.duk_stock_balances b where b.business_id=shop and b.product_id=product_id and b.location_id=location_id;
+ select x.remaining_quantity into lot_qty from public.duk_expiry_lots x where x.business_id=shop and x.id=lot_id;
  select coalesce(sum(greatest(d.quantity-coalesce(r.qty,0),0)),0) into quarantine
  from public.duk_sales_return_lot_dispositions d left join lateral (
   select sum(x.quantity) qty from public.duk_sales_return_quarantine_resolutions x where x.business_id=d.business_id and x.disposition_id=d.id
