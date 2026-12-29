@@ -47,6 +47,20 @@ begin
  if gross<>lot_qty+quarantine then raise exception 'Gross ledger does not reconcile to saleable lot plus quarantine'; end if;
 
  begin
+  perform public.duk_post_inventory_document(shop,'adjustment',location_id,'QC-COUNT-MANUAL-ADJ',
+   jsonb_build_array(jsonb_build_object('product_id',product_id,'quantity_delta',-0.5)),
+   null,null,'Generic adjustment must not mutate expiry lots',null,current_date,'',true);
+  raise exception 'Generic manual adjustment unexpectedly changed expiry-tracked stock';
+ exception when check_violation then null;
+ end;
+ begin
+  perform public.duk_post_stock_transaction(shop,location_id,'QC-COUNT-DIRECT-ADJ','manual_adjustment',
+   jsonb_build_array(jsonb_build_object('product_id',product_id,'quantity_delta',-0.5)));
+  raise exception 'Direct stock transaction unexpectedly adjusted expiry-tracked stock';
+ exception when check_violation then null;
+ end;
+
+ begin
   perform public.duk_post_stock_count_quarantine_aware(shop,location_id,product_id,8.5,1,7, null,null,'QC-COUNT-AGGREGATE',true);
   raise exception 'Aggregate count of expiry-tracked stock unexpectedly succeeded';
  exception when check_violation then null;
