@@ -337,7 +337,7 @@ function makeReturnDispositionCard(returnRecord,returnItem,allocation,lot,dispos
    const result=await db.rpc("duk_dispose_sales_return_lot",payload);
    if(result.error)throw result.error;
    if(!result.data?.success)throw new Error("The database did not confirm the disposition.");
-   localStatus.textContent=result.data.duplicate?"This disposition was already recorded; no additional stock change was made.":"Disposition recorded in the immutable return audit. Stock and FEFO lots reconciled.";
+   localStatus.textContent=result.data.duplicate?"This disposition was already recorded; no additional stock change was made.":"Disposition recorded in the immutable return audit.";
    checkbox.checked=false;
    await loadReturnLotDispositions();
   }catch(error){localStatus.textContent=error?.message||"Disposition was not recorded.";button.disabled=!checkbox.checked;}
