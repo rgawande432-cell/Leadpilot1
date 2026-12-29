@@ -16,6 +16,8 @@ on:
       - "backend/tests/**"
       - "backend/package.json"
       - "supabase/functions/**"
+      - "supabase/migrations/**"
+      - "backend/tests/sql/**"
       - ".github/workflows/backend-lead-tests.yml"
 
 jobs:
