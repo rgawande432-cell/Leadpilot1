@@ -40,7 +40,7 @@ window.supabase={createClient:()=>({
     duk_stock_movements:[{product_id:"p-en",location_id:"loc-1",movement_type:"purchase",quantity_delta:10,unit:"kg",created_at:"2026-12-24T10:00:00Z"}],
     duk_product_barcodes:[{product_id:"p-en",barcode:"8901234567890",barcode_type:"ean13"}],
     duk_reorder_recommendations:[],
-    duk_purchase_orders:[{id:"po-1",supplier_id:"sup-1",status:"sent",subtotal:1000,expected_delivery_date:"2026-12-30",created_at:"2026-12-24"}],
+    duk_purchase_orders:[{id:"po-1",supplier_id:"sup-1",status:window.__purchaseOrderStatus||"sent",subtotal:1000,expected_delivery_date:"2026-12-30",created_at:"2026-12-24"}],
     duk_purchase_order_items:[{id:"poi-1",purchase_order_id:"po-1",product_id:"p-en",ordered_quantity:10,received_quantity:2,unit_cost:100}],
     duk_purchase_order_status_events:[
      {id:"po-event-1",purchase_order_id:"po-1",from_status:null,to_status:"draft",occurred_at:"2026-12-24T10:00:00Z"},
@@ -77,7 +77,7 @@ window.supabase={createClient:()=>({
    }[table]||[];if(table==="duk_stock_balances"&&window.__largeBalanceCount)data=Array.from({length:window.__largeBalanceCount},(_,i)=>({product_id:"p-en",location_id:"loc-1",quantity:1,updated_at:"2026-12-24T10:00:00Z"}));const pageData=Array.isArray(data)&&q.rangeBounds?data.slice(q.rangeBounds[0],q.rangeBounds[1]+1):data;return Promise.resolve({data:pageData,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
   };return q;
  },
- rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};if(name==="duk_acknowledge_low_stock_alert"){window.__acknowledged=true;return {data:{success:true,duplicate:false,acknowledgement_id:"ack-22"},error:null};}if(name==="duk_assign_sale_customer")return {data:{success:true,duplicate:false,event_id:"customer-event-ci-30"},error:null};if(name==="duk_record_customer_collection_followup")return {data:{success:true,duplicate:false,followup_id:"followup-ci-35"},error:null};if(name==="duk_record_sale_payment")return {data:{success:true,duplicate:false,payment_id:"payment-ci-26-new",paid_total:50,remaining:75},error:null};if(name==="duk_record_sale_payment_refund")return {data:{success:true,duplicate:false,refund_id:"refund-ci-27-new",refunded_total:10,remaining:15},error:null};return {data:name==="duk_receive_purchase_order"?(window.__receiptResponse||{status:"partially_received",receipt_id:"receipt-ci-1"}):name==="duk_post_stock_transfer"?{success:true,duplicate:false,transfer_id:"transfer-ci-1"}:name==="duk_register_expiry_lot"?{success:true,duplicate:false,lot_id:"expiry-lot-ci-1"}:name==="duk_post_stock_count"?(window.__countConflict?{success:false,conflict:true,current_quantity:4,message:"Stock changed after this count was prepared."}:{success:true,duplicate:false,no_change:false,transaction_id:"count-stock-ci-1",current_quantity:5}):{stock_transaction_id:"stock-ci-1"},error:null};}
+ rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};if(window.__rpcReject?.[name]){if(window.__rpcCommitThenReject?.[name])window.__purchaseOrderStatus=window.__rpcCommitThenReject[name];throw new Error(window.__rpcReject[name]);}if(name==="duk_acknowledge_low_stock_alert"){window.__acknowledged=true;return {data:{success:true,duplicate:false,acknowledgement_id:"ack-22"},error:null};}if(name==="duk_assign_sale_customer")return {data:{success:true,duplicate:false,event_id:"customer-event-ci-30"},error:null};if(name==="duk_record_customer_collection_followup")return {data:{success:true,duplicate:false,followup_id:"followup-ci-35"},error:null};if(name==="duk_record_sale_payment")return {data:{success:true,duplicate:false,payment_id:"payment-ci-26-new",paid_total:50,remaining:75},error:null};if(name==="duk_record_sale_payment_refund")return {data:{success:true,duplicate:false,refund_id:"refund-ci-27-new",refunded_total:10,remaining:15},error:null};return {data:name==="duk_receive_purchase_order"?(window.__receiptResponse||{status:"partially_received",receipt_id:"receipt-ci-1"}):name==="duk_post_stock_transfer"?{success:true,duplicate:false,transfer_id:"transfer-ci-1"}:name==="duk_register_expiry_lot"?{success:true,duplicate:false,lot_id:"expiry-lot-ci-1"}:name==="duk_post_stock_count"?(window.__countConflict?{success:false,conflict:true,current_quantity:4,message:"Stock changed after this count was prepared."}:{success:true,duplicate:false,no_change:false,transaction_id:"count-stock-ci-1",current_quantity:5}):{stock_transaction_id:"stock-ci-1"},error:null};}
 })};
 `;
 
@@ -1028,5 +1028,50 @@ test("Android-sized recovery portfolio summary reconciles and stays tenant-scope
  assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
  assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_customer_collection_promise_recovery_summary")),false);
  assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
+ await page.close();
+});
+
+
+test("rejected expiry RPC preserves entered values, reports failure, restores button and allows a deliberate retry",async()=>{
+ const page=await signedInPage('window.__rpcReject={duk_register_expiry_lot:"simulated connection reset"};');
+ await page.waitForFunction(()=>document.querySelector("#expiryProduct").options.length>0&&document.querySelector("#expiryLocation").options.length>0);
+ await page.locator("#expiryProduct").selectOption("p-en");
+ await page.locator("#expiryLocation").selectOption("loc-1");
+ await page.locator("#expiryLotCode").fill("RUNTIME-LOT-RETRY");
+ await page.locator("#expiryQuantity").fill("17");
+ await page.locator("#expiryDate").fill("2027-10-31");
+ const save=page.locator("#saveExpiryLot");
+ await save.click();
+ await page.waitForFunction(()=>document.querySelector("#intelligenceStatus").textContent.includes("simulated connection reset"));
+ assert.equal(await page.locator("#expiryLotCode").inputValue(),"RUNTIME-LOT-RETRY");
+ assert.equal(await page.locator("#expiryQuantity").inputValue(),"17");
+ assert.equal(await page.locator("#expiryDate").inputValue(),"2027-10-31");
+ assert.equal(await save.isEnabled(),true);
+ assert.match(await page.locator("#intelligenceStatus").innerText(),/Form values were retained/);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.filter(x=>x.name==="duk_register_expiry_lot").length),1);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_expiry_lots")),false);
+ await page.evaluate(()=>{delete window.__rpcReject.duk_register_expiry_lot;});
+ await save.click();
+ await page.waitForFunction(()=>document.querySelector("#intelligenceStatus").textContent.includes("Expiry lot saved"));
+ assert.equal(await page.locator("#expiryLotCode").inputValue(),"");
+ assert.equal(await page.locator("#expiryQuantity").inputValue(),"");
+ assert.equal(await page.locator("#expiryDate").inputValue(),"");
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.filter(x=>x.name==="duk_register_expiry_lot").length),2);
+ await page.close();
+});
+
+test("rejected PO transition reconciles a server-committed approval from refreshed authoritative state",async()=>{
+ const page=await signedInPage('window.__purchaseOrderStatus="draft";window.__rpcReject={duk_transition_purchase_order:"simulated response lost"};window.__rpcCommitThenReject={duk_transition_purchase_order:"approved"};');
+ page.on("dialog",dialog=>dialog.accept());
+ await page.waitForFunction(()=>document.querySelector("#purchaseOrderResults").textContent.includes("Status: draft"));
+ const approve=page.getByRole("button",{name:"Approve purchase order"});
+ assert.equal(await approve.count(),1);
+ await approve.click();
+ await page.waitForFunction(()=>document.querySelector("#procurementStatus").textContent.includes("simulated response lost"));
+ await page.waitForFunction(()=>document.querySelector("#purchaseOrderResults").textContent.includes("Status: approved"));
+ assert.equal(await page.getByRole("button",{name:"Approve purchase order"}).count(),0);
+ assert.equal(await page.getByRole("button",{name:"Mark purchase order sent"}).count(),1);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.filter(x=>x.name==="duk_transition_purchase_order").length),1);
+ assert.match(await page.locator("#procurementStatus").innerText(),/PO transition request failed/);
  await page.close();
 });
