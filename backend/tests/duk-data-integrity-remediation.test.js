@@ -6,17 +6,17 @@ const html=readFileSync(new URL("../../ai-dukaan-manager.html",import.meta.url),
 const expiry=readFileSync(new URL("../../supabase/migrations/20261228160000_ai_dukaan_expiry_owner_confirmation.sql",import.meta.url),"utf8");
 const creation=readFileSync(new URL("../../supabase/migrations/20261228170000_ai_dukaan_creation_idempotency.sql",import.meta.url),"utf8");
 
-test("payment and refund retries reuse a stable pending operation key",()=>{
- assert.match(html,/operationKey\("payment",saleId/);
+test("payment and refund retries reuse a stable persistent pending operation key",()=>{
+ assert.match(html,/operationKey\("payment",saleId,\{amount,method,reference\},true\)/);
  assert.match(html,/p_idempotency_key:paymentOperation\.value/);
- assert.match(html,/operationKey\("refund",paymentId/);
+ assert.match(html,/operationKey\("refund",paymentId,\{amount,reason,reference\},true\)/);
  assert.match(html,/p_idempotency_key:refundOperation\.value/);
  assert.match(html,/paymentOperation\.complete\(\)/);
  assert.match(html,/refundOperation\.complete\(\)/);
 });
 
 test("PO creation retries reuse a stable key and one transition control is rendered",()=>{
- assert.match(html,/operationKey\("purchase-order"/);
+ assert.match(html,/operationKey\("purchase-order",item\.product_id\+":"\+item\.location_id,\{qty,cost,supplier_id:item\.supplier_id\},true\)/);
  assert.match(html,/p_idempotency_key:poOperation\.value/);
  assert.match(html,/poOperation\.complete\(\)/);
  const start=html.indexOf("async function loadProcurement()");
