@@ -1,3 +1,5 @@
+import {buildQuarantineInventorySummary} from "./inventory-intelligence.js";
+
 const nonNegative = value => Math.max(0, number(value));
 
 const number = value => {
@@ -5,7 +7,15 @@ const number = value => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-export function buildShopTwinSnapshot({ products = [], locations = [], suppliers = [], balances = [], movements = [] } = {}) {
+export function buildShopTwinSnapshot({ products = [], locations = [], suppliers = [], balances = [], movements = [], quarantineDispositions = [], quarantineResolutions = [], expiryLots = [], today = new Date().toISOString().slice(0,10) } = {}) {
+  const quarantine = buildQuarantineInventorySummary({dispositions:quarantineDispositions,resolutions:quarantineResolutions,today});
+  const fefoByLocation = new Map();
+  const trackedLots = new Set();
+  for (const lot of Array.isArray(expiryLots) ? expiryLots : []) {
+    const k = `${lot.product_id}|${lot.location_id}`;
+    trackedLots.add(k);
+    if (String(lot.expires_on || "") >= today) fefoByLocation.set(k,(fefoByLocation.get(k)||0)+nonNegative(lot.remaining_quantity));
+  }
   const productById = new Map(products.map(product => [product.id, product]));
   const locationById = new Map(locations.map(location => [location.id, location]));
   const inventory = balances.map(balance => {
