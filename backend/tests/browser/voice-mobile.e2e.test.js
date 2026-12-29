@@ -1063,12 +1063,12 @@ test("rejected expiry RPC preserves entered values, reports failure, restores bu
 test("rejected PO transition reconciles a server-committed approval from refreshed authoritative state",async()=>{
  const page=await signedInPage('window.__purchaseOrderStatus="draft";window.__rpcReject={duk_transition_purchase_order:"simulated response lost"};window.__rpcCommitThenReject={duk_transition_purchase_order:"approved"};');
  page.on("dialog",dialog=>dialog.accept());
- await page.waitForFunction(()=>document.querySelector("#purchaseOrderResults").textContent.includes("Status: draft"));
+ await page.waitForFunction(()=>document.querySelector("#purchaseOrderResults").textContent.includes("· draft ·"));
  const approve=page.getByRole("button",{name:"Approve purchase order"});
  assert.equal(await approve.count(),1);
  await approve.click();
  await page.waitForFunction(()=>document.querySelector("#procurementStatus").textContent.includes("simulated response lost"));
- await page.waitForFunction(()=>document.querySelector("#purchaseOrderResults").textContent.includes("Status: approved"));
+ await page.waitForFunction(()=>document.querySelector("#purchaseOrderResults").textContent.includes("· approved ·"));
  assert.equal(await page.getByRole("button",{name:"Approve purchase order"}).count(),0);
  assert.equal(await page.getByRole("button",{name:"Mark purchase order sent"}).count(),1);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.filter(x=>x.name==="duk_transition_purchase_order").length),1);
