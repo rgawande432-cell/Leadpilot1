@@ -316,7 +316,6 @@ begin
       to_regprocedure('public.duk_receive_purchase_order(uuid,uuid,text,text,jsonb,date,text,boolean)'),
       to_regprocedure('public.duk_post_stock_transfer(uuid,uuid,uuid,text,jsonb,boolean)'),
       to_regprocedure('public.duk_register_expiry_lot(uuid,uuid,uuid,text,numeric,date,text)'),
-      to_regprocedure('public.duk_post_stock_count(uuid,uuid,uuid,numeric,numeric,text,boolean)'),
          to_regprocedure('public.duk_post_stock_count_quarantine_aware(uuid,uuid,uuid,numeric,numeric,numeric,uuid,numeric,text,boolean)'),
       to_regprocedure('public.duk_acknowledge_low_stock_alert(uuid,uuid,uuid,text)'),
       to_regprocedure('public.duk_record_sale_payment(uuid,uuid,numeric,text,text,text,boolean)'),
