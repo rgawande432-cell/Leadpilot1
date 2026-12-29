@@ -232,6 +232,7 @@ import {prepareCatalogueImport,buildShopOnboardingLocation,buildLocationTransfer
 import {filterRecoveryQueue,sortRecoveryQueue,buildRecoveryQueueCsv} from "/ai-dukaan/collection-recovery.js";
 import {applyOpenPurchaseOrderCoverage} from "/ai-dukaan/procurement-planner.js";
 import {getReturnLotDispositionCapacity,buildReturnLotDispositionPayload} from "/ai-dukaan/return-lot-disposition.js";
+import {getQuarantineResolutionCapacity,buildQuarantineResolutionPayload} from "/ai-dukaan/return-quarantine-resolution.js";
 const SUPABASE_URL="https://hbuttmjdlzqwxlqdkgca.supabase.co";
 const SUPABASE_KEY="sb_publishable_rHbGO86cBuo3tlGmtKl9DA_fRDlJl-N";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -345,6 +346,50 @@ function makeReturnDispositionCard(returnRecord,returnItem,allocation,lot,dispos
  card.append(button,localStatus);
  return card;
 }
+function makeQuarantineResolutionCard(disposition,lot,resolutions){
+ const capacity=getQuarantineResolutionCapacity(disposition,resolutions);
+ if(capacity.remainingQuantity<=0)return null;
+ const card=document.createElement("article");card.className="preview";card.style.margin="12px 0";
+ const heading=document.createElement("h3");heading.textContent="Quarantine review · Lot "+lot.lot_code;card.append(heading);
+ const detail=document.createElement("p");detail.textContent="Original quarantine decision "+disposition.id.slice(0,8)+" · Expiry "+lot.expires_on+" · Remaining quarantined "+capacity.remainingQuantity;card.append(detail);
+ const grid=document.createElement("div");grid.className="grid";
+ const decisionField=document.createElement("div");decisionField.className="field";
+ const decisionLabel=document.createElement("label");decisionLabel.textContent="Owner review outcome";decisionField.append(decisionLabel);
+ const select=document.createElement("select");
+ for(const [value,label] of [["release","Release to original FEFO lot"],["writeoff","Write off quarantined stock"]]){
+  const option=document.createElement("option");option.value=value;option.textContent=label;
+  if(value==="release"&&(lot.expires_on<new Date().toISOString().slice(0,10)||Number(lot.remaining_quantity)>=Number(lot.received_quantity)))option.disabled=true;
+  select.append(option);
+ }
+ decisionField.append(select);
+ const quantityField=document.createElement("div");quantityField.className="field";
+ const quantityLabel=document.createElement("label");quantityLabel.textContent="Quantity";quantityField.append(quantityLabel);
+ const quantity=document.createElement("input");quantity.type="number";quantity.min="0.001";quantity.step="0.001";quantity.max=String(capacity.remainingQuantity);quantity.value=String(capacity.remainingQuantity);quantityField.append(quantity);
+ grid.append(decisionField,quantityField);card.append(grid);
+ const reasonField=document.createElement("div");reasonField.className="field";
+ const reasonLabel=document.createElement("label");reasonLabel.textContent="Re-inspection / write-off reason";reasonField.append(reasonLabel);
+ const reason=document.createElement("textarea");reason.rows=2;reason.maxLength=500;reason.placeholder="Record inspection outcome or write-off reason";reasonField.append(reason);card.append(reasonField);
+ const confirm=document.createElement("label");confirm.className="confirm";
+ const checkbox=document.createElement("input");checkbox.type="checkbox";confirm.append(checkbox);
+ const textNode=document.createElement("span");textNode.textContent="I am the shop owner. I reviewed the original quarantine record and approve this resolution.";confirm.append(textNode);card.append(confirm);
+ const button=document.createElement("button");button.type="button";button.className="btn";button.textContent="Confirm quarantine resolution";button.disabled=true;
+ checkbox.addEventListener("change",()=>button.disabled=!checkbox.checked);
+ const localStatus=document.createElement("p");localStatus.className="small";localStatus.setAttribute("role","status");
+ button.addEventListener("click",async()=>{
+  if(!checkbox.checked||!business||!user)return;
+  button.disabled=true;localStatus.textContent="Verifying owner session and recording a separate immutable resolution event…";
+  try{
+   const current=await db.auth.getUser();if(current.error||!current.data?.user||current.data.user.id!==user.id)throw new Error("Session changed. Sign in again.");
+   const payload=buildQuarantineResolutionPayload({businessId:business.id,disposition,lot,existing:resolutions,quantity:quantity.value,resolution:select.value,reason:reason.value,idempotencyKey:crypto.randomUUID(),ownerConfirmed:checkbox.checked});
+   const result=await db.rpc("duk_resolve_sales_return_quarantine",payload);
+   if(result.error)throw result.error;
+   if(!result.data?.success)throw new Error("The database did not confirm quarantine resolution.");
+   localStatus.textContent=result.data.duplicate?"This resolution was already recorded; no additional stock change was made.":"Resolution recorded as a separate immutable event. Original quarantine history remains unchanged.";
+   checkbox.checked=false;await loadReturnLotDispositions();
+  }catch(error){localStatus.textContent=error?.message||"Resolution was not recorded.";button.disabled=!checkbox.checked;}
+ });
+ card.append(button,localStatus);return card;
+}
 async function loadReturnLotDispositions(){
  if(!business)return;
  const root=$("returnDispositionList");root.replaceChildren();
@@ -354,12 +399,13 @@ async function loadReturnLotDispositions(){
    fetchAllBusinessRows("duk_sales_returns","id,sale_id,location_id,reason,stock_transaction_id,created_at",["created_at","id"]),
    fetchAllBusinessRows("duk_sales_return_items","id,return_id,product_id,quantity,original_sale_item_id",["id"]),
    fetchAllBusinessRows("duk_expiry_lot_allocations","id,sale_id,sale_item_id,lot_id,product_id,location_id,lot_code,expires_on,quantity",["id"]),
-   fetchAllBusinessRows("duk_sales_return_lot_dispositions","id,return_item_id,allocation_id,quantity,disposition,occurred_at",["occurred_at","id"]),
-   fetchAllBusinessRows("duk_expiry_lots","id,lot_code,expires_on,remaining_quantity,product_id,location_id",["id"])
+   fetchAllBusinessRows("duk_sales_return_lot_dispositions","id,return_id,return_item_id,sale_id,sale_item_id,allocation_id,lot_id,product_id,location_id,quantity,disposition,reason,occurred_at",["occurred_at","id"]),
+   fetchAllBusinessRows("duk_expiry_lots","id,lot_code,expires_on,remaining_quantity,received_quantity,product_id,location_id",["id"]),
+   fetchAllBusinessRows("duk_sales_return_quarantine_resolutions","id,disposition_id,quantity,resolution,occurred_at",["occurred_at","id"])
   ]);
-  for(const result of [returnsResult,itemsResult,allocationsResult,dispositionsResult,lotsResult])if(result.error)throw result.error;
+  for(const result of [returnsResult,itemsResult,allocationsResult,dispositionsResult,lotsResult,resolutionsResult])if(result.error)throw result.error;
   const returns=(returnsResult.data||[]).filter(x=>x.stock_transaction_id);
-  const items=itemsResult.data||[],allocations=allocationsResult.data||[],dispositions=dispositionsResult.data||[],lots=lotsResult.data||[];
+  const items=itemsResult.data||[],allocations=allocationsResult.data||[],dispositions=dispositionsResult.data||[],lots=lotsResult.data||[],resolutions=resolutionsResult.data||[];
   let cards=0;
   for(const ret of returns){
    for(const item of items.filter(x=>x.return_id===ret.id)){
@@ -373,8 +419,15 @@ async function loadReturnLotDispositions(){
     }
    }
   }
-  if(!cards){const empty=document.createElement("p");empty.textContent="No posted expiry-tracked returns are awaiting lot disposition.";root.append(empty);}
-  status("returnDispositionStatus",cards+" original sale-lot allocation(s) awaiting owner disposition. No stock changes occur until an individual decision is confirmed.");
+  let resolutionCards=0;
+  for(const disposition of dispositions.filter(x=>x.disposition==="quarantine")){
+   const lot=lots.find(x=>x.id===disposition.lot_id&&x.product_id===disposition.product_id&&x.location_id===disposition.location_id);
+   if(!lot)continue;
+   const card=makeQuarantineResolutionCard(disposition,lot,resolutions);
+   if(card){root.append(card);resolutionCards++;}
+  }
+  if(!cards&&!resolutionCards){const empty=document.createElement("p");empty.textContent="No posted expiry-tracked returns or unresolved quarantines need owner review.";root.append(empty);}
+  status("returnDispositionStatus",cards+" original sale-lot allocation(s) awaiting disposition; "+resolutionCards+" quarantined lot(s) awaiting re-inspection. Resolution never edits the original quarantine record.");
  }catch(error){
   const message=document.createElement("p");message.textContent="Return lot disposition is unavailable: "+(error?.message||"Refresh after the migration is available.");root.append(message);
   status("returnDispositionStatus","No disposition was posted. Confirm the branch migration and retry loading.");
