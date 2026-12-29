@@ -1289,6 +1289,106 @@ function stopBarcodeCamera(){
  if(barcodeStream){barcodeStream.getTracks().forEach(track=>track.stop());barcodeStream=null;}
  $("barcodeVideo").srcObject=null;hide("barcodeVideo");hide("stopBarcode");show("startBarcode");
 }
+function normalizeInvoiceUnit(value){
+ const unit=String(value||"").normalize("NFKC").toLocaleLowerCase().trim();
+ if(["kg","kgs","kilo","kilos","किलो","किलोग्राम"].includes(unit))return "kg";
+ if(["g","gm","gram","grams","ग्राम"].includes(unit))return "g";
+ if(["l","ltr","litre","liter","litres","liters","लीटर","लिटर"].includes(unit))return "l";
+ if(["pcs","pc","piece","pieces","नग","पीस","पिस"].includes(unit))return "piece";
+ if(["box","boxes","बॉक्स","डबा","डब्बा"].includes(unit))return "box";
+ if(["bag","bags","बॅग","गोणी"].includes(unit))return "bag";
+ if(["pack","packs","पॅक"].includes(unit))return "pack";
+ if(["unit","units","युनिट"].includes(unit))return "unit";
+ return unit;
+}
+function buildInvoicePurchaseLines(){
+ const invoice=window.__invoiceDraft;
+ if(!invoice||!Array.isArray(invoice.items)||invoice.items.length<1)throw new Error("No invoice line items were detected.");
+ if(invoice.items.length>100)throw new Error("This invoice has more than 100 lines. Split it into smaller reviewed purchases.");
+ if(!$("supplier").value)throw new Error("Choose the supplier before posting this purchase.");
+ if(!$("location").value)throw new Error("Choose the stock location before posting this purchase.");
+ const grouped=new Map();
+ for(const item of invoice.items){
+  const product=products.find(p=>p.id===item.productId);
+  if(!product)throw new Error("Map every invoice line to one product in this shop catalogue.");
+  const invoiceUnit=normalizeInvoiceUnit(item.unit);
+  const productUnit=normalizeInvoiceUnit(product.base_unit);
+  if(invoiceUnit&&productUnit&&invoiceUnit!==productUnit)throw new Error("Unit mismatch for "+product.name+": invoice uses "+item.unit+" but catalogue uses "+product.base_unit+". Correct the catalogue or invoice before posting.");
+  const quantity=Number(item.quantity),unitCost=Number(item.unitPrice);
+  if(!Number.isFinite(quantity)||quantity<=0)throw new Error("Every invoice quantity must be positive.");
+  if(!Number.isFinite(unitCost)||unitCost<0)throw new Error("Enter a valid non-negative unit cost for every invoice line.");
+  const current=grouped.get(product.id);
+  if(current){
+   const total=current.quantity*current.unit_cost+quantity*unitCost;
+   current.quantity+=quantity;
+   current.unit_cost=Number((total/current.quantity).toFixed(2));
+  }else grouped.set(product.id,{product_id:product.id,quantity,unit_cost:Number(unitCost.toFixed(2))});
+ }
+ return [...grouped.values()];
+}
+function invoiceDocumentDate(value){
+ const raw=String(value||"").trim();
+ let match=raw.match(/^(20\d{2})[-/](\d{1,2})[-/](\d{1,2})$/);
+ if(!match){
+  const dmy=raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](20\d{2})$/);
+  if(dmy)match=[raw,dmy[3],dmy[2],dmy[1]];
+ }
+ if(!match)return new Date().toISOString().slice(0,10);
+ const year=Number(match[1]),month=Number(match[2]),day=Number(match[3]);
+ const date=new Date(Date.UTC(year,month-1,day));
+ if(date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day)return new Date().toISOString().slice(0,10);
+ return date.toISOString().slice(0,10);
+}
+function refreshInvoicePostButton(){
+ const button=$("postInvoicePurchase");
+ if(!button)return;
+ try{
+  buildInvoicePurchaseLines();
+  button.disabled=invoicePosting||!$("invoiceOwnerConfirm").checked;
+  if(!invoicePosting&&$("invoiceOwnerConfirm").checked)status("invoiceApproval","Invoice review passed. Press Post reviewed purchase to create one owner-confirmed stock transaction.");
+ }catch(error){
+  button.disabled=true;
+  if(window.__invoiceDraft)status("invoiceApproval",error.message);
+ }
+}
+function renderInvoiceDraft(result){
+ const root=$("invoiceReview");root.replaceChildren();
+ const heading=document.createElement("strong");heading.textContent="Invoice draft — review every line";root.append(heading);
+ const meta=document.createElement("p");meta.textContent="Invoice: "+(result.invoiceNumber||"Not detected")+" · Date: "+(result.date||"Not detected")+" · Items detected: "+result.items.length;root.append(meta);
+ if(!result.items.length){const empty=document.createElement("p");empty.textContent="No line items were detected. Try a clearer image or enter the purchase manually.";root.append(empty);}
+ result.items.forEach((item,index)=>{
+  const section=document.createElement("div");section.className="field";
+  const title=document.createElement("p");title.textContent=(index+1)+". "+item.description+" · OCR quantity "+item.quantity+" "+(item.unit||"(unit not detected)");section.append(title);
+  const productLabel=document.createElement("label");productLabel.textContent="Catalogue product";section.append(productLabel);
+  const select=document.createElement("select");
+  const empty=document.createElement("option");empty.value="";empty.textContent="Choose product";select.append(empty);
+  for(const product of products){const option=document.createElement("option");option.value=product.id;option.textContent=product.name+" · "+product.base_unit;select.append(option);}
+  select.value=item.productId||"";
+  select.addEventListener("change",()=>{
+   item.productId=select.value||null;
+   const selected=products.find(p=>p.id===item.productId);
+   if(item.unitPrice===null&&selected)item.unitPrice=Number(selected.cost_price||0);
+   price.value=item.unitPrice===null?"":String(item.unitPrice);
+   refreshInvoicePostButton();
+  });
+  section.append(select);
+  const priceLabel=document.createElement("label");priceLabel.textContent="Unit cost (₹)";section.append(priceLabel);
+  const price=document.createElement("input");price.type="number";price.min="0";price.step="0.01";price.inputMode="decimal";
+  const selected=products.find(p=>p.id===item.productId);
+  price.value=item.unitPrice===null?(selected?String(selected.cost_price||0):""):String(item.unitPrice);
+  if(item.unitPrice===null&&selected)item.unitPrice=Number(selected.cost_price||0);
+  price.addEventListener("input",()=>{item.unitPrice=price.value===""?null:Number(price.value);refreshInvoicePostButton();});
+  section.append(price);
+  const matchNote=document.createElement("p");matchNote.className="small";matchNote.textContent=item.productMatch==="exact_name"?"Exact catalogue name match; owner must still verify.":item.productMatch==="ambiguous"?"Multiple catalogue matches; choose the correct product.":"No exact catalogue match; choose the correct product.";
+  section.append(matchNote);root.append(section);
+ });
+ const note=document.createElement("p");note.className="small";note.textContent="OCR is only a suggestion. Duplicate lines for the same product are combined using quantity-weighted average cost. Source image is not uploaded or stored by this workflow.";root.append(note);
+ show("invoiceReview");show("invoiceConfirmRow");
+ $("invoiceOwnerConfirm").checked=false;
+ $("postInvoicePurchase").disabled=true;
+ refreshInvoicePostButton();
+}
+let invoicePosting=false;
 $("runOcr").onclick=async()=>{
  const file=$("invoiceImage").files?.[0];
  if(!file){status("ocrStatus","Choose an invoice image first.");return;}
@@ -1301,20 +1401,47 @@ $("runOcr").onclick=async()=>{
   const result=await recognizeInvoiceImage(file,{recognizeText:async()=>raw,products});
   if(!result.ok){status("ocrStatus","OCR could not read usable text. Try a clearer, well-lit image.");hide("invoiceReview");return;}
   window.__invoiceDraft=result;
-  $("invoiceReview").replaceChildren();
-  const heading=document.createElement("strong");heading.textContent="Invoice draft — owner review required";$("invoiceReview").append(heading);
-  const meta=document.createElement("p");meta.textContent="Invoice: "+(result.invoiceNumber||"Not detected")+" · Date: "+(result.date||"Not detected")+" · Items detected: "+result.items.length;$("invoiceReview").append(meta);
-  for(const item of result.items){
-   const line=document.createElement("p");line.textContent=item.description+" — "+item.quantity+" "+(item.unit||"unit")+" · "+(item.unitPrice===null?"Price not detected":"₹"+item.unitPrice)+" · "+(item.productMatch==="exact_name"?"Matched: "+item.productId:item.productMatch==="ambiguous"?"Needs product selection":"Unmatched product");$("invoiceReview").append(line);
-  }
-  const note=document.createElement("p");note.textContent="Review supplier, every product, quantity, unit, price, tax and invoice date. OCR can make mistakes. This draft is not saved and cannot update stock."; $("invoiceReview").append(note);
-  show("invoiceReview");show("invoiceConfirmRow");$("invoiceOwnerConfirm").checked=false;status("ocrStatus","OCR complete. Nothing has been saved or posted.");
+  window.__invoiceIdempotencyKey=crypto.randomUUID();
+  renderInvoiceDraft(result);
+  status("ocrStatus","OCR complete. Verify supplier, location, every product, quantity and unit cost before confirming.");
  }catch(error){status("ocrStatus","OCR unavailable: "+(error?.message||"Check internet access and try again."));}
  finally{$("runOcr").disabled=false;}
 };
-$("invoiceOwnerConfirm").onchange=()=>{
- const approved=$("invoiceOwnerConfirm").checked&&!!window.__invoiceDraft;
- status("invoiceApproval",approved?"Owner reviewed this local draft. No inventory transaction has been created.":"Not reviewed. No stock changes will be made here.");
+$("invoiceOwnerConfirm").onchange=refreshInvoicePostButton;
+$("supplier").addEventListener("change",refreshInvoicePostButton);
+$("location").addEventListener("change",refreshInvoicePostButton);
+$("postInvoicePurchase").onclick=async()=>{
+ if(invoicePosting||!business||!user||!window.__invoiceDraft||!$("invoiceOwnerConfirm").checked)return;
+ let lines;
+ try{lines=buildInvoicePurchaseLines();}catch(error){status("invoiceApproval",error.message);return;}
+ if(!window.__invoiceIdempotencyKey)window.__invoiceIdempotencyKey=crypto.randomUUID();
+ invoicePosting=true;$("postInvoicePurchase").disabled=true;
+ status("invoiceApproval","Verifying owner session and posting the reviewed purchase…");
+ try{
+  const current=await db.auth.getUser();
+  if(current.error||!current.data?.user||current.data.user.id!==user.id)throw new Error("Session changed. Sign in again.");
+  const result=await db.rpc("duk_post_inventory_document",{
+   p_business_id:business.id,p_document_type:"purchase",p_location_id:$("location").value,
+   p_idempotency_key:window.__invoiceIdempotencyKey,p_lines:lines,p_supplier_id:$("supplier").value,
+   p_reference_id:null,p_reason:null,p_invoice_number:window.__invoiceDraft.invoiceNumber,
+   p_document_date:invoiceDocumentDate(window.__invoiceDraft.date),
+   p_notes:"Owner-reviewed invoice OCR purchase. Source image is not stored.",p_owner_confirmed:true
+  });
+  if(result.error)throw result.error;
+  if(!result.data?.success)throw new Error("Purchase was not confirmed by the inventory service.");
+  window.__invoiceDraft=null;window.__invoiceIdempotencyKey=null;
+  $("invoiceImage").value="";$("invoiceOwnerConfirm").checked=false;
+  hide("invoiceReview");hide("invoiceConfirmRow");$("postInvoicePurchase").disabled=true;
+  status("invoiceApproval",result.data.duplicate?"This invoice purchase was already recorded. No duplicate stock change was made.":"Purchase recorded safely. Document ID: "+(result.data.document_id||"recorded")+".");
+  status("ocrStatus","Invoice purchase posted to the selected shop location.");
+  await loadWorkspace();
+ }catch(error){
+  try{await loadWorkspace();}catch(_refreshError){}
+  status("invoiceApproval","Purchase request failed or its response was uncertain: "+(error?.message||"Request failed.")+" The reviewed draft and idempotency key are retained. Check purchase history before retrying.");
+ }finally{
+  invoicePosting=false;
+  refreshInvoicePostButton();
+ }
 };
 $("startBarcode").onclick=async()=>{
  try{
