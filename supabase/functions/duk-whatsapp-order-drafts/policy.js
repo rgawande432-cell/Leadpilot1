@@ -38,7 +38,7 @@ export function buildOwnerWhatsAppDrafts({
     if (!Number.isFinite(createdAt) || createdAt > now || now - createdAt > maxAgeMs) continue;
     if (!Number.isFinite(matchedAt) || matchedAt > now || now - matchedAt > maxAgeMs) continue;
     if (!Number.isFinite(consentAt) || consentAt > now) continue;
-    if (!Number.isFinite(verifiedAt) || verifiedAt > now || verifiedAt < consentAt) continue;
+    if (!Number.isFinite(verifiedAt) || verifiedAt > now) continue;
     const buyerPhone = normalizePhone(request.phone);
     if (!buyerPhone || normalizePhone(lead.phone) !== buyerPhone) continue;
     const buyerName = clean(request.customer_name, 100);
