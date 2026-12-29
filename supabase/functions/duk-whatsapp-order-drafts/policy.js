@@ -31,7 +31,14 @@ export function buildOwnerWhatsAppDrafts({
         !request.consent_at || !request.contact_verified_at ||
         request.contact_verified_channel !== "phone") continue;
     const createdAt = Date.parse(request.created_at || "");
-    if (!Number.isFinite(createdAt) || createdAt > now || now - createdAt > maxAgeDays * 86400000) continue;
+    const matchedAt = Date.parse(match.created_at || "");
+    const consentAt = Date.parse(request.consent_at || "");
+    const verifiedAt = Date.parse(request.contact_verified_at || "");
+    const maxAgeMs = maxAgeDays * 86400000;
+    if (!Number.isFinite(createdAt) || createdAt > now || now - createdAt > maxAgeMs) continue;
+    if (!Number.isFinite(matchedAt) || matchedAt > now || now - matchedAt > maxAgeMs) continue;
+    if (!Number.isFinite(consentAt) || consentAt > now) continue;
+    if (!Number.isFinite(verifiedAt) || verifiedAt > now || verifiedAt < consentAt) continue;
     const buyerPhone = normalizePhone(request.phone);
     if (!buyerPhone || normalizePhone(lead.phone) !== buyerPhone) continue;
     const buyerName = clean(request.customer_name, 100);
