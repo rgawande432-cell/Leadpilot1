@@ -235,6 +235,7 @@ import {applyOpenPurchaseOrderCoverage} from "/ai-dukaan/procurement-planner.js"
 import {getReturnLotDispositionCapacity,buildReturnLotDispositionPayload} from "/ai-dukaan/return-lot-disposition.js";
 import {getQuarantineResolutionCapacity,buildQuarantineResolutionPayload} from "/ai-dukaan/return-quarantine-resolution.js";
 import {getQuarantineReviewRisk} from "/ai-dukaan/inventory-intelligence.js";
+import {buildStockCountPreview} from "/ai-dukaan/stock-count.js";
 const SUPABASE_URL="https://hbuttmjdlzqwxlqdkgca.supabase.co";
 const SUPABASE_KEY="sb_publishable_rHbGO86cBuo3tlGmtKl9DA_fRDlJl-N";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -560,6 +561,8 @@ $("saveExpiryLot").onclick=async()=>{
   status("intelligenceStatus","Expiry lot request failed: "+message+" Verify the saved lot before retrying. Form values were retained.");
  }finally{button.disabled=false;}
 };
+$("countProduct").addEventListener("change",()=>{ $("countLot").value="";window.__pendingStockCount=null;hide("countPreview");hide("countConfirmRow");hide("postCount");$("countOwnerConfirm").checked=false; });
+$("countLocation").addEventListener("change",()=>{ $("countLot").value="";window.__pendingStockCount=null;hide("countPreview");hide("countConfirmRow");hide("postCount");$("countOwnerConfirm").checked=false; });
 $("prepareCount").onclick=async()=>{
  if(!business||!user)return;
  const productId=$("countProduct").value,locationId=$("countLocation").value,counted=Number($("countQuantity").value),selectedLotId=$("countLot").value;
