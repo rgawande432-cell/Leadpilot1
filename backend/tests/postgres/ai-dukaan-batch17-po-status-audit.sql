@@ -21,20 +21,22 @@ select public.duk_transition_purchase_order('22222222-2222-4222-8222-22222222222
 select public.duk_transition_purchase_order('22222222-2222-4222-8222-222222222222',:'po_id','send',true);
 
 do $sequential_retry$
-declare v_event_count integer;
+declare v_event_count integer; v_po_id uuid;
 begin
+ select id into v_po_id from public.duk_purchase_orders
+  where business_id='22222222-2222-4222-8222-222222222222' and idempotency_key='b17-po-audit-0001';
  begin
-  perform public.duk_transition_purchase_order('22222222-2222-4222-8222-222222222222',:'po_id','approve',true);
+  perform public.duk_transition_purchase_order('22222222-2222-4222-8222-222222222222',v_po_id,'approve',true);
   raise exception 'repeat approve retry was accepted';
  exception when sqlstate '22023' then null;
  end;
  begin
-  perform public.duk_transition_purchase_order('22222222-2222-4222-8222-222222222222',:'po_id','send',true);
+  perform public.duk_transition_purchase_order('22222222-2222-4222-8222-222222222222',v_po_id,'send',true);
   raise exception 'repeat send retry was accepted';
  exception when sqlstate '22023' then null;
  end;
  select count(*) into v_event_count from public.duk_purchase_order_status_events
-  where business_id='22222222-2222-4222-8222-222222222222' and purchase_order_id=:'po_id';
+  where business_id='22222222-2222-4222-8222-222222222222' and purchase_order_id=v_po_id;
  if v_event_count <> 3 then
   raise exception 'event count changed after sequential retry: %',v_event_count;
  end if;
