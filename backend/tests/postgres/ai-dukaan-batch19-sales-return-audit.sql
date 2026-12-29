@@ -22,8 +22,8 @@ begin
  end if;
 end $null_doc$;
 select public.duk_post_inventory_document(
- '22222222-2222-4222-8222-222222222222','sale',:'location_id','B19-SALE-0001',
- jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',1,'unit_price',100)),
+ '22222222-2222-4222-8222-222222222222','sale',current_setting('ci.location_id')::uuid,'B19-SALE-0001',
+ jsonb_build_array(jsonb_build_object('product_id',current_setting('ci.product_id')::uuid,'quantity',1,'unit_price',100)),
  null,null,null,'B19-SALE-INV',current_date,'Batch 19 sale fixture',true
 ) as sale_result \gset
 select (:'sale_result'::jsonb->>'document_id') as sale_id \gset
@@ -35,6 +35,10 @@ values('22222222-2222-4222-8222-222222222222','B19 other location','warehouse')
 returning id as other_location_id \gset
 reset role;
 set role authenticated;
+select set_config('ci.other_location_id', :'other_location_id', false);
+select set_config('ci.product_id', :'product_id', false);
+select set_config('ci.sale_id', :'sale_id', false);
+select set_config('ci.location_id', :'location_id', false);
 do $location_guard$
 begin
  begin
