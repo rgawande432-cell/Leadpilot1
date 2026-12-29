@@ -1587,7 +1587,7 @@ $("saveBarcodeMapping").addEventListener("click",async()=>{
  const requestedBusinessId=business.id,requestedUserId=user.id;
  const code=$("barcodeMappingValue").value.normalize("NFKC").trim(),productId=$("barcodeProduct").value,type=$("barcodeType").value,id=$("barcodeMappingId").value;
  if(!productId||!products.some(item=>item.id===productId)){status("barcodeManageStatus","Choose one active product from this shop.");return;}
- if(code.length<4||code.length>128||/[\\u0000-\\u001f\\u007f]/.test(code)){status("barcodeManageStatus","Enter a barcode from 4 to 128 characters without control characters.");return;}
+ if(code.length<4||code.length>128||/[\u0000-\u001f\u007f]/.test(code)){status("barcodeManageStatus","Enter a barcode from 4 to 128 characters without control characters.");return;}
  if(!["unknown","ean8","ean13","upc_a","upc_e","code128","qr"].includes(type)){status("barcodeManageStatus","Choose a supported barcode format.");return;}
  if(barcodeMappingRows.some(row=>row.id!==id&&String(row.barcode).normalize("NFKC").trim().toLocaleLowerCase()===code.toLocaleLowerCase())){status("barcodeManageStatus","This barcode is already mapped in this shop. Edit the existing mapping instead.");return;}
  const payload={business_id:requestedBusinessId,product_id:productId,barcode:code,barcode_type:type};
