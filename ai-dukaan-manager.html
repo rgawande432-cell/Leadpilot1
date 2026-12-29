@@ -394,7 +394,7 @@ $("recordSalePayment").addEventListener("click",async()=>{
  if(!business||!user||!$("paymentOwnerConfirm").checked)return;
  const saleId=$("paymentSale").value,amount=Number($("paymentAmount").value),method=$("paymentMethod").value,reference=$("paymentReference").value.trim();
  if(!saleId||!Number.isFinite(amount)||amount<=0||!Number.isInteger(Math.round(amount*100))||Math.abs(amount*100-Math.round(amount*100))>0.000001){status("paymentStatus","Choose a posted sale and enter a valid positive amount with at most two decimals.");return;}
- const button=$("recordSalePayment");button.disabled=true;const paymentOperation=operationKey("payment",saleId,{amount,method,reference});status("paymentStatus","Verifying owner session and recording payment…");
+ const button=$("recordSalePayment");button.disabled=true;const paymentOperation=operationKey("payment",saleId,{amount,method,reference},true);status("paymentStatus","Verifying owner session and recording payment…");
  try{
   const current=await db.auth.getUser();if(current.error||!current.data?.user||current.data.user.id!==user.id)throw new Error("Session changed. Sign in again.");
   const result=await db.rpc("duk_record_sale_payment",{p_business_id:business.id,p_sale_id:saleId,p_amount:amount,p_payment_method:method,p_idempotency_key:paymentOperation.value,p_reference:reference,p_owner_confirmed:true});
@@ -410,7 +410,7 @@ $("recordSaleRefund").addEventListener("click",async()=>{
  if(!business||!user||!$("refundOwnerConfirm").checked)return;
  const paymentId=$("refundPayment").value,amount=Number($("refundAmount").value),reason=$("refundReason").value.trim(),reference=$("refundReference").value.trim();
  if(!paymentId||!Number.isFinite(amount)||amount<=0||Math.abs(amount*100-Math.round(amount*100))>0.000001||reason.length<3){status("refundStatus","Choose an original payment, enter a valid amount and provide a reason (at least 3 characters).");return;}
- const button=$("recordSaleRefund");button.disabled=true;const refundOperation=operationKey("refund",paymentId,{amount,reason,reference});status("refundStatus","Verifying owner session and recording refund…");
+ const button=$("recordSaleRefund");button.disabled=true;const refundOperation=operationKey("refund",paymentId,{amount,reason,reference},true);status("refundStatus","Verifying owner session and recording refund…");
  try{
   const current=await db.auth.getUser();if(current.error||!current.data?.user||current.data.user.id!==user.id)throw new Error("Session changed. Sign in again.");
   const result=await db.rpc("duk_record_sale_payment_refund",{p_business_id:business.id,p_payment_id:paymentId,p_amount:amount,p_reason:reason,p_idempotency_key:refundOperation.value,p_reference:reference,p_owner_confirmed:true});
@@ -452,7 +452,7 @@ async function loadProcurement(){
    const qty=Number(item.net_suggested_quantity),cost=Number(item.last_cost??0);
    if(!Number.isFinite(qty)||qty<=0||!Number.isFinite(cost)||cost<0){status("procurementStatus","A valid reorder quantity and supplier cost are required.");return;}
    if(!window.confirm("Create a draft PO for "+qty+" "+item.base_unit+" of "+item.product_name+" from "+item.supplier_name+"? This will not change stock."))return;
-   btn.disabled=true;const poOperation=operationKey("purchase-order",item.product_id+":"+item.location_id,{qty,cost,supplier_id:item.supplier_id});
+   btn.disabled=true;const poOperation=operationKey("purchase-order",item.product_id+":"+item.location_id,{qty,cost,supplier_id:item.supplier_id},true);
    const {data,error}=await db.rpc("duk_create_purchase_order",{p_business_id:business.id,p_supplier_id:item.supplier_id,p_location_id:item.location_id,p_idempotency_key:poOperation.value,p_lines:[{product_id:item.product_id,quantity:qty,unit_cost:cost}],p_expected_delivery_date:null,p_notes:"Created from reorder recommendation",p_owner_confirmed:true});
    if(error){status("procurementStatus","PO was not created: "+error.message);btn.disabled=false;return;}
    poOperation.complete();status("procurementStatus","Draft PO created. Stock has not changed. Review it below and approve separately.");
