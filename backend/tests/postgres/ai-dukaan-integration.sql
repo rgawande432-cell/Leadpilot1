@@ -247,6 +247,7 @@ begin
 end $do$;
 
 -- Sale and customer return update the ledger in opposite directions and enforce return caps.
+update public.duk_products set cost_price=100 where business_id='22222222-2222-4222-8222-222222222222' and id=current_setting('ci.product_id')::uuid;
 select public.duk_post_inventory_document(
  '22222222-2222-4222-8222-222222222222','sale', current_setting('ci.location_id')::uuid,
  'ci-sale-0001',
@@ -261,6 +262,17 @@ select public.duk_post_inventory_document(
  jsonb_build_array(jsonb_build_object('product_id',current_setting('ci.product_id')::uuid,'quantity',1,'unit_price',150)),
  null,current_setting('ci.sale_id')::uuid,'customer return',null,current_date,'sale return',true
 ) as sale_return_result \gset
+
+-- One of two sold units is returned: net units=1, revenue=150, cost=100, profit=50.
+select (units_sold=2 and gross_revenue=300 and cost_of_goods=200 and gross_profit=100
+ and returned_units=1 and returned_revenue=150 and returned_cost_of_goods=100
+ and net_units_sold=1 and net_revenue=150 and net_cost_of_goods=100 and net_gross_profit=50)::text
+ as return_profit_ok \gset
+\if :return_profit_ok
+\else
+\echo 'profit summary did not reconcile posted sales return into net profit'
+\quit 1
+\endif
 do $do$
 begin
   begin

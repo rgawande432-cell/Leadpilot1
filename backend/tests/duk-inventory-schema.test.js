@@ -49,3 +49,10 @@ test("new tables enable RLS and keep stock writes behind the secure RPC", () => 
   assert.match(sql, /grant select on public\.duk_stock_transactions, public\.duk_stock_balances,[\s\S]*public\.duk_stock_movements to authenticated/i);
   assert.doesNotMatch(sql, /grant (?:insert|update|delete|all)[\s\S]{0,100}on public\.duk_stock_transactions[\s\S]{0,120}to authenticated/i);
 });
+
+const profitReturns = readFileSync(resolve(process.cwd(), "../supabase/migrations/20261229100000_ai_dukaan_profit_returns.sql"), "utf8");
+test("profit summary reconciles posted sale returns into net units, revenue, cost and profit", () => {
+  assert.match(profitReturns, /duk_sales_returns[\s\S]*duk_sales_return_items/i);
+  assert.match(profitReturns, /stock_transaction_id is not null/i);
+  for (const field of ["returned_units", "net_revenue", "net_cost_of_goods", "net_gross_profit", "unit_cost_snapshot"]) assert.match(profitReturns, new RegExp(field));
+});
