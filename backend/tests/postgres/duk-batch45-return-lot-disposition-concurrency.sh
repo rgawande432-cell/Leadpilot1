@@ -36,7 +36,7 @@ SQL
  ) >"$tmp_dir/$key.log" 2>&1 &
  pids+=("$!")
 done
-for pid in "\${pids[@]}"; do wait "$pid" || true; done
+for pid in "${pids[@]}"; do wait "$pid" || true; done
 successes=0
 for key in B45-DISP-CONCURRENT-A B45-DISP-CONCURRENT-B; do
  if ! grep -q 'ERROR:' "$tmp_dir/$key.log"; then successes=$((successes+1)); fi
