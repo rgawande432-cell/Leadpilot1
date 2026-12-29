@@ -27,7 +27,7 @@ export function parseInvoiceDraft(rawText,{products=[],barcode=null}={}){
  const text=normalized.text;
  const normalizedText=normalizeDigits(text);
  const invoiceNumber=(normalizedText.match(/(?:invoice|bill|inv|बिल|चलन|इन्व्हॉइस|बीजक)\s*(?:no\.?|number|#|नंबर|क्रमांक)?\s*[:：-]?\s*([A-Z0-9/-]{2,})/i)||[])[1]||null;
- const date=(text.match(/\b(20\d{2}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]20\d{2})\b/)||[])[1]||null;
+ const date=(normalizedText.match(/\b(20\d{2}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]20\d{2})\b/)||[])[1]||null;
  const items=[];
  for(const sourceLine of normalized.lines){
   const line=normalizeDigits(sourceLine);
