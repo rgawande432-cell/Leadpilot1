@@ -3,18 +3,18 @@
 -- Fully disposable PostgreSQL integration fixture.
 -- Apply the real historical buyer-request migrations needed by PR #239, then
 -- apply the exact PR migration. No production database or live buyer data.
-DO $$
+DO $roles$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN; END IF;
-END $;
+END $roles$;
 
 -- Minimal pg_cron-compatible disposable stub for the historical migration.
 CREATE SCHEMA cron;
 CREATE TABLE cron.job(jobid bigserial PRIMARY KEY, jobname text);
-CREATE FUNCTION cron.schedule(text,text,text) RETURNS bigint LANGUAGE sql AS $ SELECT 1::bigint $;
-CREATE FUNCTION cron.unschedule(bigint) RETURNS boolean LANGUAGE sql AS $ SELECT true $;
+CREATE FUNCTION cron.schedule(text,text,text) RETURNS bigint LANGUAGE sql AS $cron$ SELECT 1::bigint $cron$;
+CREATE FUNCTION cron.unschedule(bigint) RETURNS boolean LANGUAGE sql AS $cron$ SELECT true $cron$;
 
 CREATE TABLE public.businesses (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL,
@@ -56,7 +56,7 @@ VALUES
  ('Opted out ReadyMix','Ready Mix Concrete','Concrete','ready mix concrete slab foundation','Pune, Maharashtra',ARRAY['ready mix concrete'],true,false),
  ('Category only','Ready Mix Concrete','Concrete','ready mix concrete supplier','Pune, Maharashtra',ARRAY['ready mix concrete'],true,true);
 
-DO $$
+DO $assertions$
 DECLARE r jsonb; rid uuid; n integer;
 BEGIN
   -- Category + requirement overlap + locality + explicit consent metadata.
@@ -116,6 +116,6 @@ BEGIN
   IF (r->>'matched_business_count')::int<>0 THEN
     RAISE EXCEPTION 'Cross-locality match unexpectedly occurred: %',r;
   END IF;
-END $$;
+END $assertions$;
 
 SELECT 'PASS: actual PR #239 migration applied; direct submit and pending matcher verified for category/requirement overlap, locality, opt-in, consent metadata, max-five and retained no-match retry.' AS result;
