@@ -30,10 +30,10 @@ with sold as (
  left join returned r on r.business_id=s.business_id and r.sale_id=s.sale_id and r.product_id=s.product_id
 )
 select business_id,product_id,product_name,
-       sum(units_sold)::numeric(14,3) as units_sold,
-       sum(gross_revenue)::numeric(14,2) as gross_revenue,
-       sum(cost_of_goods)::numeric(14,2) as cost_of_goods,
-       (sum(gross_revenue)-sum(cost_of_goods))::numeric(14,2) as gross_profit,
+       sum(units_sold) as units_sold,
+       sum(gross_revenue) as gross_revenue,
+       sum(cost_of_goods) as cost_of_goods,
+       sum(gross_revenue)-sum(cost_of_goods) as gross_profit,
        sum(returned_units)::numeric(14,3) as returned_units,
        sum(returned_revenue)::numeric(14,2) as returned_revenue,
        sum(returned_cost_of_goods)::numeric(14,2) as returned_cost_of_goods,
