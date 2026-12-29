@@ -215,12 +215,12 @@
  <button class="btn alt" id="prepareTransfer" type="button">Prepare transfer for owner review</button><div id="transferPreview" class="preview" aria-live="polite">Choose a product and two different locations.</div>
  <label class="confirm"><input type="checkbox" id="transferOwnerReview"><span>I am the shop owner. I reviewed and approve this exact transfer; the source will decrease and destination will increase atomically.</span></label><button class="btn" id="postTransfer" type="button" disabled>Approve & transfer stock</button><p id="transferStatus" class="status" role="status">No transfer has been posted.</p>
 </section>
-</section>
 <section class="card" id="returnDispositionCard">
  <div class="top"><div><div class="tag">Inventory integrity</div><h2>Returned expiry-lot disposition</h2></div><button class="btn alt" id="refreshReturnDispositions" type="button">Refresh returns</button></div>
  <p>Review posted customer returns against the exact original sale lot. Restock only inspected, unexpired goods; quarantine or write off the rest. Every decision requires owner confirmation.</p>
  <div id="returnDispositionList" aria-live="polite"></div>
  <p id="returnDispositionStatus" class="status" role="status">No return lot disposition has been recorded from this screen.</p>
+</section>
 </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
