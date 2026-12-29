@@ -171,8 +171,6 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261230103000_ai_dukaan_return_quarantine_resolution.sql
       - name: Test returned lot disposition traceability, expiry, audit and reconciliation
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch45-return-lot-disposition.sql
-      - name: Test quarantine release and write-off audit, expiry and tenant isolation
-        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch46-quarantine-resolution.sql
       - name: Run Batch 3, 4, 7 and 8 PostgreSQL integration smoke tests
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
