@@ -424,6 +424,7 @@ test("rear-camera barcode scan detects one code, releases camera and requires ma
   Object.defineProperty(navigator,"mediaDevices",{configurable:true,value:{getUserMedia:async constraints=>{window.__cameraRequested=constraints.video.facingMode.ideal==="environment";return {getTracks:()=>[{stop:()=>{window.__cameraStopped=true;}}]};}}});
   let streamValue=null;Object.defineProperty(HTMLMediaElement.prototype,"srcObject",{configurable:true,get(){return streamValue;},set(v){streamValue=v;}});
   HTMLMediaElement.prototype.play=async()=>{};
+  Object.defineProperty(HTMLVideoElement.prototype,"readyState",{configurable:true,get(){return 2;}});
   window.BarcodeDetector=class{constructor(options){window.__barcodeFormats=options.formats;}async detect(){return [{rawValue:"8901234567890"}];}};
  `);
  await page.locator("#startBarcode").click();
