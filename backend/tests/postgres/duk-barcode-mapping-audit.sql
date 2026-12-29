@@ -56,7 +56,7 @@ begin
   exception when unique_violation then
     null;
   end;
-end $$;
+end $barcode_audit_test$;
 
 -- Same normalized code is valid for a different business, but remains invisible to owner one.
 reset role;
@@ -105,7 +105,7 @@ select (select count(*)=3 from public.duk_product_barcode_audit
 -- Audit rows remain immutable even to the privileged database role.
 reset role;
 set role service_role;
-do $
+do $barcode_audit_test$
 begin
   begin
     update public.duk_product_barcode_audit
