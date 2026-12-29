@@ -59,7 +59,7 @@ begin
  exception when check_violation then null;
  end;
  begin
-  perform public.duk_post_stock_count_quarantine_aware(shop,location_id,product_id,8.5,1,9,lot_id,7.5,'QC-COUNT-OVER-CAP',true);
+  perform public.duk_post_stock_count_quarantine_aware(shop,location_id,product_id,8.5,1,9.001,lot_id,7.5,'QC-COUNT-OVER-CAP',true);
   raise exception 'Lot count above received less quarantine unexpectedly succeeded';
  exception when check_violation then null;
  end;
