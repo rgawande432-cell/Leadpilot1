@@ -83,3 +83,21 @@ test("voice UI includes mobile viewport and single-column small-screen layout",(
  assert.match(voiceUi,/name="viewport" content="width=device-width,initial-scale=1"/);
  assert.match(voiceUi,/@media\(max-width:650px\)\{\.grid\{grid-template-columns:1fr\}/);
 });
+
+test("compound voice commands with conflicting actions or repeated quantities require clarification",()=>{
+ const mixed=parseDukaanVoiceCommand("sell 5 kg rice and purchase 2 kg rice",products);
+ assert.equal(mixed.action,null);assert.ok(mixed.missing.includes("action_choice"));assert.equal(mixed.safeToPost,false);
+ const repeated=parseDukaanVoiceCommand("sell 2 kg rice and 2 kg rice",products);
+ assert.equal(repeated.quantity,null);assert.ok(repeated.missing.includes("quantity_choice"));assert.equal(repeated.safeToPost,false);
+});
+test("an explicit unique SKU disambiguates duplicate product names",()=>{
+ const catalogue=[{id:"rice-a",name:"Rice",sku:"RICE-A",base_unit:"kg"},{id:"rice-b",name:"Rice",sku:"RICE-B",base_unit:"kg"}];
+ const parsed=parseDukaanVoiceCommand("sell 3 kg RICE-B",catalogue);
+ assert.equal(parsed.product.id,"rice-b");assert.equal(parsed.requiresClarification,false);
+});
+test("duplicate matching SKUs and duplicate names never auto-select a product",()=>{
+ const duplicateSku=[{id:"a",name:"Rice",sku:"RICE",base_unit:"kg"},{id:"b",name:"Wheat",sku:"RICE",base_unit:"kg"}];
+ assert.equal(parseDukaanVoiceCommand("sell 2 kg RICE",duplicateSku).requiresClarification,true);
+ const duplicateName=[{id:"a",name:"Rice",sku:"A",base_unit:"kg"},{id:"b",name:"Rice",sku:"B",base_unit:"kg"}];
+ assert.ok(parseDukaanVoiceCommand("sell 2 kg rice",duplicateName).missing.includes("product_choice"));
+});
