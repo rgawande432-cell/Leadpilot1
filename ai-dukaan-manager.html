@@ -386,15 +386,23 @@ $("saveAlertSettings").onclick=async()=>{
 };
 $("saveExpiryLot").onclick=async()=>{
  if(!business)return;
+ const button=$("saveExpiryLot");
  const qty=Number($("expiryQuantity").value);
  const payload={business_id:business.id,product_id:$("expiryProduct").value,location_id:$("expiryLocation").value,lot_code:$("expiryLotCode").value.trim(),received_quantity:qty,expires_on:$("expiryDate").value};
-
  if(!payload.product_id||!payload.location_id||!payload.lot_code||!Number.isFinite(qty)||qty<=0||!payload.expires_on){status("intelligenceStatus","Enter product, location, lot code, positive quantity and expiry date.");return;}
- const result=await db.rpc("duk_register_expiry_lot",{p_business_id:payload.business_id,p_product_id:payload.product_id,p_location_id:payload.location_id,p_lot_code:payload.lot_code,p_received_quantity:payload.received_quantity,p_expires_on:payload.expires_on,p_notes:""});
- if(result.error||!result.data?.success){status("intelligenceStatus","Expiry lot not saved: "+(result.error?.message||"The lot could not be registered."));return;}
- $("expiryLotCode").value="";$("expiryQuantity").value="";$("expiryDate").value="";
- await loadStockIntelligence();
- status("intelligenceStatus",result.data.duplicate?"This expiry lot was already registered. Stock balance was not changed.":"Expiry lot saved. Stock balance was not changed.");
+ button.disabled=true;
+ try{
+  const result=await db.rpc("duk_register_expiry_lot",{p_business_id:payload.business_id,p_product_id:payload.product_id,p_location_id:payload.location_id,p_lot_code:payload.lot_code,p_received_quantity:payload.received_quantity,p_expires_on:payload.expires_on,p_notes:""});
+  if(result.error)throw result.error;
+  if(!result.data?.success)throw new Error("The lot could not be registered.");
+  $("expiryLotCode").value="";$("expiryQuantity").value="";$("expiryDate").value="";
+  status("intelligenceStatus",result.data.duplicate?"This expiry lot was already registered. Stock balance was not changed.":"Expiry lot saved. Stock balance was not changed.");
+  await loadStockIntelligence();
+ }catch(error){
+  const message=error?.message||"Request failed.";
+  try{await loadStockIntelligence();}catch(_refreshError){}
+  status("intelligenceStatus","Expiry lot request failed: "+message+" Verify the saved lot before retrying. Form values were retained.");
+ }finally{button.disabled=false;}
 };
 $("prepareCount").onclick=async()=>{
  if(!business||!user)return;
@@ -521,17 +529,6 @@ async function loadProcurement(){
   receiptLine.textContent="Goods receipts: "+(receipts.length?receipts.map(event=>event.supplier_invoice_reference+" · "+new Date(event.occurred_at).toLocaleString()).join(" | "):"No posted receipts");
   receiptLine.setAttribute("aria-label","Purchase order goods receipt history");
   row.append(receiptLine);
-  if(po.status==="draft"||po.status==="approved"){
-   const action=document.createElement("button");action.className="btn alt";action.type="button";action.textContent=po.status==="draft"?"Approve PO":"Mark as sent";
-   action.onclick=async()=>{
-    const next=po.status==="draft"?"approve":"send";
-    if(!window.confirm("Owner confirmation: "+next+" this purchase order?"))return;
-    action.disabled=true;
-    const result=await db.rpc("duk_transition_purchase_order",{p_business_id:business.id,p_purchase_order_id:po.id,p_action:next,p_owner_confirmed:true});
-    if(result.error){status("procurementStatus","PO status not changed: "+result.error.message);action.disabled=false;return;}
-    status("procurementStatus",next==="approve"?"PO approved.":"PO marked as sent.");await loadProcurement();
-   };row.append(action);
-  }
   if(["draft","approved"].includes(po.status)){
    const action=po.status==="draft"?"approve":"send";
    const transition=document.createElement("button");transition.className="btn alt";transition.type="button";
@@ -539,10 +536,20 @@ async function loadProcurement(){
    transition.onclick=async()=>{
     if(!window.confirm("Owner confirmation: "+(action==="approve"?"approve":"mark as sent")+" purchase order "+po.id+"? This does not update stock."))return;
     transition.disabled=true;
-    const {data,error}=await db.rpc("duk_transition_purchase_order",{p_business_id:business.id,p_purchase_order_id:po.id,p_action:action,p_owner_confirmed:true});
-    if(error){status("procurementStatus","PO state was not changed: "+error.message);transition.disabled=false;return;}
-    status("procurementStatus","Purchase order status: "+data.status+". Stock is unchanged until a receipt is posted.");
-    await loadProcurement();
+    status("procurementStatus","Updating purchase order status…");
+    try{
+     const {data,error}=await db.rpc("duk_transition_purchase_order",{p_business_id:business.id,p_purchase_order_id:po.id,p_action:action,p_owner_confirmed:true});
+     if(error)throw error;
+     if(!data?.success)throw new Error("The purchase-order status was not confirmed.");
+     status("procurementStatus","Purchase order status: "+data.status+". Stock is unchanged until a receipt is posted.");
+     await loadProcurement();
+    }catch(error){
+     const message=error?.message||"Request failed.";
+     status("procurementStatus","PO transition request failed: "+message+" Rechecking the saved PO status; if the server committed, the refreshed list will show it.");
+     try{await loadProcurement();}catch(_refreshError){
+      status("procurementStatus","PO transition request failed: "+message+" Status could not be refreshed. Reload procurement before retrying.");
+     }
+    }finally{transition.disabled=false;}
    };
    row.append(transition);
   }
