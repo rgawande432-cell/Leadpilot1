@@ -1305,7 +1305,7 @@ function buildInvoicePurchaseLines(){
  const invoice=window.__invoiceDraft;
  if(!invoice||!Array.isArray(invoice.items)||invoice.items.length<1)throw new Error("No invoice line items were detected.");
  const verifiedDate=$("invoiceDocumentDate")?.value||"";
- if(!/^20\\d{2}-\\d{2}-\\d{2}$/.test(verifiedDate))throw new Error("Enter and verify the invoice date before posting this purchase.");
+ if(!verifiedDate)throw new Error("Enter and verify the invoice date before posting this purchase.");
  if(invoice.items.length>100)throw new Error("This invoice has more than 100 lines. Split it into smaller reviewed purchases.");
  if(!$("supplier").value)throw new Error("Choose the supplier before posting this purchase.");
  if(!$("location").value)throw new Error("Choose the stock location before posting this purchase.");
