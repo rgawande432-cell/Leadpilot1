@@ -1127,7 +1127,7 @@ test("Android-sized manual barcode fallback matches one active shop product with
  const lookupReads=reads.filter(x=>x.filters.some(f=>f.column==="barcode"));
  assert.ok(lookupReads.length>0);
  assert.ok(lookupReads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
- assert.ok(lookupReads.every(x=>x.filters.some(f=>f.column==="barcode"&&f.value==="8901234567890")));
+ assert.ok(lookupReads.every(x=>x.filters.some(f=>f.column==="barcode_normalized"&&f.value==="8901234567890")));
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
  assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
@@ -1195,5 +1195,17 @@ test("owner can edit and remove a barcode mapping with tenant filters and no sto
  assert.ok(remove.filters.some(f=>f.column==="id"&&f.value==="barcode-ci-1"));
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_stock_transactions"||x.table==="duk_stock_movements")),false);
+ await page.close();
+});
+
+test("Android-sized barcode lookup uses normalized exact matching for case-insensitive catalogue codes",async()=>{
+ const page=await signedInPage();
+ await page.locator("#manualBarcode").fill("abC-1234");
+ await page.locator("#lookupBarcode").click();
+ await page.waitForFunction(()=>window.__tableQueries.some(x=>x.table==="duk_product_barcodes"&&x.filters.some(f=>f.column==="barcode_normalized"&&f.value==="abc-1234")));
+ const lookup=await page.evaluate(()=>window.__tableQueries.find(x=>x.table==="duk_product_barcodes"&&x.filters.some(f=>f.column==="barcode_normalized")));
+ assert.ok(lookup.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222"));
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
  await page.close();
 });
