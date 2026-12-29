@@ -41,6 +41,22 @@ begin
   end;
 
   begin
+    perform public.duk_register_expiry_lot(
+      shop,product_id,location_id,'LOT-B14-001',12,'2028-12-31','CI lot registration'
+    );
+    raise exception 'Expiry date changed retry unexpectedly succeeded';
+  exception when sqlstate '22023' then null;
+  end;
+
+  begin
+    perform public.duk_register_expiry_lot(
+      shop,product_id,location_id,'LOT-B14-001',12,'2027-12-31','changed notes only'
+    );
+    raise exception 'Notes changed retry unexpectedly succeeded';
+  exception when sqlstate '22023' then null;
+  end;
+
+  begin
     update public.duk_expiry_lots set remaining_quantity=999
     where id=(first_result->>'lot_id')::uuid;
     raise exception 'Direct expiry-lot balance update unexpectedly succeeded';
