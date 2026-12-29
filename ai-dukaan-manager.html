@@ -351,11 +351,11 @@ async function loadReturnLotDispositions(){
  status("returnDispositionStatus","Loading posted returns and original FEFO allocations…");
  try{
   const [returnsResult,itemsResult,allocationsResult,dispositionsResult,lotsResult]=await Promise.all([
-   db.from("duk_sales_returns").select("id,sale_id,location_id,reason,stock_transaction_id,created_at").eq("business_id",business.id).order("created_at",{ascending:false}).limit(500),
-   db.from("duk_sales_return_items").select("id,return_id,product_id,quantity,original_sale_item_id").eq("business_id",business.id).limit(1000),
-   db.from("duk_expiry_lot_allocations").select("id,sale_id,sale_item_id,lot_id,product_id,location_id,lot_code,expires_on,quantity").eq("business_id",business.id).limit(2000),
-   db.from("duk_sales_return_lot_dispositions").select("id,return_item_id,allocation_id,quantity,disposition,occurred_at").eq("business_id",business.id).limit(5000),
-   db.from("duk_expiry_lots").select("id,lot_code,expires_on,remaining_quantity,product_id,location_id").eq("business_id",business.id).limit(2000)
+   fetchAllBusinessRows("duk_sales_returns","id,sale_id,location_id,reason,stock_transaction_id,created_at",["created_at","id"]),
+   fetchAllBusinessRows("duk_sales_return_items","id,return_id,product_id,quantity,original_sale_item_id",["id"]),
+   fetchAllBusinessRows("duk_expiry_lot_allocations","id,sale_id,sale_item_id,lot_id,product_id,location_id,lot_code,expires_on,quantity",["id"]),
+   fetchAllBusinessRows("duk_sales_return_lot_dispositions","id,return_item_id,allocation_id,quantity,disposition,occurred_at",["occurred_at","id"]),
+   fetchAllBusinessRows("duk_expiry_lots","id,lot_code,expires_on,remaining_quantity,product_id,location_id",["id"])
   ]);
   for(const result of [returnsResult,itemsResult,allocationsResult,dispositionsResult,lotsResult])if(result.error)throw result.error;
   const returns=(returnsResult.data||[]).filter(x=>x.stock_transaction_id);
