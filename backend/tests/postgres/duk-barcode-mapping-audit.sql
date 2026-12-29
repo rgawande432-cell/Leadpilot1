@@ -116,4 +116,4 @@ begin
   exception when sqlstate '55000' then
     null;
   end;
-end $$;
+end $barcode_audit_test$;
