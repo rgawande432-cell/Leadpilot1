@@ -21,7 +21,13 @@ export function buildShopTwinSnapshot({ products = [], locations = [], suppliers
   const inventory = balances.map(balance => {
     const product = productById.get(balance.product_id);
     const location = locationById.get(balance.location_id);
-    const quantity = nonNegative(balance.quantity);
+    const ledgerQuantity = nonNegative(balance.quantity);
+    const quarantinedQuantity = nonNegative(quarantine.byLocation.get(`${balance.product_id}|${balance.location_id}`));
+    const unquarantinedQuantity = Math.max(0,ledgerQuantity-quarantinedQuantity);
+    const k = `${balance.product_id}|${balance.location_id}`;
+    const isExpiryTracked = trackedLots.has(k);
+    const fefoSaleableQuantity = isExpiryTracked ? nonNegative(fefoByLocation.get(k)) : null;
+    const quantity = isExpiryTracked ? Math.min(unquarantinedQuantity,fefoSaleableQuantity) : unquarantinedQuantity;
     const reorderLevel = nonNegative(product?.reorder_level);
     return {
       productId: balance.product_id,
@@ -31,6 +37,10 @@ export function buildShopTwinSnapshot({ products = [], locations = [], suppliers
       unit: product?.base_unit || "",
       locationName: location?.name || "Unknown location",
       quantity,
+      ledgerQuantity,
+      quarantinedQuantity,
+      fefoSaleableQuantity,
+      isExpiryTracked,
       reorderLevel,
       estimatedCostValue: quantity * nonNegative(product?.cost_price),
       isLowStock: reorderLevel > 0 && quantity <= reorderLevel,
@@ -59,6 +69,8 @@ export function buildShopTwinSnapshot({ products = [], locations = [], suppliers
     stockedLines: inventory.filter(line => line.quantity > 0).length,
     lowStockLines: inventory.filter(line => line.isLowStock).length,
     estimatedInventoryCost: inventory.reduce((sum, line) => sum + line.estimatedCostValue, 0),
+    quarantinedUnits: inventory.reduce((sum,line)=>sum+line.quarantinedQuantity,0),
+    saleableUnits: inventory.reduce((sum,line)=>sum+line.quantity,0),
     inventory,
     recentMovements
   };
@@ -71,6 +83,8 @@ export function renderShopTwinSnapshot(root, snapshot, documentRef = document) {
     ["Suppliers", snapshot.supplierCount],
     ["Stock locations", snapshot.locationCount],
     ["Stocked product/location lines", snapshot.stockedLines],
+    ["Saleable units", snapshot.saleableUnits],
+    ["Quarantined units (not saleable)", snapshot.quarantinedUnits],
     ["Low-stock lines", snapshot.lowStockLines],
     ["Estimated stock cost", "₹" + snapshot.estimatedInventoryCost.toFixed(2)]
   ];
@@ -99,8 +113,10 @@ export function renderShopTwinSnapshot(root, snapshot, documentRef = document) {
   for (const line of snapshot.inventory.slice(0, 30)) {
     const row = documentRef.createElement("p");
     row.textContent = line.productName + (line.sku ? " · SKU " + line.sku : "") +
-      " · " + line.locationName + " · " + line.quantity + " " + line.unit +
-      (line.isLowStock ? " · Reorder watch" : "");
+      " · " + line.locationName + " · saleable " + line.quantity + " " + line.unit +
+      (line.quarantinedQuantity ? " · quarantined " + line.quarantinedQuantity : "") +
+      (line.isExpiryTracked ? " · FEFO saleable " + line.fefoSaleableQuantity : "") +
+      " · ledger " + line.ledgerQuantity + (line.isLowStock ? " · Reorder watch" : "");
     root.append(row);
   }
 
