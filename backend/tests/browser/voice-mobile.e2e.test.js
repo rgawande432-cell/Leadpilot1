@@ -247,11 +247,10 @@ test("Android-sized procurement UI posts the final remaining PO quantity and rep
  await page.getByLabel("Supplier lot code for Rice").fill("MOBILE-LOT-PO-FINAL");
  await page.getByLabel("Expiry date for Rice").fill("2027-12-31");
  await page.getByLabel("Supplier invoice reference").fill("MOBILE-INV-FINAL");
- await page.evaluate(()=>{window.__receiptPostedText="";const node=document.querySelector("#procurementStatus");const capture=()=>{if(node.textContent.includes("Receipt posted"))window.__receiptPostedText=node.textContent;};new MutationObserver(capture).observe(node,{childList:true,subtree:true,characterData:true});capture();});
  await receive.click();
  await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_receive_purchase_order"));
  const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_receive_purchase_order"));
- await page.waitForFunction(()=>window.__receiptPostedText.includes("Receipt posted"));
+ await page.waitForFunction(()=>document.querySelector("#procurementStatus").textContent.includes("Receipt posted"));
  assert.equal(call.args.p_owner_confirmed,true);
  assert.equal(call.args.p_lines[0].quantity_received,8);
  assert.equal(call.args.p_supplier_invoice_reference,"MOBILE-INV-FINAL");
