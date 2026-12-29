@@ -1209,3 +1209,20 @@ test("Android-sized barcode lookup uses normalized exact matching for case-insen
  assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
  await page.close();
 });
+
+test("Android-sized voice UI blocks negated and compound commands before owner confirmation",async()=>{
+ const page=await signedInPage();
+ await page.locator("#command").fill("do not sell 2 kg rice");
+ await page.locator("#parse").click();
+ await page.waitForFunction(()=>document.querySelector("#preview").textContent.includes("Need clarification"));
+ assert.equal(await page.locator("#post").isVisible(),false);
+ assert.match(await page.locator("#preview").innerText(),/negated_command/);
+ await page.locator("#command").fill("sell 2 kg rice and purchase 3 kg rice");
+ await page.locator("#parse").click();
+ await page.waitForFunction(()=>document.querySelector("#preview").textContent.includes("Need clarification"));
+ assert.match(await page.locator("#preview").innerText(),/action_choice/);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
