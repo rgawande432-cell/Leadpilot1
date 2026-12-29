@@ -78,7 +78,7 @@ begin
   raise exception 'Business access denied' using errcode='42501';
  end if;
  if p_quantity is null or p_quantity<=0 or p_quantity>=100000000000
-   or p_resolution not in ('release','writeoff')
+   or p_resolution is null or p_resolution not in ('release','writeoff')
    or p_reason is null or length(trim(p_reason)) not between 1 and 500
    or p_idempotency_key is null or length(p_idempotency_key) not between 8 and 128 then
   raise exception 'Invalid quarantine resolution details' using errcode='22023';
