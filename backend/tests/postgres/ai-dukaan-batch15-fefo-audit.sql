@@ -57,7 +57,12 @@ begin
   raise exception 'Audit allocation update unexpectedly succeeded';
  exception when sqlstate '55000' then null;
  end;
-end $$;
+ begin
+  delete from public.duk_expiry_lot_allocations where business_id=shop and sale_id=v_sale_id;
+  raise exception 'Audit allocation delete unexpectedly succeeded';
+ exception when sqlstate '55000' then null;
+ end;
+end $;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
