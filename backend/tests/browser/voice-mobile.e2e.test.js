@@ -383,7 +383,8 @@ test("invoice OCR on Android-sized screen requires owner review and never posts 
  await page.locator("#invoiceReview").waitFor({state:"visible"});
  assert.equal(await page.evaluate(()=>window.__ocrLanguage),"hin+eng");
  assert.match(await page.locator("#invoiceReview").innerText(),/Invoice draft/);
- assert.match(await page.locator("#invoiceReview").innerText(),/Matched: p-hi/);
+ assert.equal(await page.locator("#invoiceReview select").inputValue(),"p-hi");
+ assert.match(await page.locator("#invoiceReview").innerText(),/चावल/);
  assert.equal(await page.locator("#invoiceOwnerConfirm").isChecked(),false);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  await page.locator("#invoiceOwnerConfirm").check();
