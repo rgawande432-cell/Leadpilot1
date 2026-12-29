@@ -94,6 +94,13 @@ begin
  ) r on true
  where d.business_id=p_business_id and d.product_id=p_product_id and d.location_id=p_location_id and d.disposition='quarantine';
 
+ select count(*) into v_tracked_count from public.duk_expiry_lots x
+ where x.business_id=p_business_id and x.product_id=p_product_id and x.location_id=p_location_id;
+ if p_lot_id is not null then
+  select * into v_lot from public.duk_expiry_lots x
+  where x.business_id=p_business_id and x.id=p_lot_id and x.product_id=p_product_id and x.location_id=p_location_id for update;
+  if not found then raise exception 'Selected lot does not belong to this business, product and location' using errcode='22023'; end if;
+ end if;
  insert into public.duk_stock_balances(business_id,product_id,location_id,quantity)
  values(p_business_id,p_product_id,p_location_id,0) on conflict(business_id,product_id,location_id) do nothing;
  select b.quantity into v_gross from public.duk_stock_balances b
@@ -106,8 +113,6 @@ begin
  end if;
  if v_quarantine>v_gross then raise exception 'Quarantined quantity exceeds gross stock balance' using errcode='23514'; end if;
 
- select count(*) into v_tracked_count from public.duk_expiry_lots x
- where x.business_id=p_business_id and x.product_id=p_product_id and x.location_id=p_location_id;
  if p_lot_id is null then
   if v_tracked_count>0 then
    raise exception 'Expiry-tracked product requires a physical count for one exact lot; aggregate count is blocked' using errcode='23514';
@@ -118,9 +123,6 @@ begin
   if p_expected_lot_quantity is null or p_expected_lot_quantity<0 or p_expected_lot_quantity<>round(p_expected_lot_quantity,3) then
    raise exception 'Expected lot quantity is required for a lot count' using errcode='22023';
   end if;
-  select * into v_lot from public.duk_expiry_lots x
-  where x.business_id=p_business_id and x.id=p_lot_id and x.product_id=p_product_id and x.location_id=p_location_id for update;
-  if not found then raise exception 'Selected lot does not belong to this business, product and location' using errcode='22023'; end if;
   if v_lot.remaining_quantity is distinct from p_expected_lot_quantity then
    delete from public.duk_stock_count_operations where business_id=p_business_id and idempotency_key=v_key;
    return jsonb_build_object('success',false,'conflict',true,'current_gross_quantity',v_gross,
