@@ -14,7 +14,7 @@ select public.duk_post_inventory_document('$shop','sale','$location','QC-CONC-SA
 SQL
 sale="$(psql -X -Atq -c "select id from public.duk_sales where business_id='$shop' and idempotency_key='QC-CONC-SALE'")"
 itemlot="$(psql -X -Atq -c "select x.id||'|'||a.id from public.duk_expiry_lots x join public.duk_expiry_lot_allocations a on a.business_id=x.business_id and a.lot_id=x.id where x.business_id='$shop' and x.lot_code='QC-CONC-LOT' and a.sale_id='$sale'")"
-lot="\${itemlot%%|*}"; allocation="\${itemlot#*|}"
+lot="$(printf '%s' "$itemlot" | cut -d '|' -f1)"; allocation="$(printf '%s' "$itemlot" | cut -d '|' -f2)"
 psql -X -v ON_ERROR_STOP=1 -Atq <<SQL
 set role authenticated;
 select set_config('request.jwt.claim.sub','$owner',false);
@@ -29,16 +29,16 @@ select public.duk_dispose_sales_return_lot('$shop','$return_item','$allocation',
 SQL
 disposition="$(psql -X -Atq -c "select id from public.duk_sales_return_lot_dispositions where business_id='$shop' and idempotency_key='QC-CONC-DISP'")"
 tmp="$(mktemp -d)";trap 'rm -rf "$tmp"' EXIT
-pids=()
+pids=""
 for i in $(seq 1 12); do
  psql -X -v ON_ERROR_STOP=1 -Atq <<SQL >"$tmp/$i.log" 2>&1 &
 set role authenticated;
 select set_config('request.jwt.claim.sub','$owner',false);
 select public.duk_post_stock_count_quarantine_aware('$shop','$location','$product',9,1,7.5,'$lot',8,'QC-CONC-COUNT-01',true);
 SQL
- pids+=("$!")
+ pids="$pids $!"
 done
-for pid in "\${pids[@]}"; do wait "$pid"; done
+for pid in $pids; do wait "$pid"; done
 gross="$(psql -X -Atq -c "select quantity from public.duk_stock_balances where business_id='$shop' and product_id='$product' and location_id='$location'")"
 lot_qty="$(psql -X -Atq -c "select remaining_quantity from public.duk_expiry_lots where business_id='$shop' and id='$lot'")"
 quarantine="$(psql -X -Atq -c "select remaining_quarantined_quantity from public.duk_return_quarantine_alerts where business_id='$shop' and disposition_id='$disposition'")"
