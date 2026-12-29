@@ -39,7 +39,7 @@ window.supabase={createClient:()=>({
     ],
     duk_stock_movements:[{product_id:"p-en",location_id:"loc-1",movement_type:"purchase",quantity_delta:10,unit:"kg",created_at:"2026-12-24T10:00:00Z"}],
     duk_product_barcodes:window.__barcodeMappings||[{id:"barcode-ci-1",product_id:"p-en",barcode:"8901234567890",barcode_type:"ean13",created_at:"2026-12-29T10:00:00Z",updated_at:"2026-12-29T10:00:00Z"}],duk_product_barcode_audit:window.__barcodeAudit||[],
-    duk_reorder_recommendations:[],
+    duk_reorder_recommendations:window.__reorderRecommendations||[],
     duk_purchase_orders:[{id:"po-1",supplier_id:"sup-1",status:window.__purchaseOrderStatus||"sent",subtotal:1000,expected_delivery_date:"2026-12-30",created_at:"2026-12-24"}],
     duk_purchase_order_items:[{id:"poi-1",purchase_order_id:"po-1",product_id:"p-en",ordered_quantity:10,received_quantity:2,unit_cost:100}],
     duk_purchase_order_status_events:[
@@ -58,6 +58,7 @@ window.supabase={createClient:()=>({
     duk_expiry_lot_allocations:window.__returnFixture?[{id:"allocation-ci-45",sale_id:"sale-ci-45",sale_item_id:"sale-item-ci-45",lot_id:"lot-ci-45",product_id:"p-en",location_id:"loc-1",lot_code:"B45-LOT-01",expires_on:window.__returnExpired?"2026-12-28":"2027-06-30",quantity:2}]:[{sale_id:"sale-ci-15",lot_code:"BATCH-15-A",expires_on:"2027-06-30",quantity:2,allocated_at:"2026-12-24T10:00:00Z"}],
     duk_sales_return_lot_dispositions:window.__returnDispositions||(window.__returnQuarantine?[{id:"quarantine-ci-46",return_id:"return-ci-45",return_item_id:"return-item-ci-45",sale_id:"sale-ci-45",sale_item_id:"sale-item-ci-45",allocation_id:"allocation-ci-45",lot_id:"lot-ci-45",product_id:"p-en",location_id:"loc-1",quantity:1,disposition:"quarantine",reason:"Packaging opened",occurred_at:"2026-12-29T10:05:00Z"}]:[]),
     duk_sales_return_quarantine_resolutions:window.__quarantineResolutions||[],
+    duk_return_quarantine_alerts:window.__quarantineAlerts||[],
     duk_expiry_lots:window.__returnFixture?[{id:"lot-ci-45",lot_code:"B45-LOT-01",product_id:"p-en",location_id:"loc-1",expires_on:window.__returnExpired?"2026-12-28":"2027-06-30",remaining_quantity:0,received_quantity:2}]:[],
     
     duk_stock_transfer_events:[{id:"transfer-event-20",transfer_id:"transfer-ci-20",source_location_id:"loc-source-20",destination_location_id:"loc-dest-20",source_transaction_id:"tx-out-20",destination_transaction_id:"tx-in-20",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-24T10:05:00Z"}],
@@ -1314,5 +1315,54 @@ test("Android-sized owner cannot release expired quarantine but can choose write
  assert.equal(call.args.p_resolution,"writeoff");
  assert.equal(call.args.p_owner_confirmed,true);
  assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ await page.close();
+});
+
+
+test("Android-sized quarantine owner queue shows ageing and expiry risk without stock writes",async()=>{
+ const page=await signedInPage("window.__quarantineAlerts=[{business_id:'22222222-2222-4222-8222-222222222222',disposition_id:'q-alert-47',product_id:'p-en',product_name:'Rice',location_id:'loc-1',location_name:'Main Shop',lot_id:'lot-ci-45',lot_code:'B45-LOT-01',expires_on:'2027-01-10',remaining_quarantined_quantity:1,days_quarantined:17,days_until_expiry:11,review_status:'expiry_risk'}];");
+ await page.locator("#refreshIntelligence").click();
+ await page.waitForFunction(()=>document.querySelector("#intelligenceResults").textContent.includes("Returned stock quarantine"));
+ const text=await page.locator("#intelligenceResults").innerText();
+ assert.match(text,/Rice · Main Shop · lot B45-LOT-01 · pending 1/);
+ assert.match(text,/17 days quarantined · expiry risk/);
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_return_quarantine_alerts"));
+ assert.ok(reads.length>0);
+ assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+test("Android-sized reorder recommendations label quarantine separately from saleable stock",async()=>{
+ const page=await signedInPage("window.__reorderRecommendations=[{product_id:'p-en',location_id:'loc-1',product_name:'Rice',location_name:'Main Shop',available_quantity:1,quarantined_quantity:2,base_unit:'kg',suggested_quantity:4,avg_daily_demand_30d:0.5,supplier_lead_time_days:2,supplier_id:'sup-1',supplier_name:'CI Supplier',last_cost:10}];");
+ await page.locator("#refreshProcurement").click();
+ await page.waitForFunction(()=>document.querySelector("#reorderResults").textContent.includes("saleable stock 1 kg"));
+ const text=await page.locator("#reorderResults").innerText();
+ assert.match(text,/saleable stock 1 kg · quarantined 2/);
+ assert.match(text,/base suggestion 4/);
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_reorder_recommendations"));
+ assert.ok(reads.length>0);
+ assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+test("Android-sized shop twin excludes quarantined and expired FEFO units from saleable stock",async()=>{
+ const page=await signedInPage("window.__returnFixture=true;window.__returnQuarantine=true;");
+ await page.locator("#refreshShopTwin").click();
+ await page.waitForFunction(()=>document.querySelector("#shopTwinResults").textContent.includes("Quarantined units (not saleable)"));
+ const text=await page.locator("#shopTwinResults").innerText();
+ assert.match(text,/Saleable units\s+0/);
+ assert.match(text,/Quarantined units \(not saleable\)\s+1/);
+ assert.match(text,/saleable 0 kg · quarantined 1 · FEFO saleable 0 · ledger 3/);
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>["duk_sales_return_lot_dispositions","duk_sales_return_quarantine_resolutions","duk_expiry_lots"].includes(x.table)));
+ assert.ok(reads.length>=3);
+ assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
  await page.close();
 });
