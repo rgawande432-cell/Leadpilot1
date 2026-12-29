@@ -47,7 +47,7 @@ begin
   raise exception 'FEFO sale unexpectedly consumed expired stock';
  exception when check_violation then null;
  end;
- if (select remaining_quantity from public.duk_expiry_lots where business_id=shop and product_id=expired_product and lot_code='B15-EXPIRED-ONLY')<>2
+ if (select remaining_quantity from public.duk_expiry_lots x where x.business_id=shop and x.product_id=expired_product and x.lot_code='B15-EXPIRED-ONLY')<>2
  then raise exception 'Expired lot quantity changed after rejected sale'; end if;
  if exists(select 1 from public.duk_expiry_lot_allocations where business_id=shop and sale_id=expired_sale)
  then raise exception 'Rejected expired-stock sale created allocation audit'; end if;
