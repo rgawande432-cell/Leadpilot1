@@ -33,7 +33,7 @@ select public.duk_dispose_sales_return_lot(
  '$shop','$return_item_id','$allocation_id',1,'restock','Concurrent owner-approved restock','$key',true
 );
 SQL
- ) >"$tmp_dir/$key.log" 2>&1 || true
+ ) >"$tmp_dir/$key.log" 2>&1 &
  pids+=("$!")
 done
 for pid in "\${pids[@]}"; do wait "$pid" || true; done
