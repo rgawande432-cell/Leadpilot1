@@ -77,7 +77,7 @@ window.supabase={createClient:()=>({
    }[table]||[];if(table==="duk_stock_balances"&&window.__largeBalanceCount)data=Array.from({length:window.__largeBalanceCount},(_,i)=>({product_id:"p-en",location_id:"loc-1",quantity:1,updated_at:"2026-12-24T10:00:00Z"}));const pageData=Array.isArray(data)&&q.rangeBounds?data.slice(q.rangeBounds[0],q.rangeBounds[1]+1):data;return Promise.resolve({data:pageData,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
   };return q;
  },
- rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};if(window.__rpcReject?.[name]){if(window.__rpcCommitThenReject?.[name])window.__purchaseOrderStatus=window.__rpcCommitThenReject[name];throw new Error(window.__rpcReject[name]);}if(name==="duk_acknowledge_low_stock_alert"){window.__acknowledged=true;return {data:{success:true,duplicate:false,acknowledgement_id:"ack-22"},error:null};}if(name==="duk_assign_sale_customer")return {data:{success:true,duplicate:false,event_id:"customer-event-ci-30"},error:null};if(name==="duk_record_customer_collection_followup")return {data:{success:true,duplicate:false,followup_id:"followup-ci-35"},error:null};if(name==="duk_record_sale_payment")return {data:{success:true,duplicate:false,payment_id:"payment-ci-26-new",paid_total:50,remaining:75},error:null};if(name==="duk_record_sale_payment_refund")return {data:{success:true,duplicate:false,refund_id:"refund-ci-27-new",refunded_total:10,remaining:15},error:null};return {data:name==="duk_receive_purchase_order"?(window.__receiptResponse||{status:"partially_received",receipt_id:"receipt-ci-1"}):name==="duk_post_stock_transfer"?{success:true,duplicate:false,transfer_id:"transfer-ci-1"}:name==="duk_register_expiry_lot"?{success:true,duplicate:false,lot_id:"expiry-lot-ci-1"}:name==="duk_post_stock_count"?(window.__countConflict?{success:false,conflict:true,current_quantity:4,message:"Stock changed after this count was prepared."}:{success:true,duplicate:false,no_change:false,transaction_id:"count-stock-ci-1",current_quantity:5}):{stock_transaction_id:"stock-ci-1"},error:null};}
+ rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};if(window.__rpcReject?.[name]){if(window.__rpcCommitThenReject?.[name])window.__purchaseOrderStatus=window.__rpcCommitThenReject[name];throw new Error(window.__rpcReject[name]);}if(name==="duk_acknowledge_low_stock_alert"){window.__acknowledged=true;return {data:{success:true,duplicate:false,acknowledgement_id:"ack-22"},error:null};}if(name==="duk_assign_sale_customer")return {data:{success:true,duplicate:false,event_id:"customer-event-ci-30"},error:null};if(name==="duk_record_customer_collection_followup")return {data:{success:true,duplicate:false,followup_id:"followup-ci-35"},error:null};if(name==="duk_record_sale_payment")return {data:{success:true,duplicate:false,payment_id:"payment-ci-26-new",paid_total:50,remaining:75},error:null};if(name==="duk_record_sale_payment_refund")return {data:{success:true,duplicate:false,refund_id:"refund-ci-27-new",refunded_total:10,remaining:15},error:null};return {data:name==="duk_post_inventory_document"?{success:true,duplicate:false,document_id:"purchase-ocr-1"}:name==="duk_receive_purchase_order"?(window.__receiptResponse||{status:"partially_received",receipt_id:"receipt-ci-1"}):name==="duk_post_stock_transfer"?{success:true,duplicate:false,transfer_id:"transfer-ci-1"}:name==="duk_register_expiry_lot"?{success:true,duplicate:false,lot_id:"expiry-lot-ci-1"}:name==="duk_post_stock_count"?(window.__countConflict?{success:false,conflict:true,current_quantity:4,message:"Stock changed after this count was prepared."}:{success:true,duplicate:false,no_change:false,transaction_id:"count-stock-ci-1",current_quantity:5}):{stock_transaction_id:"stock-ci-1"},error:null};}
 })};
 `;
 
@@ -387,8 +387,18 @@ test("invoice OCR on Android-sized screen requires owner review and never posts 
  assert.equal(await page.locator("#invoiceOwnerConfirm").isChecked(),false);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  await page.locator("#invoiceOwnerConfirm").check();
- assert.match(await page.locator("#invoiceApproval").innerText(),/No inventory transaction/);
+ assert.match(await page.locator("#invoiceApproval").innerText(),/Invoice review passed/);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.locator("#postInvoicePurchase").click();
+ await page.waitForFunction(()=>window.__rpcCalls.some(call=>call.name==="duk_post_inventory_document"));
+ const invoiceCall=await page.evaluate(()=>window.__rpcCalls.find(call=>call.name==="duk_post_inventory_document"));
+ assert.equal(invoiceCall.args.p_document_type,"purchase");
+ assert.equal(invoiceCall.args.p_supplier_id,"sup-1");
+ assert.equal(invoiceCall.args.p_lines[0].product_id,"p-hi");
+ assert.equal(invoiceCall.args.p_lines[0].quantity,2);
+ assert.equal(invoiceCall.args.p_lines[0].unit_cost,50);
+ assert.equal(invoiceCall.args.p_owner_confirmed,true);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
  await page.close();
 });
 
