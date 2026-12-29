@@ -38,9 +38,9 @@ export async function scanBarcode({video,detectorFactory,signal}={}){
  const values=[...new Set((codes||[]).map(x=>clean(x.rawValue)).filter(Boolean))];
  return {supported:true,values,ambiguous:values.length>1,requiresOwnerReview:true,safeToPost:false};
 }
-export async function recognizeInvoiceImage(file,{recognizeText}={}){
+export async function recognizeInvoiceImage(file,{recognizeText,products=[],barcode=null}={}){
  if(!file||typeof file.type!=="string"||!file.type.startsWith("image/"))throw new Error("image_file_required");
  if(typeof recognizeText!=="function")return {ok:false,error:"ocr_provider_not_configured",requiresOwnerReview:true,safeToPost:false};
  const raw=await recognizeText(file);
- return parseInvoiceDraft(raw);
+ return parseInvoiceDraft(raw,{products,barcode});
 }
