@@ -171,4 +171,48 @@ $fn$;
 revoke all on function public.duk_post_stock_count_quarantine_aware(uuid,uuid,uuid,numeric,numeric,numeric,uuid,numeric,text,boolean) from public,anon;
 grant execute on function public.duk_post_stock_count_quarantine_aware(uuid,uuid,uuid,numeric,numeric,numeric,uuid,numeric,text,boolean) to authenticated;
 
+
+-- Guard the lower-level manual-adjustment ledger path as well. Expiry-tracked or quarantined
+-- stock can only be adjusted through the locked count RPC above, which creates a protected
+-- stock_count_operations row before it calls duk_post_stock_transaction.
+create or replace function public.duk_guard_manual_adjustment_for_tracked_stock()
+returns trigger language plpgsql security definer set search_path=''
+as $guard$
+declare
+ v_key text;
+ v_tracked boolean;
+ v_quarantined numeric(14,3);
+begin
+ if new.movement_type<>'manual_adjustment' then return new; end if;
+ select t.idempotency_key into v_key from public.duk_stock_transactions t
+ where t.business_id=new.business_id and t.id=new.transaction_id;
+ select exists(select 1 from public.duk_expiry_lots x
+  where x.business_id=new.business_id and x.product_id=new.product_id and x.location_id=new.location_id)
+ into v_tracked;
+ select coalesce(sum(greatest(d.quantity-coalesce(r.resolved_quantity,0),0)),0)
+ into v_quarantined
+ from public.duk_sales_return_lot_dispositions d
+ left join lateral (
+  select sum(x.quantity) resolved_quantity from public.duk_sales_return_quarantine_resolutions x
+  where x.business_id=d.business_id and x.disposition_id=d.id
+ ) r on true
+ where d.business_id=new.business_id and d.product_id=new.product_id
+  and d.location_id=new.location_id and d.disposition='quarantine';
+ if v_tracked or v_quarantined>0 then
+  if v_key is null or left(v_key,6)<>'COUNT-' or not exists(
+   select 1 from public.duk_stock_count_operations o
+   where o.business_id=new.business_id and o.idempotency_key=substring(v_key from 7)
+    and o.created_by=auth.uid() and o.transaction_id is null
+  ) then
+   raise exception 'Expiry-tracked or quarantined stock requires the quarantine-aware owner-confirmed stock-count workflow' using errcode='23514';
+  end if;
+ end if;
+ return new;
+end;
+$guard$;
+revoke all on function public.duk_guard_manual_adjustment_for_tracked_stock() from public,anon,authenticated;
+create trigger duk_guard_tracked_manual_adjustment
+ before insert on public.duk_stock_movements
+ for each row execute function public.duk_guard_manual_adjustment_for_tracked_stock();
+
 commit;
