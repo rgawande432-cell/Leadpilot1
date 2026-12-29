@@ -50,7 +50,7 @@ begin
       '22222222-2222-4222-8222-222222222222',
       '00000000-0000-4000-8000-000000000015',
       '00000000-0000-4000-8000-000000000016',
-      0::numeric,0::numeric,'b-owner-count-foreign-001'
+      0::numeric,0::numeric,'b-owner-count-foreign-001',true
     );
     raise exception 'Owner B posted a stock count for Owner A';
   exception when insufficient_privilege then null;
