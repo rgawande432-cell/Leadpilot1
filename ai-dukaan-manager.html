@@ -502,7 +502,7 @@ async function loadStockIntelligence(){
   for(const alert of low){
    const key=[alert.product_id,alert.location_id,String(Number(alert.available_quantity)),String(Number(alert.alert_threshold))].join("|");
    const row=document.createElement("div");row.className="field";
-   const detail=document.createElement("p");detail.textContent=alert.product_name+" · "+alert.location_name+" · "+alert.available_quantity+" "+alert.base_unit+" (threshold "+Number(alert.alert_threshold).toFixed(2)+", suggested reorder "+Number(alert.suggested_reorder_quantity||0).toFixed(2)+")";row.append(detail);
+   const detail=document.createElement("p");detail.textContent=alert.product_name+" · "+alert.location_name+" · saleable "+alert.available_quantity+" "+alert.base_unit+(Number(alert.quarantined_quantity)>0?" · quarantined "+alert.quarantined_quantity:"")+" (threshold "+Number(alert.alert_threshold).toFixed(2)+", suggested reorder "+Number(alert.suggested_reorder_quantity||0).toFixed(2)+")";row.append(detail);
    if(acknowledged.has(key)){const done=document.createElement("p");done.className="small";done.textContent="Acknowledged for this stock snapshot.";row.append(done);}
    else{const button=document.createElement("button");button.type="button";button.className="btn alt";button.textContent="Acknowledge alert";button.addEventListener("click",async()=>{button.disabled=true;try{const result=await db.rpc("duk_acknowledge_low_stock_alert",{p_business_id:business.id,p_product_id:alert.product_id,p_location_id:alert.location_id,p_note:""});if(result.error)throw result.error;if(!result.data?.success)throw new Error("Acknowledgement was not saved.");await loadStockIntelligence();}catch(error){status("intelligenceStatus","Alert acknowledgement failed: "+(error?.message||"Retry after refreshing."));button.disabled=false;}});row.append(button);}
    root.append(row);
@@ -647,7 +647,7 @@ async function loadProcurement(){
  for(const item of plannedRecommendations){
   const row=document.createElement("div");row.className="field";
   const label=document.createElement("p");
-  label.textContent=item.product_name+" · "+item.location_name+" · stock "+item.available_quantity+" "+item.base_unit
+  label.textContent=item.product_name+" · "+item.location_name+" · saleable stock "+item.available_quantity+" "+item.base_unit+(Number(item.quarantined_quantity)>0?" · quarantined "+item.quarantined_quantity:"")
    +" · base suggestion "+item.suggested_quantity+" · open PO balance "+item.open_po_quantity
    +" · net to order "+item.net_suggested_quantity+" · supplier "+(item.supplier_name||"not mapped");
   row.append(label);
