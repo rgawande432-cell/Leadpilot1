@@ -71,11 +71,12 @@
 </div>
 <p class="small">Expiry lot registration records batch traceability. It does not add stock; purchase posting remains the stock-ledger source of truth.</p>
 <h3>Physical stock count</h3>
-<p class="small">Compare the shelf count with this shop's live balance. A variance is only posted after owner review and confirmation.</p>
+<p class="small">Counts reconcile saleable stock only. Quarantined returns remain quarantined. Expiry-tracked stock must be counted against one exact lot; aggregate counts are blocked.</p>
 <div class="grid">
 <div class="field"><label for="countProduct">Product</label><select id="countProduct"></select></div>
 <div class="field"><label for="countLocation">Location</label><select id="countLocation"></select></div>
-<div class="field"><label for="countQuantity">Physically counted quantity</label><input id="countQuantity" type="number" min="0" step="0.001" inputmode="decimal"></div>
+<div class="field"><label for="countLot">Expiry lot (required for tracked products)</label><select id="countLot"><option value="">Choose exact lot…</option></select></div>
+<div class="field"><label for="countQuantity">Physically counted saleable quantity</label><input id="countQuantity" type="number" min="0" step="0.001" inputmode="decimal"></div>
 <div class="field"><label>&nbsp;</label><button class="btn alt" id="prepareCount" type="button">Compare stock count</button></div>
 </div>
 <div id="countPreview" class="preview hidden" aria-live="polite"></div>
@@ -561,19 +562,29 @@ $("saveExpiryLot").onclick=async()=>{
 };
 $("prepareCount").onclick=async()=>{
  if(!business||!user)return;
- const productId=$("countProduct").value,locationId=$("countLocation").value,counted=Number($("countQuantity").value);
+ const productId=$("countProduct").value,locationId=$("countLocation").value,counted=Number($("countQuantity").value),selectedLotId=$("countLot").value;
  if(!productId||!locationId||!Number.isFinite(counted)||counted<0){status("countStatus","Choose a product and location, then enter a valid physical quantity (zero is allowed).");return;}
- status("countStatus","Reading this shop's current stock balance…");
+ status("countStatus","Reading gross ledger, quarantine and FEFO lot quantities…");
  try{
-  const {data,error}=await db.from("duk_stock_balances").select("quantity").eq("business_id",business.id).eq("product_id",productId).eq("location_id",locationId).maybeSingle();
-  if(error)throw error;
-  const current=Number(data?.quantity||0),variance=Number((counted-current).toFixed(3));
-  window.__pendingStockCount={productId,locationId,counted,current,variance,idempotencyKey:crypto.randomUUID()};
-  const product=products.find(p=>p.id===productId),location=locations.find(l=>l.id===locationId);
-  $("countPreview").textContent="Product: "+(product?.name||"Selected product")+" · Location: "+(location?.name||"Selected location")+" · System: "+current+" · Counted: "+counted+" · Variance: "+(variance>0?"+":"")+variance+". No stock has changed.";
+  const [balanceResult,quarantineResult,lotsResult]=await Promise.all([
+   db.from("duk_stock_balances").select("quantity").eq("business_id",business.id).eq("product_id",productId).eq("location_id",locationId).maybeSingle(),
+   db.from("duk_return_quarantine_alerts").select("remaining_quarantined_quantity").eq("business_id",business.id).eq("product_id",productId).eq("location_id",locationId),
+   db.from("duk_expiry_lots").select("id,lot_code,expires_on,remaining_quantity,received_quantity").eq("business_id",business.id).eq("product_id",productId).eq("location_id",locationId).order("expires_on").order("lot_code")
+  ]);
+  if(balanceResult.error)throw balanceResult.error;if(quarantineResult.error)throw quarantineResult.error;if(lotsResult.error)throw lotsResult.error;
+  const gross=Number(balanceResult.data?.quantity||0),quarantine=(quarantineResult.data||[]).reduce((sum,row)=>sum+Number(row.remaining_quarantined_quantity||0),0),lots=lotsResult.data||[];
+  const lotSelect=$("countLot");
+  lotSelect.innerHTML='<option value="">Choose exact lot…</option>'+lots.map(l=>'<option value="'+l.id+'">'+escapeHtml(l.lot_code)+" · expiry "+escapeHtml(l.expires_on)+" · remaining "+Number(l.remaining_quantity).toFixed(3)+'</option>').join("");
+  if(lots.length&&!selectedLotId){show("countLot");status("countStatus","This product is expiry-tracked. Select the exact lot being counted, then compare again. Aggregate counts are blocked.");return;}
+  if(!lots.length&&selectedLotId){status("countStatus","The selected lot no longer exists. Refresh the workspace and count again.");return;}
+  const preview=buildStockCountPreview({grossQuantity:gross,quarantinedQuantity:quarantine,lots,selectedLotId,countedQuantity:counted});
+  const selectedLot=lots.find(l=>l.id===selectedLotId)||null;
+  window.__pendingStockCount={productId,locationId,counted,currentGross:gross,quarantined:quarantine,lotId:preview.lotId,expectedLotQuantity:selectedLot?Number(selectedLot.remaining_quantity):null,variance:preview.variance,idempotencyKey:crypto.randomUUID()};
+  const product=products.find(p=>p.id===productId),location=locations.find(p=>p.id===locationId);
+  $("countPreview").textContent="Product: "+(product?.name||"Selected product")+" · Location: "+(location?.name||"Selected location")+" · Gross ledger: "+preview.grossQuantity+" · Quarantined (locked): "+preview.quarantinedQuantity+" · Saleable ledger: "+preview.saleableQuantity+" · FEFO saleable: "+preview.fefoSaleableQuantity+" · Count basis: "+(selectedLot?"lot "+preview.lotCode+" (expires "+preview.lotExpiry+")":"non-lot saleable stock")+" · Current count basis: "+preview.currentCountBasis+" · Counted: "+preview.countedQuantity+" · Variance: "+(preview.variance>0?"+":"")+preview.variance+". Quarantine decisions and resolution events will not be changed.";
   show("countPreview");show("countConfirmRow");show("postCount");$("countOwnerConfirm").checked=false;$("postCount").disabled=true;
-  status("countStatus",variance===0?"Count matches the ledger. No adjustment is required.":"Review the variance. Owner confirmation is required before posting.");
-  if(variance===0){hide("countConfirmRow");hide("postCount");}
+  status("countStatus",preview.variance===0?"Count matches the selected saleable basis. No adjustment is required.":selectedLot&&selectedLot.expires_on<new Date().toISOString().slice(0,10)?"Expired lot count is recorded as expired inventory; it remains unavailable for FEFO sale. Owner confirmation is required.":"Review the saleable variance. Owner confirmation is required before posting.");
+  if(preview.variance===0){hide("countConfirmRow");hide("postCount");}
  }catch(error){status("countStatus","Could not compare stock count: "+(error?.message||"Unknown error"));}
 };
 $("countOwnerConfirm").onchange=()=>{$("postCount").disabled=!$("countOwnerConfirm").checked||!window.__pendingStockCount||window.__pendingStockCount.variance===0;};
@@ -584,16 +595,21 @@ $("postCount").onclick=async()=>{
  try{
   const {data:{user:current}}=await db.auth.getUser();
   if(!current||current.id!==user.id)throw new Error("Session changed. Sign in again.");
-  const {data,error}=await db.rpc("duk_post_stock_count",{p_business_id:business.id,p_location_id:draft.locationId,p_product_id:draft.productId,p_expected_quantity:draft.current,p_counted_quantity:draft.counted,p_idempotency_key:draft.idempotencyKey,p_owner_confirmed:true});
+  const {data,error}=await db.rpc("duk_post_stock_count_quarantine_aware",{
+   p_business_id:business.id,p_location_id:draft.locationId,p_product_id:draft.productId,
+   p_expected_gross_quantity:draft.currentGross,p_expected_quarantined_quantity:draft.quarantined,
+   p_counted_quantity:draft.counted,p_lot_id:draft.lotId,p_expected_lot_quantity:draft.expectedLotQuantity,
+   p_idempotency_key:draft.idempotencyKey,p_owner_confirmed:true
+  });
   if(error)throw error;
   if(data?.conflict){
    window.__pendingStockCount=null;hide("countConfirmRow");hide("postCount");hide("countPreview");$("countOwnerConfirm").checked=false;
-   status("countStatus","Stock changed after this count was prepared (current: "+data.current_quantity+"). Please refresh and count again; no adjustment was posted.");
+   status("countStatus","Stock, quarantine or lot changed after this count was prepared. Refresh and count again; no adjustment was posted.");
    await loadWorkspace();return;
   }
   if(!data?.success)throw new Error("Stock count adjustment was not confirmed.");
   window.__pendingStockCount=null;hide("countConfirmRow");hide("postCount");hide("countPreview");$("countOwnerConfirm").checked=false;
-  status("countStatus",data.duplicate?"This physical count was already posted. No duplicate stock change was made.":data.no_change?"Count matches the live ledger. No adjustment was needed.":"Physical count adjustment posted safely to the immutable stock ledger.");
+  status("countStatus",data.duplicate?"This physical count was already posted. No duplicate stock change was made.":data.no_change?"Count matches the live saleable basis. No adjustment was needed.":"Saleable stock count reconciled. Gross ledger now "+data.gross_quantity+"; quarantined stock remains "+data.quarantined_quantity+". Original quarantine decisions and resolution events were not changed.");
   await loadWorkspace();
  }catch(error){status("countStatus","Count adjustment not confirmed: "+(error?.message||"Retry after checking stock history."));$("postCount").disabled=!$("countOwnerConfirm").checked;}
  finally{window.__postingCount=false;}
