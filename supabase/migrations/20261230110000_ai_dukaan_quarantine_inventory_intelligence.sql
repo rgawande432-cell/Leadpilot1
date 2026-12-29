@@ -7,10 +7,10 @@ with (security_invoker=true) as
 select b.business_id,b.product_id,p.name as product_name,p.base_unit,
        b.location_id,l.name as location_name,
        greatest(b.quantity-coalesce(q.quarantined_quantity,0),0)::numeric(14,3) as available_quantity,
-       coalesce(q.quarantined_quantity,0)::numeric(14,3) as quarantined_quantity,
        (p.reorder_level*coalesce(s.low_stock_multiplier,1)) as alert_threshold,
        greatest((p.reorder_level*coalesce(s.low_stock_multiplier,1))
-         - greatest(b.quantity-coalesce(q.quarantined_quantity,0),0),0)::numeric(14,3) as suggested_reorder_quantity
+         - greatest(b.quantity-coalesce(q.quarantined_quantity,0),0),0)::numeric(14,3) as suggested_reorder_quantity,
+       coalesce(q.quarantined_quantity,0)::numeric(14,3) as quarantined_quantity
 from public.duk_stock_balances b
 join public.duk_products p on p.business_id=b.business_id and p.id=b.product_id and p.is_active
 join public.duk_inventory_locations l on l.business_id=b.business_id and l.id=b.location_id and l.is_active
@@ -33,9 +33,10 @@ create or replace view public.duk_dead_stock_alerts
 with (security_invoker=true) as
 select b.business_id,b.product_id,p.name as product_name,b.location_id,l.name as location_name,
        greatest(b.quantity-coalesce(q.quarantined_quantity,0),0)::numeric(14,3) as available_quantity,
-       coalesce(q.quarantined_quantity,0)::numeric(14,3) as quarantined_quantity,p.base_unit,
+       p.base_unit,
        coalesce(m.last_movement_at,p.created_at) as last_activity_at,
-       floor(extract(epoch from (now()-coalesce(m.last_movement_at,p.created_at)))/86400)::integer as inactive_days
+       floor(extract(epoch from (now()-coalesce(m.last_movement_at,p.created_at)))/86400)::integer as inactive_days,
+       coalesce(q.quarantined_quantity,0)::numeric(14,3) as quarantined_quantity
 from public.duk_stock_balances b
 join public.duk_products p on p.business_id=b.business_id and p.id=b.product_id and p.is_active
 join public.duk_inventory_locations l on l.business_id=b.business_id and l.id=b.location_id
@@ -61,12 +62,12 @@ create or replace view public.duk_reorder_recommendations
 with (security_invoker=true) as
 select b.business_id,b.product_id,p.name as product_name,p.base_unit,b.location_id,l.name as location_name,
        greatest(b.quantity-coalesce(q.quarantined_quantity,0),0)::numeric(14,3) as available_quantity,
-       coalesce(q.quarantined_quantity,0)::numeric(14,3) as quarantined_quantity,
        p.reorder_level,coalesce(d.avg_daily_demand_30d,0) as avg_daily_demand_30d,
        coalesce(sp.lead_time_days,0) as supplier_lead_time_days,
        greatest(0,ceil((coalesce(d.avg_daily_demand_30d,0)*greatest(coalesce(sp.lead_time_days,0),1))
           + greatest(p.reorder_level,0)-greatest(b.quantity-coalesce(q.quarantined_quantity,0),0)))::numeric(14,3) as suggested_quantity,
-       sp.supplier_id,sp.supplier_name,sp.last_cost
+       sp.supplier_id,sp.supplier_name,sp.last_cost,
+       coalesce(q.quarantined_quantity,0)::numeric(14,3) as quarantined_quantity
 from public.duk_stock_balances b
 join public.duk_products p on p.business_id=b.business_id and p.id=b.product_id and p.is_active
 join public.duk_inventory_locations l on l.business_id=b.business_id and l.id=b.location_id and l.is_active
