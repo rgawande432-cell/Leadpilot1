@@ -25,7 +25,7 @@ test("request insert precedes the no-match branch and preserves the same request
 });
 
 test("pending matcher retries only consented requests and opted-in public businesses", () => {
-  assert.match(matcher, /where r\.consent_at is not null[\s\S]*?r\.consent_text is not null[\s\S]*?r\.matched_business_count < 5/i);
+  assert.match(matcher, /where r\.consent_at is not null[\s\S]*?r\.consent_text is not null[\s\S]*?r\.created_at >= now\(\) - interval '21 days'[\s\S]*?r\.matched_business_count < 5/i);
   assert.match(matcher, /b\.public_listing_enabled = true and b\.buyer_requests_enabled = true/i);
   assert.match(matcher, /not exists[\s\S]*?m\.request_id = v_request\.id and m\.business_id = b\.id/i);
   assert.match(matcher, /exit when v_added >= 5/i);

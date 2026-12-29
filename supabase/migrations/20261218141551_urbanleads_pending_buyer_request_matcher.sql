@@ -25,6 +25,7 @@ BEGIN
     FROM public.urbanleads_buyer_requests r
     WHERE r.consent_at IS NOT NULL
       AND r.consent_text IS NOT NULL
+      AND r.created_at >= now() - interval '21 days'
       AND r.matched_business_count < 5
     ORDER BY r.created_at
     FOR UPDATE SKIP LOCKED
