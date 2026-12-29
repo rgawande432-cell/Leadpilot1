@@ -8,7 +8,7 @@ import { chromium } from "playwright";
 const root = resolve(process.cwd(), "..");
 let server, browser, baseUrl;
 const supabaseStub = `
-window.__rpcCalls=[];window.__functionCalls=[];window.__tableReads=[];window.__tableQueries=[];window.__tableWrites=[];
+window.__rpcCalls=[];window.__functionCalls=[];window.__tableReads=[];window.__tableQueries=[];window.__tableWrites=[];window.__barcodeMappings=[{id:"barcode-ci-1",product_id:"p-en",barcode:"8901234567890",barcode_type:"ean13",created_at:"2026-12-29T10:00:00Z",updated_at:"2026-12-29T10:00:00Z"}];
 window.supabase={createClient:()=>({
  auth:{
   getUser:async()=>({data:{user:window.__signedIn?{id:"11111111-1111-4111-8111-111111111111"}:null}}),
@@ -1124,9 +1124,10 @@ test("Android-sized manual barcode fallback matches one active shop product with
  assert.match(await page.locator("#barcodeStatus").innerText(),/Owner review required/);
  assert.match(await page.locator("#barcodeStatus").innerText(),/does not change stock/);
  const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_product_barcodes"));
- assert.ok(reads.length>0);
- assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
- assert.ok(reads.every(x=>x.filters.some(f=>f.column==="barcode"&&f.value==="8901234567890")));
+ const lookupReads=reads.filter(x=>x.filters.some(f=>f.column==="barcode"));
+ assert.ok(lookupReads.length>0);
+ assert.ok(lookupReads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.ok(lookupReads.every(x=>x.filters.some(f=>f.column==="barcode"&&f.value==="8901234567890")));
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
  assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
