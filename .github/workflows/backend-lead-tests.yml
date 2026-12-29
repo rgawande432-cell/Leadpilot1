@@ -161,6 +161,16 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261227100000_ai_dukaan_po_create_null_lines_guard.sql
       - name: Execute physical stock-count owner-confirmation guard migration on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261227110000_ai_dukaan_stock_count_confirmation_guard.sql
+      - name: Run consolidated AI Dukaan data-integrity remediation assertions
+        run: node --test tests/duk-data-integrity-remediation.test.js
+      - name: Execute expiry owner-confirmation migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261228160000_ai_dukaan_expiry_owner_confirmation.sql
+      - name: Execute database creation-idempotency migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261228170000_ai_dukaan_creation_idempotency.sql
+      - name: Verify database-enforced catalogue, location and customer idempotency
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-creation-idempotency.sql
+      - name: Verify concurrent cross-session creation retries are single-write
+        run: bash tests/postgres/duk-creation-idempotency-concurrency.sh
       - name: Run Batch 3, 4, 7 and 8 PostgreSQL integration smoke tests
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql

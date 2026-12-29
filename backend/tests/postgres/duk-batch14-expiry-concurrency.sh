@@ -13,7 +13,7 @@ for i in $(seq 1 12); do
     set role authenticated;
     select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
     select public.duk_register_expiry_lot(
-      '$shop','$product_id','$location_id','B14-CONCURRENT-LOT',7,'2027-12-31','concurrency retry'
+      '$shop','$product_id','$location_id','B14-CONCURRENT-LOT',7,'2027-12-31','concurrency retry',true
     );
   " >"$tmp_dir/$i.log" &
   pids+=("$!")

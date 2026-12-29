@@ -10,6 +10,7 @@ let server, browser, baseUrl;
 const supabaseStub = `
 window.__rpcCalls=[];window.__functionCalls=[];window.__tableReads=[];window.__tableQueries=[];window.__tableWrites=[];
 window.supabase={createClient:()=>({
+ rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcErrors?.[name])return {data:null,error:{message:window.__rpcErrors[name]}};if(name==="duk_create_inventory_location")return {data:{id:"loc-new",name:args.p_location.name},error:null};if(name==="duk_import_catalogue")return {data:{products:args.p_products.map((row,i)=>({id:"product-new-"+i,...row}))},error:null};if(name==="duk_create_customer")return {data:{id:"customer-new",...args.p_customer},error:null};return {data:{success:true},error:null};},
  auth:{
   getUser:async()=>({data:{user:window.__signedIn?{id:"11111111-1111-4111-8111-111111111111"}:null}}),
   signInWithPassword:async()=>{window.__signedIn=true;return {error:null};},
@@ -77,7 +78,7 @@ window.supabase={createClient:()=>({
    }[table]||[];if(table==="duk_stock_balances"&&window.__largeBalanceCount)data=Array.from({length:window.__largeBalanceCount},(_,i)=>({product_id:"p-en",location_id:"loc-1",quantity:1,updated_at:"2026-12-24T10:00:00Z"}));const pageData=Array.isArray(data)&&q.rangeBounds?data.slice(q.rangeBounds[0],q.rangeBounds[1]+1):data;return Promise.resolve({data:pageData,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
   };return q;
  },
- rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};if(name==="duk_acknowledge_low_stock_alert"){window.__acknowledged=true;return {data:{success:true,duplicate:false,acknowledgement_id:"ack-22"},error:null};}if(name==="duk_assign_sale_customer")return {data:{success:true,duplicate:false,event_id:"customer-event-ci-30"},error:null};if(name==="duk_record_customer_collection_followup")return {data:{success:true,duplicate:false,followup_id:"followup-ci-35"},error:null};if(name==="duk_record_sale_payment")return {data:{success:true,duplicate:false,payment_id:"payment-ci-26-new",paid_total:50,remaining:75},error:null};if(name==="duk_record_sale_payment_refund")return {data:{success:true,duplicate:false,refund_id:"refund-ci-27-new",refunded_total:10,remaining:15},error:null};return {data:name==="duk_receive_purchase_order"?{status:"partially_received",receipt_id:"receipt-ci-1"}:name==="duk_post_stock_transfer"?{success:true,duplicate:false,transfer_id:"transfer-ci-1"}:name==="duk_register_expiry_lot"?{success:true,duplicate:false,lot_id:"expiry-lot-ci-1"}:name==="duk_post_stock_count"?(window.__countConflict?{success:false,conflict:true,current_quantity:4,message:"Stock changed after this count was prepared."}:{success:true,duplicate:false,no_change:false,transaction_id:"count-stock-ci-1",current_quantity:5}):{stock_transaction_id:"stock-ci-1"},error:null};}
+ rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};if(name==="duk_acknowledge_low_stock_alert"){window.__acknowledged=true;return {data:{success:true,duplicate:false,acknowledgement_id:"ack-22"},error:null};}if(name==="duk_create_customer"){window.__createdCustomer={id:"customer-created-ci-30",...args.p_customer,business_id:args.p_business_id,created_by:"11111111-1111-4111-8111-111111111111"};return {data:{success:true,duplicate:false,customer_id:window.__createdCustomer.id},error:null};}if(name==="duk_assign_sale_customer")return {data:{success:true,duplicate:false,event_id:"customer-event-ci-30"},error:null};if(name==="duk_record_customer_collection_followup")return {data:{success:true,duplicate:false,followup_id:"followup-ci-35"},error:null};if(name==="duk_record_sale_payment")return {data:{success:true,duplicate:false,payment_id:"payment-ci-26-new",paid_total:50,remaining:75},error:null};if(name==="duk_record_sale_payment_refund")return {data:{success:true,duplicate:false,refund_id:"refund-ci-27-new",refunded_total:10,remaining:15},error:null};return {data:name==="duk_receive_purchase_order"?{status:"partially_received",receipt_id:"receipt-ci-1"}:name==="duk_post_stock_transfer"?{success:true,duplicate:false,transfer_id:"transfer-ci-1"}:name==="duk_register_expiry_lot"?{success:true,duplicate:false,lot_id:"expiry-lot-ci-1"}:name==="duk_post_stock_count"?(window.__countConflict?{success:false,conflict:true,current_quantity:4,message:"Stock changed after this count was prepared."}:{success:true,duplicate:false,no_change:false,transaction_id:"count-stock-ci-1",current_quantity:5}):{stock_transaction_id:"stock-ci-1"},error:null};}
 })};
 `;
 
@@ -106,6 +107,7 @@ async function signedInPage(initScript=""){
  await page.locator("#password").fill("test-only-password");
  await page.locator("#login").click();
  await page.locator("#assistant").waitFor({state:"visible"});
+ await page.waitForFunction(()=>document.querySelector("#workStatus")?.textContent.includes("Loaded"));
  await page.locator("#supplier").selectOption("sup-1");
  return page;
 }
@@ -185,6 +187,7 @@ test("Android-sized stale physical count is rejected and asks the owner to recou
 
 test("Android-sized expiry-lot registration uses the owner-checked idempotent RPC and never writes the lot table directly",async()=>{
  const page=await signedInPage();
+ page.on("dialog",dialog=>dialog.accept());
  await page.waitForFunction(()=>document.querySelector("#expiryProduct").options.length>0&&document.querySelector("#expiryLocation").options.length>0);
  await page.locator("#expiryProduct").selectOption("p-en");
  await page.locator("#expiryLocation").selectOption("loc-1");
@@ -201,7 +204,8 @@ test("Android-sized expiry-lot registration uses the owner-checked idempotent RP
   p_lot_code:"MOBILE-LOT-14",
   p_received_quantity:12,
   p_expires_on:"2027-12-31",
-  p_notes:""
+  p_notes:"",
+  p_owner_confirmed:true
  });
  assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_expiry_lots")),false);
  assert.match(await page.locator("#intelligenceStatus").innerText(),/Expiry lot saved/);
@@ -488,11 +492,13 @@ test("Android-sized shop onboarding creates a location only after owner approval
  await page.locator("#locationOwnerConfirm").check();
  assert.equal(await page.locator("#createLocation").isEnabled(),true);
  await page.locator("#createLocation").click();
- await page.waitForFunction(()=>window.__tableWrites.some(x=>x.table==="duk_inventory_locations"));
- const write=await page.evaluate(()=>window.__tableWrites.find(x=>x.table==="duk_inventory_locations"));
- assert.equal(write.rows.business_id,"22222222-2222-4222-8222-222222222222");
- assert.equal(write.rows.name,"Secondary Warehouse");
- assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_create_inventory_location"));
+ const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_create_inventory_location"));
+ assert.equal(call.args.p_business_id,"22222222-2222-4222-8222-222222222222");
+ assert.equal(call.args.p_location.name,"Secondary Warehouse");
+ assert.equal(call.args.p_owner_confirmed,true);
+ assert.match(call.args.p_idempotency_key,/^[0-9a-f-]{36}$/i);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_inventory_locations")),false);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
  await page.close();
 });
@@ -510,12 +516,14 @@ test("Android-sized CSV import previews duplicates and requires owner approval b
  assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
  await page.locator("#catalogueOwnerConfirm").check();
  await page.locator("#importCatalogue").click();
- await page.waitForFunction(()=>window.__tableWrites.some(x=>x.table==="duk_products"));
- const write=await page.evaluate(()=>window.__tableWrites.find(x=>x.table==="duk_products"));
- assert.equal(write.rows.length,1);
- assert.equal(write.rows[0].business_id,"22222222-2222-4222-8222-222222222222");
- assert.equal(write.rows[0].sku,"PR-1");
- assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_import_catalogue"));
+ const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_import_catalogue"));
+ assert.equal(call.args.p_business_id,"22222222-2222-4222-8222-222222222222");
+ assert.equal(call.args.p_products.length,1);
+ assert.equal(call.args.p_products[0].sku,"PR-1");
+ assert.equal(call.args.p_owner_confirmed,true);
+ assert.match(call.args.p_idempotency_key,/^[0-9a-f-]{36}$/i);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_products")),false);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
  await page.close();
 });
@@ -543,11 +551,15 @@ test("concurrent duplicate-SKU import rejection is surfaced without overwriting 
  await page.addInitScript(()=>{});
  await page.locator("#catalogueCsv").setInputFiles({name:"one.csv",mimeType:"text/csv",buffer:Buffer.from("name,base_unit,sku\nNew Product,kg,NEW-1")});
  await page.locator("#previewCatalogue").click();
+ await page.waitForFunction(()=>document.querySelector("#cataloguePreview").textContent.includes("Valid new products"));
  await page.locator("#catalogueOwnerConfirm").check();
- await page.evaluate(()=>window.__insertErrors={duk_products:"duplicate key value violates unique constraint"});
+ await page.evaluate(()=>window.__rpcError="duplicate key value violates unique constraint");
  await page.locator("#importCatalogue").click();
  await page.waitForFunction(()=>document.querySelector("#catalogueStatus").textContent.includes("Import failed"));
- assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ const calls=await page.evaluate(()=>window.__rpcCalls.filter(x=>x.name==="duk_import_catalogue"));
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].args.p_owner_confirmed,true);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_products")),false);
  await page.close();
 });
 
@@ -797,11 +809,17 @@ test("Android-sized customer account flow requires explicit identity confirmatio
  assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_customers")),false);
  await page.evaluate(()=>{window.__signedIn=true;});
  await page.locator("#createCustomer").click();
- await page.waitForFunction(()=>window.__tableWrites.some(x=>x.table==="duk_customers"));
+ await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_create_customer"));
+ await page.waitForFunction(()=>document.querySelector("#customerStatus").textContent.includes("Customer created"));
  assert.equal(await page.locator("#customerCreateConfirm").isChecked(),false);
- const created=await page.evaluate(()=>window.__tableWrites.find(x=>x.table==="duk_customers"));
- assert.equal(created.rows.business_id,"22222222-2222-4222-8222-222222222222");
- assert.equal(created.rows.created_by,"11111111-1111-4111-8111-111111111111");
+ const created=await page.evaluate(()=>window.__createdCustomer);
+ const createCustomerCall=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_create_customer"));
+ assert.equal(createCustomerCall.args.p_business_id,"22222222-2222-4222-8222-222222222222");
+ assert.equal(createCustomerCall.args.p_owner_confirmed,true);
+ assert.match(createCustomerCall.args.p_idempotency_key,/^[0-9a-f-]{36}$/);
+ assert.equal(created.business_id,"22222222-2222-4222-8222-222222222222");
+ assert.equal(created.created_by,"11111111-1111-4111-8111-111111111111");
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_customers")),false);
  await page.locator("#customerSale").selectOption("sale-ci-23");
  await page.locator("#saleCustomer").selectOption("customer-ci-30");
  assert.equal(await page.locator("#assignSaleCustomer").isEnabled(),false);

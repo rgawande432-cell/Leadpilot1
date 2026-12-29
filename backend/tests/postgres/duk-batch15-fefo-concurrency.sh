@@ -14,7 +14,7 @@ select public.duk_post_inventory_document(
  '$supplier_id'::uuid,null,null,null,current_date,'FEFO concurrency opening stock',true
 );
 select public.duk_register_expiry_lot(
- '$shop'::uuid,'$product_id'::uuid,'$location_id'::uuid,'B15-CONCURRENT-LOT',12,current_date+30,'concurrency'
+ '$shop'::uuid,'$product_id'::uuid,'$location_id'::uuid,'B15-CONCURRENT-LOT',12,current_date+30,'concurrency',true
 );
 SQL
 )"

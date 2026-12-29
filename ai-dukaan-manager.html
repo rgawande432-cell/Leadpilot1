@@ -227,6 +227,15 @@ let customerPromiseRecoveryRows=[];
 let customerPromiseRecoverySummary=[];
 let customerCollectionPromisePortfolio=[];
 let customerCollectionPromiseForecast=[];let customerCollectionPromiseExposure=[];let customerCollectionPriority=[];let customerCollectionPrioritySummary=[];
+const operationKey=(type,scope,payload,persistAcrossSessions=false)=>{
+ let hash=2166136261;const source=JSON.stringify(payload);
+ for(let i=0;i<source.length;i++)hash=Math.imul(hash^source.charCodeAt(i),16777619);
+ const key="urbanleads:ai-dukaan:pending:"+business.id+":"+type+":"+scope+":"+(hash>>>0).toString(16);
+ const store=persistAcrossSessions?localStorage:sessionStorage;
+ let value=store.getItem(key);
+ if(!value){value=crypto.randomUUID();store.setItem(key,value);}
+ return {value,complete:()=>store.removeItem(key)};
+};
 const status=(id,msg)=>$(id).textContent=msg;
 const show=(id)=>$(id).classList.remove("hidden");
 const hide=(id)=>$(id).classList.add("hidden");
@@ -335,7 +344,7 @@ $("saveExpiryLot").onclick=async()=>{
  const payload={business_id:business.id,product_id:$("expiryProduct").value,location_id:$("expiryLocation").value,lot_code:$("expiryLotCode").value.trim(),received_quantity:qty,expires_on:$("expiryDate").value};
 
  if(!payload.product_id||!payload.location_id||!payload.lot_code||!Number.isFinite(qty)||qty<=0||!payload.expires_on){status("intelligenceStatus","Enter product, location, lot code, positive quantity and expiry date.");return;}
- const result=await db.rpc("duk_register_expiry_lot",{p_business_id:payload.business_id,p_product_id:payload.product_id,p_location_id:payload.location_id,p_lot_code:payload.lot_code,p_received_quantity:payload.received_quantity,p_expires_on:payload.expires_on,p_notes:""});
+ const result=await db.rpc("duk_register_expiry_lot",{p_business_id:payload.business_id,p_product_id:payload.product_id,p_location_id:payload.location_id,p_lot_code:payload.lot_code,p_received_quantity:payload.received_quantity,p_expires_on:payload.expires_on,p_notes:"",p_owner_confirmed:window.confirm("Owner confirmation: register this expiry lot for the selected product and location? This records traceability only and does not add stock.")});
  if(result.error||!result.data?.success){status("intelligenceStatus","Expiry lot not saved: "+(result.error?.message||"The lot could not be registered."));return;}
  $("expiryLotCode").value="";$("expiryQuantity").value="";$("expiryDate").value="";
  await loadStockIntelligence();
@@ -385,14 +394,14 @@ $("recordSalePayment").addEventListener("click",async()=>{
  if(!business||!user||!$("paymentOwnerConfirm").checked)return;
  const saleId=$("paymentSale").value,amount=Number($("paymentAmount").value),method=$("paymentMethod").value,reference=$("paymentReference").value.trim();
  if(!saleId||!Number.isFinite(amount)||amount<=0||!Number.isInteger(Math.round(amount*100))||Math.abs(amount*100-Math.round(amount*100))>0.000001){status("paymentStatus","Choose a posted sale and enter a valid positive amount with at most two decimals.");return;}
- const button=$("recordSalePayment");button.disabled=true;status("paymentStatus","Verifying owner session and recording payment…");
+ const button=$("recordSalePayment");button.disabled=true;const paymentOperation=operationKey("payment",saleId,{amount,method,reference},true);status("paymentStatus","Verifying owner session and recording payment…");
  try{
   const current=await db.auth.getUser();if(current.error||!current.data?.user||current.data.user.id!==user.id)throw new Error("Session changed. Sign in again.");
-  const result=await db.rpc("duk_record_sale_payment",{p_business_id:business.id,p_sale_id:saleId,p_amount:amount,p_payment_method:method,p_idempotency_key:crypto.randomUUID(),p_reference:reference,p_owner_confirmed:true});
+  const result=await db.rpc("duk_record_sale_payment",{p_business_id:business.id,p_sale_id:saleId,p_amount:amount,p_payment_method:method,p_idempotency_key:paymentOperation.value,p_reference:reference,p_owner_confirmed:true});
   if(result.error)throw result.error;if(!result.data?.success)throw new Error("Payment was not recorded.");
   $("paymentAmount").value="";$("paymentReference").value="";$("paymentOwnerConfirm").checked=false;
   status("paymentStatus",result.data.duplicate?"Duplicate payment request safely ignored.":"Payment recorded. Paid total ₹"+Number(result.data.paid_total).toFixed(2)+" · remaining ₹"+Number(result.data.remaining).toFixed(2)+".");
-  await loadStockIntelligence();
+  paymentOperation.complete();await loadStockIntelligence();
  }catch(error){status("paymentStatus","Payment not recorded: "+(error?.message||"Check the sale balance and retry."));}
  finally{button.disabled=!$("paymentOwnerConfirm").checked;}
 });
@@ -401,14 +410,14 @@ $("recordSaleRefund").addEventListener("click",async()=>{
  if(!business||!user||!$("refundOwnerConfirm").checked)return;
  const paymentId=$("refundPayment").value,amount=Number($("refundAmount").value),reason=$("refundReason").value.trim(),reference=$("refundReference").value.trim();
  if(!paymentId||!Number.isFinite(amount)||amount<=0||Math.abs(amount*100-Math.round(amount*100))>0.000001||reason.length<3){status("refundStatus","Choose an original payment, enter a valid amount and provide a reason (at least 3 characters).");return;}
- const button=$("recordSaleRefund");button.disabled=true;status("refundStatus","Verifying owner session and recording refund…");
+ const button=$("recordSaleRefund");button.disabled=true;const refundOperation=operationKey("refund",paymentId,{amount,reason,reference},true);status("refundStatus","Verifying owner session and recording refund…");
  try{
   const current=await db.auth.getUser();if(current.error||!current.data?.user||current.data.user.id!==user.id)throw new Error("Session changed. Sign in again.");
-  const result=await db.rpc("duk_record_sale_payment_refund",{p_business_id:business.id,p_payment_id:paymentId,p_amount:amount,p_reason:reason,p_idempotency_key:crypto.randomUUID(),p_reference:reference,p_owner_confirmed:true});
+  const result=await db.rpc("duk_record_sale_payment_refund",{p_business_id:business.id,p_payment_id:paymentId,p_amount:amount,p_reason:reason,p_idempotency_key:refundOperation.value,p_reference:reference,p_owner_confirmed:true});
   if(result.error)throw result.error;if(!result.data?.success)throw new Error("Refund was not recorded.");
   $("refundAmount").value="";$("refundReason").value="";$("refundReference").value="";$("refundOwnerConfirm").checked=false;
   status("refundStatus",result.data.duplicate?"Duplicate refund request safely ignored.":"Refund recorded. Refunded total ₹"+Number(result.data.refunded_total).toFixed(2)+" · remaining refundable ₹"+Number(result.data.remaining).toFixed(2)+".");
-  await loadStockIntelligence();
+  refundOperation.complete();await loadStockIntelligence();
  }catch(error){status("refundStatus","Refund not recorded: "+(error?.message||"Check the payment balance and retry."));}
  finally{button.disabled=!$("refundOwnerConfirm").checked;}
 });
@@ -443,10 +452,10 @@ async function loadProcurement(){
    const qty=Number(item.net_suggested_quantity),cost=Number(item.last_cost??0);
    if(!Number.isFinite(qty)||qty<=0||!Number.isFinite(cost)||cost<0){status("procurementStatus","A valid reorder quantity and supplier cost are required.");return;}
    if(!window.confirm("Create a draft PO for "+qty+" "+item.base_unit+" of "+item.product_name+" from "+item.supplier_name+"? This will not change stock."))return;
-   btn.disabled=true;
-   const {data,error}=await db.rpc("duk_create_purchase_order",{p_business_id:business.id,p_supplier_id:item.supplier_id,p_location_id:item.location_id,p_idempotency_key:crypto.randomUUID(),p_lines:[{product_id:item.product_id,quantity:qty,unit_cost:cost}],p_expected_delivery_date:null,p_notes:"Created from reorder recommendation",p_owner_confirmed:true});
+   btn.disabled=true;const poOperation=operationKey("purchase-order",item.product_id+":"+item.location_id,{qty,cost,supplier_id:item.supplier_id},true);
+   const {data,error}=await db.rpc("duk_create_purchase_order",{p_business_id:business.id,p_supplier_id:item.supplier_id,p_location_id:item.location_id,p_idempotency_key:poOperation.value,p_lines:[{product_id:item.product_id,quantity:qty,unit_cost:cost}],p_expected_delivery_date:null,p_notes:"Created from reorder recommendation",p_owner_confirmed:true});
    if(error){status("procurementStatus","PO was not created: "+error.message);btn.disabled=false;return;}
-   status("procurementStatus","Draft PO created. Stock has not changed. Review it below and approve separately.");
+   poOperation.complete();status("procurementStatus","Draft PO created. Stock has not changed. Review it below and approve separately.");
    await loadProcurement();
   };
   row.append(btn);rr.append(row);
@@ -466,17 +475,6 @@ async function loadProcurement(){
   receiptLine.textContent="Goods receipts: "+(receipts.length?receipts.map(event=>event.supplier_invoice_reference+" · "+new Date(event.occurred_at).toLocaleString()).join(" | "):"No posted receipts");
   receiptLine.setAttribute("aria-label","Purchase order goods receipt history");
   row.append(receiptLine);
-  if(po.status==="draft"||po.status==="approved"){
-   const action=document.createElement("button");action.className="btn alt";action.type="button";action.textContent=po.status==="draft"?"Approve PO":"Mark as sent";
-   action.onclick=async()=>{
-    const next=po.status==="draft"?"approve":"send";
-    if(!window.confirm("Owner confirmation: "+next+" this purchase order?"))return;
-    action.disabled=true;
-    const result=await db.rpc("duk_transition_purchase_order",{p_business_id:business.id,p_purchase_order_id:po.id,p_action:next,p_owner_confirmed:true});
-    if(result.error){status("procurementStatus","PO status not changed: "+result.error.message);action.disabled=false;return;}
-    status("procurementStatus",next==="approve"?"PO approved.":"PO marked as sent.");await loadProcurement();
-   };row.append(action);
-  }
   if(["draft","approved"].includes(po.status)){
    const action=po.status==="draft"?"approve":"send";
    const transition=document.createElement("button");transition.className="btn alt";transition.type="button";
@@ -599,9 +597,10 @@ $("createLocation").onclick=async()=>{
  try{
   const {data:{user:current},error:authError}=await db.auth.getUser();
   if(authError||!current||current.id!==user.id)throw new Error("Sign-in changed. Sign in again before creating a location.");
-  const {data,error}=await db.from("duk_inventory_locations").insert({...built.location,business_id:business.id}).select("id,name").single();
+  const locationOperation=operationKey("location-create",built.location.name.toLowerCase(),built.location,true);
+  const {data,error}=await db.rpc("duk_create_inventory_location",{p_business_id:business.id,p_location:built.location,p_idempotency_key:locationOperation.value,p_owner_confirmed:true});
   if(error)throw error;
-  $("newLocationName").value="";$("locationOwnerConfirm").checked=false;status("onboardingStatus","Location added: "+data.name+". No stock was created or moved.");await loadWorkspace();
+  locationOperation.complete();$("newLocationName").value="";$("locationOwnerConfirm").checked=false;status("onboardingStatus","Location added or reconciled: "+data.name+". No stock was created or moved.");await loadWorkspace();
  }catch(error){status("onboardingStatus","Location not added: "+(error?.message||"Owner check failed."));}
  finally{$("createLocation").disabled=!$("locationOwnerConfirm").checked;}
 };
@@ -627,9 +626,10 @@ $("importCatalogue").onclick=async()=>{
   const {data:{user:current},error:authError}=await db.auth.getUser();
   if(authError||!current||current.id!==user.id)throw new Error("Sign-in changed. Sign in again before importing.");
   const payload=pendingCatalogueImport.validRows.map(row=>({...row,business_id:business.id}));
-  const {data,error}=await db.from("duk_products").insert(payload).select("id");
+  const catalogueOperation=operationKey("catalogue-import",payload.map(row=>row.sku).sort().join("|"),payload,true);
+  const {data,error}=await db.rpc("duk_import_catalogue",{p_business_id:business.id,p_products:payload,p_idempotency_key:catalogueOperation.value,p_owner_confirmed:true});
   if(error)throw error;
-  status("catalogueStatus","Imported "+(data?.length??payload.length)+" products. Duplicate and invalid rows were not inserted.");
+  catalogueOperation.complete();status("catalogueStatus","Imported "+(data?.products?.length??payload.length)+" products. Duplicate requests were safely replayed.");
   pendingCatalogueImport=null;$("catalogueOwnerConfirm").checked=false;$("catalogueCsv").value="";$("cataloguePreview").textContent="Import completed. Preview a new file to continue.";await loadWorkspace();
  }catch(error){status("catalogueStatus","Import failed: "+(error?.message||"Database rejected the batch. Existing rows were not overwritten."));}
  finally{$("importCatalogue").disabled=!$("catalogueOwnerConfirm").checked||!pendingCatalogueImport?.validRows?.length;}
@@ -1197,9 +1197,10 @@ $("createCustomer").onclick=async()=>{
  try{
   const {data:{user:current},error:authError}=await db.auth.getUser();
   if(authError||!current||current.id!==user.id)throw new Error("Sign-in changed. Sign in again before creating a customer.");
-  const result=await db.from("duk_customers").insert({business_id:business.id,display_name:name,phone:$("customerPhone").value.trim(),email:$("customerEmail").value.trim(),created_by:user.id}).select("id").single();
+  const customerPhone=$("customerPhone").value.trim(),customerEmail=$("customerEmail").value.trim();const customerPayload={display_name:name,phone:customerPhone,email:customerEmail};const customerOperation=operationKey("customer-create",name.toLowerCase(),customerPayload,true);
+  const result=await db.rpc("duk_create_customer",{p_business_id:business.id,p_customer:customerPayload,p_idempotency_key:customerOperation.value,p_owner_confirmed:true});
   if(result.error)throw result.error;
-  $("customerName").value="";$("customerPhone").value="";$("customerEmail").value="";
+  customerOperation.complete();$("customerName").value="";$("customerPhone").value="";$("customerEmail").value="";
   $("customerCreateConfirm").checked=false;
   await loadCustomerAccounts();status("customerStatus","Customer created. Link a sale only after verifying identity.");
  }catch(error){status("customerStatus","Customer was not created: "+(error?.message||"Request failed."));}

@@ -17,7 +17,7 @@ begin
   values(shop,'Batch 14 expiry location','shop') returning id into location_id;
 
   first_result := public.duk_register_expiry_lot(
-    shop,product_id,location_id,'LOT-B14-001',12,'2027-12-31','CI lot registration'
+    shop,product_id,location_id,'LOT-B14-001',12,'2027-12-31','CI lot registration',true
   );
   if not coalesce((first_result->>'success')::boolean,false)
      or coalesce((first_result->>'duplicate')::boolean,true) then
@@ -25,7 +25,7 @@ begin
   end if;
 
   duplicate_result := public.duk_register_expiry_lot(
-    shop,product_id,location_id,'LOT-B14-001',12,'2027-12-31','CI lot registration'
+    shop,product_id,location_id,'LOT-B14-001',12,'2027-12-31','CI lot registration',true
   );
   if not coalesce((duplicate_result->>'duplicate')::boolean,false)
      or duplicate_result->>'lot_id' is distinct from first_result->>'lot_id' then
@@ -34,7 +34,7 @@ begin
 
   begin
     perform public.duk_register_expiry_lot(
-      shop,product_id,location_id,'LOT-B14-001',99,'2027-12-31','changed retry'
+      shop,product_id,location_id,'LOT-B14-001',99,'2027-12-31','changed retry',true
     );
     raise exception 'Conflicting duplicate lot registration unexpectedly succeeded';
   exception when sqlstate '22023' then null;
@@ -62,7 +62,7 @@ begin
 
   begin
     perform public.duk_register_expiry_lot(
-      shop,product_id,location_id,'FOREIGN-OWNER',1,'2027-12-31',''
+      shop,product_id,location_id,'FOREIGN-OWNER',1,'2027-12-31','',true
     );
     raise exception 'Foreign owner registered a lot for another shop';
   exception when insufficient_privilege then null;
