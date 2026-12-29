@@ -54,13 +54,6 @@ begin
  exception when check_violation then null;
  end;
  begin
-  perform public.duk_post_stock_transaction(shop,location_id,'QC-COUNT-DIRECT-ADJ','manual_adjustment',
-   jsonb_build_array(jsonb_build_object('product_id',product_id,'quantity_delta',-0.5)));
-  raise exception 'Direct stock transaction unexpectedly adjusted expiry-tracked stock';
- exception when check_violation then null;
- end;
-
- begin
   perform public.duk_post_stock_count_quarantine_aware(shop,location_id,product_id,8.5,1,7, null,null,'QC-COUNT-AGGREGATE',true);
   raise exception 'Aggregate count of expiry-tracked stock unexpectedly succeeded';
  exception when check_violation then null;
@@ -79,6 +72,21 @@ begin
  end;
 end
 $test$;
+reset role;
+set local role service_role;
+do $direct_guard$
+declare v_product uuid; v_location uuid;
+begin
+ select p.id into v_product from public.duk_products p where p.business_id='22222222-2222-4222-8222-222222222222' and p.sku='QC-COUNT-01';
+ select l.id into v_location from public.duk_inventory_locations l where l.business_id='22222222-2222-4222-8222-222222222222' and l.name='Quarantine count location';
+ begin
+  perform public.duk_post_stock_transaction('22222222-2222-4222-8222-222222222222',v_location,'QC-COUNT-DIRECT-ADJ','manual_adjustment',
+   jsonb_build_array(jsonb_build_object('product_id',v_product,'quantity_delta',-0.5)));
+  raise exception 'Direct stock transaction unexpectedly adjusted expiry-tracked stock';
+ exception when check_violation then null;
+ end;
+end
+$direct_guard$;
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
