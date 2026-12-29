@@ -639,13 +639,11 @@ async function fetchAllShopBalancePages(pageSize=500){
 }
 async function fetchAllBusinessRows(table,columns,orderColumns,pageSize=500){
  const rows=[];
+ const sortColumns=Array.isArray(orderColumns)?orderColumns:[orderColumns];
  for(let offset=0;offset<100000;offset+=pageSize){
-  const {data,error}=await db.from(table).select(columns).eq("business_id",business.id)
-   .order(Array.isArray(orderColumns)?orderColumns[0]:orderColumns,{ascending:true});
-  const ordered=Array.isArray(orderColumns)?orderColumns.slice(1):[];
-  let query=Array.isArray(orderColumns)?db.from(table).select(columns).eq("business_id",business.id).order(orderColumns[0],{ascending:true}):null;
-  for(const column of ordered)query=query.order(column,{ascending:true});
-  const {data,error}=await (query||db.from(table).select(columns).eq("business_id",business.id).order(orderColumns,{ascending:true})).range(offset,offset+pageSize-1);
+  let query=db.from(table).select(columns).eq("business_id",business.id);
+  for(const column of sortColumns)query=query.order(column,{ascending:true});
+  const {data,error}=await query.range(offset,offset+pageSize-1);
   if(error)return{data:null,error};
   const page=data||[];rows.push(...page);
   if(page.length<pageSize)return{data:rows,error:null};
