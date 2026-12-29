@@ -13,7 +13,7 @@ begin
  insert into public.duk_suppliers(business_id,name) values(shop,'Quarantine count supplier') returning id into supplier_id;
  result:=public.duk_post_inventory_document(shop,'purchase',location_id,'QC-COUNT-SEED',jsonb_build_array(jsonb_build_object('product_id',product_id,'quantity',10,'unit_cost',1)),supplier_id,null,null,null,current_date,'count test seed',true);
  result:=public.duk_register_expiry_lot(shop,product_id,location_id,'QC-COUNT-LOT',10,current_date+90,'count test lot');
- lot_id:=(result->>'lot_id')::uuid;
+ select x.id into lot_id from public.duk_expiry_lots x where x.business_id=shop and x.lot_code='QC-COUNT-LOT';
  result:=public.duk_post_inventory_document(shop,'sale',location_id,'QC-COUNT-SALE',jsonb_build_array(jsonb_build_object('product_id',product_id,'quantity',2,'unit_price',2)),null,null,null,null,current_date,'count test sale',true);
  sale_id:=(result->>'document_id')::uuid;
  select a.id into allocation_id from public.duk_expiry_lot_allocations a where a.business_id=shop and a.sale_id=sale_id and a.product_id=product_id;
@@ -22,8 +22,8 @@ begin
  select i.id into return_item_id from public.duk_sales_return_items i where i.business_id=shop and i.return_id=return_id;
  result:=public.duk_dispose_sales_return_lot(shop,return_item_id,allocation_id,1,'quarantine','count test quarantine','QC-COUNT-DISP-01',true);
  select d.id into disposition_id from public.duk_sales_return_lot_dispositions d where d.business_id=shop and d.idempotency_key='QC-COUNT-DISP-01';
- select quantity into gross from public.duk_stock_balances where business_id=shop and product_id=product_id and location_id=location_id;
- select remaining_quantity into lot_qty from public.duk_expiry_lots where business_id=shop and id=lot_id;
+ select b.quantity into gross from public.duk_stock_balances b where b.business_id=shop and b.product_id=product_id and b.location_id=location_id;
+ select x.remaining_quantity into lot_qty from public.duk_expiry_lots x where x.business_id=shop and x.id=lot_id;
  quarantine:=1;
  if gross<>9 or lot_qty<>8 then raise exception 'Unexpected initial gross/lot quantities: gross %, lot %',gross,lot_qty; end if;
 
@@ -38,8 +38,8 @@ begin
  from public.duk_sales_return_lot_dispositions d left join lateral (
   select sum(x.quantity) qty from public.duk_sales_return_quarantine_resolutions x where x.business_id=d.business_id and x.disposition_id=d.id
  ) r on true where d.business_id=shop and d.product_id=product_id and d.location_id=location_id and d.disposition='quarantine';
- select count(*) into disposition_count from public.duk_sales_return_lot_dispositions where business_id=shop and id=disposition_id;
- select count(*) into resolution_count from public.duk_sales_return_quarantine_resolutions where business_id=shop and disposition_id=disposition_id;
+ select count(*) into disposition_count from public.duk_sales_return_lot_dispositions d where d.business_id=shop and d.id=disposition_id;
+ select count(*) into resolution_count from public.duk_sales_return_quarantine_resolutions r where r.business_id=shop and r.disposition_id=disposition_id;
  if gross<>8.5 or lot_qty<>7.5 or quarantine<>1 or disposition_count<>1 or resolution_count<>0 then
   raise exception 'Count changed quarantine or failed reconciliation: gross %, lot %, quarantine %, decisions %, resolutions %',gross,lot_qty,quarantine,disposition_count,resolution_count;
  end if;
