@@ -17,10 +17,10 @@ declare
   v_return_item_a uuid;
   v_return_item_b uuid;
   v_result jsonb;
-  balance numeric(14,3);
-  lot remaining numeric(14,3);
+  v_balance numeric(14,3);
+  v_lot_remaining numeric(14,3);
   v_disposed numeric(14,3);
-  quarantined numeric(14,3);
+  v_quarantined numeric(14,3);
 begin
   insert into public.duk_products(business_id,name,sku,base_unit)
   values(shop,'B45 return disposition product','B45-RETURN-DISP','piece')
@@ -116,18 +116,18 @@ begin
   );
   if (v_result->>'stock_transaction_id') is null then raise exception 'Expired damage did not post stock correction'; end if;
 
-  select remaining_quantity into lot remaining from public.duk_expiry_lots where id=v_lot_id;
-  select quantity into balance from public.duk_stock_balances
+  select remaining_quantity into v_lot_remaining from public.duk_expiry_lots where id=v_lot_id;
+  select quantity into v_balance from public.duk_stock_balances
     where business_id=shop and product_id=v_product_id and location_id=v_location_id;
   select coalesce(sum(quantity),0) into v_disposed from public.duk_sales_return_lot_dispositions
     where business_id=shop and allocation_id=v_allocation_id;
-  select coalesce(sum(quantity),0) into quarantined from public.duk_sales_return_lot_dispositions
+  select coalesce(sum(quantity),0) into v_quarantined from public.duk_sales_return_lot_dispositions
     where business_id=shop and allocation_id=v_allocation_id and disposition='quarantine';
   if v_disposed<>5 then raise exception 'Expected 5 units dispositioned exactly once; got %',v_disposed; end if;
-  if lot remaining<>6 then raise exception 'Restock/FEFO balance mismatch: expected 6, got %',lot remaining; end if;
+  if v_lot_remaining<>6 then raise exception 'Restock/FEFO balance mismatch: expected 6, got %',v_lot_remaining; end if;
   if quarantined<>2 then raise exception 'Expected 2 quarantined units, got %',quarantined; end if;
-  if balance<>lot remaining+quarantined then
-    raise exception 'Aggregate stock does not reconcile to saleable lot plus quarantined stock: balance %, lot %, quarantine %',balance,lot remaining,quarantined;
+  if v_balance<>v_lot_remaining+v_quarantined then
+    raise exception 'Aggregate stock does not reconcile to saleable lot plus quarantined stock: balance %, lot %, quarantine %',v_balance,v_lot_remaining,v_quarantined;
   end if;
 
   begin
