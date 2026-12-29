@@ -248,8 +248,9 @@ test("Android-sized procurement UI posts the final remaining PO quantity and rep
  await page.getByLabel("Expiry date for Rice").fill("2027-12-31");
  await page.getByLabel("Supplier invoice reference").fill("MOBILE-INV-FINAL");
  await receive.click();
- await page.waitForFunction(()=>document.querySelector("#procurementStatus").textContent.includes("PO status: received"));
+ await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_receive_purchase_order"));
  const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_receive_purchase_order"));
+ await page.waitForFunction(()=>document.querySelector("#procurementStatus").textContent.includes("Receipt posted"));
  assert.equal(call.args.p_owner_confirmed,true);
  assert.equal(call.args.p_lines[0].quantity_received,8);
  assert.equal(call.args.p_supplier_invoice_reference,"MOBILE-INV-FINAL");
