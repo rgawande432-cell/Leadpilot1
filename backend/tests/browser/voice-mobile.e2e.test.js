@@ -375,12 +375,15 @@ test("invoice OCR on Android-sized screen requires owner review and never posts 
  const page=await signedInPage();
  await page.route("https://cdn.jsdelivr.net/npm/tesseract.js@6/dist/tesseract.esm.min.js",route=>route.fulfill({
   status:200,contentType:"application/javascript",
-  body:'export async function createWorker(){return {recognize:async()=>({data:{text:"Invoice No: INV-1\\nRice 2 kg @ 50"}}),terminate:async()=>{}};}'
+  body:'export async function createWorker(lang){window.__ocrLanguage=lang;return {recognize:async()=>({data:{text:"बिल नंबर: INV-1\\nचावल २ किलो @ ५०"}}),terminate:async()=>{}};}'
  }));
+ await page.locator("#invoiceLanguage").selectOption("hin+eng");
  await page.locator("#invoiceImage").setInputFiles({name:"invoice.jpg",mimeType:"image/jpeg",buffer:Buffer.from("test-image")});
  await page.locator("#runOcr").click();
  await page.locator("#invoiceReview").waitFor({state:"visible"});
+ assert.equal(await page.evaluate(()=>window.__ocrLanguage),"hin+eng");
  assert.match(await page.locator("#invoiceReview").innerText(),/Invoice draft/);
+ assert.match(await page.locator("#invoiceReview").innerText(),/Matched: p-hi/);
  assert.equal(await page.locator("#invoiceOwnerConfirm").isChecked(),false);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  await page.locator("#invoiceOwnerConfirm").check();
