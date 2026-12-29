@@ -55,6 +55,16 @@ export async function scanBarcode({video,detectorFactory,signal}={}){
  const values=[...new Set((codes||[]).map(x=>clean(x.rawValue)).filter(Boolean))];
  return {supported:true,values,ambiguous:values.length>1,requiresOwnerReview:true,safeToPost:false};
 }
+export function matchBarcodeCatalogueRows(rows,products,barcode){
+ const code=clean(barcode);
+ if(!code||code.length>128||/[\\u0000-\\u001f]/.test(code))return {status:"invalid"};
+ if(!Array.isArray(rows)||rows.length===0)return {status:"not_found"};
+ if(rows.length!==1)return {status:"ambiguous"};
+ const productId=rows[0]?.product_id;
+ const matches=Array.isArray(products)?products.filter(product=>product?.id===productId):[];
+ if(matches.length!==1)return {status:"unmapped"};
+ return {status:"matched",product:matches[0],barcode:code,requiresOwnerReview:true,safeToPost:false};
+}
 export async function recognizeInvoiceImage(file,{recognizeText,products=[],barcode=null}={}){
  if(!file||typeof file.type!=="string"||!file.type.startsWith("image/"))throw new Error("image_file_required");
  if(typeof recognizeText!=="function")return {ok:false,error:"ocr_provider_not_configured",requiresOwnerReview:true,safeToPost:false};
