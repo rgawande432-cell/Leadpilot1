@@ -56,7 +56,7 @@ begin
   exception when unique_violation then
     null;
   end;
-end $barcode_audit_test$;
+end $$;
 
 -- Same normalized code is valid for a different business, but remains invisible to owner one.
 reset role;
