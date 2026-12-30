@@ -63,7 +63,7 @@ begin
  select id into v_product from public.duk_products where business_id='22222222-2222-4222-8222-222222222222' order by id limit 1;
  select id into v_location from public.duk_inventory_locations where business_id='22222222-2222-4222-8222-222222222222' order by id limit 1;
  select coalesce((select quantity from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id=v_product and location_id=v_location),0) into v_expected;
- perform public.duk_post_stock_count('22222222-2222-4222-8222-222222222222',v_location,v_product,v_expected,v_expected,'staff-manager-count-01');
+ perform public.duk_post_stock_count('22222222-2222-4222-8222-222222222222'::uuid,v_location,v_product,v_expected,v_expected,'staff-manager-count-01'::text);
  begin
   perform public.duk_record_sale_payment('22222222-2222-4222-8222-222222222222',null,null,'cash','','',true);
   raise exception 'Manager unexpectedly recorded a payment';
@@ -102,7 +102,7 @@ begin
  select id into v_product from public.duk_products where business_id='22222222-2222-4222-8222-222222222222' order by id limit 1;
  select id into v_location from public.duk_inventory_locations where business_id='22222222-2222-4222-8222-222222222222' order by id limit 1;
  select coalesce((select quantity from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id=v_product and location_id=v_location),0) into v_expected;
- perform public.duk_post_stock_count('22222222-2222-4222-8222-222222222222',v_location,v_product,v_expected,v_expected,'staff-operator-count-01');
+ perform public.duk_post_stock_count('22222222-2222-4222-8222-222222222222'::uuid,v_location,v_product,v_expected,v_expected,'staff-operator-count-01'::text);
 end $$;
 
 -- Viewer: inventory/sales/collections read-only.
@@ -125,7 +125,7 @@ begin
  select id into v_product from public.duk_products where business_id='22222222-2222-4222-8222-222222222222' order by id limit 1;
  select id into v_location from public.duk_inventory_locations where business_id='22222222-2222-4222-8222-222222222222' order by id limit 1;
  begin
-  perform public.duk_post_stock_count('22222222-2222-4222-8222-222222222222',v_location,v_product,0,0,'staff-viewer-count-01');
+  perform public.duk_post_stock_count('22222222-2222-4222-8222-222222222222'::uuid,v_location,v_product,0,0,'staff-viewer-count-01'::text);
   raise exception 'Viewer unexpectedly posted a stock count';
  exception when insufficient_privilege then null;
  end;
