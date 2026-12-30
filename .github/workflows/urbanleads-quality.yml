@@ -2,7 +2,7 @@ name: UrbanLeads Final Quality Checks
 
 on:
   push:
-    branches: [main, urbanleads/consolidated-development, urbanleads/release-remediation-dec24, feat/ai-dukaan-manager-batch4]
+    branches: [main, urbanleads/consolidated-development, urbanleads/release-remediation-dec24, feat/ai-dukaan-manager-batch4, feat/ai-dukaan-completion-batch]
     paths:
       - "*.html"
       - "**/*.html"
