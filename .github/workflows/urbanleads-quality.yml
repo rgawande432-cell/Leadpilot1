@@ -11,7 +11,6 @@ on:
       - "vercel.json"
       - "wrangler.jsonc"
       - "dist/_headers"
-      - "dist/_headers"
       - "index.html"
       - "buyer-request.html"
       - "ai-dukaan/**"
