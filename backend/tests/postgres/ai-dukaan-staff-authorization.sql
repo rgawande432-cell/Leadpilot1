@@ -22,6 +22,16 @@ on conflict do nothing;
 insert into public.duk_products(business_id,name)
 values('22222222-2222-4222-8222-222222222222','Staff Auth Test Product')
 on conflict do nothing;
+insert into public.duk_suppliers(business_id,name)
+values('22222222-2222-4222-8222-222222222222','Staff Authorization Supplier')
+on conflict do nothing;
+insert into public.duk_supplier_products(business_id,supplier_id,product_id,last_cost)
+select '22222222-2222-4222-8222-222222222222',s.id,p.id,10
+from public.duk_suppliers s cross join public.duk_products p
+where s.business_id='22222222-2222-4222-8222-222222222222'
+  and s.name='Staff Authorization Supplier'
+  and p.business_id='22222222-2222-4222-8222-222222222222'
+on conflict(business_id,supplier_id,product_id) do nothing;
 
 -- Owner provisions the actual memberships through the owner-only application RPC.
 set local role authenticated;
@@ -67,12 +77,19 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',true);
 select set_config('request.jwt.claim.role','authenticated',true);
 do $$
-declare v_product uuid; v_location uuid; v_expected numeric(14,3);
+declare v_product uuid; v_location uuid; v_expected numeric(14,3); v_supplier uuid; v_po jsonb;
 begin
  select id into v_product from public.duk_products where business_id='22222222-2222-4222-8222-222222222222' order by id limit 1;
  select id into v_location from public.duk_inventory_locations where business_id='22222222-2222-4222-8222-222222222222' order by id limit 1;
+ select id into v_supplier from public.duk_suppliers where business_id='22222222-2222-4222-8222-222222222222' and name='Staff Authorization Supplier';
  select coalesce((select quantity from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id=v_product and location_id=v_location),0) into v_expected;
  perform public.duk_post_stock_count('22222222-2222-4222-8222-222222222222'::uuid,v_location,v_product,v_expected,v_expected,'staff-manager-count-01'::text,true);
+ v_po:=public.duk_create_purchase_order(
+  '22222222-2222-4222-8222-222222222222'::uuid,v_supplier,v_location,'staff-manager-po-0001',
+  jsonb_build_array(jsonb_build_object('product_id',v_product,'quantity',2,'unit_cost',10)),
+  current_date+7,'manager authorized purchase order',true);
+ if coalesce((v_po->>'success')::boolean,false) is not true then
+  raise exception 'Manager purchase-order RPC did not succeed'; end if;
  begin
   perform public.duk_record_sale_payment('22222222-2222-4222-8222-222222222222',null,null,'cash','','',true);
   raise exception 'Manager unexpectedly recorded a payment';
@@ -106,12 +123,21 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','66666666-6666-4666-8666-666666666666',true);
 select set_config('request.jwt.claim.role','authenticated',true);
 do $$
-declare v_product uuid; v_location uuid; v_expected numeric(14,3);
+declare v_product uuid; v_location uuid; v_expected numeric(14,3); v_supplier uuid;
 begin
  select id into v_product from public.duk_products where business_id='22222222-2222-4222-8222-222222222222' order by id limit 1;
  select id into v_location from public.duk_inventory_locations where business_id='22222222-2222-4222-8222-222222222222' order by id limit 1;
+ select id into v_supplier from public.duk_suppliers where business_id='22222222-2222-4222-8222-222222222222' and name='Staff Authorization Supplier';
  select coalesce((select quantity from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id=v_product and location_id=v_location),0) into v_expected;
  perform public.duk_post_stock_count('22222222-2222-4222-8222-222222222222'::uuid,v_location,v_product,v_expected,v_expected,'staff-operator-count-01'::text,true);
+ begin
+  perform public.duk_create_purchase_order(
+   '22222222-2222-4222-8222-222222222222'::uuid,v_supplier,v_location,'staff-operator-po-0001',
+   jsonb_build_array(jsonb_build_object('product_id',v_product,'quantity',2,'unit_cost',10)),
+   current_date+7,'operator must not create purchasing',true);
+  raise exception 'Operator unexpectedly created a purchase order';
+ exception when insufficient_privilege then null;
+ end;
 end $$;
 
 -- Viewer: inventory/sales/collections read-only.
