@@ -8,6 +8,7 @@ const push = workflow.match(/^  push:\n([\s\S]*?)(?=^  pull_request:)/m)?.[1] ??
 
 test("release quality workflow runs for the AI Dukaan completion PR base branch", () => {
   assert.match(pullRequest, /branches:\s*\[[^\]]*feat\/ai-dukaan-manager-batch4/);
+  assert.match(push, /branches:\s*\[[^\]]*feat\/ai-dukaan-completion-batch/);
 });
 
 test("release quality workflow audits Wrangler and static response headers on push and pull request", () => {
