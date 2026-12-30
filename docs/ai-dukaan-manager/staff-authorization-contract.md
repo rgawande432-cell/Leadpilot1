@@ -67,3 +67,10 @@ The owner-facing RPC allowlist reviewed as a complete set is: inventory document
 ## G-20 deterministic and concurrency follow-up
 
 The FEFO trigger already orders eligible lots by `expires_on, created_at, id` and locks selected rows with `FOR UPDATE`; sale document posting serializes identical idempotency keys and returns the original document before creating a second sale item. New tests assert the equal-expiry UUID tie-break, identical sale retry without duplicate allocation, changed-payload retry rejection, and a two-session race for one final eligible lot. These are disposable PostgreSQL CI assertions only.
+
+
+## Approved implementation (2026-12-30)
+
+The user approved the Owner / Manager / Operator / Viewer matrix. Application implementation is in branch-only migration `20261230110000_ai_dukaan_staff_membership_authorization.sql`. It introduces owner-managed memberships, a fail-closed permission helper, additive staff RLS read policies, limited insert/update policies for operational master data, and per-RPC permission guards. Payments, refunds, collection promise recording, staff administration and deletes remain owner-only. Service-role authorization requires the explicit server JWT role claim and remains a trusted backend principal; never expose its key to browsers.
+
+The real application test `backend/tests/postgres/ai-dukaan-staff-authorization.sql` targets the membership table, helper and actual `duk_products` RLS policy in disposable PostgreSQL 17. It covers owner provisioning, manager/operator/viewer permissions, revoked membership, foreign tenant, anonymous and service role. This migration is not applied to production. Physical device and real-shop acceptance remain untested.
