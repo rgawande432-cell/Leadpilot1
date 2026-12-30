@@ -253,6 +253,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/duk-collection-lifecycle-integration.sql
       - name: Verify two-owner AI Dukaan RPC tenant isolation
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-two-owner-rpc-security.sql
+      - name: Verify integrated stock count, transfer, adjustment and FEFO edge-case reconciliation
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integrated-stock-operations-fefo.sql
       - name: Verify integrated AI Dukaan opening-stock, day-close, settlement and retry integrity
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integrated-day-close.sql
       - name: Install free Playwright browser test dependency

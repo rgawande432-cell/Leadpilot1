@@ -525,6 +525,21 @@ test("Shop Digital Twin fails closed when tenant-scoped stock data cannot be rea
 });
 
 
+test("Stock count comparison fails closed when the balance read is unavailable",async()=>{
+ const page=await signedInPage();
+ await page.evaluate(()=>{window.__tableErrors={duk_stock_balances:"permission denied"};});
+ await page.locator("#countProduct").selectOption({index:1});
+ await page.locator("#countLocation").selectOption({index:1});
+ await page.locator("#countQuantity").fill("0");
+ await page.locator("#prepareCount").click();
+ await page.waitForFunction(()=>document.querySelector("#countStatus").textContent.includes("permission denied"));
+ assert.equal(await page.evaluate(()=>window.__pendingStockCount||null),null);
+ assert.equal(await page.locator("#countPreview").isVisible(),false);
+ assert.equal(await page.locator("#postCount").isVisible(),false);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.some(x=>x.name==="duk_post_stock_count")),false);
+ await page.close();
+});
+
 test("Android-sized shop onboarding creates a location only after owner approval",async()=>{
  const page=await signedInPage();
  assert.equal(await page.locator("#createLocation").isEnabled(),false);

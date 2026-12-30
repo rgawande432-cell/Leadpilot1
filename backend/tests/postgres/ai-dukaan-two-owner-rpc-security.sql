@@ -329,3 +329,59 @@ begin
 end;
 $definer_audit$;
 reset role;
+
+
+-- Effective privilege matrix: anonymous has no AI Dukaan inventory/finance reads.
+reset role;
+set role anon;
+do $anon_matrix$
+begin
+ if has_table_privilege('anon','public.duk_stock_balances','SELECT')
+    or has_table_privilege('anon','public.duk_stock_movements','SELECT')
+    or has_table_privilege('anon','public.duk_expiry_lots','SELECT')
+    or has_table_privilege('anon','public.duk_customer_collection_worklist','SELECT') then
+  raise exception 'anon has an AI Dukaan inventory or collection read grant';
+ end if;
+end
+$anon_matrix$;
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+do $owner_read_matrix$
+begin
+ if not has_table_privilege('authenticated','public.duk_stock_balances','SELECT')
+    or not has_table_privilege('authenticated','public.duk_stock_movements','SELECT')
+    or not has_table_privilege('authenticated','public.duk_expiry_lots','SELECT') then
+  raise exception 'authenticated owner-facing inventory reads are not granted';
+ end if;
+end
+$owner_read_matrix$;
+select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
+do $foreign_read_matrix$
+begin
+ if exists(select 1 from public.duk_products where business_id='22222222-2222-4222-8222-222222222222')
+    or exists(select 1 from public.duk_inventory_locations where business_id='22222222-2222-4222-8222-222222222222')
+    or exists(select 1 from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222')
+    or exists(select 1 from public.duk_stock_movements where business_id='22222222-2222-4222-8222-222222222222')
+    or exists(select 1 from public.duk_expiry_lots where business_id='22222222-2222-4222-8222-222222222222')
+    or exists(select 1 from public.duk_customer_collection_worklist where business_id='22222222-2222-4222-8222-222222222222')
+    or exists(select 1 from public.duk_customer_collection_followup_status where business_id='22222222-2222-4222-8222-222222222222') then
+  raise exception 'Owner B can read Owner A data in expanded inventory/collection matrix';
+ end if;
+ begin
+  perform public.duk_post_stock_transfer('22222222-2222-4222-8222-222222222222',
+   '00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002',
+   'B-FOREIGN-TRANSFER-MATRIX','[{"product_id":"00000000-0000-4000-8000-000000000003","quantity":1}]'::jsonb,true);
+  raise exception 'Owner B posted a foreign stock transfer';
+ exception when insufficient_privilege then null;
+ end;
+ begin
+  perform public.duk_post_stock_count('22222222-2222-4222-8222-222222222222',
+   '00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000003',
+   0,1,'B-FOREIGN-COUNT-MATRIX',true);
+  raise exception 'Owner B posted a foreign stock count';
+ exception when insufficient_privilege then null;
+ end;
+end
+$foreign_read_matrix$;
+reset role;

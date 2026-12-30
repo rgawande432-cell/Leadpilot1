@@ -148,3 +148,19 @@ The next backend run passed the full Batch 3/4/7/8 smoke-test step, including th
 ### Third exact-SHA CI feedback
 
 The Batch 28 smoke test and reconciliation concurrency readers now passed. The integrated scenario then exposed fixture contamination: it used the shared CI owner business, whose aggregate summary already contained other integration-suite records. Isolated the new scenario in its own synthetic business owned by the existing CI test user, so its arithmetic assertions measure only its own opening receipt/sale/payment/refund/return records. This is a fixture-isolation correction; no product behavior was weakened.
+
+
+## 9. P1 closure batch — stock reads, roles, stock operations, FEFO and collections
+
+**Starting branch SHA:** `52e71a2efd0a5ec95228ad65ae98004b780c5365`.
+
+This batch adds:
+- G-10: Android-sized browser assertion that an unavailable stock-balance read blocks physical-count preparation, leaves no pending count/preview and never calls the posting RPC. Existing Shop Twin permission-denied coverage remains.
+- G-13: expanded PostgreSQL privilege/read/write checks for anon, Owner A and Owner B across catalogue, locations, balances, movements, expiry lots and collection views; foreign transfer/count RPC denial.
+- G-18: a disposable PostgreSQL integrated sequence for opening receipt, transfer, negative adjustment and physical count, asserting both location balances equal ledger movement sums, audit-event cardinality and idempotent retries.
+- G-20: FEFO boundary test with expired, current-date and future lots; expired stock must not be consumed, current-date lot precedes future lot, and insufficient eligible lots must roll back the sale and leave lot quantities unchanged.
+- G-22: stronger lifecycle assertions for payment-event totals, customer activity and fully settled per-sale receivable/promise allocation.
+
+**Staff-role limitation:** inspection found no AI Dukaan staff/membership/role model in the branch schema or migration chain. Current authorization is business owner via `businesses.owner_user_id`, with service-role backend access. The new matrix tests the actual anon/authenticated owner/foreign-owner boundary; it does not invent a staff role or claim staff access is supported. G-13 remains partially open for a future staff membership model and role-specific policy matrix.
+
+**Verification boundary:** assertions and fixtures are not acceptance evidence. Exact-SHA PostgreSQL 17 CI must pass. No production database, physical handset or real-shop test is performed.

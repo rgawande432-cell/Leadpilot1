@@ -149,6 +149,27 @@ begin
   where business_id=v_business and sale_id=v_sale and allocated_promise_amount<>0) then
   raise exception 'Settled invoice retained allocated promise exposure';
  end if;
+
+ -- Settlement reconciles the immutable payment ledger, customer activity,
+ -- per-sale statement and promise allocation, not only a zero UI balance.
+ if (select count(*) from public.duk_sale_payment_events where business_id=v_business and sale_id=v_sale)<>2 then
+  raise exception 'Expected two immutable payment events for partial/final settlement';
+ end if;
+ if (select coalesce(sum(amount),0) from public.duk_sale_payment_events where business_id=v_business and sale_id=v_sale)<>700 then
+  raise exception 'Payment ledger total did not reconcile to invoice settlement';
+ end if;
+ if (select coalesce(sum(allocated_promise_amount),0) from public.duk_customer_collection_followup_status
+     where business_id=v_business and sale_id=v_sale)<>0 then
+  raise exception 'Settled invoice still has allocated collection promises';
+ end if;
+ if not exists(select 1 from public.duk_customer_account_activity
+     where business_id=v_business and sale_id=v_sale and event_type='payment_received') then
+  raise exception 'Customer activity does not show settled payments';
+ end if;
+ if (select outstanding_balance from public.duk_sale_reconciliation_by_sale
+     where business_id=v_business and sale_id=v_sale)<>0 then
+  raise exception 'Per-sale reconciliation disagrees with fully settled collection lifecycle';
+ end if;
 end;
 $test$;
 rollback;
