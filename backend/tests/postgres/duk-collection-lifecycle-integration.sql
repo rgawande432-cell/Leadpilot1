@@ -115,6 +115,15 @@ begin
  where business_id=v_business and sale_id=v_sale;
  if v_outstanding<>200 then raise exception 'Outstanding after partial payment expected 200, got %',v_outstanding; end if;
 
+ begin
+  perform public.duk_record_sale_payment(v_business,v_sale,201,'upi','lifecycle-payment-overpay','overpayment must fail',true);
+  raise exception 'Payment above the outstanding balance was accepted';
+ exception when invalid_parameter_value then null;
+ end;
+ if (select count(*) from public.duk_sale_payment_events where business_id=v_business and sale_id=v_sale)<>1 then
+  raise exception 'Rejected overpayment created a payment event';
+ end if;
+
  select coalesce(sum(allocated_promise_amount),0)::numeric(14,2) into v_allocated
  from public.duk_customer_collection_followup_status where business_id=v_business and sale_id=v_sale;
  if v_allocated<>200 or v_allocated>v_outstanding then
@@ -138,6 +147,15 @@ begin
  select outstanding_balance into v_outstanding from public.duk_sale_reconciliation_by_sale
  where business_id=v_business and sale_id=v_sale;
  if v_outstanding<>0 then raise exception 'Invoice should be fully settled, got outstanding %',v_outstanding; end if;
+
+ begin
+  perform public.duk_record_sale_payment(v_business,v_sale,1,'cash','lifecycle-payment-after-settlement','must fail',true);
+  raise exception 'Payment after settlement was accepted';
+ exception when invalid_parameter_value then null;
+ end;
+ if (select count(*) from public.duk_sale_payment_events where business_id=v_business and sale_id=v_sale)<>2 then
+  raise exception 'Rejected post-settlement payment changed payment ledger cardinality';
+ end if;
 
  v_duplicate:=public.duk_record_customer_collection_followup(
   v_business,v_sale,current_date+1,400,'first payment promise','lifecycle-promise-01',true

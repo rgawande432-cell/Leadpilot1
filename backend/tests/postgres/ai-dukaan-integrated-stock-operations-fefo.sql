@@ -7,7 +7,7 @@ do $stock_ops$
 declare
  b uuid:='22222222-2222-4222-8222-222222222222';
  p uuid:=gen_random_uuid(); src uuid:=gen_random_uuid(); dst uuid:=gen_random_uuid(); sup uuid:=gen_random_uuid();
- r jsonb; q_src numeric(14,3); q_dst numeric(14,3); ledger_src numeric(14,3); ledger_dst numeric(14,3);
+ r jsonb; q_src numeric(14,3); q_dst numeric(14,3); ledger_src numeric(14,3); ledger_dst numeric(14,3); before_count integer; after_count integer;
 begin
  insert into public.duk_products(id,business_id,name,base_unit) values(p,b,'CI integrated transfer-count-adjustment','bag');
  insert into public.duk_inventory_locations(id,business_id,name) values(src,b,'CI source'),(dst,b,'CI destination');
@@ -28,6 +28,31 @@ begin
  if not coalesce((r->>'success')::boolean,false) then raise exception 'Physical count failed: %',r; end if;
  if not coalesce((public.duk_post_stock_count(b,src,p,5,6,'CI-STOCK-OPS-COUNT-001',true)->>'duplicate')::boolean,false)
  then raise exception 'Stock count retry was not idempotent'; end if;
+
+ select count(*) into before_count from public.duk_stock_movements
+  where business_id=b and product_id=p and location_id=src;
+ r:=public.duk_post_stock_count(b,src,p,5,8,'CI-STOCK-OPS-STALE-001',true);
+ if not coalesce((r->>'conflict')::boolean,false) or (r->>'current_quantity')::numeric<>6 then
+  raise exception 'Stale count did not fail closed with current quantity 6: %',r;
+ end if;
+ select count(*) into after_count from public.duk_stock_movements
+  where business_id=b and product_id=p and location_id=src;
+ if after_count<>before_count then raise exception 'Stale count wrote a stock movement'; end if;
+
+ r:=public.duk_post_stock_count(b,src,p,6,6,'CI-STOCK-OPS-NOCHANGE-001',true);
+ if not coalesce((r->>'no_change')::boolean,false) then raise exception 'No-op count did not return no_change: %',r; end if;
+ if not coalesce((public.duk_post_stock_count(b,src,p,6,6,'CI-STOCK-OPS-NOCHANGE-001',true)->>'duplicate')::boolean,false) then
+  raise exception 'No-op count retry was not idempotent';
+ end if;
+ select count(*) into after_count from public.duk_stock_movements
+  where business_id=b and product_id=p and location_id=src;
+ if after_count<>before_count then raise exception 'No-op count wrote a stock movement'; end if;
+
+ begin
+  perform public.duk_post_stock_count(b,src,p,5,7,'CI-STOCK-OPS-COUNT-001',true);
+  raise exception 'Stock count idempotency key accepted a changed payload';
+ exception when invalid_parameter_value then null;
+ end;
  select quantity into q_src from public.duk_stock_balances where business_id=b and product_id=p and location_id=src;
  select quantity into q_dst from public.duk_stock_balances where business_id=b and product_id=p and location_id=dst;
  select coalesce(sum(quantity_delta),0) into ledger_src from public.duk_stock_movements where business_id=b and product_id=p and location_id=src;

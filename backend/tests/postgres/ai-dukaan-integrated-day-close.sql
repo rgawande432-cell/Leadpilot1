@@ -80,6 +80,24 @@ select (:'refund_replay'::jsonb->>'duplicate')::boolean as refund_duplicate \gse
 \echo 'ambiguous-commit refund replay not idempotent'
 \quit 1
 \endif
+-- Reject a second refund above the original payment's remaining refundable amount.
+do $refund_cap$
+begin
+ begin
+  perform public.duk_record_sale_payment_refund(
+   '55555555-5555-4555-8555-555555555555',current_setting('ci.day_payment_id')::uuid,
+   31,'Over-refund must fail','CI-DAY-CLOSE-OVERREFUND-001','CI-OVERREFUND-001',true);
+  raise exception 'Refund above the remaining payment amount was accepted';
+ exception when invalid_parameter_value then null;
+ end;
+ if (select count(*) from public.duk_sale_payment_refund_events
+     where business_id='55555555-5555-4555-8555-555555555555'
+      and payment_id=current_setting('ci.day_payment_id')::uuid)<>1 then
+  raise exception 'Rejected over-refund changed immutable refund ledger cardinality';
+ end if;
+end
+$refund_cap$;
+
 select public.duk_post_inventory_document(
  '55555555-5555-4555-8555-555555555555','sale_return',:'location_id','CI-DAY-CLOSE-RETURN-001',
  jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',2,'unit_price',10)),

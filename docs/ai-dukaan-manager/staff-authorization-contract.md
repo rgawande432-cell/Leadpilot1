@@ -49,3 +49,8 @@ A manager is operationally broad but cannot grant privileges to another identity
 - **G-22:** Collection lifecycle checks partial/final payment, event totals, activity feed, outstanding zero, and promise allocation cleared. Remaining cases: overpayment/customer credit, partial refund reopening outstanding, refund over remaining refundable amount, and multiple promises vs partial collections.
 
 No physical handset or shop pilot is represented by these CI fixtures.
+
+
+## Exact-SHA edge-case follow-up
+
+PostgreSQL 17 integration now asserts stale stock-count conflict with zero ledger writes, no-op count idempotency without a movement, and rejection of a changed payload under an existing count idempotency key. Collection lifecycle coverage also rejects payment above outstanding and payment after settlement without creating payment events. The integrated day-close fixture rejects a refund above the original payment's remaining refundable amount and verifies the immutable refund ledger is unchanged. These are automated database assertions only; they do not establish physical device or shop acceptance.
