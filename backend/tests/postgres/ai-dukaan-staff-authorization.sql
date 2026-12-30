@@ -48,10 +48,33 @@ begin
  or public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','collection_promise_write')
  or public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','membership_admin')
  then raise exception 'Manager permission matrix mismatch'; end if;
- if (select count(*) from public.duk_products where business_id='22222222-2222-4222-8222-222222222222')<>1
+ if not exists(select 1 from public.duk_products where business_id='22222222-2222-4222-8222-222222222222')
  then raise exception 'Manager cannot read application inventory via RLS'; end if;
 end $$;
 reset role;
+
+-- Exercise the actual stock-count RPC for an authorized Manager; money and promises stay owner-only.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',true);
+select set_config('request.jwt.claim.role','authenticated',true);
+do $
+declare v_product uuid; v_location uuid; v_expected numeric(14,3);
+begin
+ select id into v_product from public.duk_products where business_id='22222222-2222-4222-8222-222222222222' order by id limit 1;
+ select id into v_location from public.duk_inventory_locations where business_id='22222222-2222-4222-8222-222222222222' order by id limit 1;
+ select coalesce((select quantity from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id=v_product and location_id=v_location),0) into v_expected;
+ perform public.duk_post_stock_count('22222222-2222-4222-8222-222222222222',v_location,v_product,v_expected,v_expected,'staff-manager-count-01');
+ begin
+  perform public.duk_record_sale_payment('22222222-2222-4222-8222-222222222222',null,null,'cash','','',true);
+  raise exception 'Manager unexpectedly recorded a payment';
+ exception when insufficient_privilege then null;
+ end;
+ begin
+  perform public.duk_record_customer_collection_followup('22222222-2222-4222-8222-222222222222',null,current_date+1,1,'','staff-manager-followup-01',true);
+  raise exception 'Manager unexpectedly recorded a collection promise';
+ exception when insufficient_privilege then null;
+ end;
+end $;
 
 -- Operator: inventory/sales R/W only; no purchasing or collections.
 set local role authenticated;
@@ -64,10 +87,23 @@ begin
  or public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','purchasing_read')
  or public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','collections_read')
  then raise exception 'Operator permission matrix mismatch'; end if;
- if (select count(*) from public.duk_products where business_id='22222222-2222-4222-8222-222222222222')<>1
+ if not exists(select 1 from public.duk_products where business_id='22222222-2222-4222-8222-222222222222')
  then raise exception 'Operator cannot read application inventory via RLS'; end if;
 end $$;
 reset role;
+
+-- Exercise the actual stock-count RPC for an authorized Operator.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','66666666-6666-4666-8666-666666666666',true);
+select set_config('request.jwt.claim.role','authenticated',true);
+do $
+declare v_product uuid; v_location uuid; v_expected numeric(14,3);
+begin
+ select id into v_product from public.duk_products where business_id='22222222-2222-4222-8222-222222222222' order by id limit 1;
+ select id into v_location from public.duk_inventory_locations where business_id='22222222-2222-4222-8222-222222222222' order by id limit 1;
+ select coalesce((select quantity from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id=v_product and location_id=v_location),0) into v_expected;
+ perform public.duk_post_stock_count('22222222-2222-4222-8222-222222222222',v_location,v_product,v_expected,v_expected,'staff-operator-count-01');
+end $;
 
 -- Viewer: inventory/sales/collections read-only.
 set local role authenticated;
@@ -82,7 +118,18 @@ begin
  or public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','sales_write')
  or public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','purchasing_read')
  then raise exception 'Viewer permission matrix mismatch'; end if;
-end $$;
+end $;
+do $
+declare v_product uuid; v_location uuid;
+begin
+ select id into v_product from public.duk_products where business_id='22222222-2222-4222-8222-222222222222' order by id limit 1;
+ select id into v_location from public.duk_inventory_locations where business_id='22222222-2222-4222-8222-222222222222' order by id limit 1;
+ begin
+  perform public.duk_post_stock_count('22222222-2222-4222-8222-222222222222',v_location,v_product,0,0,'staff-viewer-count-01');
+  raise exception 'Viewer unexpectedly posted a stock count';
+ exception when insufficient_privilege then null;
+ end;
+end $;
 reset role;
 
 -- Revoked membership: immediate denial on next statement, no stale JWT role claim.
