@@ -111,4 +111,54 @@ begin
  if remaining_future<>1 then raise exception 'Failed FEFO sale partially consumed a lot'; end if;
 end
 $fefo_edges$;
+
+-- Equal-expiry lots use created_at then UUID as deterministic tie-breakers.
+do $fefo_equal_expiry$
+declare
+ b uuid:='22222222-2222-4222-8222-222222222222';
+ p uuid:=gen_random_uuid(); loc uuid:=gen_random_uuid(); sup uuid:=gen_random_uuid();
+ r jsonb; v_sale uuid; v_allocated uuid; v_first uuid:='a1010000-0000-4000-8000-000000000001';
+ v_second uuid:='a1020000-0000-4000-8000-000000000001';
+begin
+ insert into public.duk_products(id,business_id,name,base_unit) values(p,b,'CI FEFO equal-expiry product','piece');
+ insert into public.duk_inventory_locations(id,business_id,name) values(loc,b,'CI FEFO equal-expiry location');
+ insert into public.duk_suppliers(id,business_id,name) values(sup,b,'CI FEFO equal-expiry supplier');
+ r:=public.duk_post_inventory_document(b,'purchase',loc,'CI-FEFO-EQUAL-SEED-001',
+  jsonb_build_array(jsonb_build_object('product_id',p,'quantity',2,'unit_cost',1)),
+  sup,null,null,null,current_date,'equal-expiry seed',true);
+ if not coalesce((r->>'success')::boolean,false) then raise exception 'Equal-expiry seed failed: %',r; end if;
+ insert into public.duk_expiry_lots(id,business_id,product_id,location_id,lot_code,
+  received_quantity,remaining_quantity,expires_on,notes,created_by,created_at)
+ values
+  (v_second,b,p,loc,'CI-EQUAL-SECOND',1,1,current_date+7,'same timestamp second UUID','11111111-1111-4111-8111-111111111111','2026-01-01 00:00:00+00'),
+  (v_first,b,p,loc,'CI-EQUAL-FIRST',1,1,current_date+7,'same timestamp first UUID','11111111-1111-4111-8111-111111111111','2026-01-01 00:00:00+00');
+ r:=public.duk_post_inventory_document(b,'sale',loc,'CI-FEFO-EQUAL-SALE-001',
+  jsonb_build_array(jsonb_build_object('product_id',p,'quantity',1,'unit_price',2)),
+  null,null,null,'CI-FEFO-EQUAL-INV-001',current_date,'equal-expiry deterministic sale',true);
+ v_sale:=(r->>'document_id')::uuid;
+ select lot_id into v_allocated from public.duk_expiry_lot_allocations
+  where business_id=b and sale_id=v_sale;
+ if v_allocated<>v_first then
+  raise exception 'Equal-expiry FEFO tie-break was not deterministic by UUID: expected %, got %',v_first,v_allocated;
+ end if;
+ r:=public.duk_post_inventory_document(b,'sale',loc,'CI-FEFO-EQUAL-SALE-001',
+  jsonb_build_array(jsonb_build_object('product_id',p,'quantity',1,'unit_price',2)),
+  null,null,null,'CI-FEFO-EQUAL-INV-001',current_date,'equal-expiry deterministic sale',true);
+ if not coalesce((r->>'duplicate')::boolean,false) or (r->>'document_id')::uuid<>v_sale then
+  raise exception 'Identical sale retry did not return original document: %',r;
+ end if;
+ if (select count(*) from public.duk_expiry_lot_allocations where business_id=b and sale_id=v_sale)<>1
+    or (select count(*) from public.duk_sale_items where business_id=b and sale_id=v_sale)<>1 then
+  raise exception 'Identical sale retry duplicated FEFO allocation or sale item';
+ end if;
+ begin
+  perform public.duk_post_inventory_document(b,'sale',loc,'CI-FEFO-EQUAL-SALE-001',
+   jsonb_build_array(jsonb_build_object('product_id',p,'quantity',2,'unit_price',2)),
+   null,null,null,'CI-FEFO-EQUAL-INV-001',current_date,'changed payload must fail',true);
+  raise exception 'Sale idempotency key accepted changed payload';
+ exception when invalid_parameter_value then null;
+ end;
+end
+$fefo_equal_expiry$;
+
 rollback;

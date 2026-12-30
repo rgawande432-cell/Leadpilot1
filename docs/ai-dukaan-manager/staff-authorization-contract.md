@@ -54,3 +54,16 @@ No physical handset or shop pilot is represented by these CI fixtures.
 ## Exact-SHA edge-case follow-up
 
 PostgreSQL 17 integration now asserts stale stock-count conflict with zero ledger writes, no-op count idempotency without a movement, and rejection of a changed payload under an existing count idempotency key. Collection lifecycle coverage also rejects payment above outstanding and payment after settlement without creating payment events. The integrated day-close fixture rejects a refund above the original payment's remaining refundable amount and verifies the immutable refund ledger is unchanged. These are automated database assertions only; they do not establish physical device or shop acceptance.
+
+
+## Full authorization inventory review (branch SHA de1121f1a778d041a7c7bffde7173312f8804ce7)
+
+The complete AI Dukaan migration chain was reviewed as a set. Owner-scoped RLS is present on catalogue/barcodes/locations/stock read models, suppliers and supplier products, alert settings and expiry lots, purchase-order and receipt read models, transfer/count records, FEFO allocation audit, PO/receipt/return/transfer/adjustment/sale audit events, payment/refund audit events, customers/customer-sale events, and collection follow-ups. Document posting tables and internal ledger paths are separately restricted through grants and owner-checked wrapper RPCs; views expose owner-scoped data. The two-owner fixture additionally performs a catalog-wide audit of every AI Dukaan SECURITY DEFINER function for pinned search_path, anon denial, and an explicit authenticated RPC allowlist.
+
+The owner-facing RPC allowlist reviewed as a complete set is: inventory document posting; purchase-order create/transition/receipt; stock transfer; expiry-lot registration; stock count; low-stock acknowledgement; sale payment; sale-payment refund; sale/customer assignment; and customer collection follow-up. Trigger/audit internals and raw ledger primitives are not staff-facing entry points. Service-role remains a trusted backend principal with BYPASSRLS, not an interactive staff role.
+
+**G-13 implementation decision:** the isolated role contract remains a proposal, not an application authorization feature. The role matrix needs explicit owner approval before introducing membership records, new RLS predicates, and permission checks across every listed RPC. The current code therefore remains owner-only; no staff principal can read or write AI Dukaan application data.
+
+## G-20 deterministic and concurrency follow-up
+
+The FEFO trigger already orders eligible lots by `expires_on, created_at, id` and locks selected rows with `FOR UPDATE`; sale document posting serializes identical idempotency keys and returns the original document before creating a second sale item. New tests assert the equal-expiry UUID tie-break, identical sale retry without duplicate allocation, changed-payload retry rejection, and a two-session race for one final eligible lot. These are disposable PostgreSQL CI assertions only.

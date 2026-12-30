@@ -217,6 +217,7 @@ jobs:
           bash tests/postgres/duk-batch14-expiry-concurrency.sh
           bash tests/postgres/duk-batch15-stock-count-concurrency.sh
           bash tests/postgres/duk-batch15-fefo-concurrency.sh
+          bash tests/postgres/duk-batch15-fefo-last-lot-race.sh
           bash tests/postgres/duk-batch16-atomic-count-concurrency.sh
           bash tests/postgres/duk-batch17-po-status-concurrency.sh
           bash tests/postgres/duk-batch18-po-receipt-concurrency.sh
