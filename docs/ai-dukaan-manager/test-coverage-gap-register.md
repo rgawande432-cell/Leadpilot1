@@ -138,3 +138,8 @@ Added `backend/tests/postgres/ai-dukaan-integrated-day-close.sql` and wired it i
 ### Exact-SHA CI feedback and assertion correction
 
 On the first run for `936cd0a56cf650624a7fe0dd2895ecd46b500666`, the new return-aware view migration applied successfully, but the existing Batch 28 test failed because it still asserted the old gross-sale receivable formula. The assertion has now been updated to independently sum posted sale-return line values, calculate net sales, and verify outstanding balance/customer credit against net sales. This preserves the stronger invariant rather than weakening or skipping the test. The integrated day-close test is later in the workflow and was skipped because the earlier smoke-test step stopped at this failure.
+
+
+### Second exact-SHA CI feedback
+
+The next backend run passed the full Batch 3/4/7/8 smoke-test step, including the updated Batch 28 reconciliation test. The concurrency step then failed because its concurrent reader also retained the old gross-sale formula. Updated that independent reader assertion to include posted sales-return line totals and compare outstanding/customer credit against net sales. No concurrency checks were removed or skipped. The new integrated day-close scenario remained downstream of this failure and had not yet executed at that point.
