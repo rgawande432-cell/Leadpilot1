@@ -59,6 +59,25 @@ jobs:
               --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" \
               --quiet
           done
+      - name: Enforce AI Dukaan landing-page accessibility gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('node:fs');
+          const reportPath = 'lighthouse-results/homepageai-dukaan-manager-for-shops-html.json';
+          if (!fs.existsSync(reportPath)) throw new Error(`Missing Lighthouse report: ${reportPath}`);
+          const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+          const score = report.categories?.accessibility?.score;
+          if (typeof score !== 'number' || score < 0.95) {
+            throw new Error(`AI Dukaan landing accessibility score must be >= 95; got ${score === undefined ? 'missing' : Math.round(score * 100)}`);
+          }
+          for (const id of ['color-contrast', 'heading-order', 'target-size']) {
+            const audit = report.audits?.[id];
+            if (!audit || audit.score !== 1) throw new Error(`AI Dukaan landing accessibility audit failed: ${id}`);
+          }
+          console.log(`AI Dukaan landing accessibility gate passed: ${Math.round(score * 100)}/100; contrast, heading order and target size passed.`);
+          NODE
       - name: Publish measured mobile scores
         if: always()
         run: |
