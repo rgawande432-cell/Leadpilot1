@@ -50,7 +50,7 @@ begin
 end;
 $fn$;
 revoke all on function public.duk_business_has_permission(uuid,text) from public;
-grant execute on function public.duk_business_has_permission(uuid,text) to anon,authenticated,service_role;
+grant execute on function public.duk_business_has_permission(uuid,text) to authenticated,service_role;
 
 create or replace function public.duk_manage_staff_membership(
  p_business_id uuid,p_user_id uuid,p_role_key text,p_is_active boolean

@@ -159,11 +159,13 @@ reset role;
 set local role anon;
 select set_config('request.jwt.claim.sub','',true);
 select set_config('request.jwt.claim.role','anon',true);
-do $$
+do $
 begin
- if public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','inventory_read')
- then raise exception 'Anonymous access granted'; end if;
-end $$;
+ if has_function_privilege('anon',to_regprocedure('public.duk_business_has_permission(uuid,text)'),'EXECUTE')
+ then raise exception 'Anonymous can execute the SECURITY DEFINER permission helper'; end if;
+ if has_function_privilege('anon',to_regprocedure('public.duk_manage_staff_membership(uuid,uuid,text,boolean)'),'EXECUTE')
+ then raise exception 'Anonymous can execute staff administration'; end if;
+end $;
 reset role;
 
 -- Trusted service role is a server principal only; its JWT role must be explicit.
