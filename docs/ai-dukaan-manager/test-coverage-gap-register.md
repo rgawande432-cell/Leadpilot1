@@ -122,3 +122,14 @@ This ordering is a test plan only. No production database operation, migration, 
 - Prior green CI runs belong to parent code SHA `d05f4198ecbae49a3d05a0dace96c7b696aabdd2`, not this documentation-only baseline commit. They are supporting automated evidence, not a new execution on this SHA.
 - No test was rerun in this audit. No physical Android or real-shop evidence was supplied or inferred.
 - Recovery counter remains **116/236**.
+
+
+## 8. P1 integrity-closure batch (2026-12-30)
+
+Added `backend/tests/postgres/ai-dukaan-integrated-day-close.sql` and wired it into the PostgreSQL 17 disposable CI workflow. It creates synthetic fixtures for owner-counted opening stock, sale, partial payment, refund and sale return. It replays idempotency keys for opening receipt, payment, refund and sale return to simulate retry after an ambiguous committed response. Assertions cover stock balance/ledger arithmetic, source counts, net sales, net receipts, outstanding receivable and Owner B isolation of Owner A's stock, payment, refund and reconciliation, including foreign-owner refund RPC denial.
+
+**Code issue corrected by additive migration:** the former `duk_sale_reconciliation_summary` calculated receivables from gross sale headers without subtracting posted sales returns. This could overstate outstanding receivables after a sale return. The replacement view appends return count/value and net sales, and calculates outstanding/credit against net sales and net receipts. Existing columns retain their original order.
+
+**Targeted gap closure:** G-14, G-16, G-17, G-19, G-24 and G-25; expanded G-13. This does not close Android OS permission, speech-recognition, TalkBack, physical network-loss or real-shop field evidence gaps.
+
+**Verification boundary:** no local PostgreSQL run was performed. Exact-SHA GitHub CI is the execution gate. Do not treat code or test presence as a passing result before those runs finish.
