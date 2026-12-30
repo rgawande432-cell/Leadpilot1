@@ -1,0 +1,54 @@
+name: UrbanLeads Production Mobile Lighthouse Post-Deployment Gate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  production-post-deployment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify deployed public pages exist
+        shell: bash
+        run: |
+          set -euo pipefail
+          for url in "https://urbanbuying.com/" "https://urbanbuying.com/ai-dukaan-manager-for-shops.html" "https://urbanbuying.com/buyer-request.html"; do
+            status=$(curl --location --silent --show-error --output /dev/null --write-out '%{http_code}' "$url")
+            if [ "$status" != "200" ]; then
+              echo "Production page $url returned HTTP $status; post-deployment gate failed."
+              exit 1
+            fi
+            echo "Verified deployed page: $url (HTTP 200)"
+          done
+      - name: Install Lighthouse
+        run: npm install --global lighthouse
+      - name: Run mobile Lighthouse against production URLs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p lighthouse-production-results
+          for url in "https://urbanbuying.com/" "https://urbanbuying.com/ai-dukaan-manager-for-shops.html" "https://urbanbuying.com/buyer-request.html"; do
+            slug=$(printf '%s' "$url" | sed 's#https://urbanbuying.com/##; s#[^a-zA-Z0-9]#-#g; s#-\+#-#g; s#^-##; s#-$##')
+            [ -n "$slug" ] || slug="homepage"
+            lighthouse "$url" \
+              --only-categories=performance,accessibility,best-practices,seo \
+              --form-factor=mobile \
+              --output=json \
+              --output-path="lighthouse-production-results/$slug.json" \
+              --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" \
+              --quiet
+          done
+      - name: Preserve production reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: urbanleads-production-post-deployment-lighthouse
+          path: lighthouse-production-results/
+          if-no-files-found: error
+          retention-days: 14
