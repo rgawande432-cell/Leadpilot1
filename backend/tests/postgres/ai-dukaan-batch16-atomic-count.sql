@@ -21,24 +21,24 @@ begin
  if not coalesce((seeded->>'success')::boolean,false) then raise exception 'Could not seed count fixture: %',seeded; end if;
 
  begin
-  perform public.duk_post_stock_count(shop,v_location_id,v_product_id,20,19,'B16-COUNT-NO-CONFIRM',false);
+  perform public.duk_post_stock_count_quarantine_aware(shop,v_location_id,v_product_id,20,0,19,null,null,'B16-COUNT-NO-CONFIRM',false);
   raise exception 'Unconfirmed physical stock count unexpectedly succeeded';
  exception when insufficient_privilege then null;
  end;
  begin
-  perform public.duk_post_stock_count(shop,v_location_id,v_product_id,20,19,'B16-COUNT-NULL-CONFIRM',null);
+  perform public.duk_post_stock_count_quarantine_aware(shop,v_location_id,v_product_id,20,0,19,null,null,'B16-COUNT-NULL-CONFIRM',null);
   raise exception 'NULL-confirmed physical stock count unexpectedly succeeded';
  exception when insufficient_privilege then null;
  end;
 
- counted:=public.duk_post_stock_count(shop,v_location_id,v_product_id,20,17,'B16-COUNT-0001',true);
+ counted:=public.duk_post_stock_count_quarantine_aware(shop,v_location_id,v_product_id,20,0,17,null,null,'B16-COUNT-0001',true);
  if not coalesce((counted->>'success')::boolean,false) or coalesce((counted->>'duplicate')::boolean,false)
  then raise exception 'Expected first atomic count to post: %',counted; end if;
- retried:=public.duk_post_stock_count(shop,v_location_id,v_product_id,20,17,'B16-COUNT-0001',true);
+ retried:=public.duk_post_stock_count_quarantine_aware(shop,v_location_id,v_product_id,20,0,17,null,null,'B16-COUNT-0001',true);
  if not coalesce((retried->>'duplicate')::boolean,false) then raise exception 'Retry was not idempotent: %',retried; end if;
 
- stale:=public.duk_post_stock_count(shop,v_location_id,v_product_id,20,15,'B16-COUNT-STALE',true);
- if not coalesce((stale->>'conflict')::boolean,false) or (stale->>'current_quantity')::numeric<>17
+ stale:=public.duk_post_stock_count_quarantine_aware(shop,v_location_id,v_product_id,20,0,15,null,null,'B16-COUNT-STALE',true);
+ if not coalesce((stale->>'conflict')::boolean,false) or (stale->>'current_gross_quantity')::numeric<>17
  then raise exception 'Stale count was not rejected with current balance: %',stale; end if;
 
  select quantity into balance from public.duk_stock_balances
@@ -49,8 +49,8 @@ begin
  if operation_count<>1 then raise exception 'Expected one successful count operation, got %',operation_count; end if;
 
  begin
-  perform public.duk_post_stock_count('33333333-3333-4333-8333-333333333333',
-    v_location_id,v_product_id,17,18,'B16-FOREIGN-COUNT',true);
+  perform public.duk_post_stock_count_quarantine_aware('33333333-3333-4333-8333-333333333333',
+    v_location_id,v_product_id,17,0,18,null,null,'B16-FOREIGN-COUNT',true);
   raise exception 'Foreign owner unexpectedly posted a stock count';
  exception when insufficient_privilege then null;
  end;

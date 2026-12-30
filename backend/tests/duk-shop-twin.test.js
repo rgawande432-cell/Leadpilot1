@@ -59,3 +59,19 @@ test("movement history is capped at the newest fifteen rows", () => {
   const snapshot = buildShopTwinSnapshot({ products, locations, movements });
   assert.equal(snapshot.recentMovements.length, 15);
 });
+
+test("analytics never turns corrupt negative balances or costs into negative inventory value",()=>{
+ const snapshot=buildShopTwinSnapshot({products:[{id:"p",name:"Rice",cost_price:-12,reorder_level:5}],locations:[{id:"l",name:"Shop"}],
+  balances:[{product_id:"p",location_id:"l",quantity:-4}]});
+ assert.equal(snapshot.inventory[0].quantity,0);
+ assert.equal(snapshot.inventory[0].estimatedCostValue,0);
+ assert.equal(snapshot.lowStockLines,1);
+ assert.equal(snapshot.estimatedInventoryCost,0);
+});
+test("recent movement analytics sorts timestamps before applying the fifteen-row window",()=>{
+ const movements=Array.from({length:20},(_,i)=>({product_id:"p1",location_id:"l1",movement_type:"sale",quantity_delta:-1,created_at:new Date(2026,0,i+1).toISOString()}));
+ const snapshot=buildShopTwinSnapshot({products,locations,movements});
+ assert.equal(snapshot.recentMovements.length,15);
+ assert.equal(snapshot.recentMovements[0].createdAt,new Date(2026,0,20).toISOString());
+ assert.equal(snapshot.recentMovements[14].createdAt,new Date(2026,0,6).toISOString());
+});

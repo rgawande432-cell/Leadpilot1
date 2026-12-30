@@ -1,6 +1,6 @@
 import { assertEquals, assertExists } from "jsr:@std/assert@1";
 import { handleRequest } from "./index.ts";
-import { BUYER_SHARE_CONSENT } from "./policy.js";
+import { BUYER_SHARE_CONSENT, buildOwnerWhatsAppDrafts } from "./policy.js";
 
 const businessId = "11111111-1111-4111-8111-111111111111";
 const requestId = "22222222-2222-4222-8222-222222222222";
@@ -82,4 +82,34 @@ Deno.test("runtime handler suppresses a draft when verified withdrawal appears d
   assertEquals(body.drafts.length, 0);
   assertEquals(body.safe_to_send, false);
   assertExists(body.message);
+});
+
+function policyFixture(overrides: Record<string, unknown> = {}, matchOverrides: Record<string, unknown> = {}) {
+  const now = Date.now();
+  const request = {
+    id: requestId, category: "Cement", requirement: "Need 100 cement bags for house construction",
+    customer_location: "Pimpri, Pune", customer_name: "Buyer One", phone,
+    consent_at: new Date(now - 3600000).toISOString(), consent_text: BUYER_SHARE_CONSENT,
+    created_at: new Date(now - 86400000).toISOString(), consent_revoked_at: null,
+    contact_verified_at: new Date(now - 7200000).toISOString(), contact_verified_channel: "phone",
+    ...overrides,
+  };
+  const business = { id: businessId, name: "Test Shop", public_listing_enabled: true, buyer_requests_enabled: true };
+  const match = { request_id: requestId, lead_id: leadId, match_score: 90, created_at: new Date(now - 3600000).toISOString(), ...matchOverrides };
+  const lead = { id: leadId, business_id: businessId, name: "Buyer One", phone, source: "UrbanLeads Buyer Request", qualification_status: "Qualified" };
+  return buildOwnerWhatsAppDrafts({ business, matches: [match], requests: [request], leads: [lead], now });
+}
+
+Deno.test("buyer drafts require both request and match signals to be fresh and not future-dated", () => {
+  assertEquals(policyFixture().drafts.length, 1);
+  assertEquals(policyFixture({ created_at: new Date(Date.now() - 22 * 86400000).toISOString() }).drafts.length, 0);
+  assertEquals(policyFixture({}, { created_at: new Date(Date.now() - 22 * 86400000).toISOString() }).drafts.length, 0);
+  assertEquals(policyFixture({ created_at: new Date(Date.now() + 60000).toISOString() }).drafts.length, 0);
+  assertEquals(policyFixture({}, { created_at: new Date(Date.now() + 60000).toISOString() }).drafts.length, 0);
+});
+
+Deno.test("buyer drafts fail closed for revoked consent and future consent or OTP timestamps", () => {
+  assertEquals(policyFixture({ consent_revoked_at: new Date().toISOString() }).drafts.length, 0);
+  assertEquals(policyFixture({ consent_at: new Date(Date.now() + 60000).toISOString() }).drafts.length, 0);
+  assertEquals(policyFixture({ contact_verified_at: new Date(Date.now() + 60000).toISOString() }).drafts.length, 0);
 });

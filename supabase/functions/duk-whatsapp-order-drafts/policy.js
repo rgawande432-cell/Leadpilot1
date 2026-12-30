@@ -9,6 +9,10 @@ const normalizeLocality = value => clean(value, 160).toLocaleLowerCase("en-IN")
 export const BUYER_SHARE_CONSENT =
   "I request UrbanLeads to share my requirement and contact details with up to five relevant local businesses that have opted in to receive enquiries, so they can respond to this request.";
 
+/**
+ * Build owner-reviewed buyer follow-up drafts from tenant-scoped, verified inputs.
+ * @param {{business?: any, matches?: any[], requests?: any[], leads?: any[], pendingWithdrawals?: any[], now?: number, maxAgeDays?: number}} options
+ */
 export function buildOwnerWhatsAppDrafts({
   business, matches = [], requests = [], leads = [], pendingWithdrawals = [],
   now = Date.now(), maxAgeDays = 21,
@@ -31,7 +35,14 @@ export function buildOwnerWhatsAppDrafts({
         !request.consent_at || !request.contact_verified_at ||
         request.contact_verified_channel !== "phone") continue;
     const createdAt = Date.parse(request.created_at || "");
-    if (!Number.isFinite(createdAt) || createdAt > now || now - createdAt > maxAgeDays * 86400000) continue;
+    const matchedAt = Date.parse(match.created_at || "");
+    const consentAt = Date.parse(request.consent_at || "");
+    const verifiedAt = Date.parse(request.contact_verified_at || "");
+    const maxAgeMs = maxAgeDays * 86400000;
+    if (!Number.isFinite(createdAt) || createdAt > now || now - createdAt > maxAgeMs) continue;
+    if (!Number.isFinite(matchedAt) || matchedAt > now || now - matchedAt > maxAgeMs) continue;
+    if (!Number.isFinite(consentAt) || consentAt > now) continue;
+    if (!Number.isFinite(verifiedAt) || verifiedAt > now) continue;
     const buyerPhone = normalizePhone(request.phone);
     if (!buyerPhone || normalizePhone(lead.phone) !== buyerPhone) continue;
     const buyerName = clean(request.customer_name, 100);

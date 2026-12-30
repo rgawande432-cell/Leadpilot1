@@ -41,7 +41,14 @@
 <label class="confirm hidden" id="confirmRow"><input type="checkbox" id="ownerConfirm"><span>I reviewed the product, quantity, action and location. I authorize this stock change.</span></label>
 <div class="actions"><button class="btn hidden" id="post" disabled>Confirm and update stock</button><button class="btn alt hidden" id="cancel">Cancel draft</button></div>
 <p id="workStatus" class="status" role="status" aria-live="polite">Your stock will not change until you confirm a reviewed draft.</p>
-<section class="card" id="invoiceTools"><span class="tag">Invoice & barcode</span><h2>Capture purchase invoice</h2><p>Upload a supplier invoice image. OCR creates a draft for your review; it never posts stock.</p><div class="field"><label for="invoiceImage">Invoice photo</label><input id="invoiceImage" type="file" accept="image/*" capture="environment"></div><button class="btn" id="runOcr" type="button">Read invoice with OCR</button><p class="small">OCR runs in your browser using the open-source Tesseract.js library. Image data is processed by the browser library; check its CDN/privacy terms before use.</p><div id="ocrStatus" class="status" role="status" aria-live="polite">No invoice selected.</div><div id="invoiceReview" class="preview hidden" aria-live="polite"></div><label class="confirm hidden" id="invoiceConfirmRow"><input id="invoiceOwnerConfirm" type="checkbox"><span>I checked the invoice details and approve this draft for later posting.</span></label><p id="invoiceApproval" class="small" aria-live="polite">Not reviewed. No stock changes will be made here.</p><div class="divider"></div><h2>Scan product barcode</h2><p>Use the rear camera to read a barcode, or type the code manually.</p><video id="barcodeVideo" class="hidden" playsinline muted style="width:100%;max-height:260px;background:#211;border-radius:12px"></video><div class="actions"><button class="btn" id="startBarcode" type="button">Start camera scanner</button><button class="btn alt hidden" id="stopBarcode" type="button">Stop camera</button></div><div class="field"><label for="manualBarcode">Barcode number</label><input id="manualBarcode" inputmode="numeric" autocomplete="off" placeholder="Scan or enter barcode"></div><button class="btn alt" id="lookupBarcode" type="button">Find product</button><p id="barcodeStatus" class="status" role="status" aria-live="polite">Scanner has not started.</p></section>
+<section class="card" id="invoiceTools"><span class="tag">Invoice & barcode</span><h2>Capture purchase invoice</h2><p>Upload a supplier invoice image. OCR creates a draft for your review; it never posts stock.</p><div class="field"><label for="invoiceImage">Invoice photo</label><input id="invoiceImage" type="file" accept="image/*" capture="environment"></div><div class="field"><label for="invoiceLanguage">Invoice language</label><select id="invoiceLanguage"><option value="eng">English</option><option value="hin+eng">Hindi + English</option><option value="mar+eng">Marathi + English</option><option value="eng+hin+mar">English + Hindi + Marathi</option></select></div><button class="btn" id="runOcr" type="button">Read invoice with OCR</button><p class="small">OCR runs in your browser using the open-source Tesseract.js library. Image data is processed by the browser library; check its CDN/privacy terms before use.</p><div id="ocrStatus" class="status" role="status" aria-live="polite">No invoice selected.</div><div id="invoiceReview" class="preview hidden" aria-live="polite"></div><label class="confirm hidden" id="invoiceConfirmRow"><input id="invoiceOwnerConfirm" type="checkbox"><span>I checked the supplier, location, product mapping, quantities and unit costs. I authorize this purchase to update this shop's stock.</span></label><button class="btn" id="postInvoicePurchase" type="button" disabled>Post reviewed purchase to stock</button><p id="invoiceApproval" class="small" role="status" aria-live="polite">Not reviewed. No stock changes will be made here.</p><div class="divider"></div><h2>Scan product barcode</h2><p>Use the rear camera to read a barcode, or type the code manually.</p><video id="barcodeVideo" class="hidden" playsinline muted style="width:100%;max-height:260px;background:#211;border-radius:12px"></video><div class="actions"><button class="btn" id="startBarcode" type="button">Start camera scanner</button><button class="btn alt hidden" id="stopBarcode" type="button">Stop camera</button></div><div class="field"><label for="manualBarcode">Barcode number</label><input id="manualBarcode" inputmode="text" maxlength="128" autocomplete="off" placeholder="Scan or enter barcode"></div><button class="btn alt" id="lookupBarcode" type="button">Find product</button><p id="barcodeStatus" class="status" role="status" aria-live="polite">Scanner has not started.</p>
+<div class="divider"></div><h3>Manage shop barcode catalogue</h3>
+<p class="small">Add, correct or remove a barcode for one active product in this signed-in shop. Mapping changes never change stock. Duplicate codes are blocked by the database.</p>
+<div class="grid"><div class="field"><label for="barcodeProduct">Catalogue product</label><select id="barcodeProduct"></select></div><div class="field"><label for="barcodeType">Barcode format</label><select id="barcodeType"><option value="unknown">Unknown</option><option value="ean8">EAN-8</option><option value="ean13">EAN-13</option><option value="upc_a">UPC-A</option><option value="upc_e">UPC-E</option><option value="code128">Code 128</option><option value="qr">QR</option></select></div></div>
+<div class="field"><label for="barcodeMappingValue">Barcode value</label><input id="barcodeMappingValue" maxlength="128" autocomplete="off" placeholder="Enter barcode value"></div><input id="barcodeMappingId" type="hidden">
+<div class="actions"><button class="btn" id="saveBarcodeMapping" type="button">Add barcode mapping</button><button class="btn alt hidden" id="cancelBarcodeEdit" type="button">Cancel edit</button><button class="btn alt" id="refreshBarcodeMappings" type="button">Refresh mappings</button></div>
+<p id="barcodeManageStatus" class="status" role="status" aria-live="polite">Barcode catalogue loads after sign-in.</p><div id="barcodeMappingList" class="preview">No barcode mappings loaded.</div>
+<h3>Barcode change history</h3><p class="small">Owner-visible audit history. Records are append-only.</p><div id="barcodeAuditList" class="preview">Audit history loads after sign-in.</div></section>
 <section class="card" id="stockIntelligence">
  <span class="tag">Stock intelligence</span><h2>Shop health & demand</h2>
  <p class="small">Live summaries from this shop's inventory ledger and posted sales. Profit uses sale-time cost snapshots and shows posted returns separately in net profit.</p>
@@ -64,11 +71,12 @@
 </div>
 <p class="small">Expiry lot registration records batch traceability. It does not add stock; purchase posting remains the stock-ledger source of truth.</p>
 <h3>Physical stock count</h3>
-<p class="small">Compare the shelf count with this shop's live balance. A variance is only posted after owner review and confirmation.</p>
+<p class="small">Counts reconcile saleable stock only. Quarantined returns remain quarantined. Expiry-tracked stock must be counted against one exact lot; aggregate counts are blocked.</p>
 <div class="grid">
 <div class="field"><label for="countProduct">Product</label><select id="countProduct"></select></div>
 <div class="field"><label for="countLocation">Location</label><select id="countLocation"></select></div>
-<div class="field"><label for="countQuantity">Physically counted quantity</label><input id="countQuantity" type="number" min="0" step="0.001" inputmode="decimal"></div>
+<div class="field"><label for="countLot">Expiry lot (required for tracked products)</label><select id="countLot"><option value="">Choose exact lot…</option></select></div>
+<div class="field"><label for="countQuantity">Physically counted saleable quantity</label><input id="countQuantity" type="number" min="0" step="0.001" inputmode="decimal"></div>
 <div class="field"><label>&nbsp;</label><button class="btn alt" id="prepareCount" type="button">Compare stock count</button></div>
 </div>
 <div id="countPreview" class="preview hidden" aria-live="polite"></div>
@@ -208,21 +216,31 @@
  <button class="btn alt" id="prepareTransfer" type="button">Prepare transfer for owner review</button><div id="transferPreview" class="preview" aria-live="polite">Choose a product and two different locations.</div>
  <label class="confirm"><input type="checkbox" id="transferOwnerReview"><span>I am the shop owner. I reviewed and approve this exact transfer; the source will decrease and destination will increase atomically.</span></label><button class="btn" id="postTransfer" type="button" disabled>Approve & transfer stock</button><p id="transferStatus" class="status" role="status">No transfer has been posted.</p>
 </section>
+<section class="card" id="returnDispositionCard">
+ <div class="top"><div><div class="tag">Inventory integrity</div><h2>Returned expiry-lot disposition</h2></div><button class="btn alt" id="refreshReturnDispositions" type="button">Refresh returns</button></div>
+ <p>Review posted customer returns against the exact original sale lot. Restock only inspected, unexpired goods; quarantine or write off the rest. Every decision requires owner confirmation.</p>
+ <div id="returnDispositionList" aria-live="polite"></div>
+ <p id="returnDispositionStatus" class="status" role="status">No return lot disposition has been recorded from this screen.</p>
+</section>
 </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script type="module">
 import {parseDukaanVoiceCommand,makeDukaanStockDraft} from "/ai-dukaan/voice-command.js";
-import {recognizeInvoiceImage,scanBarcode} from "/ai-dukaan/invoice-capture.js";
+import {recognizeInvoiceImage,scanBarcode,matchBarcodeCatalogueRows} from "/ai-dukaan/invoice-capture.js";
 import {buildShopTwinSnapshot,renderShopTwinSnapshot} from "/ai-dukaan/shop-twin.js";
 import {prepareCatalogueImport,buildShopOnboardingLocation,buildLocationTransferDraft} from "/ai-dukaan/onboarding-catalogue.js";
 import {filterRecoveryQueue,sortRecoveryQueue,buildRecoveryQueueCsv} from "/ai-dukaan/collection-recovery.js";
 import {applyOpenPurchaseOrderCoverage} from "/ai-dukaan/procurement-planner.js";
+import {getReturnLotDispositionCapacity,buildReturnLotDispositionPayload} from "/ai-dukaan/return-lot-disposition.js";
+import {getQuarantineResolutionCapacity,buildQuarantineResolutionPayload} from "/ai-dukaan/return-quarantine-resolution.js";
+import {getQuarantineReviewRisk} from "/ai-dukaan/inventory-intelligence.js";
+import {buildStockCountPreview} from "/ai-dukaan/stock-count.js";
 const SUPABASE_URL="https://hbuttmjdlzqwxlqdkgca.supabase.co";
 const SUPABASE_KEY="sb_publishable_rHbGO86cBuo3tlGmtKl9DA_fRDlJl-N";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
-let user=null,business=null,products=[],locations=[],suppliers=[],draft=null,recognition=null,posting=false,barcodeStream=null,barcodeLoop=false;
+let user=null,business=null,products=[],locations=[],suppliers=[],draft=null,recognition=null,posting=false,barcodeStream=null,barcodeLoop=false,barcodeFrameBusy=false,barcodeStartPending=false;
 let customerActivityRows=[],customerActivityNames=new Map();
 let customerCollectionRows=[];
 let customerCollectionFollowups=[];
@@ -285,6 +303,141 @@ async function refreshBuyerDrafts(){
  finally{button.disabled=false;}
 }
 $("refreshBuyerDrafts").addEventListener("click",refreshBuyerDrafts);
+function makeReturnDispositionCard(returnRecord,returnItem,allocation,lot,dispositions){
+ const product=products.find(p=>p.id===returnItem.product_id);
+ const capacity=getReturnLotDispositionCapacity(returnItem,allocation,dispositions);
+ const card=document.createElement("article");card.className="preview";card.style.margin="12px 0";
+ const heading=document.createElement("h3");heading.textContent=(product?.name||"Product")+" · Lot "+allocation.lot_code;card.append(heading);
+ const detail=document.createElement("p");detail.textContent="Return "+returnRecord.id.slice(0,8)+" · Original sale "+returnRecord.sale_id.slice(0,8)+" · Expires "+lot.expires_on+" · Remaining disposition capacity "+capacity.maxQuantity;card.append(detail);
+ const grid=document.createElement("div");grid.className="grid";
+ const dispositionField=document.createElement("div");dispositionField.className="field";
+ const dispositionLabel=document.createElement("label");dispositionLabel.textContent="Decision";dispositionField.append(dispositionLabel);
+ const select=document.createElement("select");
+ for(const [value,label] of [["restock","Restock to original lot"],["quarantine","Quarantine / hold"],["damage","Damage / write off"]]){
+  const option=document.createElement("option");option.value=value;option.textContent=label;
+  if(value==="restock"&&lot.expires_on<new Date().toISOString().slice(0,10))option.disabled=true;
+  select.append(option);
+ }
+ dispositionField.append(select);
+ const quantityField=document.createElement("div");quantityField.className="field";
+ const quantityLabel=document.createElement("label");quantityLabel.textContent="Quantity";quantityField.append(quantityLabel);
+ const quantity=document.createElement("input");quantity.type="number";quantity.min="0.001";quantity.step="0.001";quantity.max=String(capacity.maxQuantity);quantity.value=String(capacity.maxQuantity);quantityField.append(quantity);
+ grid.append(dispositionField,quantityField);card.append(grid);
+ const reasonField=document.createElement("div");reasonField.className="field";
+ const reasonLabel=document.createElement("label");reasonLabel.textContent="Inspection reason";reasonField.append(reasonLabel);
+ const reason=document.createElement("textarea");reason.rows=2;reason.maxLength=500;reason.placeholder="Describe packaging, seal, temperature or damage inspection";reasonField.append(reason);card.append(reasonField);
+ const confirm=document.createElement("label");confirm.className="confirm";
+ const checkbox=document.createElement("input");checkbox.type="checkbox";confirm.append(checkbox);
+ const confirmText=document.createElement("span");confirmText.textContent="I am the shop owner. I inspected this return and approve this exact lot disposition.";confirm.append(confirmText);card.append(confirm);
+ const button=document.createElement("button");button.type="button";button.className="btn";button.textContent="Confirm disposition";button.disabled=true;
+ checkbox.addEventListener("change",()=>button.disabled=!checkbox.checked);
+ const localStatus=document.createElement("p");localStatus.className="small";localStatus.setAttribute("role","status");
+ button.addEventListener("click",async()=>{
+  if(!checkbox.checked||!business||!user)return;
+  button.disabled=true;localStatus.textContent="Verifying owner session and recording immutable disposition…";
+  try{
+   const current=await db.auth.getUser();if(current.error||!current.data?.user||current.data.user.id!==user.id)throw new Error("Session changed. Sign in again.");
+   const payload=buildReturnLotDispositionPayload({businessId:business.id,returnItem,allocation,lot,existing:dispositions,quantity:quantity.value,disposition:select.value,reason:reason.value,idempotencyKey:crypto.randomUUID(),ownerConfirmed:checkbox.checked});
+   const result=await db.rpc("duk_dispose_sales_return_lot",payload);
+   if(result.error)throw result.error;
+   if(!result.data?.success)throw new Error("The database did not confirm the disposition.");
+   localStatus.textContent=result.data.duplicate?"This disposition was already recorded; no additional stock change was made.":"Disposition recorded in the immutable return audit.";
+   checkbox.checked=false;
+   await loadReturnLotDispositions();
+  }catch(error){localStatus.textContent=error?.message||"Disposition was not recorded.";button.disabled=!checkbox.checked;}
+ });
+ card.append(button,localStatus);
+ return card;
+}
+function makeQuarantineResolutionCard(disposition,lot,resolutions){
+ const capacity=getQuarantineResolutionCapacity(disposition,resolutions);
+ if(capacity.remainingQuantity<=0)return null;
+ const card=document.createElement("article");card.className="preview";card.style.margin="12px 0";
+ const heading=document.createElement("h3");heading.textContent="Quarantine review · Lot "+lot.lot_code;card.append(heading);
+ const risk=getQuarantineReviewRisk({daysQuarantined:Math.max(0,Math.floor((Date.now()-Date.parse(disposition.occurred_at||Date.now()))/86400000)),expiresOn:lot.expires_on});
+ const detail=document.createElement("p");detail.textContent="Original quarantine decision "+disposition.id.slice(0,8)+" · Quarantined "+risk.daysQuarantined+" day(s) · Expiry "+lot.expires_on+" · "+(risk.daysToExpiry===null?"expiry unknown":risk.daysToExpiry<0?"expired "+Math.abs(risk.daysToExpiry)+" day(s) ago":risk.daysToExpiry+" day(s) to expiry")+" · Review status: "+risk.status.replaceAll("_"," ")+" · Remaining quarantined "+capacity.remainingQuantity;card.append(detail);
+ const grid=document.createElement("div");grid.className="grid";
+ const decisionField=document.createElement("div");decisionField.className="field";
+ const decisionLabel=document.createElement("label");decisionLabel.textContent="Owner review outcome";decisionField.append(decisionLabel);
+ const select=document.createElement("select");
+ for(const [value,label] of [["release","Release to original FEFO lot"],["writeoff","Write off quarantined stock"]]){
+  const option=document.createElement("option");option.value=value;option.textContent=label;
+  if(value==="release"&&(lot.expires_on<new Date().toISOString().slice(0,10)||Number(lot.remaining_quantity)>=Number(lot.received_quantity)))option.disabled=true;
+  select.append(option);
+ }
+ decisionField.append(select);
+ const quantityField=document.createElement("div");quantityField.className="field";
+ const quantityLabel=document.createElement("label");quantityLabel.textContent="Quantity";quantityField.append(quantityLabel);
+ const quantity=document.createElement("input");quantity.type="number";quantity.min="0.001";quantity.step="0.001";quantity.max=String(capacity.remainingQuantity);quantity.value=String(capacity.remainingQuantity);quantityField.append(quantity);
+ grid.append(decisionField,quantityField);card.append(grid);
+ const reasonField=document.createElement("div");reasonField.className="field";
+ const reasonLabel=document.createElement("label");reasonLabel.textContent="Re-inspection / write-off reason";reasonField.append(reasonLabel);
+ const reason=document.createElement("textarea");reason.rows=2;reason.maxLength=500;reason.placeholder="Record inspection outcome or write-off reason";reasonField.append(reason);card.append(reasonField);
+ const confirm=document.createElement("label");confirm.className="confirm";
+ const checkbox=document.createElement("input");checkbox.type="checkbox";confirm.append(checkbox);
+ const textNode=document.createElement("span");textNode.textContent="I am the shop owner. I reviewed the original quarantine record and approve this resolution.";confirm.append(textNode);card.append(confirm);
+ const button=document.createElement("button");button.type="button";button.className="btn";button.textContent="Confirm quarantine resolution";button.disabled=true;
+ checkbox.addEventListener("change",()=>button.disabled=!checkbox.checked);
+ const localStatus=document.createElement("p");localStatus.className="small";localStatus.setAttribute("role","status");
+ button.addEventListener("click",async()=>{
+  if(!checkbox.checked||!business||!user)return;
+  button.disabled=true;localStatus.textContent="Verifying owner session and recording a separate immutable resolution event…";
+  try{
+   const current=await db.auth.getUser();if(current.error||!current.data?.user||current.data.user.id!==user.id)throw new Error("Session changed. Sign in again.");
+   const payload=buildQuarantineResolutionPayload({businessId:business.id,disposition,lot,existing:resolutions,quantity:quantity.value,resolution:select.value,reason:reason.value,idempotencyKey:crypto.randomUUID(),ownerConfirmed:checkbox.checked});
+   const result=await db.rpc("duk_resolve_sales_return_quarantine",payload);
+   if(result.error)throw result.error;
+   if(!result.data?.success)throw new Error("The database did not confirm quarantine resolution.");
+   localStatus.textContent=result.data.duplicate?"This resolution was already recorded; no additional stock change was made.":"Resolution recorded as a separate immutable event. Original quarantine history remains unchanged.";
+   checkbox.checked=false;await loadReturnLotDispositions();
+  }catch(error){localStatus.textContent=error?.message||"Resolution was not recorded.";button.disabled=!checkbox.checked;}
+ });
+ card.append(button,localStatus);return card;
+}
+async function loadReturnLotDispositions(){
+ if(!business)return;
+ const root=$("returnDispositionList");root.replaceChildren();
+ status("returnDispositionStatus","Loading posted returns and original FEFO allocations…");
+ try{
+  const [returnsResult,itemsResult,allocationsResult,dispositionsResult,lotsResult,resolutionsResult]=await Promise.all([
+   fetchAllBusinessRows("duk_sales_returns","id,sale_id,location_id,reason,stock_transaction_id,created_at",["created_at","id"]),
+   fetchAllBusinessRows("duk_sales_return_items","id,return_id,product_id,quantity,original_sale_item_id",["id"]),
+   fetchAllBusinessRows("duk_expiry_lot_allocations","id,sale_id,sale_item_id,lot_id,product_id,location_id,lot_code,expires_on,quantity",["id"]),
+   fetchAllBusinessRows("duk_sales_return_lot_dispositions","id,return_id,return_item_id,sale_id,sale_item_id,allocation_id,lot_id,product_id,location_id,quantity,disposition,reason,occurred_at",["occurred_at","id"]),
+   fetchAllBusinessRows("duk_expiry_lots","id,lot_code,expires_on,remaining_quantity,received_quantity,product_id,location_id",["id"]),
+   fetchAllBusinessRows("duk_sales_return_quarantine_resolutions","id,disposition_id,quantity,resolution,occurred_at",["occurred_at","id"])
+  ]);
+  for(const result of [returnsResult,itemsResult,allocationsResult,dispositionsResult,lotsResult,resolutionsResult])if(result.error)throw result.error;
+  const returns=(returnsResult.data||[]).filter(x=>x.stock_transaction_id);
+  const items=itemsResult.data||[],allocations=allocationsResult.data||[],dispositions=dispositionsResult.data||[],lots=lotsResult.data||[],resolutions=resolutionsResult.data||[];
+  let cards=0;
+  for(const ret of returns){
+   for(const item of items.filter(x=>x.return_id===ret.id)){
+    const matching=allocations.filter(x=>x.sale_id===ret.sale_id&&x.sale_item_id===item.original_sale_item_id&&x.product_id===item.product_id&&x.location_id===ret.location_id);
+    for(const allocation of matching){
+     const lot=lots.find(x=>x.id===allocation.lot_id&&x.product_id===item.product_id&&x.location_id===ret.location_id);
+     if(!lot)continue;
+     const capacity=getReturnLotDispositionCapacity(item,allocation,dispositions);
+     if(capacity.maxQuantity<=0)continue;
+     root.append(makeReturnDispositionCard(ret,item,allocation,lot,dispositions));cards++;
+    }
+   }
+  }
+  let resolutionCards=0;
+  for(const disposition of dispositions.filter(x=>x.disposition==="quarantine")){
+   const lot=lots.find(x=>x.id===disposition.lot_id&&x.product_id===disposition.product_id&&x.location_id===disposition.location_id);
+   if(!lot)continue;
+   const card=makeQuarantineResolutionCard(disposition,lot,resolutions);
+   if(card){root.append(card);resolutionCards++;}
+  }
+  if(!cards&&!resolutionCards){const empty=document.createElement("p");empty.textContent="No posted expiry-tracked returns or unresolved quarantines need owner review.";root.append(empty);}
+  status("returnDispositionStatus",cards+" original sale-lot allocation(s) awaiting disposition; "+resolutionCards+" quarantined lot(s) awaiting re-inspection. Resolution never edits the original quarantine record.");
+ }catch(error){
+  const message=document.createElement("p");message.textContent="Return lot disposition is unavailable: "+(error?.message||"Refresh after the migration is available.");root.append(message);
+  status("returnDispositionStatus","No disposition was posted. Confirm the branch migration and retry loading.");
+ }
+}
+$("refreshReturnDispositions").addEventListener("click",loadReturnLotDispositions);
 async function loadStockIntelligence(){
  if(!business)return;
  status("intelligenceStatus","Loading stock alerts and shop insights…");
@@ -300,9 +453,10 @@ async function loadStockIntelligence(){
   const saleReconciliationResult=await db.from("duk_sale_reconciliation_summary").select("business_id,sale_count,sale_amount,payment_count,payments_received,refund_count,refunds_total,net_received,outstanding_balance,customer_credit").eq("business_id",business.id).maybeSingle();
   const saleStatementsResult=await db.from("duk_sale_reconciliation_by_sale").select("sale_id,invoice_number,document_date,subtotal,captured_at,payment_count,payments_received,refund_count,refunds_total,net_received,outstanding_balance,customer_credit").eq("business_id",business.id).order("captured_at",{ascending:false}).limit(100);
  try{
-  const results=await Promise.all(names.map(name=>db.from(name).select("*").eq("business_id",business.id).limit(100)));
-  const failed=results.find(r=>r.error);if(failed)throw failed.error;
+  const [results,quarantineAlertsResult]=await Promise.all([Promise.all(names.map(name=>db.from(name).select("*").eq("business_id",business.id).limit(100))),fetchAllBusinessRows("duk_return_quarantine_alerts","*",["quarantined_at","disposition_id"])]);
+  const failed=results.find(r=>r.error);if(failed)throw failed.error;if(quarantineAlertsResult.error)throw quarantineAlertsResult.error;
   const [low,expiry,dead,demand,profit,allocations]=results.map(r=>r.data||[]);
+  const quarantineAlerts=quarantineAlertsResult.data||[];
   const acknowledgementsResult=await db.from("duk_low_stock_acknowledgements").select("id,product_id,location_id,available_quantity,alert_threshold,acknowledged_at").eq("business_id",business.id).order("acknowledged_at",{ascending:false}).limit(200);
   if(acknowledgementsResult.error)throw acknowledgementsResult.error;
   const settings=await db.from("duk_alert_settings").select("*").eq("business_id",business.id).maybeSingle();
@@ -351,14 +505,17 @@ async function loadStockIntelligence(){
   for(const alert of low){
    const key=[alert.product_id,alert.location_id,String(Number(alert.available_quantity)),String(Number(alert.alert_threshold))].join("|");
    const row=document.createElement("div");row.className="field";
-   const detail=document.createElement("p");detail.textContent=alert.product_name+" · "+alert.location_name+" · "+alert.available_quantity+" "+alert.base_unit+" (threshold "+Number(alert.alert_threshold).toFixed(2)+", suggested reorder "+Number(alert.suggested_reorder_quantity||0).toFixed(2)+")";row.append(detail);
+   const detail=document.createElement("p");detail.textContent=alert.product_name+" · "+alert.location_name+" · saleable "+alert.available_quantity+" "+alert.base_unit+(Number(alert.quarantined_quantity)>0?" · quarantined "+alert.quarantined_quantity:"")+" (threshold "+Number(alert.alert_threshold).toFixed(2)+", suggested reorder "+Number(alert.suggested_reorder_quantity||0).toFixed(2)+")";row.append(detail);
    if(acknowledged.has(key)){const done=document.createElement("p");done.className="small";done.textContent="Acknowledged for this stock snapshot.";row.append(done);}
    else{const button=document.createElement("button");button.type="button";button.className="btn alt";button.textContent="Acknowledge alert";button.addEventListener("click",async()=>{button.disabled=true;try{const result=await db.rpc("duk_acknowledge_low_stock_alert",{p_business_id:business.id,p_product_id:alert.product_id,p_location_id:alert.location_id,p_note:""});if(result.error)throw result.error;if(!result.data?.success)throw new Error("Acknowledgement was not saved.");await loadStockIntelligence();}catch(error){status("intelligenceStatus","Alert acknowledgement failed: "+(error?.message||"Retry after refreshing."));button.disabled=false;}});row.append(button);}
    root.append(row);
   }
+  const quarantinePriority={expired:0,expiry_risk:1,review_overdue:2,ageing:3,recent:4};
+  quarantineAlerts.sort((a,b)=>(quarantinePriority[a.review_status]??5)-(quarantinePriority[b.review_status]??5)||Number(a.days_until_expiry??99999)-Number(b.days_until_expiry??99999)||Number(b.days_quarantined??0)-Number(a.days_quarantined??0));
   const sections=[
    ["Expiry warnings",expiry.map(x=>x.product_name+" · lot "+x.lot_code+" · "+x.remaining_quantity+" remaining · "+x.days_until_expiry+" days ("+x.alert_type+")")],
-   ["Dead stock",dead.map(x=>x.product_name+" · "+x.location_name+" · "+x.available_quantity+" "+x.base_unit+" · inactive "+x.inactive_days+" days")],
+   ["Dead stock",dead.map(x=>x.product_name+" · "+x.location_name+" · saleable "+x.available_quantity+" "+x.base_unit+(Number(x.quarantined_quantity)>0?" · quarantined "+x.quarantined_quantity:"")+" · inactive "+x.inactive_days+" days")],
+   ["Returned stock quarantine · owner review",quarantineAlerts.map(x=>x.product_name+" · "+x.location_name+" · lot "+x.lot_code+" · pending "+x.remaining_quarantined_quantity+" · "+x.days_quarantined+" days quarantined · "+x.review_status.replaceAll("_"," ")+" · "+(x.days_until_expiry<0?"expired "+Math.abs(x.days_until_expiry)+" days ago":x.days_until_expiry+" days to expiry"))],
    ["Demand (30 / 90 days)",demand.map(x=>x.product_name+" · "+(x.units_sold_30d||0)+" / "+(x.units_sold_90d||0)+" "+x.base_unit+" · avg/day "+x.avg_daily_demand_30d)],
    ["Net gross profit",profit.map(x=>x.product_name+" · net sales ₹"+Number(x.net_revenue||0).toFixed(2)+" · returns ₹"+Number(x.returned_revenue||0).toFixed(2)+" · net cost ₹"+Number(x.net_cost_of_goods||0).toFixed(2)+" · net gross profit ₹"+Number(x.net_gross_profit||0).toFixed(2))],
    ["Recent FEFO lot allocations",allocations.map(x=>"Sale "+x.sale_id+" · lot "+x.lot_code+" · "+x.quantity+" units · expires "+x.expires_on+" · "+new Date(x.allocated_at).toLocaleString())],
@@ -371,7 +528,7 @@ async function loadStockIntelligence(){
    if(!items.length){const p=document.createElement("p");p.textContent="No records currently.";root.append(p);}
    else for(const item of items){const p=document.createElement("p");p.textContent=item;root.append(p);}
   }
-  status("intelligenceStatus","Insights refreshed. "+low.length+" low-stock · "+expiry.length+" expiry · "+dead.length+" dead-stock alerts.");
+  status("intelligenceStatus","Insights refreshed. "+low.length+" saleable-stock reorder alerts · "+expiry.length+" FEFO expiry · "+dead.length+" dead-stock · "+quarantineAlerts.length+" unresolved quarantine reviews.");
  }catch(error){status("intelligenceStatus","Insights unavailable: "+(error?.message||"Check that the Batch 7 migration is applied in this environment."));}
 }
 $("saveAlertSettings").onclick=async()=>{
@@ -404,21 +561,33 @@ $("saveExpiryLot").onclick=async()=>{
   status("intelligenceStatus","Expiry lot request failed: "+message+" Verify the saved lot before retrying. Form values were retained.");
  }finally{button.disabled=false;}
 };
+$("countProduct").addEventListener("change",()=>{ $("countLot").value="";window.__pendingStockCount=null;hide("countPreview");hide("countConfirmRow");hide("postCount");$("countOwnerConfirm").checked=false; });
+$("countLocation").addEventListener("change",()=>{ $("countLot").value="";window.__pendingStockCount=null;hide("countPreview");hide("countConfirmRow");hide("postCount");$("countOwnerConfirm").checked=false; });
 $("prepareCount").onclick=async()=>{
  if(!business||!user)return;
- const productId=$("countProduct").value,locationId=$("countLocation").value,counted=Number($("countQuantity").value);
+ const productId=$("countProduct").value,locationId=$("countLocation").value,counted=Number($("countQuantity").value),selectedLotId=$("countLot").value;
  if(!productId||!locationId||!Number.isFinite(counted)||counted<0){status("countStatus","Choose a product and location, then enter a valid physical quantity (zero is allowed).");return;}
- status("countStatus","Reading this shop's current stock balance…");
+ status("countStatus","Reading gross ledger, quarantine and FEFO lot quantities…");
  try{
-  const {data,error}=await db.from("duk_stock_balances").select("quantity").eq("business_id",business.id).eq("product_id",productId).eq("location_id",locationId).maybeSingle();
-  if(error)throw error;
-  const current=Number(data?.quantity||0),variance=Number((counted-current).toFixed(3));
-  window.__pendingStockCount={productId,locationId,counted,current,variance,idempotencyKey:crypto.randomUUID()};
-  const product=products.find(p=>p.id===productId),location=locations.find(l=>l.id===locationId);
-  $("countPreview").textContent="Product: "+(product?.name||"Selected product")+" · Location: "+(location?.name||"Selected location")+" · System: "+current+" · Counted: "+counted+" · Variance: "+(variance>0?"+":"")+variance+". No stock has changed.";
+  const [balanceResult,quarantineResult,lotsResult]=await Promise.all([
+   db.from("duk_stock_balances").select("quantity").eq("business_id",business.id).eq("product_id",productId).eq("location_id",locationId).maybeSingle(),
+   db.from("duk_return_quarantine_alerts").select("remaining_quarantined_quantity").eq("business_id",business.id).eq("product_id",productId).eq("location_id",locationId),
+   db.from("duk_expiry_lots").select("id,lot_code,expires_on,remaining_quantity,received_quantity").eq("business_id",business.id).eq("product_id",productId).eq("location_id",locationId).order("expires_on").order("lot_code")
+  ]);
+  if(balanceResult.error)throw balanceResult.error;if(quarantineResult.error)throw quarantineResult.error;if(lotsResult.error)throw lotsResult.error;
+  const gross=Number(balanceResult.data?.quantity||0),quarantine=(quarantineResult.data||[]).reduce((sum,row)=>sum+Number(row.remaining_quarantined_quantity||0),0),lots=lotsResult.data||[];
+  const lotSelect=$("countLot");
+  lotSelect.innerHTML='<option value="">Choose exact lot…</option>'+lots.map(l=>'<option value="'+l.id+'">'+escapeHtml(l.lot_code)+" · expiry "+escapeHtml(l.expires_on)+" · remaining "+Number(l.remaining_quantity).toFixed(3)+'</option>').join("");
+  if(lots.length&&!selectedLotId){show("countLot");status("countStatus","This product is expiry-tracked. Select the exact lot being counted, then compare again. Aggregate counts are blocked.");return;}
+  if(!lots.length&&selectedLotId){status("countStatus","The selected lot no longer exists. Refresh the workspace and count again.");return;}
+  const preview=buildStockCountPreview({grossQuantity:gross,quarantinedQuantity:quarantine,lots,selectedLotId,countedQuantity:counted});
+  const selectedLot=lots.find(l=>l.id===selectedLotId)||null;
+  window.__pendingStockCount={productId,locationId,counted,currentGross:gross,quarantined:quarantine,lotId:preview.lotId,expectedLotQuantity:selectedLot?Number(selectedLot.remaining_quantity):null,variance:preview.variance,idempotencyKey:crypto.randomUUID()};
+  const product=products.find(p=>p.id===productId),location=locations.find(p=>p.id===locationId);
+  $("countPreview").textContent="Product: "+(product?.name||"Selected product")+" · Location: "+(location?.name||"Selected location")+" · Gross ledger: "+preview.grossQuantity+" · Quarantined (locked): "+preview.quarantinedQuantity+" · Saleable ledger: "+preview.saleableQuantity+" · FEFO saleable: "+preview.fefoSaleableQuantity+" · Count basis: "+(selectedLot?"lot "+preview.lotCode+" (expires "+preview.lotExpiry+")":"non-lot saleable stock")+" · Current count basis: "+preview.currentCountBasis+" · Counted: "+preview.countedQuantity+" · Variance: "+(preview.variance>0?"+":"")+preview.variance+". Quarantine decisions and resolution events will not be changed.";
   show("countPreview");show("countConfirmRow");show("postCount");$("countOwnerConfirm").checked=false;$("postCount").disabled=true;
-  status("countStatus",variance===0?"Count matches the ledger. No adjustment is required.":"Review the variance. Owner confirmation is required before posting.");
-  if(variance===0){hide("countConfirmRow");hide("postCount");}
+  status("countStatus",preview.variance===0?"Count matches the selected saleable basis. No adjustment is required.":selectedLot&&selectedLot.expires_on<new Date().toISOString().slice(0,10)?"Expired lot count is recorded as expired inventory; it remains unavailable for FEFO sale. Owner confirmation is required.":"Review the saleable variance. Owner confirmation is required before posting.");
+  if(preview.variance===0){hide("countConfirmRow");hide("postCount");}
  }catch(error){status("countStatus","Could not compare stock count: "+(error?.message||"Unknown error"));}
 };
 $("countOwnerConfirm").onchange=()=>{$("postCount").disabled=!$("countOwnerConfirm").checked||!window.__pendingStockCount||window.__pendingStockCount.variance===0;};
@@ -429,16 +598,21 @@ $("postCount").onclick=async()=>{
  try{
   const {data:{user:current}}=await db.auth.getUser();
   if(!current||current.id!==user.id)throw new Error("Session changed. Sign in again.");
-  const {data,error}=await db.rpc("duk_post_stock_count",{p_business_id:business.id,p_location_id:draft.locationId,p_product_id:draft.productId,p_expected_quantity:draft.current,p_counted_quantity:draft.counted,p_idempotency_key:draft.idempotencyKey,p_owner_confirmed:true});
+  const {data,error}=await db.rpc("duk_post_stock_count_quarantine_aware",{
+   p_business_id:business.id,p_location_id:draft.locationId,p_product_id:draft.productId,
+   p_expected_gross_quantity:draft.currentGross,p_expected_quarantined_quantity:draft.quarantined,
+   p_counted_quantity:draft.counted,p_lot_id:draft.lotId,p_expected_lot_quantity:draft.expectedLotQuantity,
+   p_idempotency_key:draft.idempotencyKey,p_owner_confirmed:true
+  });
   if(error)throw error;
   if(data?.conflict){
    window.__pendingStockCount=null;hide("countConfirmRow");hide("postCount");hide("countPreview");$("countOwnerConfirm").checked=false;
-   status("countStatus","Stock changed after this count was prepared (current: "+data.current_quantity+"). Please refresh and count again; no adjustment was posted.");
+   status("countStatus","Stock, quarantine or lot changed after this count was prepared. Refresh and count again; no adjustment was posted.");
    await loadWorkspace();return;
   }
   if(!data?.success)throw new Error("Stock count adjustment was not confirmed.");
   window.__pendingStockCount=null;hide("countConfirmRow");hide("postCount");hide("countPreview");$("countOwnerConfirm").checked=false;
-  status("countStatus",data.duplicate?"This physical count was already posted. No duplicate stock change was made.":data.no_change?"Count matches the live ledger. No adjustment was needed.":"Physical count adjustment posted safely to the immutable stock ledger.");
+  status("countStatus",data.duplicate?"This physical count was already posted. No duplicate stock change was made.":data.no_change?"Count matches the live saleable basis. No adjustment was needed.":"Saleable stock count reconciled. Gross ledger now "+data.gross_quantity+"; quarantined stock remains "+data.quarantined_quantity+". Original quarantine decisions and resolution events were not changed.");
   await loadWorkspace();
  }catch(error){status("countStatus","Count adjustment not confirmed: "+(error?.message||"Retry after checking stock history."));$("postCount").disabled=!$("countOwnerConfirm").checked;}
  finally{window.__postingCount=false;}
@@ -479,10 +653,10 @@ async function loadProcurement(){
  if(!business)return;
  status("procurementStatus","Loading reorder recommendations and supplier tracking…");
  const [reorders,orders,suppliers,poItems,poEvents,receiptEvents,salesReturnEvents,purchaseReturnEvents]=await Promise.all([
-  db.from("duk_reorder_recommendations").select("*").eq("business_id",business.id).limit(100),
-  db.from("duk_purchase_orders").select("id,supplier_id,location_id,status,subtotal,expected_delivery_date,created_at").eq("business_id",business.id).order("created_at",{ascending:false}).limit(50),
+  fetchAllBusinessRows("duk_reorder_recommendations","*",["product_id","location_id"]),
+  fetchAllBusinessRows("duk_purchase_orders","id,supplier_id,location_id,status,subtotal,expected_delivery_date,created_at",["created_at","id"]),
   db.from("duk_supplier_tracking").select("*").eq("business_id",business.id).order("supplier_name"),
-  db.from("duk_purchase_order_items").select("id,purchase_order_id,product_id,ordered_quantity,received_quantity,unit_cost").eq("business_id",business.id).limit(500),
+  fetchAllBusinessRows("duk_purchase_order_items","id,purchase_order_id,product_id,ordered_quantity,received_quantity,unit_cost","id"),
   db.from("duk_purchase_order_status_events").select("id,purchase_order_id,from_status,to_status,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:true}).limit(500),
   db.from("duk_purchase_order_receipt_events").select("id,purchase_order_id,receipt_id,purchase_id,supplier_invoice_reference,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(500),
   db.from("duk_sales_return_events").select("id,return_id,sale_id,reason,stock_transaction_id,actor_user_id,occurred_at").eq("business_id",business.id).order("occurred_at",{ascending:false}).limit(100),
@@ -495,7 +669,7 @@ async function loadProcurement(){
  for(const item of plannedRecommendations){
   const row=document.createElement("div");row.className="field";
   const label=document.createElement("p");
-  label.textContent=item.product_name+" · "+item.location_name+" · stock "+item.available_quantity+" "+item.base_unit
+  label.textContent=item.product_name+" · "+item.location_name+" · saleable stock "+item.available_quantity+" "+item.base_unit+(Number(item.quarantined_quantity)>0?" · quarantined "+item.quarantined_quantity:"")
    +" · base suggestion "+item.suggested_quantity+" · open PO balance "+item.open_po_quantity
    +" · net to order "+item.net_suggested_quantity+" · supplier "+(item.supplier_name||"not mapped");
   row.append(label);
@@ -630,16 +804,34 @@ async function fetchAllShopBalancePages(pageSize=500){
  }
  throw new Error("Inventory snapshot exceeds the 100,000-row safety limit. Narrow the shop inventory before retrying.");
 }
+async function fetchAllBusinessRows(table,columns,orderColumns,pageSize=500){
+ const rows=[];
+ const sortColumns=Array.isArray(orderColumns)?orderColumns:[orderColumns];
+ for(let offset=0;offset<100000;offset+=pageSize){
+  let query=db.from(table).select(columns).eq("business_id",business.id);
+  for(const column of sortColumns)query=query.order(column,{ascending:true});
+  const {data,error}=await query.range(offset,offset+pageSize-1);
+  if(error)return{data:null,error};
+  const page=data||[];rows.push(...page);
+  if(page.length<pageSize)return{data:rows,error:null};
+ }
+ return{data:null,error:new Error(table+" exceeds the 100,000-row safety limit.")};
+}
 async function loadShopTwin(){
  if(!business)return;
  status("shopTwinStatus","Loading this shop's read-only catalogue, stock and ledger snapshot…");
  try{
-  const [balances,movements]=await Promise.all([
+  const [balances,movements,dispositions,resolutions,lots]=await Promise.all([
    fetchAllShopBalancePages(),
-   db.from("duk_stock_movements").select("product_id,location_id,movement_type,quantity_delta,unit,created_at").eq("business_id",business.id).order("created_at",{ascending:false}).limit(15)
+   db.from("duk_stock_movements").select("product_id,location_id,movement_type,quantity_delta,unit,created_at").eq("business_id",business.id).order("created_at",{ascending:false}).limit(15),
+   fetchAllBusinessRows("duk_sales_return_lot_dispositions","id,product_id,location_id,quantity,disposition,occurred_at",["occurred_at","id"]),
+   fetchAllBusinessRows("duk_sales_return_quarantine_resolutions","id,disposition_id,quantity,resolution,occurred_at",["occurred_at","id"]),
+   fetchAllBusinessRows("duk_expiry_lots","id,product_id,location_id,expires_on,remaining_quantity",["id"])
   ]);
   if(movements.error)throw movements.error;
-  const snapshot=buildShopTwinSnapshot({products,locations,suppliers,balances,movements:movements.data||[]});
+  for(const result of [dispositions,resolutions,lots])if(result.error)throw result.error;
+  const snapshot=buildShopTwinSnapshot({products,locations,suppliers,balances,movements:movements.data||[],
+   quarantineDispositions:dispositions.data||[],quarantineResolutions:resolutions.data||[],expiryLots:lots.data||[]});
   renderShopTwinSnapshot($("shopTwinResults"),snapshot);
   $("shopTwinTitle").textContent=(business.name||"Shop")+" · live snapshot";
   status("shopTwinStatus","Complete read-only snapshot refreshed. "+snapshot.productCount+" products · "+snapshot.stockedLines+" stocked product/location lines · "+snapshot.lowStockLines+" low-stock lines. Stock was not changed.");
@@ -749,6 +941,8 @@ async function loadWorkspace(){
  ]);
  if(p.error||l.error||s.error||pur.error||sales.error){status("authStatus","Inventory schema is not yet applied to this environment. Sign-in works, but voice posting is unavailable until the approved feature migration is deployed.");return;}
  products=p.data||[];locations=l.data||[];suppliers=s.data||[];
+ $("barcodeProduct").replaceChildren(...products.map(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+" · "+item.base_unit;return option;}));
+ await loadBarcodeMappings();
  // Populate stock-count and expiry selectors as soon as tenant-scoped workspace data is ready.
  // These controls must not depend on the slower, optional stock-intelligence aggregate queries.
  $("expiryProduct").innerHTML=products.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
@@ -766,6 +960,7 @@ async function loadWorkspace(){
  loadProcurement();
  loadShopTwin();
  loadCustomerAccounts();
+ loadReturnLotDispositions();
 }
 function escapeHtml(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function signIn(signup=false){
@@ -827,11 +1022,11 @@ $("listen").onclick=()=>{
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){status("workStatus","Speech recognition is not supported in this browser. Type the command instead.");return;}
  if(recognition){recognition.stop();recognition=null;}
- recognition=new SR();recognition.lang=$("language").value;recognition.interimResults=false;recognition.maxAlternatives=1;
- recognition.onstart=()=>status("workStatus","Listening…");
- recognition.onerror=e=>status("workStatus","Microphone error: "+e.error+". You can type the command instead.");
- recognition.onresult=e=>{$("command").value=e.results[0][0].transcript;status("workStatus","Speech captured. Tap Understand command to review.");};
- recognition.onend=()=>{recognition=null;};recognition.start();
+ recognition=new SR();const activeRecognition=recognition;recognition.lang=$("language").value;recognition.interimResults=false;recognition.maxAlternatives=1;
+ activeRecognition.onstart=()=>{if(recognition===activeRecognition)status("workStatus","Listening…");};
+ activeRecognition.onerror=e=>{if(recognition===activeRecognition)status("workStatus","Microphone error: "+e.error+". You can type the command instead.");};
+ activeRecognition.onresult=e=>{if(recognition!==activeRecognition)return;$("command").value=e.results[0][0].transcript;status("workStatus","Speech captured. Tap Understand command to review.");};
+ activeRecognition.onend=()=>{if(recognition===activeRecognition)recognition=null;};activeRecognition.start();
 };
 
 
@@ -1284,71 +1479,321 @@ $("assignSaleCustomer").onclick=async()=>{
  }catch(error){status("customerStatus","Customer link failed: "+(error?.message||"Request failed."));$("assignSaleCustomer").disabled=false;}
 };
 
-function stopBarcodeCamera(){
- barcodeLoop=false;
- if(barcodeStream){barcodeStream.getTracks().forEach(track=>track.stop());barcodeStream=null;}
- $("barcodeVideo").srcObject=null;hide("barcodeVideo");hide("stopBarcode");show("startBarcode");
+function stopSpeechRecognition(){
+ const active=recognition;recognition=null;
+ if(active){try{active.onend=null;active.onerror=null;active.onresult=null;active.stop();}catch(_error){}}
 }
+function stopBarcodeCamera(){
+ barcodeLoop=false;barcodeFrameBusy=false;
+ if(barcodeStream){barcodeStream.getTracks().forEach(track=>{try{track.stop();}catch(_error){}});barcodeStream=null;}
+ const video=$("barcodeVideo");if(video){try{video.pause();}catch(_error){}video.srcObject=null;video.removeAttribute("src");}
+ hide("barcodeVideo");hide("stopBarcode");show("startBarcode");
+ if($("startBarcode"))$("startBarcode").disabled=barcodeStartPending;
+}
+function barcodeCameraError(error){
+ const name=error?.name||"";
+ if(name==="NotAllowedError"||name==="PermissionDeniedError"||name==="SecurityError")return "Camera permission was denied or blocked. Allow camera access for this HTTPS site, or enter the barcode manually.";
+ if(name==="NotFoundError"||name==="DevicesNotFoundError")return "No camera was found. Enter the barcode manually.";
+ if(name==="NotReadableError"||name==="TrackStartError")return "The camera is busy in another app. Close other camera apps and retry, or enter the barcode manually.";
+ if(name==="OverconstrainedError"||name==="ConstraintNotSatisfiedError")return "The rear camera is unavailable. Try another camera or enter the barcode manually.";
+ if(name==="AbortError")return "Camera startup was interrupted. You can retry or enter the barcode manually.";
+ return (error?.message||"Camera scanner unavailable.")+" You can enter the barcode manually.";
+}
+function createSupportedBarcodeDetector(){
+ if(typeof globalThis.BarcodeDetector!=="function")throw new Error("This browser has no native barcode detector. Enter the barcode manually.");
+ const preferred=["ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf","qr_code"];
+ const supported=typeof globalThis.BarcodeDetector.getSupportedFormats==="function"?globalThis.BarcodeDetector.getSupportedFormats():preferred;
+ const formats=preferred.filter(format=>supported.includes(format));
+ if(!formats.length)throw new Error("This browser cannot detect supported product barcode formats. Enter the barcode manually.");
+ return new globalThis.BarcodeDetector({formats});
+}
+function normalizeInvoiceUnit(value){
+ const unit=String(value||"").normalize("NFKC").toLocaleLowerCase().trim();
+ if(["kg","kgs","kilo","kilos","किलो","किलोग्राम"].includes(unit))return "kg";
+ if(["g","gm","gram","grams","ग्राम"].includes(unit))return "g";
+ if(["l","ltr","litre","liter","litres","liters","लीटर","लिटर"].includes(unit))return "l";
+ if(["pcs","pc","piece","pieces","नग","पीस","पिस"].includes(unit))return "piece";
+ if(["box","boxes","बॉक्स","डबा","डब्बा"].includes(unit))return "box";
+ if(["bag","bags","बॅग","गोणी"].includes(unit))return "bag";
+ if(["pack","packs","पॅक"].includes(unit))return "pack";
+ if(["unit","units","युनिट"].includes(unit))return "unit";
+ return unit;
+}
+function buildInvoicePurchaseLines(){
+ const invoice=window.__invoiceDraft;
+ if(!invoice||!Array.isArray(invoice.items)||invoice.items.length<1)throw new Error("No invoice line items were detected.");
+ const verifiedDate=$("invoiceDocumentDate")?.value||"";
+ if(!verifiedDate)throw new Error("Enter and verify the invoice date before posting this purchase.");
+ if(invoice.items.length>100)throw new Error("This invoice has more than 100 lines. Split it into smaller reviewed purchases.");
+ if(!$("supplier").value)throw new Error("Choose the supplier before posting this purchase.");
+ if(!$("location").value)throw new Error("Choose the stock location before posting this purchase.");
+ const grouped=new Map();
+ for(const item of invoice.items){
+  const product=products.find(p=>p.id===item.productId);
+  if(!product)throw new Error("Map every invoice line to one product in this shop catalogue.");
+  const invoiceUnit=normalizeInvoiceUnit(item.unit);
+  const productUnit=normalizeInvoiceUnit(product.base_unit);
+  if(invoiceUnit&&productUnit&&invoiceUnit!==productUnit)throw new Error("Unit mismatch for "+product.name+": invoice uses "+item.unit+" but catalogue uses "+product.base_unit+". Correct the catalogue or invoice before posting.");
+  const quantity=Number(item.quantity);
+  if(!Number.isFinite(quantity)||quantity<=0)throw new Error("Every invoice quantity must be positive.");
+  if(item.unitPrice===null||item.unitPrice===undefined||item.unitPrice==="")throw new Error("Enter and verify the unit cost for every invoice line.");
+  const unitCost=Number(item.unitPrice);
+  if(!Number.isFinite(unitCost)||unitCost<0)throw new Error("Enter a valid non-negative unit cost for every invoice line.");
+  const current=grouped.get(product.id);
+  if(current){
+   const total=current.quantity*current.unit_cost+quantity*unitCost;
+   current.quantity+=quantity;
+   current.unit_cost=Number((total/current.quantity).toFixed(2));
+  }else grouped.set(product.id,{product_id:product.id,quantity,unit_cost:Number(unitCost.toFixed(2))});
+ }
+ return [...grouped.values()];
+}
+function invoiceDocumentDate(value){
+ const raw=String(value||"").trim();
+ let match=raw.match(/^(20\d{2})[-/](\d{1,2})[-/](\d{1,2})$/);
+ if(!match){
+  const dmy=raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](20\d{2})$/);
+  if(dmy)match=[raw,dmy[3],dmy[2],dmy[1]];
+ }
+ if(!match)return "";
+ const year=Number(match[1]),month=Number(match[2]),day=Number(match[3]);
+ const date=new Date(Date.UTC(year,month-1,day));
+ if(date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day)return "";
+ return date.toISOString().slice(0,10);
+}
+function refreshInvoicePostButton(){
+ const button=$("postInvoicePurchase");
+ if(!button)return;
+ try{
+  buildInvoicePurchaseLines();
+  button.disabled=invoicePosting||!$("invoiceOwnerConfirm").checked;
+  if(!invoicePosting&&$("invoiceOwnerConfirm").checked)status("invoiceApproval","Invoice review passed. Press Post reviewed purchase to create one owner-confirmed stock transaction.");
+ }catch(error){
+  button.disabled=true;
+  if(window.__invoiceDraft)status("invoiceApproval",error.message);
+ }
+}
+function renderInvoiceDraft(result){
+ const root=$("invoiceReview");root.replaceChildren();
+ const heading=document.createElement("strong");heading.textContent="Invoice draft — review every line";root.append(heading);
+ const meta=document.createElement("p");meta.textContent="Invoice: "+(result.invoiceNumber||"Not detected")+" · OCR date: "+(result.date||"Not detected")+" · Items detected: "+result.items.length;root.append(meta);
+ const dateLabel=document.createElement("label");dateLabel.textContent="Invoice date (verify or enter)";dateLabel.htmlFor="invoiceDocumentDate";root.append(dateLabel);
+ const dateInput=document.createElement("input");dateInput.id="invoiceDocumentDate";dateInput.type="date";dateInput.required=true;dateInput.value=invoiceDocumentDate(result.date);dateInput.addEventListener("change",refreshInvoicePostButton);root.append(dateInput);
+ if(!result.items.length){const empty=document.createElement("p");empty.textContent="No line items were detected. Try a clearer image or enter the purchase manually.";root.append(empty);}
+ result.items.forEach((item,index)=>{
+  const section=document.createElement("div");section.className="field";
+  const title=document.createElement("p");title.textContent=(index+1)+". "+item.description+" · OCR quantity "+item.quantity+" "+(item.unit||"(unit not detected)");section.append(title);
+  const productLabel=document.createElement("label");productLabel.textContent="Catalogue product";section.append(productLabel);
+  const select=document.createElement("select");
+  const empty=document.createElement("option");empty.value="";empty.textContent="Choose product";select.append(empty);
+  for(const product of products){const option=document.createElement("option");option.value=product.id;option.textContent=product.name+" · "+product.base_unit;select.append(option);}
+  select.value=item.productId||"";
+  select.addEventListener("change",()=>{
+   item.productId=select.value||null;
+   const selected=products.find(p=>p.id===item.productId);
+   if(item.unitPrice===null&&selected&&Number(selected.cost_price)>0)item.unitPrice=Number(selected.cost_price);
+   price.value=item.unitPrice===null?"":String(item.unitPrice);
+   refreshInvoicePostButton();
+  });
+  section.append(select);
+  const priceLabel=document.createElement("label");priceLabel.textContent="Unit cost (₹)";section.append(priceLabel);
+  const price=document.createElement("input");price.type="number";price.min="0";price.step="0.01";price.inputMode="decimal";
+  const selected=products.find(p=>p.id===item.productId);
+  price.value=item.unitPrice===null?"":String(item.unitPrice);
+  if(item.unitPrice===null&&selected)item.unitPrice=Number(selected.cost_price||0);
+  price.addEventListener("input",()=>{item.unitPrice=price.value===""?null:Number(price.value);refreshInvoicePostButton();});
+  section.append(price);
+  const matchNote=document.createElement("p");matchNote.className="small";matchNote.textContent=item.productMatch==="exact_name"?"Exact catalogue name match; owner must still verify.":item.productMatch==="ambiguous"?"Multiple catalogue matches; choose the correct product.":"No exact catalogue match; choose the correct product.";
+  section.append(matchNote);root.append(section);
+ });
+ const note=document.createElement("p");note.className="small";note.textContent="OCR is only a suggestion. Duplicate lines for the same product are combined using quantity-weighted average cost. Source image is not uploaded or stored by this workflow.";root.append(note);
+ show("invoiceReview");show("invoiceConfirmRow");
+ $("invoiceOwnerConfirm").checked=false;
+ $("postInvoicePurchase").disabled=true;
+ refreshInvoicePostButton();
+}
+let invoicePosting=false;
 $("runOcr").onclick=async()=>{
  const file=$("invoiceImage").files?.[0];
  if(!file){status("ocrStatus","Choose an invoice image first.");return;}
  $("runOcr").disabled=true;status("ocrStatus","Loading OCR engine and reading image…");
  try{
   const {createWorker}=await import("https://cdn.jsdelivr.net/npm/tesseract.js@6/dist/tesseract.esm.min.js");
-  const worker=await createWorker("eng");
+  const worker=await createWorker($("invoiceLanguage").value||"eng");
   let raw="";
   try{const result=await worker.recognize(file);raw=result.data.text||"";}finally{await worker.terminate();}
   const result=await recognizeInvoiceImage(file,{recognizeText:async()=>raw,products,barcode:$("manualBarcode").value.trim()||null});
   if(!result.ok){status("ocrStatus","OCR could not read usable text. Try a clearer, well-lit image.");hide("invoiceReview");return;}
   window.__invoiceDraft=result;
-  $("invoiceReview").replaceChildren();
-  const heading=document.createElement("strong");heading.textContent="Invoice draft — owner review required";$("invoiceReview").append(heading);
-  const meta=document.createElement("p");meta.textContent="Invoice: "+(result.invoiceNumber||"Not detected")+" · Date: "+(result.date||"Not detected")+" · Items detected: "+result.items.length;$("invoiceReview").append(meta);
-  for(const item of result.items){
-   const line=document.createElement("p");line.textContent=item.description+" — "+item.quantity+" "+(item.unit||"unit")+" · "+(item.unitPrice===null?"Price not detected":"₹"+item.unitPrice)+" · "+(item.productMatch==="exact_name"?"Matched: "+item.productId:item.productMatch==="ambiguous"?"Needs product selection":"Unmatched product");$("invoiceReview").append(line);
-  }
-  const note=document.createElement("p");note.textContent="Review supplier, every product, quantity, unit, price, tax and invoice date. OCR can make mistakes. This draft is not saved and cannot update stock."; $("invoiceReview").append(note);
-  show("invoiceReview");show("invoiceConfirmRow");$("invoiceOwnerConfirm").checked=false;status("ocrStatus","OCR complete. Nothing has been saved or posted.");
+  window.__invoiceIdempotencyKey=crypto.randomUUID();
+  renderInvoiceDraft(result);
+  status("ocrStatus","OCR complete. Verify supplier, location, every product, quantity and unit cost before confirming.");
  }catch(error){status("ocrStatus","OCR unavailable: "+(error?.message||"Check internet access and try again."));}
  finally{$("runOcr").disabled=false;}
 };
-$("invoiceOwnerConfirm").onchange=()=>{
- const approved=$("invoiceOwnerConfirm").checked&&!!window.__invoiceDraft;
- status("invoiceApproval",approved?"Owner reviewed this local draft. No inventory transaction has been created.":"Not reviewed. No stock changes will be made here.");
+$("invoiceOwnerConfirm").onchange=refreshInvoicePostButton;
+$("supplier").addEventListener("change",refreshInvoicePostButton);
+$("location").addEventListener("change",refreshInvoicePostButton);
+$("postInvoicePurchase").onclick=async()=>{
+ if(invoicePosting||!business||!user||!window.__invoiceDraft||!$("invoiceOwnerConfirm").checked)return;
+ let lines;
+ try{lines=buildInvoicePurchaseLines();}catch(error){status("invoiceApproval",error.message);return;}
+ if(!window.__invoiceIdempotencyKey)window.__invoiceIdempotencyKey=crypto.randomUUID();
+ invoicePosting=true;$("postInvoicePurchase").disabled=true;
+ status("invoiceApproval","Verifying owner session and posting the reviewed purchase…");
+ try{
+  const current=await db.auth.getUser();
+  if(current.error||!current.data?.user||current.data.user.id!==user.id)throw new Error("Session changed. Sign in again.");
+  const result=await db.rpc("duk_post_inventory_document",{
+   p_business_id:business.id,p_document_type:"purchase",p_location_id:$("location").value,
+   p_idempotency_key:window.__invoiceIdempotencyKey,p_lines:lines,p_supplier_id:$("supplier").value,
+   p_reference_id:null,p_reason:null,p_invoice_number:window.__invoiceDraft.invoiceNumber,
+   p_document_date:$("invoiceDocumentDate").value,
+   p_notes:"Owner-reviewed invoice OCR purchase. Source image is not stored.",p_owner_confirmed:true
+  });
+  if(result.error)throw result.error;
+  if(!result.data?.success)throw new Error("Purchase was not confirmed by the inventory service.");
+  window.__invoiceDraft=null;window.__invoiceIdempotencyKey=null;
+  $("invoiceImage").value="";$("invoiceOwnerConfirm").checked=false;
+  hide("invoiceReview");hide("invoiceConfirmRow");$("postInvoicePurchase").disabled=true;
+  status("invoiceApproval",result.data.duplicate?"This invoice purchase was already recorded. No duplicate stock change was made.":"Purchase recorded safely. Document ID: "+(result.data.document_id||"recorded")+".");
+  status("ocrStatus","Invoice purchase posted to the selected shop location.");
+  await loadWorkspace();
+ }catch(error){
+  try{await loadWorkspace();}catch(_refreshError){}
+  status("invoiceApproval","Purchase request failed or its response was uncertain: "+(error?.message||"Request failed.")+" The reviewed draft and idempotency key are retained. Check purchase history before retrying.");
+ }finally{
+  invoicePosting=false;
+  refreshInvoicePostButton();
+ }
 };
 $("startBarcode").onclick=async()=>{
+ if(barcodeStartPending||barcodeStream)return;
+ barcodeStartPending=true;$("startBarcode").disabled=true;
  try{
-  if(!navigator.mediaDevices?.getUserMedia)throw new Error("Camera access is unavailable in this browser.");
-  if(typeof globalThis.BarcodeDetector!=="function")throw new Error("This browser does not support native barcode detection. Enter the barcode manually.");
-  stopBarcodeCamera();
-  barcodeStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
-  const video=$("barcodeVideo");video.srcObject=barcodeStream;await video.play();show("barcodeVideo");hide("startBarcode");show("stopBarcode");barcodeLoop=true;status("barcodeStatus","Camera active. Hold one barcode steady in the frame.");
-  const detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","code_39","qr_code"]});
+  if(!window.isSecureContext)throw new Error("Camera access requires HTTPS or localhost. Enter the barcode manually on this connection.");
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error("Camera access is unavailable in this browser. Enter the barcode manually.");
+  const detector=createSupportedBarcodeDetector();
+  stopBarcodeCamera();barcodeLoop=true;
+  const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}}});
+  if(!barcodeLoop){stream.getTracks().forEach(track=>track.stop());return;}
+  barcodeStream=stream;
+  const video=$("barcodeVideo");video.srcObject=stream;video.muted=true;video.playsInline=true;
+  await video.play();
+  if(!barcodeLoop){stopBarcodeCamera();return;}
+  show("barcodeVideo");hide("startBarcode");show("stopBarcode");
+  status("barcodeStatus","Camera active. Hold one barcode steady in the frame. Scanning never changes stock.");
   const scan=async()=>{
-   if(!barcodeLoop)return;
-   try{const result=await scanBarcode({video,detectorFactory:()=>detector});if(result.values.length===1){$("manualBarcode").value=result.values[0];status("barcodeStatus","Code detected. Verify it and tap Find product.");stopBarcodeCamera();return;}if(result.ambiguous)status("barcodeStatus","More than one code visible. Frame only one barcode.");}
-   catch(error){status("barcodeStatus","Scan error: "+error.message);}
+   if(!barcodeLoop||barcodeFrameBusy)return;
+   barcodeFrameBusy=true;
+   try{
+    if(video.readyState>=HTMLMediaElement.HAVE_CURRENT_DATA){
+     const result=await scanBarcode({video,detectorFactory:()=>detector});
+     if(result.values.length===1){
+      $("manualBarcode").value=result.values[0];
+      status("barcodeStatus","Barcode detected. Verify the code and tap Find product. No stock has changed.");
+      stopBarcodeCamera();return;
+     }
+     if(result.ambiguous)status("barcodeStatus","More than one code is visible. Frame only one barcode; no product has been selected.");
+    }
+   }catch(error){
+    if(barcodeLoop){status("barcodeStatus",barcodeCameraError(error));stopBarcodeCamera();return;}
+   }finally{barcodeFrameBusy=false;}
    if(barcodeLoop)requestAnimationFrame(scan);
-  };requestAnimationFrame(scan);
- }catch(error){stopBarcodeCamera();status("barcodeStatus",error?.message||"Camera permission denied. Enter the barcode manually.");}
+  };
+  requestAnimationFrame(scan);
+ }catch(error){
+  stopBarcodeCamera();status("barcodeStatus",barcodeCameraError(error));
+ }finally{
+  barcodeStartPending=false;
+  $("startBarcode").disabled=false;
+ }
 };
 $("stopBarcode").onclick=stopBarcodeCamera;
+$("manualBarcode").addEventListener("keydown",event=>{if(event.key==="Enter")$("lookupBarcode").click();});
 $("lookupBarcode").onclick=async()=>{
- const code=$("manualBarcode").value.trim();
- if(!code){status("barcodeStatus","Scan or enter a barcode first.");return;}
- if(!business){status("barcodeStatus","Sign in to your shop first.");return;}
+ const code=$("manualBarcode").value.normalize("NFKC").trim();
+ if(!code){status("barcodeStatus","Scan or enter a barcode first.");$("manualBarcode").focus();return;}
+ if(code.length>128||/[\u0000-\u001f]/.test(code)){status("barcodeStatus","Enter a valid barcode value (maximum 128 characters).");return;}
+ if(!business||!user){status("barcodeStatus","Sign in to your shop first.");return;}
+ const requestedBusinessId=business.id;
  status("barcodeStatus","Looking up barcode in this shop catalogue…");
  try{
-  const {data,error}=await db.from("duk_product_barcodes").select("product_id,barcode,barcode_type").eq("business_id",business.id).eq("barcode",code).limit(2);
+  const {data,error}=await db.from("duk_product_barcodes").select("product_id,barcode,barcode_type").eq("business_id",requestedBusinessId).eq("barcode_normalized",code.toLowerCase()).limit(2);
   if(error)throw error;
-  if(!data?.length){status("barcodeStatus","No matching product barcode in this shop. Ask the owner to map this code to a catalogue product.");return;}
-  if(data.length!==1){status("barcodeStatus","Multiple matches found. Owner must resolve the catalogue mapping.");return;}
-  const product=products.find(p=>p.id===data[0].product_id);
-  status("barcodeStatus",product?"Matched product: "+product.name+". Barcode verified; no stock change.":"Barcode belongs to a product not in the active catalogue. Owner review required.");
- }catch(error){status("barcodeStatus","Barcode lookup failed: "+(error?.message||"Unknown error"));}
+  if(!business||business.id!==requestedBusinessId||!user){status("barcodeStatus","Shop session changed. Sign in again before looking up this barcode.");return;}
+  const match=matchBarcodeCatalogueRows(data,products,code);
+  if(match.status==="not_found"){status("barcodeStatus","No matching barcode in this shop. Ask the owner to review and map this code to a catalogue product.");return;}
+  if(match.status==="ambiguous"){status("barcodeStatus","Multiple barcode mappings found. Owner must resolve the duplicate catalogue mapping.");return;}
+  if(match.status!=="matched"){status("barcodeStatus","Barcode mapping is invalid or not linked to exactly one active catalogue product. Owner review required.");return;}
+  status("barcodeStatus","Catalogue match: "+match.product.name+" · "+match.product.base_unit+". Owner review required before any action. Barcode lookup does not change stock.");
+ }catch(error){status("barcodeStatus","Barcode lookup failed: "+(error?.message||"Unknown error")+". You can retry or use the manual catalogue workflow.");}
 };
-window.addEventListener("pagehide",stopBarcodeCamera);
+let barcodeMappingRows=[];
+function resetBarcodeMappingForm(){
+ $("barcodeMappingId").value="";$("barcodeMappingValue").value="";$("barcodeType").value="unknown";$("saveBarcodeMapping").textContent="Add barcode mapping";hide("cancelBarcodeEdit");
+}
+function renderBarcodeMappings(rows){
+ const root=$("barcodeMappingList");root.replaceChildren();
+ if(!rows.length){root.textContent="No barcode mappings yet. Add one above.";return;}
+ for(const row of rows){
+  const card=document.createElement("article");card.className="field";
+  const product=products.find(item=>item.id===row.product_id);
+  const heading=document.createElement("strong");heading.textContent=(product?.name||"Inactive or unavailable product")+" · "+row.barcode;card.append(heading);
+  const detail=document.createElement("p");detail.className="small";detail.textContent="Format: "+(row.barcode_type||"unknown")+" · Updated: "+(row.updated_at||row.created_at||"not recorded");card.append(detail);
+  const actions=document.createElement("div");actions.className="actions";
+  const edit=document.createElement("button");edit.type="button";edit.className="btn alt";edit.textContent="Edit";
+  edit.addEventListener("click",()=>{ $("barcodeMappingId").value=row.id;$("barcodeProduct").value=row.product_id;$("barcodeMappingValue").value=row.barcode;$("barcodeType").value=row.barcode_type||"unknown";$("saveBarcodeMapping").textContent="Save barcode changes";show("cancelBarcodeEdit");$("barcodeMappingValue").focus(); });
+  const remove=document.createElement("button");remove.type="button";remove.className="btn alt";remove.textContent="Remove";
+  remove.addEventListener("click",async()=>{
+   if(!business||!user||!window.confirm("Remove this barcode mapping? This does not change inventory or stock."))return;
+   const requestedBusinessId=business.id,requestedUserId=user.id;remove.disabled=true;
+   try{const auth=await db.auth.getUser();if(!auth.data?.user||auth.data.user.id!==requestedUserId||!business||business.id!==requestedBusinessId)throw new Error("Shop session changed. Sign in again.");
+    const result=await db.from("duk_product_barcodes").delete().eq("business_id",requestedBusinessId).eq("id",row.id);if(result.error)throw result.error;
+    status("barcodeManageStatus","Barcode mapping removed. Inventory and stock were not changed.");if($("barcodeMappingId").value===row.id)resetBarcodeMappingForm();await loadBarcodeMappings();
+   }catch(error){status("barcodeManageStatus","Mapping was not removed: "+(error?.message||"Unknown error"));remove.disabled=false;}
+  });
+  actions.append(edit,remove);card.append(actions);root.append(card);
+ }
+}
+async function loadBarcodeMappings(){
+ if(!business||!user)return;
+ const requestedBusinessId=business.id;
+ const [mappingResult,auditResult]=await Promise.all([
+  db.from("duk_product_barcodes").select("id,product_id,barcode,barcode_type,created_at,updated_at").eq("business_id",requestedBusinessId).order("barcode"),
+  db.from("duk_product_barcode_audit").select("action,actor_user_id,occurred_at,barcode_id").eq("business_id",requestedBusinessId).order("occurred_at",{ascending:false}).limit(20)
+ ]);
+ if(!business||business.id!==requestedBusinessId||!user)return;
+ if(mappingResult.error){status("barcodeManageStatus","Could not load this shop’s barcode mappings: "+mappingResult.error.message);return;}
+ barcodeMappingRows=mappingResult.data||[];renderBarcodeMappings(barcodeMappingRows);
+ const auditRoot=$("barcodeAuditList");auditRoot.replaceChildren();
+ if(auditResult.error){auditRoot.textContent="Audit history is unavailable until the barcode audit migration is applied.";return;}
+ const events=auditResult.data||[];
+ if(!events.length){auditRoot.textContent="No barcode changes recorded yet.";return;}
+ for(const event of events){const line=document.createElement("p");line.className="small";line.textContent=event.action.toUpperCase()+" · "+(event.occurred_at||"time unavailable")+" · "+(event.actor_user_id||"system actor");auditRoot.append(line);}
+}
+$("saveBarcodeMapping").addEventListener("click",async()=>{
+ if(!business||!user){status("barcodeManageStatus","Sign in to the shop owner account first.");return;}
+ const requestedBusinessId=business.id,requestedUserId=user.id;
+ const code=$("barcodeMappingValue").value.normalize("NFKC").trim(),productId=$("barcodeProduct").value,type=$("barcodeType").value,id=$("barcodeMappingId").value;
+ if(!productId||!products.some(item=>item.id===productId)){status("barcodeManageStatus","Choose one active product from this shop.");return;}
+ if(code.length<4||code.length>128||/[\u0000-\u001f\u007f]/.test(code)){status("barcodeManageStatus","Enter a barcode from 4 to 128 characters without control characters.");return;}
+ if(!["unknown","ean8","ean13","upc_a","upc_e","code128","qr"].includes(type)){status("barcodeManageStatus","Choose a supported barcode format.");return;}
+ if(barcodeMappingRows.some(row=>row.id!==id&&String(row.barcode).normalize("NFKC").trim().toLocaleLowerCase()===code.toLocaleLowerCase())){status("barcodeManageStatus","This barcode is already mapped in this shop. Edit the existing mapping instead.");return;}
+ const payload={business_id:requestedBusinessId,product_id:productId,barcode:code,barcode_type:type};
+ $("saveBarcodeMapping").disabled=true;
+ try{const auth=await db.auth.getUser();if(!auth.data?.user||auth.data.user.id!==requestedUserId||!business||business.id!==requestedBusinessId)throw new Error("Shop session changed. Sign in again.");
+  const query=id?db.from("duk_product_barcodes").update(payload).eq("business_id",requestedBusinessId).eq("id",id):db.from("duk_product_barcodes").insert(payload);
+  const result=await query;if(result.error)throw result.error;
+  resetBarcodeMappingForm();status("barcodeManageStatus",id?"Barcode mapping updated and audit-recorded. No stock changed.":"Barcode mapping added and audit-recorded. No stock changed.");await loadBarcodeMappings();
+ }catch(error){status("barcodeManageStatus","Mapping was not saved. It may be a duplicate code or an inactive product: "+(error?.message||"Unknown error"));}
+ finally{$("saveBarcodeMapping").disabled=false;}
+});
+$("cancelBarcodeEdit").addEventListener("click",resetBarcodeMappingForm);
+$("refreshBarcodeMappings").addEventListener("click",loadBarcodeMappings);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")stopBarcodeCamera();});
+window.addEventListener("pagehide",()=>{stopBarcodeCamera();stopSpeechRecognition();});
 
-db.auth.onAuthStateChange(()=>{loadWorkspace().catch(e=>status("authStatus",e.message));});
+db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){stopBarcodeCamera();stopSpeechRecognition();}loadWorkspace().catch(e=>status("authStatus",e.message));});
 loadWorkspace().catch(e=>status("authStatus",e.message));
 </script></body></html>

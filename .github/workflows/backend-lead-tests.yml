@@ -11,6 +11,7 @@ on:
       - "ai-dukaan/**"
       - "ai-dukaan-manager.html"
       - "vercel.json"
+      - "wrangler.jsonc"
       - "dist/_headers"
       - "supabase/functions/**"
       - "supabase/migrations/**"
@@ -24,6 +25,7 @@ on:
       - "backend/package.json"
       - "ai-dukaan/**"
       - "ai-dukaan-manager.html"
+      - "wrangler.jsonc"
       - "supabase/functions/**"
       - "supabase/migrations/**"
       - ".github/workflows/backend-lead-tests.yml"
@@ -65,6 +67,8 @@ jobs:
         run: npm test
       - name: Validate processing pipeline syntax
         run: npm run health
+      - name: Validate Cloudflare static-assets Wrangler configuration without deploying
+        run: npx --yes wrangler@4.177.0 deploy --dry-run --config ../wrangler.jsonc
       - name: Bootstrap disposable Supabase-compatible PostgreSQL fixture
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/bootstrap.sql
       - name: Execute Batch 3 inventory migration on disposable PostgreSQL
@@ -163,6 +167,22 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261227110000_ai_dukaan_stock_count_confirmation_guard.sql
       - name: Execute posted-return profit reconciliation migration on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261229100000_ai_dukaan_profit_returns.sql
+      - name: Execute barcode mapping audit migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261229100500_ai_dukaan_barcode_mapping_audit.sql
+      - name: Test barcode mapping audit and tenant isolation on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/duk-barcode-mapping-audit.sql
+      - name: Execute owner-confirmed returned FEFO lot disposition migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261229235100_ai_dukaan_sales_return_lot_disposition.sql
+      - name: Execute append-only return quarantine resolution migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261230103000_ai_dukaan_return_quarantine_resolution.sql
+      - name: Execute quarantine-aware inventory intelligence migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261230110000_ai_dukaan_quarantine_inventory_intelligence.sql
+      - name: Execute quarantine-aware physical stock count migration on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261230120000_ai_dukaan_quarantine_aware_stock_count.sql
+      - name: Test returned lot disposition traceability, expiry, audit and reconciliation
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-batch45-return-lot-disposition.sql
+      - name: Test quarantine-aware physical count and immutable quarantine history
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-quarantine-aware-stock-count.sql
       - name: Run Batch 3, 4, 7 and 8 PostgreSQL integration smoke tests
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-integration.sql
@@ -247,6 +267,9 @@ jobs:
           bash tests/postgres/duk-batch42-customer-collection-promise-lateness-concurrency.sh
           bash tests/postgres/duk-batch43-customer-collection-promise-recovery-queue-concurrency.sh
           bash tests/postgres/duk-batch44-customer-collection-promise-recovery-summary-concurrency.sh
+          bash tests/postgres/duk-batch45-return-lot-disposition-concurrency.sh
+          bash tests/postgres/duk-batch46-quarantine-resolution-concurrency.sh
+          bash tests/postgres/duk-quarantine-aware-stock-count-concurrency.sh
       - name: Run complete inventory to FEFO sale, payment and collection allocation integration
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/duk-collection-lifecycle-integration.sql
       - name: Verify two-owner AI Dukaan RPC tenant isolation
