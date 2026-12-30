@@ -3,21 +3,23 @@
 -- Disposable PostgreSQL 17 CI only.
 \set ON_ERROR_STOP on
 reset role;
+insert into public.businesses(id,owner_user_id)
+values('55555555-5555-4555-8555-555555555555','11111111-1111-4111-8111-111111111111');
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 insert into public.duk_products(business_id,name,base_unit,sku)
-values('22222222-2222-4222-8222-222222222222','CI day-close cement','bag','CI-DAY-CLOSE-01')
+values('55555555-5555-4555-8555-555555555555','CI day-close cement','bag','CI-DAY-CLOSE-01')
 returning id as product_id \gset
 insert into public.duk_inventory_locations(business_id,name)
-values('22222222-2222-4222-8222-222222222222','CI day-close location')
+values('55555555-5555-4555-8555-555555555555','CI day-close location')
 returning id as location_id \gset
 insert into public.duk_suppliers(business_id,name)
-values('22222222-2222-4222-8222-222222222222','CI day-close supplier')
+values('55555555-5555-4555-8555-555555555555','CI day-close supplier')
 returning id as supplier_id \gset
 select set_config('ci.day_product_id',:'product_id',false);
 select set_config('ci.day_location_id',:'location_id',false);
 select public.duk_post_inventory_document(
- '22222222-2222-4222-8222-222222222222','purchase',:'location_id','CI-OPENING-STOCK-001',
+ '55555555-5555-4555-8555-555555555555','purchase',:'location_id','CI-OPENING-STOCK-001',
  jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',20,'unit_price',5)),
  :'supplier_id',null,null,'CI-OPENING-COUNT-001',current_date,'Synthetic owner-counted opening stock',true
 ) as opening_post \gset
@@ -28,7 +30,7 @@ select (:'opening_post'::jsonb->>'success')::boolean and (:'opening_post'::jsonb
 \quit 1
 \endif
 select public.duk_post_inventory_document(
- '22222222-2222-4222-8222-222222222222','purchase',:'location_id','CI-OPENING-STOCK-001',
+ '55555555-5555-4555-8555-555555555555','purchase',:'location_id','CI-OPENING-STOCK-001',
  jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',20,'unit_price',5)),
  :'supplier_id',null,null,'CI-OPENING-COUNT-001',current_date,'Synthetic owner-counted opening stock',true
 ) as opening_replay \gset
@@ -39,7 +41,7 @@ select (:'opening_replay'::jsonb->>'duplicate')::boolean as opening_duplicate \g
 \quit 1
 \endif
 select public.duk_post_inventory_document(
- '22222222-2222-4222-8222-222222222222','sale',:'location_id','CI-DAY-CLOSE-SALE-001',
+ '55555555-5555-4555-8555-555555555555','sale',:'location_id','CI-DAY-CLOSE-SALE-001',
  jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',6,'unit_price',10)),
  null,null,null,'CI-DAY-SALE-001',current_date,'Synthetic sale',true
 ) as sale_post \gset
@@ -51,12 +53,12 @@ select (:'sale_post'::jsonb->>'success')::boolean as sale_ok \gset
 \quit 1
 \endif
 select public.duk_record_sale_payment(
- '22222222-2222-4222-8222-222222222222',:'sale_id',40,'upi','CI-DAY-CLOSE-PAY-001','CI-UPI-001',true
+ '55555555-5555-4555-8555-555555555555',:'sale_id',40,'upi','CI-DAY-CLOSE-PAY-001','CI-UPI-001',true
 ) as payment_post \gset
 select (:'payment_post'::jsonb->>'payment_id') as payment_id \gset
 select set_config('ci.day_payment_id',:'payment_id',false);
 select public.duk_record_sale_payment(
- '22222222-2222-4222-8222-222222222222',:'sale_id',40,'upi','CI-DAY-CLOSE-PAY-001','CI-UPI-001',true
+ '55555555-5555-4555-8555-555555555555',:'sale_id',40,'upi','CI-DAY-CLOSE-PAY-001','CI-UPI-001',true
 ) as payment_replay \gset
 select (:'payment_replay'::jsonb->>'duplicate')::boolean as payment_duplicate \gset
 \if :payment_duplicate
@@ -65,11 +67,11 @@ select (:'payment_replay'::jsonb->>'duplicate')::boolean as payment_duplicate \g
 \quit 1
 \endif
 select public.duk_record_sale_payment_refund(
- '22222222-2222-4222-8222-222222222222',:'payment_id',10,'Synthetic partial refund',
+ '55555555-5555-4555-8555-555555555555',:'payment_id',10,'Synthetic partial refund',
  'CI-DAY-CLOSE-REFUND-001','CI-REFUND-001',true
 ) as refund_post \gset
 select public.duk_record_sale_payment_refund(
- '22222222-2222-4222-8222-222222222222',:'payment_id',10,'Synthetic partial refund',
+ '55555555-5555-4555-8555-555555555555',:'payment_id',10,'Synthetic partial refund',
  'CI-DAY-CLOSE-REFUND-001','CI-REFUND-001',true
 ) as refund_replay \gset
 select (:'refund_replay'::jsonb->>'duplicate')::boolean as refund_duplicate \gset
@@ -79,7 +81,7 @@ select (:'refund_replay'::jsonb->>'duplicate')::boolean as refund_duplicate \gse
 \quit 1
 \endif
 select public.duk_post_inventory_document(
- '22222222-2222-4222-8222-222222222222','sale_return',:'location_id','CI-DAY-CLOSE-RETURN-001',
+ '55555555-5555-4555-8555-555555555555','sale_return',:'location_id','CI-DAY-CLOSE-RETURN-001',
  jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',2,'unit_price',10)),
  null,:'sale_id','Synthetic customer return','CI-RETURN-001',current_date,'Synthetic sale return',true
 ) as return_post \gset
@@ -90,7 +92,7 @@ select (:'return_post'::jsonb->>'success')::boolean as return_ok \gset
 \quit 1
 \endif
 select public.duk_post_inventory_document(
- '22222222-2222-4222-8222-222222222222','sale_return',:'location_id','CI-DAY-CLOSE-RETURN-001',
+ '55555555-5555-4555-8555-555555555555','sale_return',:'location_id','CI-DAY-CLOSE-RETURN-001',
  jsonb_build_array(jsonb_build_object('product_id',:'product_id','quantity',2,'unit_price',10)),
  null,:'sale_id','Synthetic customer return','CI-RETURN-001',current_date,'Synthetic sale return',true
 ) as return_replay \gset
@@ -105,20 +107,20 @@ do $stock_close$
 declare v_balance numeric(14,3); v_ledger numeric(14,3);
 begin
  select quantity into v_balance from public.duk_stock_balances
- where business_id='22222222-2222-4222-8222-222222222222'
+ where business_id='55555555-5555-4555-8555-555555555555'
  and product_id=current_setting('ci.day_product_id')::uuid
  and location_id=current_setting('ci.day_location_id')::uuid;
  select coalesce(sum(quantity_delta),0) into v_ledger from public.duk_stock_movements
- where business_id='22222222-2222-4222-8222-222222222222'
+ where business_id='55555555-5555-4555-8555-555555555555'
  and product_id=current_setting('ci.day_product_id')::uuid
  and location_id=current_setting('ci.day_location_id')::uuid;
  if v_balance<>16 or v_ledger<>16 then
   raise exception 'stock close expected 16; balance %, ledger %',v_balance,v_ledger;
  end if;
- if (select count(*) from public.duk_purchases where business_id='22222222-2222-4222-8222-222222222222' and idempotency_key='CI-OPENING-STOCK-001')<>1 then
+ if (select count(*) from public.duk_purchases where business_id='55555555-5555-4555-8555-555555555555' and idempotency_key='CI-OPENING-STOCK-001')<>1 then
   raise exception 'opening stock retry duplicated receipt';
  end if;
- if (select count(*) from public.duk_sales_returns where business_id='22222222-2222-4222-8222-222222222222' and idempotency_key='CI-DAY-CLOSE-RETURN-001')<>1 then
+ if (select count(*) from public.duk_sales_returns where business_id='55555555-5555-4555-8555-555555555555' and idempotency_key='CI-DAY-CLOSE-RETURN-001')<>1 then
   raise exception 'sale return retry duplicated document';
  end if;
 end
@@ -128,7 +130,7 @@ do $financial_close$
 declare v record;
 begin
  select * into v from public.duk_sale_reconciliation_summary
- where business_id='22222222-2222-4222-8222-222222222222';
+ where business_id='55555555-5555-4555-8555-555555555555';
  if not found then raise exception 'owner cannot read sale reconciliation'; end if;
  if v.sale_amount<>60 or v.sales_returns_total<>20 or v.net_sales<>40
  or v.payments_received<>40 or v.refunds_total<>10 or v.net_received<>30
@@ -143,12 +145,12 @@ $financial_close$;
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
 do $tenant_guard$
 begin
- if exists(select 1 from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222') then raise exception 'Owner B reads Owner A stock'; end if;
- if exists(select 1 from public.duk_sale_reconciliation_summary where business_id='22222222-2222-4222-8222-222222222222') then raise exception 'Owner B reads Owner A reconciliation'; end if;
- if exists(select 1 from public.duk_sale_payment_events where business_id='22222222-2222-4222-8222-222222222222') then raise exception 'Owner B reads Owner A payments'; end if;
- if exists(select 1 from public.duk_sale_payment_refund_events where business_id='22222222-2222-4222-8222-222222222222') then raise exception 'Owner B reads Owner A refunds'; end if;
+ if exists(select 1 from public.duk_stock_balances where business_id='55555555-5555-4555-8555-555555555555') then raise exception 'Owner B reads Owner A stock'; end if;
+ if exists(select 1 from public.duk_sale_reconciliation_summary where business_id='55555555-5555-4555-8555-555555555555') then raise exception 'Owner B reads Owner A reconciliation'; end if;
+ if exists(select 1 from public.duk_sale_payment_events where business_id='55555555-5555-4555-8555-555555555555') then raise exception 'Owner B reads Owner A payments'; end if;
+ if exists(select 1 from public.duk_sale_payment_refund_events where business_id='55555555-5555-4555-8555-555555555555') then raise exception 'Owner B reads Owner A refunds'; end if;
  begin
-  perform public.duk_record_sale_payment_refund('22222222-2222-4222-8222-222222222222',
+  perform public.duk_record_sale_payment_refund('55555555-5555-4555-8555-555555555555',
    current_setting('ci.day_payment_id')::uuid,1,'foreign owner attempt','CI-FOREIGN-REFUND-001','',true);
   raise exception 'Owner B refunded Owner A payment';
  exception when insufficient_privilege then null;

@@ -143,3 +143,8 @@ On the first run for `936cd0a56cf650624a7fe0dd2895ecd46b500666`, the new return-
 ### Second exact-SHA CI feedback
 
 The next backend run passed the full Batch 3/4/7/8 smoke-test step, including the updated Batch 28 reconciliation test. The concurrency step then failed because its concurrent reader also retained the old gross-sale formula. Updated that independent reader assertion to include posted sales-return line totals and compare outstanding/customer credit against net sales. No concurrency checks were removed or skipped. The new integrated day-close scenario remained downstream of this failure and had not yet executed at that point.
+
+
+### Third exact-SHA CI feedback
+
+The Batch 28 smoke test and reconciliation concurrency readers now passed. The integrated scenario then exposed fixture contamination: it used the shared CI owner business, whose aggregate summary already contained other integration-suite records. Isolated the new scenario in its own synthetic business owned by the existing CI test user, so its arithmetic assertions measure only its own opening receipt/sale/payment/refund/return records. This is a fixture-isolation correction; no product behavior was weakened.
