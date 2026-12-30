@@ -67,3 +67,14 @@ test("device permissions are denied globally and allowed only on the workspace r
   assert.match(staticWorkspace, /camera=\(self\)/);
   assert.match(staticWorkspace, /microphone=\(self\)/);
 });
+
+test("Cloudflare static-assets bundle contains the AI Dukaan public, workspace and privacy routes", async () => {
+  const [distMarketing, distWorkspace, distPrivacy] = await Promise.all([
+    read("../../dist/ai-dukaan-manager-for-shops.html"),
+    read("../../dist/ai-dukaan-manager.html"),
+    read("../../dist/privacy-withdrawal.html"),
+  ]);
+  assert.equal(distMarketing, marketing, "Cloudflare marketing asset must match the reviewed source page");
+  assert.equal(distWorkspace, workspace, "Cloudflare workspace asset must match the reviewed source page");
+  assert.equal(distPrivacy, privacy, "Cloudflare privacy asset must match the reviewed source page");
+});
