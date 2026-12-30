@@ -164,3 +164,8 @@ This batch adds:
 **Staff-role limitation:** inspection found no AI Dukaan staff/membership/role model in the branch schema or migration chain. Current authorization is business owner via `businesses.owner_user_id`, with service-role backend access. The new matrix tests the actual anon/authenticated owner/foreign-owner boundary; it does not invent a staff role or claim staff access is supported. G-13 remains partially open for a future staff membership model and role-specific policy matrix.
 
 **Verification boundary:** assertions and fixtures are not acceptance evidence. Exact-SHA PostgreSQL 17 CI must pass. No production database, physical handset or real-shop test is performed.
+
+
+### Exact-SHA CI feedback — browser read-error mock correction
+
+The first run on `57b891ee4dc1e0d68cfb70891ae0b5647f2f2e46` passed the new PostgreSQL integrated stock operations/FEFO test, the expanded two-owner security test, the collection lifecycle assertions, and the existing PostgreSQL migration/concurrency suite. The new browser count-read test exposed a test-harness limitation: its Supabase `maybeSingle()` stub did not propagate configured `__tableErrors`, even though the normal query `then()` path did. Updated the mock to propagate the same injected read error for `maybeSingle()`. The application implementation itself already throws on a returned balance-read error before preparing a count; this correction makes the mock accurately exercise that branch. Browser E2E failed on this harness mismatch, so this SHA is not green; the corrected next SHA must rerun all exact-SHA workflows.
