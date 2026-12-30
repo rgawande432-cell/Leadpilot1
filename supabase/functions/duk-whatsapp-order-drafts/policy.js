@@ -9,6 +9,10 @@ const normalizeLocality = value => clean(value, 160).toLocaleLowerCase("en-IN")
 export const BUYER_SHARE_CONSENT =
   "I request UrbanLeads to share my requirement and contact details with up to five relevant local businesses that have opted in to receive enquiries, so they can respond to this request.";
 
+/**
+ * Build owner-reviewed buyer follow-up drafts from tenant-scoped, verified inputs.
+ * @param {{business?: any, matches?: any[], requests?: any[], leads?: any[], pendingWithdrawals?: any[], now?: number, maxAgeDays?: number}} options
+ */
 export function buildOwnerWhatsAppDrafts({
   business, matches = [], requests = [], leads = [], pendingWithdrawals = [],
   now = Date.now(), maxAgeDays = 21,
