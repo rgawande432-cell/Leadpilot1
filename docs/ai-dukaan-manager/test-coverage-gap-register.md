@@ -133,3 +133,8 @@ Added `backend/tests/postgres/ai-dukaan-integrated-day-close.sql` and wired it i
 **Targeted gap closure:** G-14, G-16, G-17, G-19, G-24 and G-25; expanded G-13. This does not close Android OS permission, speech-recognition, TalkBack, physical network-loss or real-shop field evidence gaps.
 
 **Verification boundary:** no local PostgreSQL run was performed. Exact-SHA GitHub CI is the execution gate. Do not treat code or test presence as a passing result before those runs finish.
+
+
+### Exact-SHA CI feedback and assertion correction
+
+On the first run for `936cd0a56cf650624a7fe0dd2895ecd46b500666`, the new return-aware view migration applied successfully, but the existing Batch 28 test failed because it still asserted the old gross-sale receivable formula. The assertion has now been updated to independently sum posted sale-return line values, calculate net sales, and verify outstanding balance/customer credit against net sales. This preserves the stronger invariant rather than weakening or skipping the test. The integrated day-close test is later in the workflow and was skipped because the earlier smoke-test step stopped at this failure.
