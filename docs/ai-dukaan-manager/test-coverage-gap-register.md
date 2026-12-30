@@ -169,3 +169,12 @@ This batch adds:
 ### Exact-SHA CI feedback — browser read-error mock correction
 
 The first run on `57b891ee4dc1e0d68cfb70891ae0b5647f2f2e46` passed the new PostgreSQL integrated stock operations/FEFO test, the expanded two-owner security test, the collection lifecycle assertions, and the existing PostgreSQL migration/concurrency suite. The new browser count-read test exposed a test-harness limitation: its Supabase `maybeSingle()` stub did not propagate configured `__tableErrors`, even though the normal query `then()` path did. Updated the mock to propagate the same injected read error for `maybeSingle()`. The application implementation itself already throws on a returned balance-read error before preparing a count; this correction makes the mock accurately exercise that branch. Browser E2E failed on this harness mismatch, so this SHA is not green; the corrected next SHA must rerun all exact-SHA workflows.
+
+
+## 10. Staff authorization contract design and test-first boundary
+
+At baseline `66cf731082432fc4b4cff326242313375949fc97`, the AI Dukaan schema contains no staff membership/role table. Existing table policies and SECURITY DEFINER RPCs authorize through `businesses.owner_user_id = auth.uid()`; the raw stock primitive is service_role-only. The proposed minimum role matrix is documented in `docs/ai-dukaan-manager/staff-authorization-contract.md`: owner, manager, operator and viewer, with revoked/foreign/anonymous and service-role boundaries.
+
+An isolated transactional SQL contract fixture tests the proposed role matrix, RLS read/write behavior, negative RPC actions and tenant isolation. **It does not exercise the application tables or grant actual staff access.** G-13 remains open for application implementation and integration tests against a separately reviewed membership migration, helper, all owner-scoped policies and each SECURITY DEFINER RPC.
+
+The same review records remaining G-10 device/network limitations; G-18 stale-count conflict, no-op count and payload mismatch cases; G-20 equal-expiry tie ordering, concurrent final-lot consumption and sale retry behavior; and G-22 overpayment/credit, refund/reopened balance and multi-promise allocation cases.
