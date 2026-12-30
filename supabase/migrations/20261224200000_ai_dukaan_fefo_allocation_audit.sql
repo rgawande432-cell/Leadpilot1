@@ -42,6 +42,7 @@ create or replace function public.duk_reject_expiry_allocation_mutation()
 returns trigger language plpgsql set search_path=pg_catalog
 as $function$
 begin
+ if tg_op='DELETE' and pg_trigger_depth()>1 then return old; end if;
  raise exception 'Expiry lot allocation audit records are immutable' using errcode='55000';
 end;
 $function$;

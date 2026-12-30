@@ -18,7 +18,7 @@ const lead = (id = "lead-1", changes = {}) => ({
   source: "UrbanLeads Buyer Request", qualification_status: "Unreviewed", ...changes
 });
 const match = (requestId = "req-1", leadId = "lead-1", changes = {}) => ({
-  request_id: requestId, lead_id: leadId, match_score: 88, ...changes
+  request_id: requestId, lead_id: leadId, match_score: 88, created_at: "2026-12-24T11:00:00.000Z", ...changes
 });
 const valid = (changes = {}) => ({
   business, matches: [match()], requests: [request()], leads: [lead()],

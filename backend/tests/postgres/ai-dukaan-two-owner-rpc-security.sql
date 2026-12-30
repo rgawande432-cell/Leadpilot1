@@ -292,12 +292,14 @@ begin
          to_regprocedure('public.duk_receive_purchase_order(uuid,uuid,text,text,jsonb,date,text,boolean)'),
          to_regprocedure('public.duk_post_stock_transfer(uuid,uuid,uuid,text,jsonb,boolean)'),
          to_regprocedure('public.duk_register_expiry_lot(uuid,uuid,uuid,text,numeric,date,text)'),
-         to_regprocedure('public.duk_post_stock_count(uuid,uuid,uuid,numeric,numeric,text,boolean)'),
+         to_regprocedure('public.duk_post_stock_count_quarantine_aware(uuid,uuid,uuid,numeric,numeric,numeric,uuid,numeric,text,boolean)'),
          to_regprocedure('public.duk_acknowledge_low_stock_alert(uuid,uuid,uuid,text)'),
          to_regprocedure('public.duk_record_sale_payment(uuid,uuid,numeric,text,text,text,boolean)'),
          to_regprocedure('public.duk_record_sale_payment_refund(uuid,uuid,numeric,text,text,text,boolean)'),
          to_regprocedure('public.duk_assign_sale_customer(uuid,uuid,uuid,text,boolean)'),
-         to_regprocedure('public.duk_record_customer_collection_followup(uuid,uuid,date,numeric,text,text,boolean)')
+         to_regprocedure('public.duk_record_customer_collection_followup(uuid,uuid,date,numeric,text,text,boolean)'),
+      to_regprocedure('public.duk_dispose_sales_return_lot(uuid,uuid,uuid,numeric,text,text,text,boolean)'),
+         to_regprocedure('public.duk_resolve_sales_return_quarantine(uuid,uuid,numeric,text,text,text,boolean)')
        ]::regprocedure[])) then
       raise exception 'authenticated has unapproved SECURITY DEFINER EXECUTE privilege: %',
         v_function.signature;
@@ -314,12 +316,14 @@ begin
       to_regprocedure('public.duk_receive_purchase_order(uuid,uuid,text,text,jsonb,date,text,boolean)'),
       to_regprocedure('public.duk_post_stock_transfer(uuid,uuid,uuid,text,jsonb,boolean)'),
       to_regprocedure('public.duk_register_expiry_lot(uuid,uuid,uuid,text,numeric,date,text)'),
-      to_regprocedure('public.duk_post_stock_count(uuid,uuid,uuid,numeric,numeric,text,boolean)'),
+         to_regprocedure('public.duk_post_stock_count_quarantine_aware(uuid,uuid,uuid,numeric,numeric,numeric,uuid,numeric,text,boolean)'),
       to_regprocedure('public.duk_acknowledge_low_stock_alert(uuid,uuid,uuid,text)'),
       to_regprocedure('public.duk_record_sale_payment(uuid,uuid,numeric,text,text,text,boolean)'),
       to_regprocedure('public.duk_record_sale_payment_refund(uuid,uuid,numeric,text,text,text,boolean)'),
       to_regprocedure('public.duk_assign_sale_customer(uuid,uuid,uuid,text,boolean)'),
-      to_regprocedure('public.duk_record_customer_collection_followup(uuid,uuid,date,numeric,text,text,boolean)')
+      to_regprocedure('public.duk_record_customer_collection_followup(uuid,uuid,date,numeric,text,text,boolean)'),
+      to_regprocedure('public.duk_dispose_sales_return_lot(uuid,uuid,uuid,numeric,text,text,text,boolean)'),
+      to_regprocedure('public.duk_resolve_sales_return_quarantine(uuid,uuid,numeric,text,text,text,boolean)')
     ]::regprocedure[]) as approved(oid)
     where approved.oid is null
        or not has_function_privilege('authenticated',approved.oid,'EXECUTE')

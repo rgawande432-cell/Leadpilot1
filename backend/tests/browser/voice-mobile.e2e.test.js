@@ -8,7 +8,7 @@ import { chromium } from "playwright";
 const root = resolve(process.cwd(), "..");
 let server, browser, baseUrl;
 const supabaseStub = `
-window.__rpcCalls=[];window.__functionCalls=[];window.__tableReads=[];window.__tableQueries=[];window.__tableWrites=[];
+window.__rpcCalls=[];window.__functionCalls=[];window.__tableReads=[];window.__tableQueries=[];window.__tableWrites=[];window.__barcodeMappings=[{id:"barcode-ci-1",product_id:"p-en",barcode:"8901234567890",barcode_type:"ean13",created_at:"2026-12-29T10:00:00Z",updated_at:"2026-12-29T10:00:00Z"}];
 window.supabase={createClient:()=>({
  auth:{
   getUser:async()=>({data:{user:window.__signedIn?{id:"11111111-1111-4111-8111-111111111111"}:null}}),
@@ -21,8 +21,8 @@ window.supabase={createClient:()=>({
  from:(table)=>{
   window.__tableReads.push(table);
   const filters=[];
-  const q={select(){return q;},insert(rows){q.insertRows=rows;window.__tableWrites.push({table,rows});return q;},eq(column,value){filters.push({column,value});return q;},not(column,operator,value){filters.push({column,operator,value});return q;},order(){return q;},limit(){return q;},range(from,to){q.rangeBounds=[from,to];return q;},single:async()=>({data:{id:"loc-new",name:q.insertRows?.name||"New Location"},error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:null}),maybeSingle:async()=>{window.__tableQueries.push({table,filters:[...filters],range:q.rangeBounds||null});return {data:table==="businesses"?{id:"22222222-2222-4222-8222-222222222222",name:"CI Shop"}:table==="duk_stock_balances"?{quantity:3}:table==="duk_sale_reconciliation_summary"?{business_id:"22222222-2222-4222-8222-222222222222",sale_count:1,sale_amount:125,payment_count:1,payments_received:25,refund_count:1,refunds_total:5,net_received:20,outstanding_balance:105,customer_credit:0}:null,error:null};},
-   then(resolve){window.__tableQueries.push({table,filters:[...filters],range:q.rangeBounds||null});let data=q.insertRows?(Array.isArray(q.insertRows)?q.insertRows:[q.insertRows]).map((row,i)=>({id:"inserted-"+i,...row})): {
+  const q={select(){return q;},insert(rows){q.insertRows=rows;window.__tableWrites.push({table,rows,filters});return q;},update(rows){q.updateRows=rows;window.__tableWrites.push({table,update:rows,filters});return q;},delete(){q.deleteRows=true;window.__tableWrites.push({table,delete:true,filters});return q;},eq(column,value){filters.push({column,value});return q;},not(column,operator,value){filters.push({column,operator,value});return q;},order(){return q;},limit(){return q;},range(from,to){q.rangeBounds=[from,to];return q;},single:async()=>({data:{id:"loc-new",name:q.insertRows?.name||"New Location"},error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:null}),maybeSingle:async()=>{window.__tableQueries.push({table,filters:[...filters],range:q.rangeBounds||null});return {data:table==="businesses"?{id:"22222222-2222-4222-8222-222222222222",name:"CI Shop"}:table==="duk_stock_balances"?{quantity:3}:table==="duk_sale_reconciliation_summary"?{business_id:"22222222-2222-4222-8222-222222222222",sale_count:1,sale_amount:125,payment_count:1,payments_received:25,refund_count:1,refunds_total:5,net_received:20,outstanding_balance:105,customer_credit:0}:null,error:null};},
+   then(resolve){window.__tableQueries.push({table,filters:[...filters],range:q.rangeBounds||null});if(table==="duk_product_barcodes"&&q.insertRows){window.__barcodeMappings=[...(window.__barcodeMappings||[{id:"barcode-ci-1",product_id:"p-en",barcode:"8901234567890",barcode_type:"ean13"}]),...(Array.isArray(q.insertRows)?q.insertRows:[q.insertRows]).map((row,i)=>({id:"barcode-new-"+i,...row}))];}if(table==="duk_product_barcodes"&&q.updateRows){window.__barcodeMappings=(window.__barcodeMappings||[]).map(row=>filters.some(f=>f.column==="id"&&f.value===row.id)?{...row,...q.updateRows}:row);}if(table==="duk_product_barcodes"&&q.deleteRows){window.__barcodeMappings=(window.__barcodeMappings||[]).filter(row=>!filters.some(f=>f.column==="id"&&f.value===row.id));}let data=q.insertRows?(Array.isArray(q.insertRows)?q.insertRows:[q.insertRows]).map((row,i)=>({id:"inserted-"+i,...row})):q.updateRows||q.deleteRows?[]: {
     duk_customers:window.__customers||[],duk_customer_account_statement:window.__customerAccounts||[],duk_customer_account_activity:[{customer_id:"customer-ci-30",event_type:"sale_invoice",event_id:"activity-invoice-31",sale_id:"sale-ci-23",amount:125,occurred_at:"2026-12-25T10:00:00Z",details:"INV-CI-23"},{customer_id:"customer-ci-30",event_type:"payment_received",event_id:"activity-payment-31",sale_id:"sale-ci-23",amount:25,occurred_at:"2026-12-25T10:05:00Z",details:"UPI · PAY-CI-26"}],duk_low_stock_alerts:[{business_id:"22222222-2222-4222-8222-222222222222",product_id:"p-en",product_name:"Rice",base_unit:"kg",location_id:"loc-1",location_name:"Main Shop",available_quantity:3,alert_threshold:5,suggested_reorder_quantity:2}],
     duk_low_stock_acknowledgements:window.__acknowledged?[{id:"ack-22",product_id:"p-en",location_id:"loc-1",available_quantity:3,alert_threshold:5,acknowledged_at:"2026-12-25T10:00:00Z"}]:[],
     duk_products:[
@@ -38,8 +38,8 @@ window.supabase={createClient:()=>({
      {product_id:"p-hi",location_id:"loc-1",quantity:0,updated_at:"2026-12-24T10:00:00Z"}
     ],
     duk_stock_movements:[{product_id:"p-en",location_id:"loc-1",movement_type:"purchase",quantity_delta:10,unit:"kg",created_at:"2026-12-24T10:00:00Z"}],
-    duk_product_barcodes:[{product_id:"p-en",barcode:"8901234567890",barcode_type:"ean13"}],
-    duk_reorder_recommendations:[],
+    duk_product_barcodes:window.__barcodeMappings||[{id:"barcode-ci-1",product_id:"p-en",barcode:"8901234567890",barcode_type:"ean13",created_at:"2026-12-29T10:00:00Z",updated_at:"2026-12-29T10:00:00Z"}],duk_product_barcode_audit:window.__barcodeAudit||[],
+    duk_reorder_recommendations:window.__reorderRecommendations||[],
     duk_purchase_orders:[{id:"po-1",supplier_id:"sup-1",status:window.__purchaseOrderStatus||"sent",subtotal:1000,expected_delivery_date:"2026-12-30",created_at:"2026-12-24"}],
     duk_purchase_order_items:[{id:"poi-1",purchase_order_id:"po-1",product_id:"p-en",ordered_quantity:10,received_quantity:2,unit_cost:100}],
     duk_purchase_order_status_events:[
@@ -53,7 +53,14 @@ window.supabase={createClient:()=>({
     duk_sales_return_events:[{id:"sale-return-event-1",return_id:"return-ci-1",sale_id:"sale-ci-1",reason:"Customer returned damaged item",stock_transaction_id:"stock-return-ci-1",occurred_at:"2026-12-24T10:04:00Z"}],
     duk_purchase_return_events:[{id:"purchase-return-event-22",return_id:"purchase-return-ci-22",purchase_id:"purchase-ci-22",reason:"Supplier sent damaged material",stock_transaction_id:"stock-return-ci-22",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-24T10:07:00Z"}],
     duk_supplier_tracking:[{supplier_id:"sup-1",supplier_name:"CI Supplier",posted_purchase_count:1,total_purchased:200,last_purchase_at:null,open_order_count:1,open_order_value:800,partially_received_order_count:1,received_order_count:0,last_received_at:null}],
-    duk_expiry_lot_allocations:[{sale_id:"sale-ci-15",lot_code:"BATCH-15-A",expires_on:"2027-06-30",quantity:2,allocated_at:"2026-12-24T10:00:00Z"}],
+    duk_sales_returns:window.__returnFixture?[{id:"return-ci-45",sale_id:"sale-ci-45",location_id:"loc-1",reason:"Customer return",stock_transaction_id:"stock-return-ci-45",created_at:"2026-12-29T10:00:00Z"}]:[],
+    duk_sales_return_items:window.__returnFixture?[{id:"return-item-ci-45",return_id:"return-ci-45",product_id:"p-en",quantity:2,original_sale_item_id:"sale-item-ci-45"}]:[],
+    duk_expiry_lot_allocations:window.__returnFixture?[{id:"allocation-ci-45",sale_id:"sale-ci-45",sale_item_id:"sale-item-ci-45",lot_id:"lot-ci-45",product_id:"p-en",location_id:"loc-1",lot_code:"B45-LOT-01",expires_on:window.__returnExpired?"2026-12-28":"2027-06-30",quantity:2}]:[{sale_id:"sale-ci-15",lot_code:"BATCH-15-A",expires_on:"2027-06-30",quantity:2,allocated_at:"2026-12-24T10:00:00Z"}],
+    duk_sales_return_lot_dispositions:window.__returnDispositions||(window.__returnQuarantine?[{id:"quarantine-ci-46",return_id:"return-ci-45",return_item_id:"return-item-ci-45",sale_id:"sale-ci-45",sale_item_id:"sale-item-ci-45",allocation_id:"allocation-ci-45",lot_id:"lot-ci-45",product_id:"p-en",location_id:"loc-1",quantity:1,disposition:"quarantine",reason:"Packaging opened",occurred_at:"2026-12-29T10:05:00Z"}]:[]),
+    duk_sales_return_quarantine_resolutions:window.__quarantineResolutions||[],
+    duk_return_quarantine_alerts:window.__countQuarantineAlerts||window.__quarantineAlerts||[],
+    duk_expiry_lots:window.__countLots||(window.__returnFixture?[{id:"lot-ci-45",lot_code:"B45-LOT-01",product_id:"p-en",location_id:"loc-1",expires_on:window.__returnExpired?"2026-12-28":"2027-06-30",remaining_quantity:0,received_quantity:2}]:[]),
+
     duk_stock_transfer_events:[{id:"transfer-event-20",transfer_id:"transfer-ci-20",source_location_id:"loc-source-20",destination_location_id:"loc-dest-20",source_transaction_id:"tx-out-20",destination_transaction_id:"tx-in-20",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-24T10:05:00Z"}],
     duk_stock_adjustment_events:[{id:"adjust-event-21",adjustment_id:"adjustment-ci-21",location_id:"loc-adjust-21",stock_transaction_id:"tx-adjust-21",reason:"Damaged during handling",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-24T10:06:00Z"}],
     duk_sale_events:[{id:"sale-event-23",sale_id:"sale-ci-23",stock_transaction_id:"tx-sale-23",actor_user_id:"11111111-1111-4111-8111-111111111111",occurred_at:"2026-12-25T10:08:00Z"}],
@@ -77,7 +84,7 @@ window.supabase={createClient:()=>({
    }[table]||[];if(table==="duk_stock_balances"&&window.__largeBalanceCount)data=Array.from({length:window.__largeBalanceCount},(_,i)=>({product_id:"p-en",location_id:"loc-1",quantity:1,updated_at:"2026-12-24T10:00:00Z"}));const pageData=Array.isArray(data)&&q.rangeBounds?data.slice(q.rangeBounds[0],q.rangeBounds[1]+1):data;return Promise.resolve({data:pageData,error:window.__insertErrors?.[table]?{message:window.__insertErrors[table]}:window.__tableErrors?.[table]?{message:window.__tableErrors[table]}:null}).then(resolve);}
   };return q;
  },
- rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};if(window.__rpcReject?.[name]){if(window.__rpcCommitThenReject?.[name])window.__purchaseOrderStatus=window.__rpcCommitThenReject[name];throw new Error(window.__rpcReject[name]);}if(name==="duk_acknowledge_low_stock_alert"){window.__acknowledged=true;return {data:{success:true,duplicate:false,acknowledgement_id:"ack-22"},error:null};}if(name==="duk_assign_sale_customer")return {data:{success:true,duplicate:false,event_id:"customer-event-ci-30"},error:null};if(name==="duk_record_customer_collection_followup")return {data:{success:true,duplicate:false,followup_id:"followup-ci-35"},error:null};if(name==="duk_record_sale_payment")return {data:{success:true,duplicate:false,payment_id:"payment-ci-26-new",paid_total:50,remaining:75},error:null};if(name==="duk_record_sale_payment_refund")return {data:{success:true,duplicate:false,refund_id:"refund-ci-27-new",refunded_total:10,remaining:15},error:null};return {data:name==="duk_receive_purchase_order"?(window.__receiptResponse||{status:"partially_received",receipt_id:"receipt-ci-1"}):name==="duk_post_stock_transfer"?{success:true,duplicate:false,transfer_id:"transfer-ci-1"}:name==="duk_register_expiry_lot"?{success:true,duplicate:false,lot_id:"expiry-lot-ci-1"}:name==="duk_post_stock_count"?(window.__countConflict?{success:false,conflict:true,current_quantity:4,message:"Stock changed after this count was prepared."}:{success:true,duplicate:false,no_change:false,transaction_id:"count-stock-ci-1",current_quantity:5}):{stock_transaction_id:"stock-ci-1"},error:null};}
+ rpc:async(name,args)=>{window.__rpcCalls.push({name,args});if(window.__rpcDelay)await new Promise(r=>setTimeout(r,window.__rpcDelay));if(window.__rpcError)return {data:null,error:{message:window.__rpcError}};if(window.__rpcReject?.[name]){if(window.__rpcCommitThenReject?.[name])window.__purchaseOrderStatus=window.__rpcCommitThenReject[name];throw new Error(window.__rpcReject[name]);}if(name==="duk_acknowledge_low_stock_alert"){window.__acknowledged=true;return {data:{success:true,duplicate:false,acknowledgement_id:"ack-22"},error:null};}if(name==="duk_assign_sale_customer")return {data:{success:true,duplicate:false,event_id:"customer-event-ci-30"},error:null};if(name==="duk_record_customer_collection_followup")return {data:{success:true,duplicate:false,followup_id:"followup-ci-35"},error:null};if(name==="duk_dispose_sales_return_lot"){window.__returnDispositions=[...(window.__returnDispositions||[]),{id:"disposition-ci-45-"+window.__rpcCalls.length,return_item_id:args.p_return_item_id,allocation_id:args.p_allocation_id,quantity:args.p_quantity,disposition:args.p_disposition,occurred_at:"2026-12-29T10:05:00Z"}];return {data:{success:true,duplicate:false,disposition_id:"disposition-ci-45",disposition:args.p_disposition,quantity:args.p_quantity},error:null};}if(name==="duk_resolve_sales_return_quarantine"){window.__quarantineResolutions=[...(window.__quarantineResolutions||[]),{id:"resolution-ci-46-"+window.__rpcCalls.length,disposition_id:args.p_disposition_id,quantity:args.p_quantity,resolution:args.p_resolution,occurred_at:"2026-12-30T10:05:00Z"}];return {data:{success:true,duplicate:false,resolution_id:"resolution-ci-46",resolution:args.p_resolution,quantity:args.p_quantity},error:null};}if(name==="duk_post_stock_count_quarantine_aware")return {data:window.__countConflict?{success:false,conflict:true,current_gross_quantity:3,current_quarantined_quantity:1}:{success:true,duplicate:false,no_change:false,transaction_id:"count-stock-ci-1",gross_quantity:2.5,quarantined_quantity:1,saleable_quantity:1.5},error:null};if(name==="duk_record_sale_payment")return {data:{success:true,duplicate:false,payment_id:"payment-ci-26-new",paid_total:50,remaining:75},error:null};if(name==="duk_record_sale_payment_refund")return {data:{success:true,duplicate:false,refund_id:"refund-ci-27-new",refunded_total:10,remaining:15},error:null};return {data:name==="duk_post_inventory_document"?{success:true,duplicate:false,document_id:"purchase-ocr-1"}:name==="duk_receive_purchase_order"?(window.__receiptResponse||{status:"partially_received",receipt_id:"receipt-ci-1"}):name==="duk_post_stock_transfer"?{success:true,duplicate:false,transfer_id:"transfer-ci-1"}:name==="duk_register_expiry_lot"?{success:true,duplicate:false,lot_id:"expiry-lot-ci-1"}:name==="duk_post_stock_count"?(window.__countConflict?{success:false,conflict:true,current_quantity:4,message:"Stock changed after this count was prepared."}:{success:true,duplicate:false,no_change:false,transaction_id:"count-stock-ci-1",current_quantity:5}):{stock_transaction_id:"stock-ci-1"},error:null};}
 })};
 `;
 
@@ -152,13 +159,16 @@ test("Android-sized physical stock count requires owner confirmation and posts o
  assert.ok(reads.some(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
  await page.locator("#countOwnerConfirm").check();
  await page.locator("#postCount").click();
- await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_post_stock_count"));
- const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_post_stock_count"));
+ await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_post_stock_count_quarantine_aware"));
+ const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_post_stock_count_quarantine_aware"));
  assert.equal(call.args.p_business_id,"22222222-2222-4222-8222-222222222222");
  assert.equal(call.args.p_product_id,"p-en");
  assert.equal(call.args.p_location_id,"loc-1");
- assert.equal(call.args.p_expected_quantity,3);
- assert.equal(call.args.p_counted_quantity,5);
+ assert.equal(call.args.p_expected_gross_quantity,3);
+ assert.equal(call.args.p_expected_quarantined_quantity,0);
+  assert.equal(call.args.p_counted_quantity,5);
+  assert.equal(call.args.p_lot_id,null);
+  assert.equal(call.args.p_expected_lot_quantity,null);
  assert.match(call.args.p_idempotency_key,/^[0-9a-f-]{36}$/);
  assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_stock_balances"||x.table==="duk_stock_movements")),false);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
@@ -176,8 +186,8 @@ test("Android-sized stale physical count is rejected and asks the owner to recou
  await page.waitForFunction(()=>document.querySelector("#countPreview").textContent.includes("Variance: +2"));
  await page.locator("#countOwnerConfirm").check();
  await page.locator("#postCount").click();
- await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_post_stock_count"));
- await page.waitForFunction(()=>document.querySelector("#countStatus").textContent.includes("Stock changed after this count"));
+ await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_post_stock_count_quarantine_aware"));
+ await page.waitForFunction(()=>document.querySelector("#countStatus").textContent.includes("Stock, quarantine or lot changed after this count"));
  assert.equal(await page.locator("#postCount").isVisible(),false);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
  await page.close();
@@ -374,17 +384,33 @@ test("invoice OCR on Android-sized screen requires owner review and never posts 
  const page=await signedInPage();
  await page.route("https://cdn.jsdelivr.net/npm/tesseract.js@6/dist/tesseract.esm.min.js",route=>route.fulfill({
   status:200,contentType:"application/javascript",
-  body:'export async function createWorker(){return {recognize:async()=>({data:{text:"Invoice No: INV-1\\nRice 2 kg @ 50"}}),terminate:async()=>{}};}'
+  body:'export async function createWorker(lang){window.__ocrLanguage=lang;return {recognize:async()=>({data:{text:"बिल नंबर: INV-1\\nचावल २ किलो @ ५०"}}),terminate:async()=>{}};}'
  }));
+ await page.locator("#invoiceLanguage").selectOption("hin+eng");
  await page.locator("#invoiceImage").setInputFiles({name:"invoice.jpg",mimeType:"image/jpeg",buffer:Buffer.from("test-image")});
  await page.locator("#runOcr").click();
  await page.locator("#invoiceReview").waitFor({state:"visible"});
+ assert.equal(await page.evaluate(()=>window.__ocrLanguage),"hin+eng");
  assert.match(await page.locator("#invoiceReview").innerText(),/Invoice draft/);
+ assert.equal(await page.locator("#invoiceReview select").inputValue(),"p-hi");
+ assert.match(await page.locator("#invoiceReview").innerText(),/चावल/);
  assert.equal(await page.locator("#invoiceOwnerConfirm").isChecked(),false);
+ assert.equal(await page.locator("#postInvoicePurchase").isEnabled(),false);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.locator("#invoiceDocumentDate").fill("2026-12-29");
  await page.locator("#invoiceOwnerConfirm").check();
- assert.match(await page.locator("#invoiceApproval").innerText(),/No inventory transaction/);
+ assert.match(await page.locator("#invoiceApproval").innerText(),/Invoice review passed/);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.locator("#postInvoicePurchase").click();
+ await page.waitForFunction(()=>window.__rpcCalls.some(call=>call.name==="duk_post_inventory_document"));
+ const invoiceCall=await page.evaluate(()=>window.__rpcCalls.find(call=>call.name==="duk_post_inventory_document"));
+ assert.equal(invoiceCall.args.p_document_type,"purchase");
+ assert.equal(invoiceCall.args.p_supplier_id,"sup-1");
+ assert.equal(invoiceCall.args.p_lines[0].product_id,"p-hi");
+ assert.equal(invoiceCall.args.p_lines[0].quantity,2);
+ assert.equal(invoiceCall.args.p_lines[0].unit_cost,50);
+ assert.equal(invoiceCall.args.p_owner_confirmed,true);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
  await page.close();
 });
 
@@ -392,7 +418,7 @@ test("manual barcode lookup stays inside the signed-in shop and never posts stoc
  const page=await signedInPage();
  await page.locator("#manualBarcode").fill("8901234567890");
  await page.locator("#lookupBarcode").click();
- await page.waitForFunction(()=>document.querySelector("#barcodeStatus").textContent.includes("Matched product"));
+ await page.waitForFunction(()=>document.querySelector("#barcodeStatus").textContent.includes("Catalogue match"));
  assert.match(await page.locator("#barcodeStatus").innerText(),/Rice/);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  const dimensions=await page.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
@@ -407,16 +433,17 @@ test("rear-camera barcode scan detects one code, releases camera and requires ma
   Object.defineProperty(navigator,"mediaDevices",{configurable:true,value:{getUserMedia:async constraints=>{window.__cameraRequested=constraints.video.facingMode.ideal==="environment";return {getTracks:()=>[{stop:()=>{window.__cameraStopped=true;}}]};}}});
   let streamValue=null;Object.defineProperty(HTMLMediaElement.prototype,"srcObject",{configurable:true,get(){return streamValue;},set(v){streamValue=v;}});
   HTMLMediaElement.prototype.play=async()=>{};
+  Object.defineProperty(HTMLVideoElement.prototype,"readyState",{configurable:true,get(){return 2;}});
   window.BarcodeDetector=class{constructor(options){window.__barcodeFormats=options.formats;}async detect(){return [{rawValue:"8901234567890"}];}};
  `);
  await page.locator("#startBarcode").click();
  await page.waitForFunction(()=>document.querySelector("#manualBarcode").value==="8901234567890");
  assert.equal(await page.evaluate(()=>window.__cameraRequested),true);
- assert.match(await page.locator("#barcodeStatus").innerText(),/Code detected/);
+ assert.match(await page.locator("#barcodeStatus").innerText(),/Barcode detected/);
  assert.equal(await page.evaluate(()=>window.__cameraStopped),true);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  await page.locator("#lookupBarcode").click();
- await page.waitForFunction(()=>document.querySelector("#barcodeStatus").textContent.includes("Matched product"));
+ await page.waitForFunction(()=>document.querySelector("#barcodeStatus").textContent.includes("Catalogue match"));
  assert.match(await page.locator("#barcodeStatus").innerText(),/Rice/);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
  await page.close();
@@ -1072,5 +1099,372 @@ test("rejected PO transition reconciles a server-committed approval from refresh
  assert.equal(await page.getByRole("button",{name:"Mark purchase order sent"}).count(),1);
  assert.equal(await page.evaluate(()=>window.__rpcCalls.filter(x=>x.name==="duk_transition_purchase_order").length),1);
  assert.match(await page.locator("#procurementStatus").innerText(),/PO transition request failed/);
+ await page.close();
+});
+
+
+test("Android-sized barcode camera scans one code, stops tracks and never posts stock",async()=>{
+ const page=await signedInPage(`
+  window.__cameraStopped=false;window.__cameraStarted=0;
+  navigator.mediaDevices.getUserMedia=async()=>{window.__cameraStarted++;return {getTracks:()=>[{stop:()=>{window.__cameraStopped=true;}}]};};
+  let streamValue=null;Object.defineProperty(HTMLMediaElement.prototype,"srcObject",{configurable:true,get(){return streamValue;},set(value){streamValue=value;}});
+  HTMLMediaElement.prototype.play=async function(){return undefined;};
+  Object.defineProperty(HTMLVideoElement.prototype,"readyState",{configurable:true,get(){return 2;}});
+  window.BarcodeDetector=class{static getSupportedFormats(){return ["ean_13","ean_8","code_128"];}constructor(options){window.__barcodeFormats=options.formats;}async detect(){return [{rawValue:"8901234567890"}];}};
+ `);
+ await page.locator("#startBarcode").click();
+ await page.waitForFunction(()=>document.querySelector("#manualBarcode").value==="8901234567890");
+ assert.match(await page.locator("#barcodeStatus").innerText(),/Verify the code and tap Find product/);
+ assert.equal(await page.evaluate(()=>window.__cameraStarted),1);
+ assert.equal(await page.evaluate(()=>window.__cameraStopped),true);
+ assert.deepEqual(await page.evaluate(()=>window.__barcodeFormats),["ean_13","ean_8","code_128"]);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+test("Android-sized manual barcode fallback matches one active shop product without changing stock",async()=>{
+ const page=await signedInPage();
+ await page.locator("#manualBarcode").fill("8901234567890");
+ await page.locator("#lookupBarcode").click();
+ await page.waitForFunction(()=>document.querySelector("#barcodeStatus").textContent.includes("Catalogue match: Rice"));
+ assert.match(await page.locator("#barcodeStatus").innerText(),/Owner review required/);
+ assert.match(await page.locator("#barcodeStatus").innerText(),/does not change stock/);
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_product_barcodes"));
+ const lookupReads=reads.filter(x=>x.filters.some(f=>f.column==="barcode_normalized"));
+ assert.ok(lookupReads.length>0);
+ assert.ok(lookupReads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.ok(lookupReads.every(x=>x.filters.some(f=>f.column==="barcode_normalized"&&f.value==="8901234567890")));
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+
+test("Android camera stream stops when the document becomes hidden",async()=>{
+ const page=await signedInPage(`
+  window.__cameraStopped=false;
+  navigator.mediaDevices.getUserMedia=async()=>({getTracks:()=>[{stop:()=>{window.__cameraStopped=true;}}]});
+  let streamValue=null;Object.defineProperty(HTMLMediaElement.prototype,"srcObject",{configurable:true,get(){return streamValue;},set(value){streamValue=value;}});
+  HTMLMediaElement.prototype.play=async function(){return undefined;};
+  Object.defineProperty(HTMLVideoElement.prototype,"readyState",{configurable:true,get(){return 2;}});
+  window.BarcodeDetector=class{static getSupportedFormats(){return ["ean_13"];}constructor(){}async detect(){return [];}};
+ `);
+ await page.locator("#startBarcode").click();
+ await page.waitForFunction(()=>window.__cameraStopped===false&&document.querySelector("#barcodeStatus").textContent.includes("Camera active"));
+ await page.evaluate(()=>{Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});document.dispatchEvent(new Event("visibilitychange"));});
+ await page.waitForFunction(()=>window.__cameraStopped===true);
+ assert.equal(await page.evaluate(()=>document.querySelector("#barcodeVideo").srcObject),null);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ await page.close();
+});
+
+test("Android speech recognition stops on pagehide",async()=>{
+ const page=await signedInPage(`
+  window.__speechInstances=[];
+  window.SpeechRecognition=class{constructor(){this.stopCount=0;window.__speechInstances.push(this);}start(){this.started=true;}stop(){this.stopCount++;}};
+ `);
+ await page.locator("#listen").click();
+ assert.equal(await page.evaluate(()=>window.__speechInstances.length),1);
+ await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
+ assert.equal(await page.evaluate(()=>window.__speechInstances[0].stopCount),1);
+ await page.close();
+});
+
+test("Android speech recognition stops immediately on Supabase auth sign-out",async()=>{
+ const page=await signedInPage(`
+  window.__speechInstances=[];
+  window.SpeechRecognition=class{constructor(){this.stopCount=0;window.__speechInstances.push(this);}start(){this.started=true;}stop(){this.stopCount++;}};
+ `);
+ await page.locator("#listen").click();
+ await page.evaluate(()=>window.__authCallback("SIGNED_OUT",{}));
+ assert.equal(await page.evaluate(()=>window.__speechInstances[0].stopCount),1);
+ await page.close();
+});
+
+test("camera and microphone Permissions-Policy is denied globally and allowed only on AI Dukaan workspace",async()=>{
+ const vercel=JSON.parse(await readFile(resolve(root,"vercel.json"),"utf8"));
+ const global=vercel.headers.find(x=>x.source==="/(.*)").headers.find(x=>x.key==="Permissions-Policy").value;
+ const route=vercel.headers.find(x=>x.source==="/ai-dukaan-manager.html").headers.find(x=>x.key==="Permissions-Policy").value;
+ assert.match(global,/camera=\(\)/);assert.match(global,/microphone=\(\)/);
+ assert.match(route,/camera=\(self\)/);assert.match(route,/microphone=\(self\)/);
+ const staticHeaders=await readFile(resolve(root,"dist/_headers"),"utf8");
+ assert.match(staticHeaders,/Permissions-Policy: camera=\(\), microphone=\(\)/);
+ assert.match(staticHeaders,/\/ai-dukaan-manager\.html\n  Permissions-Policy: camera=\(self\), microphone=\(self\)/);
+});
+
+
+test("Android-sized camera permission denial keeps manual entry available",async()=>{
+ const page=await signedInPage(`
+  navigator.mediaDevices.getUserMedia=async()=>{const error=new Error("permission denied");error.name="NotAllowedError";throw error;};
+  window.BarcodeDetector=class{static getSupportedFormats(){return ["ean_13"];}constructor(){}};
+ `);
+ await page.locator("#startBarcode").click();
+ await page.waitForFunction(()=>document.querySelector("#barcodeStatus").textContent.includes("Allow camera access"));
+ assert.equal(await page.locator("#manualBarcode").isVisible(),true);
+ assert.equal(await page.locator("#lookupBarcode").isVisible(),true);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.close();
+});
+
+
+test("Android-sized owner can add a shop-scoped barcode mapping without changing stock",async()=>{
+ const page=await signedInPage();
+ await page.locator("#barcodeProduct").selectOption("p-en");
+ await page.locator("#barcodeMappingValue").fill("8909876543210");
+ await page.locator("#barcodeType").selectOption("ean13");
+ await page.locator("#saveBarcodeMapping").click();
+ await page.waitForFunction(()=>document.querySelector("#barcodeManageStatus").textContent.includes("Barcode mapping added"));
+ const write=await page.evaluate(()=>window.__tableWrites.find(x=>x.table==="duk_product_barcodes"&&x.rows));
+ assert.equal(write.rows.business_id,"22222222-2222-4222-8222-222222222222");
+ assert.equal(write.rows.product_id,"p-en");assert.equal(write.rows.barcode,"8909876543210");
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_stock_transactions"||x.table==="duk_stock_movements")),false);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+test("barcode catalogue blocks a case-insensitive duplicate before writing",async()=>{
+ const page=await signedInPage();
+ await page.locator("#barcodeMappingValue").fill(" 8901234567890 ");
+ await page.locator("#saveBarcodeMapping").click();
+ await page.waitForFunction(()=>document.querySelector("#barcodeManageStatus").textContent.includes("already mapped"));
+ assert.equal(await page.evaluate(()=>window.__tableWrites.filter(x=>x.table==="duk_product_barcodes").length),0);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ await page.close();
+});
+
+test("owner can edit and remove a barcode mapping with tenant filters and no stock writes",async()=>{
+ const page=await signedInPage();
+ await page.getByRole("button",{name:"Edit"}).click();
+ assert.equal(await page.locator("#barcodeMappingId").inputValue(),"barcode-ci-1");
+ await page.locator("#barcodeMappingValue").fill("8900000000001");
+ await page.locator("#barcodeType").selectOption("code128");
+ await page.locator("#saveBarcodeMapping").click();
+ await page.waitForFunction(()=>document.querySelector("#barcodeManageStatus").textContent.includes("updated and audit-recorded"));
+ const update=await page.evaluate(()=>window.__tableWrites.find(x=>x.table==="duk_product_barcodes"&&x.update));
+ assert.equal(update.update.barcode,"8900000000001");
+ assert.ok(update.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222"));
+ assert.ok(update.filters.some(f=>f.column==="id"&&f.value==="barcode-ci-1"));
+ page.on("dialog",dialog=>dialog.accept());
+ await page.getByRole("button",{name:"Remove"}).click();
+ await page.waitForFunction(()=>document.querySelector("#barcodeManageStatus").textContent.includes("Barcode mapping removed"));
+ const remove=await page.evaluate(()=>window.__tableWrites.find(x=>x.table==="duk_product_barcodes"&&x.delete));
+ assert.ok(remove.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222"));
+ assert.ok(remove.filters.some(f=>f.column==="id"&&f.value==="barcode-ci-1"));
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.some(x=>x.table==="duk_stock_transactions"||x.table==="duk_stock_movements")),false);
+ await page.close();
+});
+
+test("Android-sized barcode lookup uses normalized exact matching for case-insensitive catalogue codes",async()=>{
+ const page=await signedInPage();
+ await page.locator("#manualBarcode").fill("abC-1234");
+ await page.locator("#lookupBarcode").click();
+ await page.waitForFunction(()=>window.__tableQueries.some(x=>x.table==="duk_product_barcodes"&&x.filters.some(f=>f.column==="barcode_normalized"&&f.value==="abc-1234")));
+ const lookup=await page.evaluate(()=>window.__tableQueries.find(x=>x.table==="duk_product_barcodes"&&x.filters.some(f=>f.column==="barcode_normalized")));
+ assert.ok(lookup.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222"));
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ await page.close();
+});
+
+test("Android-sized voice UI blocks negated and compound commands before owner confirmation",async()=>{
+ const page=await signedInPage();
+ await page.locator("#command").fill("do not sell 2 kg rice");
+ await page.locator("#parse").click();
+ await page.waitForFunction(()=>document.querySelector("#preview").textContent.includes("Need clarification"));
+ assert.equal(await page.locator("#post").isVisible(),false);
+ assert.match(await page.locator("#preview").innerText(),/negated_command/);
+ await page.locator("#command").fill("sell 2 kg rice and purchase 3 kg rice");
+ await page.locator("#parse").click();
+ await page.waitForFunction(()=>document.querySelector("#preview").textContent.includes("Need clarification"));
+ assert.match(await page.locator("#preview").innerText(),/action_choice/);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.length),0);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+
+test("Android-sized owner can disposition a returned lot only after explicit confirmation",async()=>{
+ const page=await signedInPage("window.__returnFixture=true;");
+ await page.waitForFunction(()=>document.querySelector("#returnDispositionList").textContent.includes("B45-LOT-01"));
+ assert.equal(await page.locator("#returnDispositionList button").count(),1);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.filter(x=>x.name==="duk_dispose_sales_return_lot").length),0);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ await page.locator("#returnDispositionList input[type=number]").fill("1");
+ await page.locator("#returnDispositionList textarea").fill("Sealed, dry and inspected");
+ await page.locator("#returnDispositionList input[type=checkbox]").check();
+ await page.locator("#returnDispositionList button").click();
+ await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_dispose_sales_return_lot"));
+ const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_dispose_sales_return_lot"));
+ assert.equal(call.args.p_business_id,"22222222-2222-4222-8222-222222222222");
+ assert.equal(call.args.p_return_item_id,"return-item-ci-45");
+ assert.equal(call.args.p_allocation_id,"allocation-ci-45");
+ assert.equal(call.args.p_quantity,1);
+ assert.equal(call.args.p_disposition,"restock");
+ assert.equal(call.args.p_owner_confirmed,true);
+ assert.match(call.args.p_idempotency_key,/^[0-9a-f-]{36}$/i);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+test("Android-sized expired return lots cannot offer restock as a disposition",async()=>{
+ const page=await signedInPage("window.__returnFixture=true;window.__returnExpired=true;");
+ await page.waitForFunction(()=>document.querySelector("#returnDispositionList select"));
+ const option=page.locator("#returnDispositionList select option[value=restock]");
+ assert.equal(await option.isDisabled(),true);
+ await page.locator("#returnDispositionList select").selectOption("quarantine");
+ await page.locator("#returnDispositionList textarea").fill("Expired before customer return");
+ await page.locator("#returnDispositionList input[type=checkbox]").check();
+ await page.locator("#returnDispositionList button").click();
+ await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_dispose_sales_return_lot"));
+ const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_dispose_sales_return_lot"));
+ assert.equal(call.args.p_disposition,"quarantine");
+ assert.equal(call.args.p_owner_confirmed,true);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ await page.close();
+});
+
+
+test("Android-sized owner can release inspected quarantined stock as a separate append-only event",async()=>{
+ const page=await signedInPage("window.__returnFixture=true;window.__returnQuarantine=true;");
+ await page.waitForFunction(()=>document.querySelector("#returnDispositionList").textContent.includes("Quarantine review"));
+ assert.equal(await page.locator("#returnDispositionList button").count(),2);
+ const resolutionCard=page.locator("#returnDispositionList article").filter({hasText:"Quarantine review"});
+ await resolutionCard.locator("select").selectOption("release");
+ await resolutionCard.locator("input[type=number]").fill("0.5");
+ await resolutionCard.locator("textarea").fill("Seal intact after owner inspection");
+ await resolutionCard.locator("input[type=checkbox]").check();
+ await resolutionCard.getByRole("button",{name:"Confirm quarantine resolution"}).click();
+ await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_resolve_sales_return_quarantine"));
+ const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_resolve_sales_return_quarantine"));
+ assert.equal(call.args.p_business_id,"22222222-2222-4222-8222-222222222222");
+ assert.equal(call.args.p_disposition_id,"quarantine-ci-46");
+ assert.equal(call.args.p_quantity,0.5);
+ assert.equal(call.args.p_resolution,"release");
+ assert.equal(call.args.p_owner_confirmed,true);
+ assert.match(call.args.p_idempotency_key,/^[0-9a-f-]{36}$/i);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+test("Android-sized owner cannot release expired quarantine but can choose write-off",async()=>{
+ const page=await signedInPage("window.__returnFixture=true;window.__returnExpired=true;window.__returnQuarantine=true;");
+ await page.waitForFunction(()=>document.querySelector("#returnDispositionList").textContent.includes("Quarantine review"));
+ const resolutionCard=page.locator("#returnDispositionList article").filter({hasText:"Quarantine review"});
+ assert.equal(await resolutionCard.locator("select option[value=release]").isDisabled(),true);
+ await resolutionCard.locator("select").selectOption("writeoff");
+ await resolutionCard.locator("textarea").fill("Expired lot; owner approved write-off");
+ await resolutionCard.locator("input[type=checkbox]").check();
+ await resolutionCard.getByRole("button",{name:"Confirm quarantine resolution"}).click();
+ await page.waitForFunction(()=>window.__rpcCalls.some(x=>x.name==="duk_resolve_sales_return_quarantine"));
+ const call=await page.evaluate(()=>window.__rpcCalls.find(x=>x.name==="duk_resolve_sales_return_quarantine"));
+ assert.equal(call.args.p_resolution,"writeoff");
+ assert.equal(call.args.p_owner_confirmed,true);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ await page.close();
+});
+
+
+test("Android-sized quarantine owner queue shows ageing and expiry risk without stock writes",async()=>{
+ const page=await signedInPage("window.__quarantineAlerts=[{business_id:'22222222-2222-4222-8222-222222222222',disposition_id:'q-alert-47',product_id:'p-en',product_name:'Rice',location_id:'loc-1',location_name:'Main Shop',lot_id:'lot-ci-45',lot_code:'B45-LOT-01',expires_on:'2027-01-10',remaining_quarantined_quantity:1,days_quarantined:17,days_until_expiry:11,review_status:'expiry_risk'}];");
+ await page.locator("#refreshIntelligence").click();
+ await page.waitForFunction(()=>document.querySelector("#intelligenceResults").textContent.includes("Returned stock quarantine"));
+ const text=await page.locator("#intelligenceResults").innerText();
+ assert.match(text,/Rice · Main Shop · lot B45-LOT-01 · pending 1/);
+ assert.match(text,/17 days quarantined · expiry risk/);
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_return_quarantine_alerts"));
+ assert.ok(reads.length>0);
+ assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+test("Android-sized reorder recommendations label quarantine separately from saleable stock",async()=>{
+ const page=await signedInPage("window.__reorderRecommendations=[{product_id:'p-en',location_id:'loc-1',product_name:'Rice',location_name:'Main Shop',available_quantity:1,quarantined_quantity:2,base_unit:'kg',suggested_quantity:4,avg_daily_demand_30d:0.5,supplier_lead_time_days:2,supplier_id:'sup-1',supplier_name:'CI Supplier',last_cost:10}];");
+ await page.locator("#refreshProcurement").click();
+ await page.waitForFunction(()=>document.querySelector("#reorderResults").textContent.includes("saleable stock 1 kg"));
+ const text=await page.locator("#reorderResults").innerText();
+ assert.match(text,/saleable stock 1 kg · quarantined 2/);
+ assert.match(text,/base suggestion 4/);
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>x.table==="duk_reorder_recommendations"));
+ assert.ok(reads.length>0);
+ assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+test("Android-sized shop twin excludes quarantined and expired FEFO units from saleable stock",async()=>{
+ const page=await signedInPage("window.__returnFixture=true;window.__returnQuarantine=true;");
+ await page.locator("#refreshShopTwin").click();
+ await page.waitForFunction(()=>document.querySelector("#shopTwinResults").textContent.includes("Quarantined units (not saleable)"));
+ const text=await page.locator("#shopTwinResults").innerText();
+ assert.match(text,/Saleable units\s+0/);
+ assert.match(text,/Quarantined units \(not saleable\)\s+1/);
+ assert.match(text,/saleable 0 kg · quarantined 1 · FEFO saleable 0 · ledger 3/);
+ const reads=await page.evaluate(()=>window.__tableQueries.filter(x=>["duk_sales_return_lot_dispositions","duk_sales_return_quarantine_resolutions","duk_expiry_lots"].includes(x.table)));
+ assert.ok(reads.length>=3);
+ assert.ok(reads.every(x=>x.filters.some(f=>f.column==="business_id"&&f.value==="22222222-2222-4222-8222-222222222222")));
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+
+test("Android-sized stock count separates gross, quarantined and exact FEFO lot quantities",async()=>{
+ const page=await signedInPage("window.__countQuarantineAlerts=[{remaining_quarantined_quantity:1}];window.__countLots=[{id:'lot-count-1',lot_code:'COUNT-LOT-A',expires_on:'2027-06-30',remaining_quantity:2,received_quantity:10}];");
+ await page.locator("#countProduct").selectOption("p-en");
+ await page.locator("#countLocation").selectOption("loc-1");
+ await page.locator("#countQuantity").fill("1.5");
+ await page.locator("#prepareCount").click();
+ await page.locator("#countLot").selectOption("lot-count-1");
+ await page.locator("#prepareCount").click();
+ const preview=await page.locator("#countPreview").innerText();
+ assert.match(preview,/Gross ledger: 3/);
+ assert.match(preview,/Quarantined \(locked\): 1/);
+ assert.match(preview,/Saleable ledger: 2/);
+ assert.match(preview,/FEFO saleable: 2/);
+ assert.match(preview,/lot COUNT-LOT-A/);
+ assert.match(preview,/Variance: -0.5/);
+ await page.locator("#countOwnerConfirm").check();
+ await page.locator("#postCount").click();
+ const calls=await page.evaluate(()=>window.__rpcCalls.filter(x=>x.name==="duk_post_stock_count_quarantine_aware"));
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].args.p_expected_gross_quantity,3);
+ assert.equal(calls[0].args.p_expected_quarantined_quantity,1);
+ assert.equal(calls[0].args.p_lot_id,"lot-count-1");
+ assert.equal(calls[0].args.p_expected_lot_quantity,2);
+ assert.equal(calls[0].args.p_counted_quantity,1.5);
+ assert.equal(calls[0].args.p_owner_confirmed,true);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
+ await page.close();
+});
+
+test("Android-sized stock count blocks aggregate reconciliation for expiry-tracked stock",async()=>{
+ const page=await signedInPage("window.__countLots=[{id:'lot-count-1',lot_code:'COUNT-LOT-A',expires_on:'2027-06-30',remaining_quantity:2,received_quantity:10}];");
+ await page.locator("#countProduct").selectOption("p-en");
+ await page.locator("#countLocation").selectOption("loc-1");
+ await page.locator("#countQuantity").fill("2");
+ await page.locator("#prepareCount").click();
+ assert.match(await page.locator("#countStatus").innerText(),/Select the exact lot/);
+ assert.equal(await page.locator("#postCount").isVisible(),false);
+ assert.equal(await page.evaluate(()=>window.__rpcCalls.filter(x=>x.name==="duk_post_stock_count_quarantine_aware").length),0);
+ assert.equal(await page.evaluate(()=>window.__tableWrites.length),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.clientWidth),393);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),393);
  await page.close();
 });
