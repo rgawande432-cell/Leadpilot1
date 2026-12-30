@@ -57,7 +57,7 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',true);
 select set_config('request.jwt.claim.role','authenticated',true);
-do $
+do $$
 declare v_product uuid; v_location uuid; v_expected numeric(14,3);
 begin
  select id into v_product from public.duk_products where business_id='22222222-2222-4222-8222-222222222222' order by id limit 1;
@@ -74,7 +74,7 @@ begin
   raise exception 'Manager unexpectedly recorded a collection promise';
  exception when insufficient_privilege then null;
  end;
-end $;
+end $$;
 
 -- Operator: inventory/sales R/W only; no purchasing or collections.
 set local role authenticated;
@@ -96,14 +96,14 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','66666666-6666-4666-8666-666666666666',true);
 select set_config('request.jwt.claim.role','authenticated',true);
-do $
+do $$
 declare v_product uuid; v_location uuid; v_expected numeric(14,3);
 begin
  select id into v_product from public.duk_products where business_id='22222222-2222-4222-8222-222222222222' order by id limit 1;
  select id into v_location from public.duk_inventory_locations where business_id='22222222-2222-4222-8222-222222222222' order by id limit 1;
  select coalesce((select quantity from public.duk_stock_balances where business_id='22222222-2222-4222-8222-222222222222' and product_id=v_product and location_id=v_location),0) into v_expected;
  perform public.duk_post_stock_count('22222222-2222-4222-8222-222222222222',v_location,v_product,v_expected,v_expected,'staff-operator-count-01');
-end $;
+end $$;
 
 -- Viewer: inventory/sales/collections read-only.
 set local role authenticated;
@@ -118,8 +118,8 @@ begin
  or public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','sales_write')
  or public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','purchasing_read')
  then raise exception 'Viewer permission matrix mismatch'; end if;
-end $;
-do $
+end $$;
+do $$
 declare v_product uuid; v_location uuid;
 begin
  select id into v_product from public.duk_products where business_id='22222222-2222-4222-8222-222222222222' order by id limit 1;
@@ -129,7 +129,7 @@ begin
   raise exception 'Viewer unexpectedly posted a stock count';
  exception when insufficient_privilege then null;
  end;
-end $;
+end $$;
 reset role;
 
 -- Revoked membership: immediate denial on next statement, no stale JWT role claim.
