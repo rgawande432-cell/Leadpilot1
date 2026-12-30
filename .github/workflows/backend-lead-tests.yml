@@ -254,6 +254,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/duk-collection-lifecycle-integration.sql
       - name: Verify proposed AI Dukaan staff authorization contract in isolated fixture (not application staff access)
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-staff-authorization-contract.sql
+      - name: Verify real AI Dukaan application staff authorization matrix
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-staff-authorization.sql
       - name: Verify two-owner AI Dukaan RPC tenant isolation
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/ai-dukaan-two-owner-rpc-security.sql
       - name: Verify integrated stock count, transfer, adjustment and FEFO edge-case reconciliation

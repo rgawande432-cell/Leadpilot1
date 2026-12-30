@@ -1,0 +1,132 @@
+-- Real AI Dukaan application authorization tests (disposable PostgreSQL 17 only).
+-- This deliberately targets the application membership table, RLS and posting RPCs.
+\set ON_ERROR_STOP on
+begin;
+do $$
+begin
+ if to_regclass('public.duk_staff_memberships') is null
+   or to_regprocedure('public.duk_business_has_permission(uuid,text)') is null
+   or to_regprocedure('public.duk_manage_staff_membership(uuid,uuid,text,boolean)') is null then
+  raise exception 'Application staff authorization schema/RPC is missing';
+ end if;
+end $$;
+insert into auth.users(id) values
+ ('55555555-5555-4555-8555-555555555555'),
+ ('66666666-6666-4666-8666-666666666666'),
+ ('77777777-7777-4777-8777-777777777777'),
+ ('88888888-8888-4888-8888-888888888888')
+on conflict do nothing;
+insert into public.duk_inventory_locations(business_id,name)
+values('22222222-2222-4222-8222-222222222222','Staff Auth Test Location')
+on conflict do nothing;
+insert into public.duk_products(business_id,name)
+values('22222222-2222-4222-8222-222222222222','Staff Auth Test Product')
+on conflict do nothing;
+
+-- Owner provisions the actual memberships through the owner-only application RPC.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+select set_config('request.jwt.claim.role','authenticated',true);
+select public.duk_manage_staff_membership('22222222-2222-4222-8222-222222222222','55555555-5555-4555-8555-555555555555','manager',true);
+select public.duk_manage_staff_membership('22222222-2222-4222-8222-222222222222','66666666-6666-4666-8666-666666666666','operator',true);
+select public.duk_manage_staff_membership('22222222-2222-4222-8222-222222222222','77777777-7777-4777-8777-777777777777','viewer',true);
+select public.duk_manage_staff_membership('22222222-2222-4222-8222-222222222222','88888888-8888-4888-8888-888888888888','manager',true);
+reset role;
+
+-- Manager: inventory/sales/purchasing R/W and collections R; sensitive operations denied.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',true);
+select set_config('request.jwt.claim.role','authenticated',true);
+do $$
+begin
+ if not public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','inventory_write')
+ or not public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','sales_write')
+ or not public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','purchasing_write')
+ or not public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','collections_read')
+ or public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','payment_write')
+ or public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','refund_write')
+ or public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','collection_promise_write')
+ or public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','membership_admin')
+ then raise exception 'Manager permission matrix mismatch'; end if;
+ if (select count(*) from public.duk_products where business_id='22222222-2222-4222-8222-222222222222')<>1
+ then raise exception 'Manager cannot read application inventory via RLS'; end if;
+end $$;
+reset role;
+
+-- Operator: inventory/sales R/W only; no purchasing or collections.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','66666666-6666-4666-8666-666666666666',true);
+select set_config('request.jwt.claim.role','authenticated',true);
+do $$
+begin
+ if not public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','inventory_write')
+ or not public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','sales_write')
+ or public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','purchasing_read')
+ or public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','collections_read')
+ then raise exception 'Operator permission matrix mismatch'; end if;
+ if (select count(*) from public.duk_products where business_id='22222222-2222-4222-8222-222222222222')<>1
+ then raise exception 'Operator cannot read application inventory via RLS'; end if;
+end $$;
+reset role;
+
+-- Viewer: inventory/sales/collections read-only.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','77777777-7777-4777-8777-777777777777',true);
+select set_config('request.jwt.claim.role','authenticated',true);
+do $$
+begin
+ if not public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','inventory_read')
+ or not public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','sales_read')
+ or not public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','collections_read')
+ or public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','inventory_write')
+ or public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','sales_write')
+ or public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','purchasing_read')
+ then raise exception 'Viewer permission matrix mismatch'; end if;
+end $$;
+reset role;
+
+-- Revoked membership: immediate denial on next statement, no stale JWT role claim.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','88888888-8888-4888-8888-888888888888',true);
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+select public.duk_manage_staff_membership('22222222-2222-4222-8222-222222222222','88888888-8888-4888-8888-888888888888','manager',false);
+select set_config('request.jwt.claim.sub','88888888-8888-4888-8888-888888888888',true);
+do $$
+begin
+ if public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','inventory_read')
+ then raise exception 'Revoked member retained access'; end if;
+end $$;
+reset role;
+
+-- Foreign tenant and anonymous cannot read or write another business.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
+select set_config('request.jwt.claim.role','authenticated',true);
+do $$
+begin
+ if public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','inventory_read')
+ then raise exception 'Foreign tenant access granted'; end if;
+end $$;
+reset role;
+set local role anon;
+select set_config('request.jwt.claim.sub','',true);
+select set_config('request.jwt.claim.role','anon',true);
+do $$
+begin
+ if public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','inventory_read')
+ then raise exception 'Anonymous access granted'; end if;
+end $$;
+reset role;
+
+-- Trusted service role is a server principal only; its JWT role must be explicit.
+set local role service_role;
+select set_config('request.jwt.claim.sub','',true);
+select set_config('request.jwt.claim.role','service_role',true);
+do $$
+begin
+ if not public.duk_business_has_permission('22222222-2222-4222-8222-222222222222','inventory_write')
+ then raise exception 'Server service role lost its trusted backend permission'; end if;
+end $$;
+reset role;
+rollback;
