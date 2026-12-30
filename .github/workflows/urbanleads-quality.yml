@@ -9,6 +9,8 @@ on:
       - "sitemap.xml"
       - "robots.txt"
       - "vercel.json"
+      - "wrangler.jsonc"
+      - "dist/_headers"
       - "dist/_headers"
       - "index.html"
       - "buyer-request.html"
@@ -23,13 +25,15 @@ on:
       - ".github/workflows/lighthouse-mobile.yml"
 
   pull_request:
-    branches: [main, urbanleads/consolidated-development, urbanleads-batch1-location-qualification]
+    branches: [main, urbanleads/consolidated-development, urbanleads-batch1-location-qualification, feat/ai-dukaan-manager-batch4]
     paths:
       - "*.html"
       - "**/*.html"
       - "sitemap.xml"
       - "robots.txt"
       - "vercel.json"
+      - "wrangler.jsonc"
+      - "dist/_headers"
       - "index.html"
       - "buyer-request.html"
       - "ai-dukaan/**"
