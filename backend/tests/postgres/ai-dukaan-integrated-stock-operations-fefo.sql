@@ -117,8 +117,7 @@ do $fefo_equal_expiry$
 declare
  b uuid:='22222222-2222-4222-8222-222222222222';
  p uuid:=gen_random_uuid(); loc uuid:=gen_random_uuid(); sup uuid:=gen_random_uuid();
- r jsonb; v_sale uuid; v_allocated uuid; v_first uuid:='a1010000-0000-4000-8000-000000000001';
- v_second uuid:='a1020000-0000-4000-8000-000000000001';
+ r jsonb; v_sale uuid; v_allocated uuid; v_first uuid;
 begin
  insert into public.duk_products(id,business_id,name,base_unit) values(p,b,'CI FEFO equal-expiry product','piece');
  insert into public.duk_inventory_locations(id,business_id,name) values(loc,b,'CI FEFO equal-expiry location');
@@ -127,11 +126,13 @@ begin
   jsonb_build_array(jsonb_build_object('product_id',p,'quantity',2,'unit_cost',1)),
   sup,null,null,null,current_date,'equal-expiry seed',true);
  if not coalesce((r->>'success')::boolean,false) then raise exception 'Equal-expiry seed failed: %',r; end if;
- insert into public.duk_expiry_lots(id,business_id,product_id,location_id,lot_code,
-  received_quantity,remaining_quantity,expires_on,notes,created_by,created_at)
- values
-  (v_second,b,p,loc,'CI-EQUAL-SECOND',1,1,current_date+7,'same timestamp second UUID','11111111-1111-4111-8111-111111111111','2026-01-01 00:00:00+00'),
-  (v_first,b,p,loc,'CI-EQUAL-FIRST',1,1,current_date+7,'same timestamp first UUID','11111111-1111-4111-8111-111111111111','2026-01-01 00:00:00+00');
+ perform public.duk_register_expiry_lot(b,p,loc,'CI-EQUAL-SECOND',1,current_date+7,'same-expiry second lot');
+ perform public.duk_register_expiry_lot(b,p,loc,'CI-EQUAL-FIRST',1,current_date+7,'same-expiry first lot');
+ -- now() is transaction-stable, so both receipts share created_at; UUID is the final tie-break.
+ select id into v_first from public.duk_expiry_lots
+  where business_id=b and product_id=p and location_id=loc
+   and expires_on=current_date+7
+  order by id asc limit 1;
  r:=public.duk_post_inventory_document(b,'sale',loc,'CI-FEFO-EQUAL-SALE-001',
   jsonb_build_array(jsonb_build_object('product_id',p,'quantity',1,'unit_price',2)),
   null,null,null,'CI-FEFO-EQUAL-INV-001',current_date,'equal-expiry deterministic sale',true);
