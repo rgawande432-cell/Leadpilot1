@@ -31,6 +31,13 @@ select public.duk_manage_staff_membership('22222222-2222-4222-8222-222222222222'
 select public.duk_manage_staff_membership('22222222-2222-4222-8222-222222222222','66666666-6666-4666-8666-666666666666','operator',true);
 select public.duk_manage_staff_membership('22222222-2222-4222-8222-222222222222','77777777-7777-4777-8777-777777777777','viewer',true);
 select public.duk_manage_staff_membership('22222222-2222-4222-8222-222222222222','88888888-8888-4888-8888-888888888888','manager',true);
+do $
+begin
+ if (select count(*) from public.duk_staff_membership_events where business_id='22222222-2222-4222-8222-222222222222')<>4
+ then raise exception 'Owner membership changes were not fully audited'; end if;
+ if not exists(select 1 from public.duk_staff_membership_events where user_id='55555555-5555-4555-8555-555555555555' and event_type='created' and actor_user_id='11111111-1111-4111-8111-111111111111')
+ then raise exception 'Staff membership audit actor or event type is missing'; end if;
+end $;
 reset role;
 
 -- Manager: inventory/sales/purchasing R/W and collections R; sensitive operations denied.
@@ -50,6 +57,8 @@ begin
  then raise exception 'Manager permission matrix mismatch'; end if;
  if not exists(select 1 from public.duk_products where business_id='22222222-2222-4222-8222-222222222222')
  then raise exception 'Manager cannot read application inventory via RLS'; end if;
+ if exists(select 1 from public.duk_staff_membership_events where business_id='22222222-2222-4222-8222-222222222222')
+ then raise exception 'Manager can read owner-only membership audit events'; end if;
 end $$;
 reset role;
 

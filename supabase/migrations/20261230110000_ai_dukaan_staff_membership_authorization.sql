@@ -16,6 +16,41 @@ create table if not exists public.duk_staff_memberships (
 );
 create index if not exists duk_staff_memberships_user_active_idx
  on public.duk_staff_memberships(user_id,business_id) where is_active;
+create table if not exists public.duk_staff_membership_events (
+ event_id bigint generated always as identity primary key,
+ business_id uuid not null references public.businesses(id) on delete cascade,
+ user_id uuid not null references auth.users(id) on delete cascade,
+ event_type text not null check(event_type in ('created','created_inactive','role_changed','revoked','reactivated','membership_updated')),
+ old_role_key text,
+ new_role_key text not null check(new_role_key in ('manager','operator','viewer')),
+ old_is_active boolean,
+ new_is_active boolean not null,
+ actor_user_id uuid not null references auth.users(id),
+ created_at timestamptz not null default now()
+);
+create index if not exists duk_staff_membership_events_business_created_idx
+ on public.duk_staff_membership_events(business_id,created_at desc,event_id desc);
+alter table public.duk_staff_membership_events enable row level security;
+revoke all on public.duk_staff_membership_events from public,anon,authenticated,service_role;
+create policy duk_staff_membership_events_owner_read on public.duk_staff_membership_events
+ for select to authenticated using (exists(
+  select 1 from public.businesses b
+  where b.id=duk_staff_membership_events.business_id and b.owner_user_id=(select auth.uid())
+ ));
+grant select on public.duk_staff_membership_events to authenticated;
+
+create or replace function public.duk_reject_staff_membership_event_mutation()
+returns trigger language plpgsql set search_path=pg_catalog
+as $fn$
+begin
+ raise exception 'Staff membership audit events are immutable' using errcode='55000';
+end;
+$fn$;
+revoke all on function public.duk_reject_staff_membership_event_mutation() from public,anon,authenticated,service_role;
+drop trigger if exists duk_staff_membership_events_immutable on public.duk_staff_membership_events;
+create trigger duk_staff_membership_events_immutable
+ before update or delete on public.duk_staff_membership_events
+ for each row execute function public.duk_reject_staff_membership_event_mutation();
 alter table public.duk_staff_memberships enable row level security;
 revoke all on public.duk_staff_memberships from public,anon,authenticated,service_role;
 
@@ -58,7 +93,11 @@ create or replace function public.duk_manage_staff_membership(
 language plpgsql security definer
 set search_path=pg_catalog,public,auth
 as $fn$
-declare v_actor uuid:=auth.uid();
+declare
+ v_actor uuid:=auth.uid();
+ v_old_role text;
+ v_old_active boolean;
+ v_event text;
 begin
  if v_actor is null or not exists(
   select 1 from public.businesses b where b.id=p_business_id and b.owner_user_id=v_actor
@@ -68,13 +107,31 @@ begin
   or not exists(select 1 from auth.users u where u.id=p_user_id) then
   raise exception 'Invalid staff membership details' using errcode='22023';
  end if;
- insert into public.duk_staff_memberships(
-  business_id,user_id,role_key,is_active,created_by,updated_by
- ) values(p_business_id,p_user_id,p_role_key,p_is_active,v_actor,v_actor)
- on conflict(business_id,user_id) do update set
-  role_key=excluded.role_key,is_active=excluded.is_active,
-  updated_by=excluded.updated_by,updated_at=now();
- return jsonb_build_object('success',true,'user_id',p_user_id,'role',p_role_key,'active',p_is_active);
+ select m.role_key,m.is_active into v_old_role,v_old_active
+ from public.duk_staff_memberships m
+ where m.business_id=p_business_id and m.user_id=p_user_id for update;
+ if not found then
+  insert into public.duk_staff_memberships(
+   business_id,user_id,role_key,is_active,created_by,updated_by
+  ) values(p_business_id,p_user_id,p_role_key,p_is_active,v_actor,v_actor);
+  v_event:=case when p_is_active then 'created' else 'created_inactive' end;
+ else
+  if v_old_role is not distinct from p_role_key and v_old_active is not distinct from p_is_active then
+   return jsonb_build_object('success',true,'unchanged',true,'user_id',p_user_id,'role',p_role_key,'active',p_is_active);
+  end if;
+  v_event:=case
+   when v_old_active and not p_is_active then 'revoked'
+   when not v_old_active and p_is_active then 'reactivated'
+   when v_old_role is distinct from p_role_key and v_old_active is not distinct from p_is_active then 'role_changed'
+   else 'membership_updated' end;
+  update public.duk_staff_memberships set
+   role_key=p_role_key,is_active=p_is_active,updated_by=v_actor,updated_at=now()
+  where business_id=p_business_id and user_id=p_user_id;
+ end if;
+ insert into public.duk_staff_membership_events(
+  business_id,user_id,event_type,old_role_key,new_role_key,old_is_active,new_is_active,actor_user_id
+ ) values(p_business_id,p_user_id,v_event,v_old_role,p_role_key,v_old_active,p_is_active,v_actor);
+ return jsonb_build_object('success',true,'event',v_event,'user_id',p_user_id,'role',p_role_key,'active',p_is_active);
 end;
 $fn$;
 revoke all on function public.duk_manage_staff_membership(uuid,uuid,text,boolean) from public,anon;
@@ -91,7 +148,7 @@ begin
   join pg_attribute a on a.attrelid=c.oid and a.attname='business_id' and not a.attisdropped
   where n.nspname='public' and c.relkind='r' and c.relname like 'duk\_%' escape '\'
  loop
-  if r.relname like 'duk_sale_payment%' then continue; end if;
+  if r.relname like 'duk_sale_payment%' or r.relname like 'duk_staff_membership%' then continue; end if;
   if r.relname like 'duk_customer_collection%' or r.relname like 'duk_collection%'
      or r.relname like 'duk_customer_receivables%' then
    v_permission:='collections_read';
