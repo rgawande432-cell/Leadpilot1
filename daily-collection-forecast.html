@@ -24,6 +24,7 @@ input{width:100%;padding:12px;border:1px solid #d7dfe8;border-radius:9px;font:in
 .stat strong{display:block;font-size:24px;margin-top:7px}.row{padding:12px 0;border-bottom:1px solid #f2d2b9}
 .hidden{display:none!important}@media(max-width:650px){.grid{grid-template-columns:1fr 1fr}.wrap{padding:13px}.card{padding:15px}}
 </style>
+<link rel="stylesheet" href="/shared-site-shell.css">
 </head>
 <body><main class="wrap">
 <div class="top"><a class="back" href="/ai-dukaan-manager.html">← AI Dukaan Manager</a><span class="tag">UrbanLeads · Finance</span></div>
@@ -91,4 +92,5 @@ $("logout").addEventListener("click",async()=>{await db.auth.signOut();business=
 $("refresh").addEventListener("click",refreshForecast);
 db.auth.onAuthStateChange(()=>{loadWorkspace().catch(error=>message("authStatus",error.message||"Unable to load workspace."));});
 loadWorkspace().catch(error=>message("authStatus",error.message||"Unable to load workspace."));
-</script></body></html>
+</script><script src="/shared-site-shell.js" defer></script>
+</body></html>
